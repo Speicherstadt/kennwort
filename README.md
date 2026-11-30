@@ -14,20 +14,21 @@ Open Source, ohne Kosten pro Benutzer, mit Post-Quanten-Schutz und sicher auch d
 
 ![Status: In Entwicklung](https://img.shields.io/badge/Status-In%20Entwicklung-red)
 [![CI](https://github.com/Speicherstadt/kennwort/actions/workflows/ci.yml/badge.svg)](https://github.com/Speicherstadt/kennwort/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Speicherstadt/kennwort?logo=github&label=release)](https://github.com/Speicherstadt/kennwort/releases/latest)
 [![Lizenz: AGPL-3.0](https://img.shields.io/badge/Lizenz-AGPL--3.0-blue)](LICENSE)
 [![Doku](https://img.shields.io/badge/Doku-kennwort.app-4f46e5?logo=zensical&logoColor=white)](https://kennwort.app/)
-[![Post-Quanten](https://img.shields.io/badge/Post--Quanten-X--Wing%20(ML--KEM--768)-1f6f5c)](https://kennwort.app/kryptografie.html)
-[![ETH-Angriffe](https://img.shields.io/badge/ETH--Angriffe-27%20als%20Tests-1f6f5c)](https://kennwort.app/sicherheitsdesign.html#angriffe-als-tests)
-[![Mutation-Tests](https://img.shields.io/badge/Mutation--Tests-100%20%25-1f6f5c)](https://kennwort.app/kryptografie.html#wenige-geprufte-bausteine-und-strenge-tests)
+[![Docker Pulls](https://img.shields.io/docker/pulls/tristanteu/kennwort?logo=docker&logoColor=white)](https://hub.docker.com/r/tristanteu/kennwort)
 
 [Warum?](#warum-kennwort) •
 [Funktionen](#funktionen) •
 [Kryptografie](#kryptografie) •
 [Installation](#installation) •
 [FAQ](#faq) •
-[Demo](https://kennwort.app/demo/) •
 [Dokumentation](https://kennwort.app/) •
 [Entwicklung](#entwicklung)
+
+🖱️ **[Demo ausprobieren](https://kennwort.app/demo/)**: mit Beispieldaten, im Browser, ohne Installation •
+🖼️ **[Rundgang in Bildern](https://kennwort.app/)**
 
 <sub>English: a self-hosted, end-to-end encrypted password manager for small business teams, with post-quantum key wrapping (X-Wing), a client that verifies everything a malicious server sends, a browser extension, a CLI and an Android app. The app is in German and English; its [documentation](https://kennwort.app/) is in German.</sub>
 
@@ -51,11 +52,10 @@ Open Source, ohne Kosten pro Benutzer, mit Post-Quanten-Schutz und sicher auch d
 **Eure Passwörter gehören auf euren Server, nicht in eine Excel-Liste.** 🇩🇪 🇪🇺
 
 In vielen Betrieben liegen die gemeinsamen Zugänge in einer Tabelle, auf Zetteln oder in einem Abo-Tool, das pro
-Kopf kostet. Kennwort ist die Open-Source-Alternative zu Team Password Manager, Bitwarden und Passbolt, die du auf
-deinem eigenen Server betreibst.
+Kopf kostet. Kennwort ist die Open-Source-Alternative dazu, die du auf deinem eigenen Server betreibst.
 
 **Für wen?** Handwerksbetriebe, Praxen, Kanzleien, Agenturen und IT-Dienstleister mit ein paar bis ein paar
-Dutzend Leuten. Du brauchst einen Server oder ein NAS mit Docker oder Podman und eine Domain.
+Dutzend Leuten.
 
 - **Nur ihr könnt es lesen**: Ende-zu-Ende-verschlüsselt, mit Post-Quanten-Schutz; der Server sieht nur
   Verschlüsseltes und kann niemandem heimlich Zugriff geben, siehe [Kryptografie](#kryptografie).
@@ -70,8 +70,6 @@ Dutzend Leuten. Du brauchst einen Server oder ein NAS mit Docker oder Podman und
 ## Funktionen
 
 Kurz je Bereich; die Details stehen auf der verlinkten Seite der [Dokumentation](https://kennwort.app/).
-Ausprobieren ohne Installation: die [Demo](https://kennwort.app/demo/) mit der Beispielfirma „Weber Haustechnik“,
-ganz im Browser und ohne Server.
 
 | Bereich | Was Kennwort kann |
 |---|---|
@@ -80,29 +78,31 @@ ganz im Browser und ohne Server.
 | 👥 [Team](https://kennwort.app/team.html) | Rollen, Zugriff anfragen, Zugriff auf Zeit, einzelnen Eintrag teilen, aus Tresor oder Firma entfernen mit Schlüsselwechsel, „Zum Ändern“ für alles, was die Person lesen konnte, und ein neuer Firmenschlüssel, wenn ein Inhaber oder Admin geht |
 | 🛠️ [Handwerk und IT-Dienstleister](https://kennwort.app/handwerk.html) | QR-Etiketten für Geräte und Anlagen (der Code führt nur zum Eintrag, nie zu einem Passwort), mehrere Firmen in einem Konto, strikt getrennt; Übergabe eines Tresors an die Firma des Kunden, neu verschlüsselt auf dem Gerät |
 | 🪪 [Anmeldedienst und Deep Links](https://kennwort.app/anmeldedienst.html) | Optional OpenID Connect mit Keycloak, Authentik, Entra ID oder Kontext; der Anmeldedienst bekommt nie einen Schlüssel. Deep Links auf Tresor und Eintrag (`web+kennwort:`) |
-| 🔔 [Mitteilungen](https://kennwort.app/mitteilungen.html) | Glocke für alles, was auf dich wartet, live in der App; auf Wunsch Push, der nur „Neue Mitteilung in Kennwort“ sagt |
 | 🔗 [Einmal-Links](https://kennwort.app/einmal-links.html) | Ein Eintrag oder freier Text für Externe ohne Konto, bis zu sieben Tage und zehn Abrufe, auf Wunsch mit Passphrase, jederzeit widerrufbar |
 | 🧩 [Browser-Extension](https://kennwort.app/extension.html) | Chrome und Edge, Firefox ab 140 (auch Android), Safari ab 18; Popup mit Treffern für den exakten Host, Inline-Menü, das erst nach Klick ausfüllt und nie in fremde iFrames; neue Logins speichern, Phishing-Warnung, Passkey-Anbieter für Websites |
 | ⌨️ [Kommandozeile](https://kennwort.app/cli.html) | `kennwort` für Terminal und Skripte: suchen, Passwort oder Einmal-Code erst nach Bestätigung ausgeben; entsperrt je Befehl, nichts bleibt entsperrt |
 | 📱 [Handy und App](https://kennwort.app/handy.html) | Web-App zum Installieren (PWA), die nur signierte Updates annimmt und offline entsperrt; App für Android (in CI gebaut, noch auf keinem Gerät erprobt) mit eigenem Server, Live-Sync und Autofill-Dienst, der erst nach Tippen, Entsperren und Wahl eines Eintrags ausfüllt; der Code für iOS mit AutoFill liegt bereit, gebaut wird er auf einem Mac |
 | 🔁 [Import und Export](https://kennwort.app/import-export.html) | Import aus Bitwarden (auch passwortgeschützt), LastPass, 1Password, KeePass (KDBX), Team Password Manager, Passbolt, FIDO CXF (auch Passkeys), den Browsern, Tabellen und Authenticator-Apps, alles auf dem Gerät; Export als verschlüsseltes JSON, KDBX 4 oder CSV, im Audit-Log |
 | 🛡️ [Sicherheits-Übersicht](https://kennwort.app/sicherheit.html) | Schwache, mehrfach verwendete und geleakte Passwörter mit „Jetzt ändern“; Prüfung gegen Datenlecks nur auf Wunsch, per k-Anonymität; Monatsbericht für Inhaber und Admins |
-| 🗂️ [Datenschutz](https://kennwort.app/datenschutz.html) | Was der Server sieht, gespeicherte Daten als JSON herunterladen, Konto löschen mit der Passphrase |
+
+Außerdem: [Mitteilungen](https://kennwort.app/mitteilungen.html) für alles, was auf dich wartet, live in der App und
+auf Wunsch als Push, der nur „Neue Mitteilung in Kennwort“ sagt; [Datenschutz](https://kennwort.app/datenschutz.html):
+was der Server sieht, gespeicherte Daten als JSON herunterladen, Konto löschen mit der Passphrase.
 
 ## Screenshots
 
 <table>
   <tr>
-    <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/vaults-desktop-dark.webp"><img src="docs/assets/screenshots/vaults-desktop-light.webp" alt="Tresore von Weber Haustechnik mit Mitgliedern und Rechten"></picture><br><sub><b>Tresore</b>: wer was sehen und ändern darf</sub></td>
-    <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/members-desktop-dark.webp"><img src="docs/assets/screenshots/members-desktop-light.webp" alt="Mitglieder der Firma mit Rollen"></picture><br><sub><b>Mitglieder</b>: einladen, per Code bestätigen, Rollen</sub></td>
+    <td width="50%"><a href="docs/assets/screenshots/vaults-desktop-light.webp?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/vaults-desktop-dark.webp"><img src="docs/assets/screenshots/vaults-desktop-light.webp" alt="Tresore von Weber Haustechnik mit Mitgliedern und Rechten"></picture></a><br><sub><b>Tresore</b>: wer was sehen und ändern darf</sub></td>
+    <td width="50%"><a href="docs/assets/screenshots/members-desktop-light.webp?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/members-desktop-dark.webp"><img src="docs/assets/screenshots/members-desktop-light.webp" alt="Mitglieder der Firma mit Rollen"></picture></a><br><sub><b>Mitglieder</b>: einladen, per Code bestätigen, Rollen</sub></td>
   </tr>
   <tr>
-    <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/security-desktop-dark.webp"><img src="docs/assets/screenshots/security-desktop-light.webp" alt="Sicherheits-Übersicht mit schwachen, doppelten und geleakten Passwörtern"></picture><br><sub><b>Sicherheits-Übersicht</b>: was geändert werden sollte</sub></td>
-    <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/notifications-desktop-dark.webp"><img src="docs/assets/screenshots/notifications-desktop-light.webp" alt="Mitteilungen mit Zugriffsanfragen und geteilten Einträgen"></picture><br><sub><b>Mitteilungen</b>: Anfragen und Freigaben, live</sub></td>
+    <td width="50%"><a href="docs/assets/screenshots/security-desktop-light.webp?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/security-desktop-dark.webp"><img src="docs/assets/screenshots/security-desktop-light.webp" alt="Sicherheits-Übersicht mit schwachen, doppelten und geleakten Passwörtern"></picture></a><br><sub><b>Sicherheits-Übersicht</b>: was geändert werden sollte</sub></td>
+    <td width="50%"><a href="docs/assets/screenshots/notifications-desktop-light.webp?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/notifications-desktop-dark.webp"><img src="docs/assets/screenshots/notifications-desktop-light.webp" alt="Mitteilungen mit Zugriffsanfragen und geteilten Einträgen"></picture></a><br><sub><b>Mitteilungen</b>: Anfragen und Freigaben, live</sub></td>
   </tr>
   <tr>
-    <td width="50%" align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/entries-phone-dark.webp"><img src="docs/assets/screenshots/entries-phone-light.webp" alt="Liste der Einträge am Handy" width="220"></picture><br><sub><b>Am Handy</b>: ein Bildschirm nach dem anderen</sub></td>
-    <td width="50%" align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/popup-extension-dark.webp"><img src="docs/assets/screenshots/popup-extension-light.webp" alt="Das Popup der Extension mit Treffern für die Seite" width="220"></picture><br><sub><b>Extension</b>: Treffer nur für den exakten Host</sub></td>
+    <td width="50%" align="center"><a href="docs/assets/screenshots/entries-phone-light.webp?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/entries-phone-dark.webp"><img src="docs/assets/screenshots/entries-phone-light.webp" alt="Liste der Einträge am Handy" width="220"></picture></a><br><sub><b>Am Handy</b>: ein Bildschirm nach dem anderen</sub></td>
+    <td width="50%" align="center"><a href="docs/assets/screenshots/popup-extension-light.webp?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/popup-extension-dark.webp"><img src="docs/assets/screenshots/popup-extension-light.webp" alt="Das Popup der Extension mit Treffern für die Seite" width="220"></picture></a><br><sub><b>Extension</b>: Treffer nur für den exakten Host</sub></td>
   </tr>
 </table>
 
@@ -121,8 +121,9 @@ prüft alles, was der Server schickt. Die Studie der ETH Zürich zu Passwortmana
 - ✍️ **Signierte Mitgliedschaften**: Wer in einem Tresor ist, steht in einer Hash-Kette mit Ed25519-Unterschriften;
   öffentliche Schlüssel kommen nur aus Zertifikaten der Firma. Der Server kann niemanden und keinen Schlüssel unterschieben.
 - ⏪ **Kein Zurückspielen**: Ältere Stände von Einträgen, Logs und der Web-App selbst lehnt das Gerät ab.
-- 🧪 **27 Angriffe als Tests**, nur geprüfte `@noble`-Bibliotheken ohne eigene Primitive, unabhängige
-  Testvektoren, Property-Tests und Mutation-Tests mit 100 %.
+- 🧪 **[27 Angriffe als Tests](https://kennwort.app/sicherheitsdesign.html#angriffe-als-tests)**, nur geprüfte
+  `@noble`-Bibliotheken ohne eigene Primitive, unabhängige Testvektoren, Property-Tests und
+  [Mutation-Tests mit 100 %](https://kennwort.app/kryptografie.html#wenige-geprufte-bausteine-und-strenge-tests).
 - 📦 **Signierte, reproduzierbare Web-App**: Der Service Worker nimmt ein Update nur mit gültiger Signatur und
   passenden Hashes; jeder kann den Build Byte für Byte nachbauen.
 - 🔑 **Entsperren mit Passkey** über die PRF-Erweiterung von WebAuthn; der Server sieht den PRF-Wert nie.
@@ -143,22 +144,22 @@ quantensicher. Alles im Detail, mit dem Vergleich zu Bitwarden, 1Password und Pa
 | [Passbolt](https://www.passbolt.com/) | Team-Passwortmanager mit Extension, PHP und OpenPGP | ein Container mit Bun und SQLite, wenige moderne Verfahren statt OpenPGP, alles ohne Pro-Version |
 | [Team Password Manager](https://teampasswordmanager.com/) | Team-Passwortmanager zum Selbsthosten | Open Source, Ende-zu-Ende-verschlüsselt, mit Extension und App |
 
-Umziehen geht aus allen vier direkt auf deinem Gerät, siehe [Import und Export](https://kennwort.app/import-export.html).
+Umziehen geht aus allen vier direkt auf deinem Gerät; die Datei wird nie hochgeladen, siehe
+[Import und Export](https://kennwort.app/import-export.html).
 
 ## Installation
 
 Ein Container mit Caddy davor für TLS, mit Docker Compose oder Podman Quadlet. Du brauchst einen Linux-Server oder
 ein NAS und eine Domain, die auf ihn zeigt, denn Passkeys und die Extension brauchen HTTPS.
 
-```sh
-curl -fsSLO https://raw.githubusercontent.com/Speicherstadt/kennwort/main/docker/compose.yaml
-curl -fsSLO https://raw.githubusercontent.com/Speicherstadt/kennwort/main/docker/Caddyfile
-curl -fsSL -o .env https://raw.githubusercontent.com/Speicherstadt/kennwort/main/docker/kennwort.env.example
-# KENNWORT_DOMAIN, KENNWORT_AUTH_SECRET und KENNWORT_SETUP_CODE in .env eintragen
-docker compose up -d
-```
+- **Docker Compose:** `compose.yaml`, `Caddyfile` und `kennwort.env.example` (als `.env`) aus `docker/` holen,
+  `KENNWORT_DOMAIN`, `KENNWORT_AUTH_SECRET` und `KENNWORT_SETUP_CODE` eintragen, dann `docker compose up -d`. Die
+  Befehle stehen unter [Mit Docker Compose](https://kennwort.app/installation.html#mit-docker-compose).
+- **Podman Quadlet:** Units, Einstellungen und Start unter
+  [Mit Podman Quadlet](https://kennwort.app/installation.html#mit-podman-quadlet).
 
-Öffne **https://deine-domain**, leg mit dem Einrichtungs-Code deine Firma an und druck das Recovery-Kit aus.
+Danach öffnest du **https://deine-domain**, legst mit dem Einrichtungs-Code deine Firma an und druckst das
+Recovery-Kit aus.
 
 Das Image `ghcr.io/speicherstadt/kennwort` (auch auf Docker Hub als `tristanteu/kennwort`; amd64, arm64) läuft ohne root und ohne Shell, schreibt nur in sein
 Volume und trägt dieselbe signierte Web-App wie das Release. Mehr: [Installation](https://kennwort.app/installation.html),
@@ -185,13 +186,6 @@ Der Server speichert nur Verschlüsseltes und öffentliche Schlüssel. Jede Mitg
 jeder Geheimtext an seinen Eintrag gebunden; dein Gerät prüft beides. So kann auch ein gehackter Server weder
 mitlesen noch jemandem Zugriff geben. Was er trotzdem kann (etwa einen neuen Eintrag verschweigen), steht unter
 [Grenzen](https://kennwort.app/kryptografie.html#grenzen).
-</details>
-
-<details>
-<summary><b>Kann ich von Bitwarden, LastPass oder 1Password umziehen?</b></summary>
-
-Ja, auch von KeePass, Team Password Manager, Passbolt und den Browsern. Kennwort liest die Exporte direkt auf
-deinem Gerät; die Datei wird nie hochgeladen ([Import und Export](https://kennwort.app/import-export.html)).
 </details>
 
 <details>
@@ -242,13 +236,8 @@ Weitere Antworten in der [FAQ](https://kennwort.app/faq.html).
 
 ## Dokumentation
 
-Alles im Detail, mit Suche: **https://kennwort.app/**. Jede Funktion oben verlinkt ihre Seite; dazu kommen:
-
-- **Einstieg:** [Installation](https://kennwort.app/installation.html), [Konto und Entsperren](https://kennwort.app/konto.html)
-  und [Import und Export](https://kennwort.app/import-export.html)
-- **Hintergrund:** [Kryptografie](https://kennwort.app/kryptografie.html),
-  [Sicherheitsdesign](https://kennwort.app/sicherheitsdesign.html), [Datenschutz](https://kennwort.app/datenschutz.html),
-  [Lasttest](https://kennwort.app/lasttest.html) und der [Projektplan](https://kennwort.app/plan.html)
+Alles im Detail, mit Suche: **https://kennwort.app/**. Zum Hintergrund der
+[Lasttest](https://kennwort.app/lasttest.html) und der [Projektplan](https://kennwort.app/plan.html).
 
 ## Entwicklung
 
@@ -261,7 +250,7 @@ Alles im Detail, mit Suche: **https://kennwort.app/**. Jede Funktion oben verlin
 
 Voraussetzungen: Bun in der Version aus `packageManager` in `package.json` und Git.
 
-```sh
+```bash
 bun install
 bun run check     # Typen, Lint, Tests und Build
 bun run e2e       # Playwright am Rechner und am Handy
@@ -283,11 +272,6 @@ Wie ein Beitrag entsteht, steht unter [Mitwirken](https://kennwort.app/mitwirken
 | `apps/mobile` | App mit Tauri 3 und dem Android-Autofill-Dienst |
 | `apps/cli` | Kommandozeile `kennwort` |
 
-## Mehr von uns
-
-Kennwort gehört zur Speicherstadt: Open-Source-Apps für deinen eigenen Server, etwa
-[Haben](https://github.com/Speicherstadt/haben) für die Buchhaltung. Mehr auf **[speicherstadt.org](https://speicherstadt.org)**.
-
 ## Mitwirken
 
 Fehler und Ideen gern als Issue; Sicherheitslücken bitte vertraulich nach [SECURITY.md](SECURITY.md). Wie ein
@@ -299,7 +283,9 @@ Pull Request entsteht und was vorher laufen muss, steht unter [Mitwirken](https:
 
 ⭐ **Gefällt dir Kennwort?** Ein [Stern auf GitHub](https://github.com/Speicherstadt/kennwort) hilft anderen, es zu finden.
 
-[Fehler melden](https://github.com/Speicherstadt/kennwort/issues/new) &nbsp;·&nbsp; [Demo](https://kennwort.app/demo/) &nbsp;·&nbsp; [Dokumentation](https://kennwort.app/)
+[Fehler melden](https://github.com/Speicherstadt/kennwort/issues/new) &nbsp;·&nbsp; [Dokumentation](https://kennwort.app/)
+
+Weitere Open-Source-Apps für deinen eigenen Server, etwa für die Buchhaltung: **[speicherstadt.org](https://speicherstadt.org)**
 
 <sub>Lizenz: <a href="LICENSE">AGPL-3.0</a> · © Tristan Teufel und Mitwirkende<br>
 Veränderte Versionen, die du weitergibst oder für andere betreibst, müssen ihren Quellcode unter der AGPL anbieten; eine kommerzielle Lizenz ohne diese Pflichten gibt es über <a href="https://teufel-it.de">teufel-it.de</a>.<br>
