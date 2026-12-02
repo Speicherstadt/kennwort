@@ -29,7 +29,7 @@ services:
     # No port of its own: only Caddy reaches it, on the network of this file
 
   caddy:
-    image: caddy:2.10
+    image: caddy:2.11
     restart: unless-stopped
     depends_on:
       kennwort:
