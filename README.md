@@ -287,7 +287,7 @@ Pull Request entsteht und was vorher laufen muss, steht unter [Mitwirken](https:
 
 Weitere Open-Source-Apps für deinen eigenen Server, etwa für die Buchhaltung: **[speicherstadt.org](https://speicherstadt.org)**
 
-<sub>Lizenz: <a href="LICENSE">AGPL-3.0</a> · © Tristan Teufel und Mitwirkende<br>
+<sub>Lizenz: <a href="LICENSE">AGPL-3.0</a> · © Tristan Teufel und Mitwirkende · Spiegel: <a href="https://git.speicherstadt.org/speicherstadt/kennwort">git.speicherstadt.org</a><br>
 Veränderte Versionen, die du weitergibst oder für andere betreibst, müssen ihren Quellcode unter der AGPL anbieten; eine kommerzielle Lizenz ohne diese Pflichten gibt es über <a href="https://teufel-it.de">teufel-it.de</a>.<br>
 Bitwarden, 1Password, Passbolt, Team Password Manager und die anderen genannten Produkte sind Marken ihrer Inhaber. Kennwort steht mit diesen Unternehmen in keiner Verbindung.</sub>
 
