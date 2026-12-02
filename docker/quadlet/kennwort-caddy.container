@@ -7,7 +7,7 @@ After=kennwort.service
 
 [Container]
 ContainerName=kennwort-caddy
-Image=docker.io/library/caddy:2.10
+Image=docker.io/library/caddy:2.11
 EnvironmentFile=/etc/kennwort/kennwort.env
 Network=kennwort.network
 PublishPort=80:80

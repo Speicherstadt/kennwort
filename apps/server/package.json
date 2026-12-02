@@ -12,10 +12,10 @@
     "db:generate": "drizzle-kit generate && bun scripts/embed-migrations.ts"
   },
   "dependencies": {
-    "@better-auth/passkey": "1.7.26",
-    "better-auth": "1.7.26",
+    "@better-auth/passkey": "1.7.29",
+    "better-auth": "1.7.29",
     "drizzle-orm": "0.45.4",
-    "hono": "4.13.19",
+    "hono": "4.13.23",
     "zod": "4.6.7",
     "@kennwort/crypto": "workspace:*",
     "@kennwort/core": "workspace:*"
