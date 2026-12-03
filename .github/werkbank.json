@@ -27,5 +27,19 @@
     "^allowed-dependencies\\.json$",
     "^scripts/allowed-dependencies\\.ts$"
   ],
+  "sicherheit": [
+    "^packages/crypto/",
+    "^packages/core/src/(sync|membership|links|auth|webauthn|adversary|headers)/",
+    "^packages/client/src/(account|session|root|emergency|autofill)/",
+    "^apps/server/src/(auth|oidc|tenancy|sync|adversary)/",
+    "^apps/server/src/web/security-headers\\.ts$",
+    "^apps/web/src/(session|recovery|pairing|handover|sw)/",
+    "^apps/extension/src/(content|fill|session-keys\\.ts|background\\.ts)",
+    "^apps/extension/build/storage-rules\\.ts$",
+    "^apps/mobile/plugins/autofill/",
+    "^apps/mobile/src-tauri/gen/android/app/src/main/java/app/kennwort/autofill/",
+    "^allowed-dependencies\\.json$",
+    "^scripts/allowed-dependencies\\.ts$"
+  ],
   "erzeugteSkills": ["reactivity-diagnostics", "solid-2.0-cheatsheet"]
 }
