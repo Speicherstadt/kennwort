@@ -5,7 +5,7 @@ description: "Unabhängiges Review eines Pull Requests in einem Projekt der Spei
 
 # TDD-Review
 
-Ein unabhängiger Reviewer prüft einen Pull Request und meldet **nur Fehler, die er mit einem fehlschlagenden Test beweisen kann**. Behauptungen ohne Test zählen nicht. Die Fehler werden nach Red-Green behoben; ist alles grün, mergt ein Maintainer oder mit dessen Zustimmung ein Collaborator. Der Ablauf für Menschen steht in docs/mitwirken.md des Projekts unter „Review“.
+Ein unabhängiger Reviewer prüft einen Pull Request und meldet **nur Fehler, die er mit einem fehlschlagenden Test beweisen kann**. Behauptungen ohne Test zählen nicht. Die Fehler werden nach Red-Green behoben; ist alles grün, mergt ein Maintainer oder mit dessen Zustimmung ein Collaborator. Der Ablauf für Menschen steht in docs/mitwirken.md des Projekts unter „Review“. Liegt `projekt.md` daneben, zusätzlich lesen.
 
 ## 0. Wer reviewt?
 
@@ -13,14 +13,14 @@ Zeigt `git diff --name-only origin/main...<branch>` nur Markdown (und die Konfig
 
 Unabhängig ist, wer den Code nicht selbst geschrieben hat. Gemeint ist der Agent oder Mensch, nicht das Konto: Ein frischer Agent ohne den Verlauf der Entstehung ist unabhängig, auch wenn ihn der Autor gestartet hat.
 
-- **In dieser Session wurde am Code gearbeitet:** nicht selbst reviewen, sondern einen **frischen Agenten oder Subagenten** starten, der die Entstehung nicht gesehen hat. Ihm nur Repo, PR-Nummer, Branch, Basis-Branch und die Schritte 1–4 geben, keine eigene Einschätzung. Gibt es noch keinen PR, vorher Branch pushen und PR anlegen (Skill `beitrag`). Der Reviewer arbeitet in einem eigenen Worktree auf dem Branch des PR und mit eigener Testumgebung (eigene Ports, eigene Test-Datenbank, eigener Compose-Projektname, wie Skill `checks` des Projekts es beschreibt), nie im Checkout oder in der laufenden Entwicklungsumgebung der Person; am Ende räumt er beides ab. Bei mehreren parallelen Reviews je eine eigene Umgebung. Danach weiter mit Schritt 5.
+- **In dieser Session wurde am Code gearbeitet:** nicht selbst reviewen, sondern einen **frischen Agenten oder Subagenten** starten, der die Entstehung nicht gesehen hat. Ihm nur Repo, PR-Nummer, Branch, Basis-Branch und die Schritte 1–4 geben, keine eigene Einschätzung (wurde er über `prs-abarbeiten` gestartet, bleibt er lokal und postet, pusht und mergt nicht selbst). Gibt es noch keinen PR, vorher Branch pushen und PR anlegen (Skill `beitrag`). Der Reviewer arbeitet in einem eigenen Worktree auf dem Branch des PR und mit eigener Testumgebung (eigene Ports, eigene Test-Datenbank, eigener Compose-Projektname, wie Skill `checks` des Projekts es beschreibt), nie im Checkout oder in der laufenden Entwicklungsumgebung der Person; am Ende räumt er beides ab. Bei mehreren parallelen Reviews je eine eigene Umgebung. Danach weiter mit Schritt 5.
 - **Frische Session, nur ein PR genannt:** Diese Session ist unabhängig; direkt mit Schritt 1 beginnen.
 
 ## 1. Direkt reviewen
 
 - Diff holen (`git fetch origin main <branch>`, `git diff origin/main...<branch>`) und **sofort** reviewen. Vorher keine Test-Suite laufen lassen.
 - Mit `git merge-tree --write-tree origin/main <branch>` prüfen, ob der Branch noch konfliktfrei auf `main` passt.
-- Gesucht werden echte Fehler: falsche Logik, Randfälle (null, leer, Grenzwerte, Vorzeichen, Stornos), Fehlerbehandlung, Race Conditions, Sicherheitslücken, Regressionen gegenüber dem bisherigen Verhalten. Auch die anderen Stellen ansehen, die die geänderten Funktionen oder Daten nutzen.
+- Gesucht werden echte Fehler: falsche Logik, Randfälle (null, leer, Grenzwerte, Vorzeichen, Stornos), Fehlerbehandlung, Race Conditions, Sicherheitslücken, Regressionen gegenüber dem bisherigen Verhalten, neue oder geänderte Logik ohne Test (Gegenprobe, Schritt 2). Auch die anderen Stellen ansehen, die die geänderten Funktionen oder Daten nutzen.
 - Fachlich besonders: die Pfade aus `heikel` in .github/werkbank.json und die Regeln in docs/mitwirken.md des Projekts; alle Varianten, die das Projekt für Tests verlangt; Schutzmechanismen, die AGENTS.md des Projekts unter den Verboten nennt. Hängt ein Detail an Recht, Norm oder Format, die Quelle nennen.
 - Tests des PR, deren erwarteter Wert genauso berechnet wird wie im Code (`expect(steuer(x)).toBe(x * satz)`), bestehen immer und belegen nichts: Für diesen Fall gilt der Verdacht als ungeprüft und bekommt in Schritt 2 einen eigenen Test.
 - Keine Anmerkungen zu Stil, Namen oder Geschmack.
@@ -33,7 +33,10 @@ Unabhängig ist, wer den Code nicht selbst geschrieben hat. Gemeint ist der Agen
   - Was ein Nutzer klickt: End-to-End-Test, nur wenn es nicht anders geht.
 - Den erwarteten Wert unabhängig vom Code ermitteln: Beispiel aus Norm, Gesetz oder Referenzimplementierung, von Hand gerechneter Fall, bekannte gute Ausgabe.
 - **Nur ein Test, der auf dem Stand des PR rot ist, ist ein Finding.**
-- Bleibt der Test grün oder lässt sich der Verdacht nicht testen, wird er verworfen (höchstens als Notiz unter „Nicht belegt“).
+- **Gegenprobe**, ausnahmsweise ohne roten Test auf dem PR: beim Verdacht, dass eine neue oder geänderte Stelle, die schreibt, übernimmt, rechnet oder entscheidet, keinen Test hat. Nicht jede Zeile durchprobieren.
+  - Zeile probeweise entfernen oder verfälschen, die passenden Tests für diese Datei laufen lassen (nie die ganze Suite); übersprungene Tests zählen nicht. Bleibt alles grün, einen Test schreiben, der auf dem PR grün und mit der Probeänderung rot ist, mit Werten, die nicht null, 0 oder der Standard sind.
+  - Beleg im Finding („ungetestet“) ist die rote Ausgabe mit der Probeänderung. Danach die Probeänderung zurücksetzen.
+- Bleibt der Test zu einem vermuteten Fehler grün, wird bei der Gegenprobe schon ein vorhandener Test rot oder lässt sich der Verdacht nicht testen, wird er verworfen (höchstens als Notiz unter „Nicht belegt“).
 
 ## 3. Findings in den PR posten
 
@@ -43,7 +46,7 @@ Unabhängig ist, wer den Code nicht selbst geschrieben hat. Gemeint ist der Agen
 
 ## 4. Fixen (Red → Green)
 
-- Je Finding: Test committen, minimalen Fix, Test grün. Kleine Commits (`test: …`, `fix: …`, Beschreibung auf Deutsch).
+- Je Finding: Test committen, minimalen Fix, Test grün (bei der Gegenprobe nur der Test). Kleine Commits (`test: …`, `fix: …`, Beschreibung auf Deutsch).
 - Bestehende Tests nie abschwächen, überspringen oder löschen, Sperren und Schutzmechanismen nie lockern, um grün zu werden.
 - Fixes als neue Commits auf den Branch des Pull Requests, Commits von Beitragenden nie umschreiben; wie bei Forks und „Allow edits by maintainers“ vorzugehen ist, steht in docs/mitwirken.md des Projekts unter „Review“.
 - **PR aus einem fremden Fork:** pushen nach Skill `fork-pushen`.
@@ -54,13 +57,13 @@ Unabhängig ist, wer den Code nicht selbst geschrieben hat. Gemeint ist der Agen
   - Doku-Build nur, wenn `docs/` geändert ist;
   - breiter nur, wenn die Änderung viele Stellen trifft (Schema und Migrationen, viel genutzte gemeinsame Funktionen, globale Styles, Testkonfiguration, Abhängigkeiten): dann die Aufrufer mitprüfen.
 - Im Abschlusskommentar nennen, was lokal lief und was übersprungen wurde. Einen übersprungenen Test nie als bestanden melden.
-- Auf den PR-Branch pushen.
+- Alle Fixes der Runde mit einem Push auf den PR-Branch, nicht je Finding.
 
 ## 5. Grün prüfen
 
 - Die CI prüft die volle Suite; ohne grüne CI ist das Review nicht fertig. Auf Entwürfen läuft sie nicht: Dann ist der PR vor dem Merge auf „Ready for review“ zu setzen, nur auf Freigabe der Person.
 - Die CI-Checks des PR abwarten. Bei roten Checks nach docs/mitwirken.md des Projekts, „Review“: Log des Jobs einmal lesen (`gh run view <id> --log-failed` oder in der Web-Oberfläche), nur die fehlgeschlagenen Tests lokal wiederholen, beheben, einmal pushen. Keinen Test überspringen, keinen leeren Commit und keinen Neustart, um grün zu bekommen.
-- Abschlusskommentar im PR: welche Findings behoben sind, welche Tests neu sind, Stand der Checks.
+- Abschlusskommentar im PR: welche Findings behoben sind, welche Tests neu sind, Stand der Checks, und ein Satz, falls `sicherheit-pruefen` mangels sicherheitsrelevanter Änderungen entfiel.
 
 ## Wie viele Runden
 

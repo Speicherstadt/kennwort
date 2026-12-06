@@ -5,7 +5,7 @@ description: "Unabhängige Sicherheitsprüfung in einem Projekt der Speicherstad
 
 # Sicherheit prüfen
 
-Ein unabhängiger Prüfer sucht Lücken, die ein Angreifer ausnutzen kann, und meldet **nur, was ein Angriffstest beweist**: ein Test, der den Angriff ausführt und auf dem geprüften Stand fehlschlägt, weil der Angriff gelingt. Ein Verdacht ohne solchen Test zählt nicht. Für Ablauf, Runden, Fixes und Merge gilt Skill `tdd-review`; dieser Skill ergänzt nur, wo und wie nach Lücken gesucht wird.
+Ein unabhängiger Prüfer sucht Lücken, die ein Angreifer ausnutzen kann, und meldet **nur, was ein Angriffstest beweist**: ein Test, der den Angriff ausführt und auf dem geprüften Stand fehlschlägt, weil der Angriff gelingt. Ein Verdacht ohne solchen Test zählt nicht. Für Ablauf, Runden, Fixes und Merge gilt Skill `tdd-review`; dieser Skill ergänzt nur, wo und wie nach Lücken gesucht wird. Liegt `projekt.md` daneben, zusätzlich lesen.
 
 ## 0. Wann und wer?
 
@@ -57,8 +57,8 @@ Für jeden Befund das Muster benennen (etwa „Handler liest `id` aus der URL un
 
 - Ein Kommentar im Pull Request, getrennt von dem aus `tdd-review`: je Befund Titel, Schwere (**kritisch**: ohne Anmeldung ausnutzbar oder Geheimnisse und fremde Daten offen; **hoch**: braucht ein Konto oder eine Rolle; **mittel**: braucht ungewöhnliche Umstände), Datei/Zeile, Angriffsweg in zwei Sätzen, Testname und rote Ausgabe; dann die verworfenen Verdachte in je einem Satz.
 - Eine Lücke in einem **öffentlichen** Repo, die schon auf `main` liegt, weder im Pull Request beschreiben noch Angriffstest oder Fix auf einen öffentlichen Branch pushen: Beides verrät sie genauso. Nur dem Maintainer melden; er legt ein Security Advisory auf GitHub an und behebt sie in dessen privatem Fork nach Schritt 3 und 5. Test und Fix werden erst öffentlich, wenn das Advisory veröffentlicht ist. Eine Lücke, die erst der Pull Request einführt, wird dort normal behoben.
-- Beheben nach `tdd-review`, Schritt 4 und 5: Test committen, kleinster Fix an der Ursache, nicht nur am getesteten Fall. Eine Lücke wird immer behoben, auch wenn sie nur mit konstruierten Eingaben ausnutzbar ist.
-- Ein Befund kritisch oder hoch blockiert den Merge, bis er behoben ist.
+- Beheben nach `tdd-review`, Schritt 4 und 5: Test committen, kleinster Fix an der Ursache, nicht nur am getesteten Fall. Eine Lücke wird behoben, auch wenn sie nur mit konstruierten Eingaben ausnutzbar ist.
+- Ein Befund **kritisch** oder **hoch** blockiert den Merge, bis er behoben ist; ein Befund **mittel** wird im Pull Request mitbehoben oder nach Absprache mit dem Maintainer als eigenes Issue festgehalten.
 
 ## Abschlussbericht
 
