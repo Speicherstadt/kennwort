@@ -62,6 +62,21 @@ describe("API CSRF origin check", () => {
     expect(response.status).toBe(201);
   });
 
+  it("allows state-changing /api requests with a cookie and matching own Origin without Sec-Fetch-Site", async () => {
+    const setup = await signInSetup();
+    const jonas = await setup.member("weber", "owner");
+    const response = await setup.request("/api/invitations", {
+      method: "POST",
+      token: jonas.token,
+      body: invitationBody("Anna"),
+      headers: {
+        cookie: "better-auth.session_token=fake",
+        origin: "http://localhost:28100",
+      },
+    });
+    expect(response.status).toBe(201);
+  });
+
   it("allows Bearer-only requests from an extension origin without cookies", async () => {
     const setup = await signInSetup();
     const jonas = await setup.member("weber", "owner");

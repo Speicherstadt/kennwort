@@ -621,9 +621,10 @@ Geheimtexten.
   Schein-Salt, sodass sich Konten nicht erfragen lassen. Auch eine Einladung verrät nichts über
   Konten: Erst das gültige Token, dann die Frage, ob die Konto-ID schon vergeben ist.
 
-Umgesetzt in `apps/server/src/auth/` (Better Auth mit Passkeys und Bearer-Sitzungen,
-`@speicherstadt/auth-security` für Client-IP, Einrichtungs-Code und Origin-Prüfung,
-Anmelde-Schlüssel, Einladungen) und `packages/core/src/auth/sign-in.ts` (die Seite des Geräts).
+Umgesetzt in `apps/server/src/auth/` und `apps/server/src/app.ts` (Better Auth mit Passkeys und
+Bearer-Sitzungen, `@speicherstadt/auth-security` für Client-IP, Einrichtungs-Code und
+Origin-Prüfung, Anmelde-Schlüssel, Einladungen) und `packages/core/src/auth/sign-in.ts` (die Seite
+des Geräts).
 
 **Wehrt ab:** E-24, E-27, E-03.
 

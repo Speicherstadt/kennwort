@@ -58,6 +58,22 @@ describe("rate limit", () => {
     expect(statuses).toEqual([200, 200, 429, 429]);
   });
 
+  it("attack: stops after one proxy hop so a LAN client cannot spoof X-Forwarded-For", async () => {
+    const setup = await signInSetup({ rateLimit: 2, behindProxy: true });
+    const statuses: number[] = [];
+    for (let i = 0; i < 4; i++)
+      statuses.push(
+        (
+          await setup.request("/auth/login-key/challenge", {
+            body: { accountId: "x" },
+            ip: "127.0.0.1",
+            headers: { "x-forwarded-for": `198.51.100.${i}, 192.168.1.20` },
+          })
+        ).status,
+      );
+    expect(statuses).toEqual([200, 200, 429, 429]);
+  });
+
   it("attack: canonicalizes IPv4-mapped IPv6 and IPv6 notations into one rate-limit bucket", async () => {
     const setup = await signInSetup({ rateLimit: 2 });
     const first = await setup.request("/auth/login-key/challenge", {

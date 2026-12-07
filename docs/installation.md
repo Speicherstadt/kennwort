@@ -88,8 +88,8 @@ deshalb nur durch:
 Setze im Proxy keine dieser Kopfzeilen ein zweites Mal: Zwei CSP-Kopfzeilen gelten beide, zwei
 `Strict-Transport-Security` sind ein Fehler. Mit `KENNWORT_BEHIND_PROXY=true` (setzen Compose und
 das Beispiel für Quadlet) zählen die Ratenbegrenzungen die Adresse, die Caddy aus einem privaten
-Netz oder über Loopback zuletzt an `X-Forwarded-For` anhängt (genau ein Proxy; fremde Gegenstellen
-werden ignoriert).
+Netz oder über Loopback zuletzt an `X-Forwarded-For` anhängt (genau ein Proxy; `X-Forwarded-For`
+von fremden Gegenstellen wird ignoriert).
 
 Soll Caddy die Web-App selbst ausliefern, nimmst du `docker/Caddyfile.static`: Es reicht nur
 `/api`, `/auth` und `/health` an den Server weiter und sendet für die Dateien der Web-App genau die
