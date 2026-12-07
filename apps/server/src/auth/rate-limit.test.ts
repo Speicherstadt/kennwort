@@ -27,11 +27,82 @@ describe("rate limit", () => {
         (
           await setup.request("/auth/login-key/challenge", {
             body: { accountId: "x" },
+            ip: "127.0.0.1",
             headers: { "x-forwarded-for": `198.51.100.${i}, 203.0.113.9` },
           })
         ).status,
       );
     expect(statuses).toEqual([200, 200, 429, 429]);
+    // A second client behind the same proxy has its own bucket
+    const other = await setup.request("/auth/login-key/challenge", {
+      body: { accountId: "x" },
+      ip: "127.0.0.1",
+      headers: { "x-forwarded-for": "203.0.113.10" },
+    });
+    expect(other.status).toBe(200);
+  });
+
+  it("attack: ignores X-Forwarded-For from an untrusted public peer even when behindProxy is true", async () => {
+    const setup = await signInSetup({ rateLimit: 2, behindProxy: true });
+    const statuses: number[] = [];
+    for (let i = 0; i < 4; i++)
+      statuses.push(
+        (
+          await setup.request("/auth/login-key/challenge", {
+            body: { accountId: "x" },
+            ip: "198.51.100.5",
+            headers: { "x-forwarded-for": `203.0.113.${i}` },
+          })
+        ).status,
+      );
+    expect(statuses).toEqual([200, 200, 429, 429]);
+  });
+
+  it("attack: stops after one proxy hop so a LAN client cannot spoof X-Forwarded-For", async () => {
+    const setup = await signInSetup({ rateLimit: 2, behindProxy: true });
+    const statuses: number[] = [];
+    for (let i = 0; i < 4; i++)
+      statuses.push(
+        (
+          await setup.request("/auth/login-key/challenge", {
+            body: { accountId: "x" },
+            ip: "127.0.0.1",
+            headers: { "x-forwarded-for": `198.51.100.${i}, 192.168.1.20` },
+          })
+        ).status,
+      );
+    expect(statuses).toEqual([200, 200, 429, 429]);
+  });
+
+  it("attack: canonicalizes IPv4-mapped IPv6 and IPv6 notations into one rate-limit bucket", async () => {
+    const setup = await signInSetup({ rateLimit: 2 });
+    const first = await setup.request("/auth/login-key/challenge", {
+      body: { accountId: "x" },
+      ip: "203.0.113.7",
+    });
+    const second = await setup.request("/auth/login-key/challenge", {
+      body: { accountId: "x" },
+      ip: "::ffff:203.0.113.7",
+    });
+    const third = await setup.request("/auth/login-key/challenge", {
+      body: { accountId: "x" },
+      ip: "::ffff:cb00:7107",
+    });
+    expect([first.status, second.status, third.status]).toEqual([200, 200, 429]);
+
+    const v6a = await setup.request("/auth/login-key/challenge", {
+      body: { accountId: "x" },
+      ip: "2001:0db8:0000:0000:0000:0000:0000:0001",
+    });
+    const v6b = await setup.request("/auth/login-key/challenge", {
+      body: { accountId: "x" },
+      ip: "2001:db8::1",
+    });
+    const v6c = await setup.request("/auth/login-key/challenge", {
+      body: { accountId: "x" },
+      ip: "2001:DB8::1",
+    });
+    expect([v6a.status, v6b.status, v6c.status]).toEqual([200, 200, 429]);
   });
 
   it("limits accepting invitations as well", async () => {

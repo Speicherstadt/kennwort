@@ -610,16 +610,21 @@ Geheimtexten.
   (`recovery`), und die Signatur hat einen eigenen Zweck (`login-recovery`), sodass sie nie als
   Anmeldung mit der Passphrase zählt und umgekehrt. Fehlversuche zählen für dieselbe Sperre.
 - Rate-Limits je Adresse für Herausforderung, Antwort, das Annehmen einer Einladung und Better Auths
-  Endpunkte (Passkeys). Die Adresse
-  ist die der Verbindung; hinter einem Reverse Proxy (`KENNWORT_BEHIND_PROXY=true`) die, die der
-  Proxy zuletzt an `X-Forwarded-For` anhängt – was ein Client davor schreibt, zählt nicht.
+  Endpunkte (Passkeys). Die Adresse ist die der Verbindung; hinter einem Reverse Proxy
+  (`KENNWORT_BEHIND_PROXY=true`) zählt der letzte Eintrag in `X-Forwarded-For` nur, wenn die
+  Verbindung aus einem Loopback- oder privaten Proxy-Netz kommt (genau ein Proxy). IPv4- und
+  IPv6-Adressen werden kanonisch normalisiert, sodass abweichende Schreibweisen keinen neuen Zähler
+  bekommen. Ändernde `/api`-Anfragen mit Cookie-Kopfzeile prüft der Server zusätzlich gegen seinen
+  eigenen Origin (`Sec-Fetch-Site`, `Origin`, `Referer`).
 - Nach fünf Fehlversuchen in 15 Minuten ist das Konto 15 Minuten gesperrt, auch für den richtigen
   Schlüssel. Ein unbekanntes Konto bekommt eine Herausforderung mit einem gleichbleibenden
   Schein-Salt, sodass sich Konten nicht erfragen lassen. Auch eine Einladung verrät nichts über
   Konten: Erst das gültige Token, dann die Frage, ob die Konto-ID schon vergeben ist.
 
-Umgesetzt in `apps/server/src/auth/` (Better Auth mit Passkeys und Bearer-Sitzungen,
-Anmelde-Schlüssel, Einladungen) und `packages/core/src/auth/sign-in.ts` (die Seite des Geräts).
+Umgesetzt in `apps/server/src/auth/` und `apps/server/src/app.ts` (Better Auth mit Passkeys und
+Bearer-Sitzungen, `@speicherstadt/auth-security` für Client-IP, Einrichtungs-Code und
+Origin-Prüfung, Anmelde-Schlüssel, Einladungen) und `packages/core/src/auth/sign-in.ts` (die Seite
+des Geräts).
 
 **Wehrt ab:** E-24, E-27, E-03.
 

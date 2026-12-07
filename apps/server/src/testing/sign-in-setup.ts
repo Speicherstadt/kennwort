@@ -44,6 +44,7 @@ export const signInSetup = async (
   const signIn = {
     auth,
     secret: SECRET,
+    origin,
     now: clock.now,
     random: (length: number) => crypto.getRandomValues(new Uint8Array(length)),
     allow: rateLimiter(options.rateLimit ?? 1000, 60_000, clock.now),
