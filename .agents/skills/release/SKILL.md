@@ -5,7 +5,7 @@ description: "Eine neue Version eines Projekts der Speicherstadt veröffentliche
 
 # Release
 
-Wie das Projekt veröffentlicht wird (Workflows, Artefakte, Release Candidates), steht in seiner Entwicklungs-Doku unter „Veröffentlichen“ (AGENTS.md sagt, wo); was mit den Issues passiert, in docs/mitwirken.md des Projekts unter „Vom Issue zum Release“. Artefakte, Tags, GitHub-Release und das Schließen der Issues machen die Workflows des Projekts, sobald der Tag da ist; das Schließen der Issues der wiederverwendbare Workflow der Werkbank (`werkzeug/board/release.ts`). Dieser Skill entscheidet, prüft und kontrolliert.
+Wie das Projekt veröffentlicht wird (Workflows, Artefakte, Release Candidates), steht in seiner Entwicklungs-Doku unter „Veröffentlichen“ (AGENTS.md sagt, wo); was mit den Issues passiert, in docs/mitwirken.md des Projekts unter „Vom Issue zum Release“. Artefakte, Tags, GitHub-Release und das Schließen der Issues machen die Workflows des Projekts, sobald der Tag da ist; das Schließen der Issues der wiederverwendbare Workflow der Werkbank (`werkzeug/board/release.ts`). Dieser Skill entscheidet, prüft und kontrolliert. Liegt `projekt.md` daneben, zusätzlich lesen.
 
 **Ausgelöst wird nur nach ausdrücklichem OK des Maintainers.** Ein Release geht an alle Nutzer, und ob ein RC stabil ist, entscheidet er nach seinem Test.
 
@@ -38,7 +38,7 @@ Ob heikle Pfade berührt sind: `git diff --name-only <letzter-tag>..origin/main`
 
 - **CI auf `main` grün** für den aktuellen Stand.
 - **Zwischen RC und fertiger Version nur Fixes:** `git log --oneline <rc-tag>..origin/main` darf keine neuen Funktionen enthalten; sonst erst ein weiterer RC.
-- **Was geschlossen wird:** Eine fertige Version schließt jedes Issue, das seit der vorigen fertigen Version mit `Umgesetzt #…` gemergt wurde. Die Liste zeigt, mit der Werkbank flach geklont (`git clone --depth 1 https://github.com/Speicherstadt/werkbank ../werkbank && (cd ../werkbank && bun install)`), im Projekt `GITHUB_REPOSITORY=<owner>/<repo> GITHUB_TOKEN=<token> bun <werkbank>/werkzeug/board/release.ts vX.Y.Z --probe`, sonst die Suche nach `Umgesetzt #` in `git log <vorige-fertige-version>..origin/main`.
+- **Was geschlossen wird:** Eine fertige Version schließt jedes Issue, das seit der vorigen fertigen Version mit `Umgesetzt #…` gemergt wurde. Die Liste zeigt, mit der Werkbank flach geklont (`git clone --depth 1 https://github.com/Speicherstadt/werkbank ../werkbank && (cd ../werkbank && bun install)`, falls schon vorhanden `git -C ../werkbank pull` oder in `/tmp/werkbank`), im Projekt `GITHUB_REPOSITORY=<owner>/<repo> GITHUB_TOKEN=<token> bun <werkbank>/werkzeug/board/release.ts vX.Y.Z --probe` (existiert der Tag noch nicht, prüft `--probe` gegen `origin/main` bzw. `HEAD`), sonst die Suche nach `Umgesetzt #` in `git log <vorige-fertige-version>..origin/main`.
 - **Karten in „Im nächsten Release“, deren PR nur `Refs` hat:** Die schließt das Release nicht. Dem Maintainer melden; er schließt sie danach von Hand (Skill `board-pflegen`).
 - **Offene Teile:** Karten in „In Arbeit“, deren Pull Requests seit der vorigen fertigen Version alle nur mit `Refs` gemergt sind und für die kein offener Pull Request mehr da ist. Als Liste dem Maintainer vorlegen, bevor er das Release freigibt: Was fertig ist, bekommt im letzten Pull Request `Umgesetzt` (zählt auch nach dem Merge) oder wird nach dem Release geschlossen (Skill `board-pflegen`, „offene Teile“).
 - **Offene Pull Requests**, die mit hinein sollen: beim Maintainer nachfragen.
