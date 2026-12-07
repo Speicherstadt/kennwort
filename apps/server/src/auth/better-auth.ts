@@ -5,6 +5,7 @@
  * reach the server, the notweg is the sign-in key (login-key.ts).
  */
 import { passkey } from "@better-auth/passkey";
+import { withBaseline } from "@speicherstadt/auth-baseline";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { bearer } from "better-auth/plugins/bearer";
@@ -71,37 +72,42 @@ const recordSignIn = (db: Db, accountId: string, time: number) => {
 
 export const createAuth = (db: Db, options: AuthOptions): Auth =>
   betterAuth({
-    secret: options.secret,
-    baseURL: options.baseURL,
-    basePath: "/auth",
-    database: drizzleAdapter(db, {
-      provider: "sqlite",
-      schema: {
-        user: authUser,
-        session: authSession,
-        account: authAccount,
-        verification: authVerification,
-        passkey: authPasskey,
-      },
-    }),
-    emailAndPassword: { enabled: false },
-    user: { additionalFields: { companyId: { type: "string", required: true, input: false } } },
-    session: { expiresIn: 60 * 60 * 24 * 7, updateAge: 60 * 60 * 24 },
-    rateLimit: { enabled: true, window: 60, max: 30 },
-    // Its rate limit counts only the address app.ts puts here, never what a client sends
-    advanced: { ipAddress: { ipAddressHeaders: [CLIENT_HEADER] } },
-    telemetry: { enabled: false },
-    // Every new session, by passkey, sign-in key or invitation, is a line in the audit log
-    databaseHooks: {
-      session: {
-        create: {
-          after: async (session: { userId: string }) => {
-            recordSignIn(db, session.userId, (options.now ?? Date.now)());
+    // Baseline (rate limit 20/min, CLIENT_HEADER only, /update-user & /change-email blocked,
+    // no implicit linking or stored provider tokens, single-line error log); plugins stay inline
+    // so Better Auth keeps their inferred types
+    ...withBaseline(
+      {
+        secret: options.secret,
+        baseURL: options.baseURL,
+        basePath: "/auth",
+        database: drizzleAdapter(db, {
+          provider: "sqlite",
+          schema: {
+            user: authUser,
+            session: authSession,
+            account: authAccount,
+            verification: authVerification,
+            passkey: authPasskey,
+          },
+        }),
+        emailAndPassword: { enabled: false },
+        user: { additionalFields: { companyId: { type: "string", required: true, input: false } } },
+        session: { expiresIn: 60 * 60 * 24 * 7, updateAge: 60 * 60 * 24 },
+        telemetry: { enabled: false },
+        // Every new session, by passkey, sign-in key or invitation, is a line in the audit log
+        databaseHooks: {
+          session: {
+            create: {
+              after: async (session: { userId: string }) => {
+                recordSignIn(db, session.userId, (options.now ?? Date.now)());
+              },
+            },
           },
         },
+        trustedOrigins: [options.origin],
       },
-    },
-    trustedOrigins: [options.origin],
+      { clientIpHeader: CLIENT_HEADER },
+    ),
     plugins: [
       bearer(),
       passkey({ rpID: options.rpID, rpName: "Kennwort", origin: options.origin }),
