@@ -4,8 +4,8 @@
  * operator's key to new companies, never to existing ones. The company ID and the account come from the device,
  * which also makes the root key; the server gets only IDs, the sign-in key and the salt.
  */
-import { timingSafeEqual } from "node:crypto";
 import { bytes, encodeBytes } from "@kennwort/core";
+import { checkSetupCode } from "@speicherstadt/auth-security/setup-code";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -35,12 +35,6 @@ export type SetupDeps = {
   address: ClientAddress;
 };
 
-const sameCode = (given: string, expected: string) => {
-  const a = Buffer.from(given);
-  const b = Buffer.from(expected);
-  return a.length === b.length && timingSafeEqual(a, b);
-};
-
 export const setupRoute = ({ db, auth, now, setupCode, allow, address }: SetupDeps) =>
   new Hono().post("/setup", async (c) => {
     if (!setupCode) return c.json({ error: "not-found" }, 404);
@@ -48,7 +42,7 @@ export const setupRoute = ({ db, auth, now, setupCode, allow, address }: SetupDe
       return c.json({ error: "too-many-requests" }, 429);
     const parsed = SetupRequest.safeParse(await c.req.json().catch(() => undefined));
     if (!parsed.success) return c.json({ error: "invalid" }, 400);
-    if (!sameCode(parsed.data.code, setupCode)) return c.json({ error: "wrong-code" }, 401);
+    if (!checkSetupCode(parsed.data.code, setupCode)) return c.json({ error: "wrong-code" }, 401);
     const at = now();
     const { companyId, rootPublicKey, ...account } = parsed.data;
     // The company ID is the device's; one that exists already is not taken over

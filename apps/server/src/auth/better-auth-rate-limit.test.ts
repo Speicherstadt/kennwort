@@ -33,4 +33,19 @@ describe("Better Auth rate limit", () => {
     for (let i = 0; i < 40; i++) await setup.request(PATH, { method: "GET", ip: "203.0.113.7" });
     expect((await setup.request(PATH, { method: "GET", ip: "203.0.113.8" })).status).toBe(200);
   });
+
+  it("attack: strips a forged x-kennwort-client header even when the socket address is missing", async () => {
+    const setup = await signInSetup();
+    const statuses: number[] = [];
+    for (let i = 0; i < 40; i++)
+      statuses.push(
+        (
+          await setup.app.request(PATH, {
+            method: "GET",
+            headers: { "x-kennwort-client": `198.51.100.${i}` },
+          })
+        ).status,
+      );
+    expect(statuses).toContain(429);
+  });
 });

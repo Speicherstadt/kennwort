@@ -63,6 +63,7 @@ const auth = createAuth(db, {
 const signIn = {
   auth,
   secret: authSecret,
+  origin,
   now: Date.now,
   random: (length: number) => crypto.getRandomValues(new Uint8Array(length)),
   allow: rateLimiter(20, 60_000),

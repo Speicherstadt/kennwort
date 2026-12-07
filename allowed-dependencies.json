@@ -53,6 +53,10 @@
       "reason": "Better Auth's WebAuthn plugin (SimpleWebAuthn) for signing in with a passkey",
       "workspaces": ["apps/server"]
     },
+    "@speicherstadt/auth-security": {
+      "reason": "shared authentication security primitives of the Speicherstadt apps (client IP behind trusted proxies with canonical IPv4/IPv6 formatting, constant-time setup-code comparison, CSRF origin check), AGPL-3.0-only, zero dependencies of its own; replaces hand-rolled client-address and setup-code checks on the server",
+      "workspaces": ["apps/server"]
+    },
     "lucide": {
       "reason": "the icon data of lucide (DESIGN.md: lucide icons), framework-free arrays without dependencies; lucide-solid needs Solid 1 (splitProps, solid-js/web), so packages/ui renders the arrays itself (docs/plan.md, Entscheidungen)",
       "workspaces": ["packages/ui"]

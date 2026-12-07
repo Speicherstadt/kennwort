@@ -1,16 +1,27 @@
 /**
  * The address a rate limit counts (review of K-203): the socket's peer, which a client cannot
- * choose. Behind a reverse proxy (Caddy) every request comes from the proxy, so there the address
- * the proxy appended last to X-Forwarded-For counts; anything before it the client may have sent.
+ * choose. Behind a reverse proxy (Caddy in Compose/Quadlet) every request comes from a loopback or
+ * private network, so there the address the proxy appended last to X-Forwarded-For counts
+ * (maxProxies: 1); anything before it or from an untrusted peer is ignored, and IPv4/IPv6 are
+ * canonicalized so varying notation never gets a fresh bucket.
  */
+import { createClientIp } from "@speicherstadt/auth-security/client-ip";
+
+const PRIVATE_PROXIES = [
+  "127.0.0.0/8",
+  "::1",
+  "10.0.0.0/8",
+  "172.16.0.0/12",
+  "192.168.0.0/16",
+  "fc00::/7",
+] as const;
+
 export type ClientEnv = { address?: string } | undefined;
 export type ClientAddress = (request: Request, env: ClientEnv) => string;
 
-export const clientAddress =
-  (behindProxy: boolean): ClientAddress =>
-  (request, env) => {
-    const forwarded = behindProxy
-      ? request.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim()
-      : undefined;
-    return forwarded || env?.address || "unknown";
-  };
+export const clientAddress = (behindProxy: boolean): ClientAddress => {
+  const resolve = createClientIp(
+    behindProxy ? { trustedProxies: PRIVATE_PROXIES, maxProxies: 1 } : { trustedProxies: [] },
+  );
+  return (request, env) => resolve(request.headers, env?.address) ?? "unknown";
+};

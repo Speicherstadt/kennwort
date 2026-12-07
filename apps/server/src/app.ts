@@ -1,4 +1,5 @@
 /** The HTTP API (Hono): one place where every route is mounted and every request logged */
+import { createOriginCheck } from "@speicherstadt/auth-security/origin";
 import { eq, sql } from "drizzle-orm";
 import { Hono, type MiddlewareHandler } from "hono";
 import { companyRecoveryRoutes } from "./account/company-recovery.ts";
@@ -44,6 +45,8 @@ import { webFiles } from "./web/static-files.ts";
 export type SignIn = {
   auth: Auth;
   secret: string;
+  /** The server's own origin for CSRF checks on cookie-bearing /api requests */
+  origin?: string | undefined;
   now: () => number;
   random: (length: number) => Uint8Array;
   allow: (key: string) => boolean;
@@ -84,6 +87,43 @@ const databaseReachable = (db: Db) => {
   } catch {
     return false;
   }
+};
+
+const mountSignIn = (
+  app: Hono,
+  api: Hono<TenantEnv>,
+  {
+    db,
+    log,
+    notify,
+    signIn,
+  }: { db: Db; log: Log; notify: ReturnType<typeof createNotifier>; signIn: SignIn },
+) => {
+  const deps = { db, ...signIn, notify };
+  // Invitations, pairing, one-time links, deleting the account and its data export (K-607)
+  for (const routes of [createInvitationRoute, pairingApiRoutes, linkApiRoutes, deletionRoutes])
+    api.route("/", routes(deps));
+  // Public: sign-in key, accepting an invitation, and Better Auth (passkeys, sessions) for the rest
+  app.route("/auth/login-key", loginKeyRoutes(deps));
+  app.route("/auth/pairings", pairingPublicRoutes(deps));
+  // One-time links (K-601): fetched without an account, by the ID in the link's address
+  app.route("/auth/links", linkPublicRoutes(deps));
+  app.route("/auth", acceptInvitationRoute(deps));
+  app.route("/auth", setupRoute({ ...deps, setupCode: signIn.setupCode }));
+  if (signIn.oidc) {
+    const oidc = { ...deps, ...signIn.oidc, log };
+    app.route("/auth", oidcPublicRoutes(oidc));
+    api.route("/", oidcApiRoutes(oidc));
+  }
+  app.on(["GET", "POST"], "/auth/*", (c) => {
+    // Better Auth's rate limit reads the client address from this header only; any value a
+    // client sent itself is stripped first (review of K-203)
+    const request = new Request(c.req.raw);
+    request.headers.delete(CLIENT_HEADER);
+    const ip = signIn.address(c.req.raw, c.env as ClientEnv);
+    if (ip !== "unknown") request.headers.set(CLIENT_HEADER, ip);
+    return signIn.auth.handler(request);
+  });
 };
 
 export const createApp = ({
@@ -138,7 +178,11 @@ export const createApp = ({
 
   // Everything under /api needs a session; routes see only the session's company
   const api = new Hono<TenantEnv>();
+  const checkOrigin = signIn?.origin ? createOriginCheck({ allowed: [signIn.origin] }) : undefined;
   const requireSession: MiddlewareHandler<TenantEnv> = async (c, next) => {
+    // State-changing requests carrying a Cookie header must come from Kennwort's own origin (CSRF)
+    if (checkOrigin && c.req.raw.headers.has("cookie") && !checkOrigin(c.req.raw).ok)
+      return c.json({ error: "forbidden" }, 403);
     const session = await authenticate(c.req.raw);
     // Someone who left the company (K-307) gets in nowhere, with any session they still hold
     if (!session || hasLeft(db, session.accountId))
@@ -174,31 +218,7 @@ export const createApp = ({
       ...(keepAliveMs ? { keepAliveMs } : {}),
     }),
   );
-  if (signIn) {
-    const deps = { db, ...signIn, notify };
-    // Invitations, pairing, one-time links, deleting the account and its data export (K-607)
-    for (const routes of [createInvitationRoute, pairingApiRoutes, linkApiRoutes, deletionRoutes])
-      api.route("/", routes(deps));
-    // Public: sign-in key, accepting an invitation, and Better Auth (passkeys, sessions) for the rest
-    app.route("/auth/login-key", loginKeyRoutes(deps));
-    app.route("/auth/pairings", pairingPublicRoutes(deps));
-    // One-time links (K-601): fetched without an account, by the ID in the link's address
-    app.route("/auth/links", linkPublicRoutes(deps));
-    app.route("/auth", acceptInvitationRoute(deps));
-    app.route("/auth", setupRoute({ ...deps, setupCode: signIn.setupCode }));
-    if (signIn.oidc) {
-      const oidc = { ...deps, ...signIn.oidc, log };
-      app.route("/auth", oidcPublicRoutes(oidc));
-      api.route("/", oidcApiRoutes(oidc));
-    }
-    app.on(["GET", "POST"], "/auth/*", (c) => {
-      // Better Auth's rate limit reads the client address from this header only; a value a
-      // client sent itself is replaced (review of K-203)
-      const request = new Request(c.req.raw);
-      request.headers.set(CLIENT_HEADER, signIn.address(c.req.raw, c.env as ClientEnv));
-      return signIn.auth.handler(request);
-    });
-  }
+  if (signIn) mountSignIn(app, api, { db, log, notify, signIn });
   app.route("/api", api);
   if (webRoot) app.on(["GET", "HEAD"], "*", webFiles(webRoot, secure));
 

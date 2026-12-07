@@ -87,6 +87,52 @@ describe("violations", () => {
       violations(allowlist, [{ dir: "apps/web", dependencies: { "@kennwort/ui": "workspace:*" } }]),
     ).toEqual([]);
   });
+
+  it("lets a pinned @speicherstadt/* release tarball from Speicherstadt/bausteine through", () => {
+    const withBaustein: Allowlist = {
+      packages: {
+        ...allowlist.packages,
+        "@speicherstadt/auth-security": { reason: "shared auth", workspaces: ["apps/server"] },
+      },
+    };
+    const url =
+      "https://github.com/Speicherstadt/bausteine/releases/download/auth-security-v0.2.11/auth-security.tgz";
+    expect(
+      violations(withBaustein, [
+        { dir: "apps/server", dependencies: { "@speicherstadt/auth-security": url } },
+      ]),
+    ).toEqual([]);
+  });
+
+  it.each([
+    "https://github.com/evil/bausteine/releases/download/auth-security-v0.2.11/auth-security.tgz",
+    "https://github.com/Speicherstadt/bausteine/releases/download/other-v0.2.11/other.tgz",
+    "https://github.com/Speicherstadt/bausteine/releases/download/auth-security-latest/auth-security.tgz",
+    "https://github.com/Speicherstadt/bausteine/releases/download/auth-security-v0.2.11/other.tgz",
+    "file:../bausteine/packages/auth-security",
+  ])("attack: refuses unpinned or mismatched @speicherstadt/* source %s", (version) => {
+    const withBaustein: Allowlist = {
+      packages: {
+        ...allowlist.packages,
+        "@speicherstadt/auth-security": { reason: "shared auth", workspaces: ["apps/server"] },
+      },
+    };
+    expect(
+      violations(withBaustein, [
+        { dir: "apps/server", dependencies: { "@speicherstadt/auth-security": version } },
+      ]),
+    ).toEqual([
+      `apps/server: @speicherstadt/auth-security@${version} is not an exact registry version`,
+    ]);
+  });
+
+  it("attack: refuses a bausteine tarball URL under a non-@speicherstadt package name", () => {
+    const url =
+      "https://github.com/Speicherstadt/bausteine/releases/download/auth-security-v0.2.11/auth-security.tgz";
+    expect(
+      violations(allowlist, [{ dir: "packages/ui", dependencies: { "solid-js": url } }]),
+    ).toEqual([`packages/ui: solid-js@${url} is not an exact registry version`]);
+  });
 });
 
 describe("crateViolations", () => {

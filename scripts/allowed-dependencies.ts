@@ -20,6 +20,21 @@ export type Workspace = { dir: string; dependencies: Record<string, string> | [s
 const ONLY_NOBLE = "packages/crypto";
 const isWorkspacePackage = (version: string) => version.startsWith("workspace:");
 const EXACT_VERSION = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
+const BAUSTEINE_RELEASES = "https://github.com/Speicherstadt/bausteine/releases/download/";
+const BAUSTEINE_NAME = /^[a-z0-9-]+$/;
+
+/**
+ * Either an exact npm registry version, or a pinned release tarball from Speicherstadt/bausteine
+ * whose package name matches the `@speicherstadt/<pkg>` dependency name (no aliasing or floating tags).
+ */
+const isPinnedVersion = (name: string, version: string): boolean => {
+  if (EXACT_VERSION.test(version)) return true;
+  if (!name.startsWith("@speicherstadt/") || !version.startsWith(BAUSTEINE_RELEASES)) return false;
+  const pkg = name.slice("@speicherstadt/".length);
+  if (!BAUSTEINE_NAME.test(pkg)) return false;
+  const rest = version.slice(BAUSTEINE_RELEASES.length);
+  return new RegExp(`^${pkg}-v\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?/${pkg}\\.tgz$`).test(rest);
+};
 
 /** What is wrong with one dependency of one workspace, or nothing */
 const problemOf = (
@@ -27,7 +42,7 @@ const problemOf = (
   dir: string,
   [name, version]: [string, string],
 ): string | undefined => {
-  if (!EXACT_VERSION.test(version))
+  if (!isPinnedVersion(name, version))
     return `${dir}: ${name}@${version} is not an exact registry version`;
   if (dir === ONLY_NOBLE && !name.startsWith("@noble/"))
     return `${dir}: ${name} is not @noble/*, the only packages allowed in ${ONLY_NOBLE}`;
