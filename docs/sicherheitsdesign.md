@@ -621,7 +621,7 @@ Geheimtexten.
   Schein-Salt, sodass sich Konten nicht erfragen lassen. Auch eine Einladung verrät nichts über
   Konten: Erst das gültige Token, dann die Frage, ob die Konto-ID schon vergeben ist.
 - **Sichtbar** für den Betreiber: Jeder Fehlversuch (`sign-in-failed`), die Sperre
-  (`account-locked`), jeder Versuch auf ein gesperrtes Konto (`sign-in-while-locked`) und jedes
+  (`sign-in-locked`), jeder Versuch auf ein gesperrtes Konto (`sign-in-while-locked`) und jedes
   erreichte Limit einer Route unter `/auth` (`rate-limited`, auch Better Auths eigenes) ist eine
   Log-Zeile `security` mit dieser Adresse, für fail2ban
   ([Verwaltung](verwaltung.md#sicherheits-log)); `KENNWORT_LOG_ADDRESSES=false` lässt die Adresse

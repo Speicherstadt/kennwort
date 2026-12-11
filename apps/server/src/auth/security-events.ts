@@ -20,7 +20,7 @@ import { LOCKOUT, recentFailures } from "./limits.ts";
 
 export type SecurityEvent =
   | "sign-in-failed"
-  | "account-locked"
+  | "sign-in-locked"
   | "sign-in-while-locked"
   | "rate-limited";
 
@@ -65,7 +65,7 @@ export const createSecurityEvents = (deps: {
       line("sign-in-failed", address, named);
       // Exactly the failure that locks: until the lock passes, no further one is counted
       if (recentFailures(db, accountId, at) !== LOCKOUT.failures) return;
-      line("account-locked", address, named);
+      line("sign-in-locked", address, named);
       if (account)
         recordAudit(db, {
           companyId: account.companyId,

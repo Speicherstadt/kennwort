@@ -59,7 +59,7 @@ describe("a series of failed sign-ins (#196)", () => {
         address: ATTACKER,
         account: w.accountId,
       })),
-      { level: "warn", event: "account-locked", address: ATTACKER, account: w.accountId },
+      { level: "warn", event: "sign-in-locked", address: ATTACKER, account: w.accountId },
     ]);
     const locks = (await w.audit()).events.filter((event) => event.action === "sign-in-locked");
     expect(locks.map(({ actor, subject }) => ({ actor, subject }))).toEqual([
@@ -112,7 +112,7 @@ describe("a series of failed sign-ins (#196)", () => {
       );
     expect(w.security().map((line) => line.event)).toEqual([
       ...Array.from({ length: LOCKOUT.failures }, () => "sign-in-failed"),
-      "account-locked",
+      "sign-in-locked",
     ]);
     for (const line of w.security()) expect(line).not.toHaveProperty("account");
     expect((await w.audit()).events).toHaveLength(before);
@@ -181,7 +181,7 @@ describe("the address in the log (#196)", () => {
         ip: ATTACKER,
       });
     expect(w.security().map((line) => line.event)).toContain("sign-in-failed");
-    expect(w.security().map((line) => line.event)).toContain("account-locked");
+    expect(w.security().map((line) => line.event)).toContain("sign-in-locked");
     expect(w.security().map((line) => line.event)).toContain("sign-in-while-locked");
     expect(w.security().map((line) => line.event)).toContain("rate-limited");
     for (const line of w.security()) expect(line).not.toHaveProperty("address");
