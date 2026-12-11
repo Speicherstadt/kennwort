@@ -2,10 +2,9 @@
 // with the address, for fail2ban) and to owners and admins (one audit event per series), and none
 // of it carries a secret or lets a stranger write someone else's address into the log.
 import { describe, expect, it } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { AuditExport, encodeBytes, signInWithPassphrase, verifyAudit } from "@kennwort/core";
 import { createLog } from "../log.ts";
+import { failregex } from "../testing/fail2ban-filter.ts";
 import { ownerWithKeys, quick } from "../testing/owner-with-keys.ts";
 import { LOCKOUT } from "./limits.ts";
 
@@ -37,14 +36,6 @@ const weber = async (more: Parameters<typeof ownerWithKeys>[4] = {}) => {
   const audit = async () =>
     AuditExport.parse(await (await w.setup.request("/api/audit", { token: w.token })).json());
   return { ...w, lines, security, from, guess, audit, accountId: encodeBytes(w.owner.accountId) };
-};
-
-/** The filter of docs/verwaltung.md as fail2ban applies it: <ADDR> is an address, nothing else */
-const failregex = () => {
-  const doc = readFileSync(join(import.meta.dirname, "../../../../docs/verwaltung.md"), "utf8");
-  const pattern = /^failregex = (.+)$/m.exec(doc)?.[1];
-  if (!pattern) throw new Error("docs/verwaltung.md has no failregex");
-  return new RegExp(pattern.replace("<ADDR>", "(?<addr>[0-9a-fA-F.:]+)"));
 };
 
 describe("a series of failed sign-ins (#196)", () => {

@@ -1,0 +1,74 @@
+// Review of #196: parts of the security log the pull request's own tests did not reach
+import { describe, expect, it } from "bun:test";
+import { AuditExport, encodeBytes } from "@kennwort/core";
+import { createLog } from "../log.ts";
+import { ownerWithKeys } from "../testing/owner-with-keys.ts";
+import { LOCKOUT } from "./limits.ts";
+
+const CODE = "setup-code-of-weber-haustechnik";
+const PASSPHRASE = "Heizung-Wasser-Licht-Kupfer";
+const STRANGER = "203.0.113.7";
+const JONAS_AT_HOME = "192.0.2.50";
+type Line = Record<string, unknown>;
+
+const weber = async (more: Parameters<typeof ownerWithKeys>[4] = {}) => {
+  const lines: string[] = [];
+  const log = createLog("debug", (line) => lines.push(line));
+  const w = await ownerWithKeys(CODE, PASSPHRASE, true, false, { ...more, log });
+  const security = () =>
+    lines.map((line) => JSON.parse(line) as Line).filter((line) => line.message === "security");
+  return { ...w, lines, security, accountId: encodeBytes(w.owner.accountId) };
+};
+
+describe("the security log beside the sign-in (#196)", () => {
+  it("counts a wrong confirmation of deleting the account like a failed sign-in: lines, lock and one audit event", async () => {
+    const w = await weber();
+    const confirm = async () => {
+      const asked = await w.setup.request("/api/account/deletion/challenge", {
+        method: "POST",
+        token: w.token,
+        ip: JONAS_AT_HOME,
+      });
+      const { challengeId } = (await asked.json()) as { challengeId: string };
+      const signature = encodeBytes(new Uint8Array(65).fill(1));
+      const answer = await w.setup.request("/api/account", {
+        method: "DELETE",
+        token: w.token,
+        ip: JONAS_AT_HOME,
+        body: { challengeId, signature },
+      });
+      return answer.status;
+    };
+    for (let attempt = 0; attempt < LOCKOUT.failures; attempt++) expect(await confirm()).toBe(401);
+    expect(await confirm()).toBe(423);
+    const line = (event: string) => ({ event, address: JONAS_AT_HOME, account: w.accountId });
+    expect(w.security()).toMatchObject([
+      ...Array.from({ length: LOCKOUT.failures }, () => line("sign-in-failed")),
+      line("sign-in-locked"),
+      line("sign-in-while-locked"),
+    ]);
+    const audit = AuditExport.parse(
+      await (await w.setup.request("/api/audit", { token: w.token })).json(),
+    );
+    const locks = audit.events.filter((event) => event.action === "sign-in-locked");
+    expect(locks.map(({ actor, subject }) => ({ actor, subject }))).toEqual([
+      { actor: w.accountId, subject: "delete" },
+    ]);
+  });
+
+  it("leaves a path out of the line that is longer than any route's", async () => {
+    const w = await weber({ rateLimit: 1 });
+    const path = `/auth/pairings/${"A".repeat(300)}/poll`;
+    await w.setup.request(path, { body: {}, ip: STRANGER });
+    expect((await w.setup.request(path, { body: {}, ip: STRANGER })).status).toBe(429);
+    expect(w.security()).toEqual([
+      {
+        time: expect.any(String),
+        level: "warn",
+        message: "security",
+        event: "rate-limited",
+        address: STRANGER,
+      },
+    ]);
+  });
+});
