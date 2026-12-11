@@ -2,8 +2,8 @@
  * The account state a device kept, merged into whatever the server serves (E-07, E-13): a server
  * that plays back an older state cannot throw the device back behind what it has checked. The web
  * app keeps it in its offline copy (apps/web/src/session/offline-unlock.ts), the extension in
- * chrome.storage.session (apps/extension/src/account/unlocked-store.ts), the CLI in its config
- * folder (apps/cli/src/state-file.ts); all three merge it the same way.
+ * chrome.storage.local (apps/extension/src/disk-state.ts), the CLI in its config folder
+ * (apps/cli/src/state-file.ts); all three merge it the same way.
  */
 import { type AccountState, mergeStates, openState, sealState } from "@kennwort/core";
 import type { KeptState } from "./state-sync.ts";
