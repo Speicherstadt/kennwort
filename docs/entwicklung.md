@@ -53,6 +53,10 @@ stehen in [`DESIGN.md`](https://github.com/Speicherstadt/kennwort/blob/main/DESI
   Entwurfsmustern gern als Funktionen, Daten und Closures, nie als Klassen, Vererbung oder Klassenhierarchien.
 - Reine Funktionen, die Daten nehmen und Daten zurückgeben, Seiteneffekte am Rand; Funktionskomponenten,
   keine Klassen; Fehler als Werte.
+- Kein `let` im Produktionscode (Tests und Testhelfer ausgenommen): zuerst eine Funktion extrahieren, die den
+  Wert zurückgibt, sonst `const` mit Ausdrücken, map/filter/reduce oder Array.from; ein leeres `{} as …`, das
+  später `Object.assign` oder Zuweisungen füllen, ersetzt `const` nicht; die alten Stellen stehen in
+  `.checks/let.txt` (`checks let`).
 - Eine Datei tut eine Sache: über ~400 Zeilen wird sie geteilt, eine Funktion über ~80. Ein Refactor ändert
   kein Verhalten.
 

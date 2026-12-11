@@ -6,5 +6,15 @@
   "i18n": {
     "project": "project.inlang",
     "include": ["apps/*/src/**/*.{ts,tsx}", "packages/*/src/**/*.{ts,tsx}"]
+  },
+  "let": {
+    "exclude": [
+      "**/*.{test,spec,test-kit}.*",
+      "**/{test,testing}/**",
+      "**/test-{helpers,doubles}.*",
+      "**/*.gen.ts",
+      "**/*.d.ts"
+    ],
+    "requireList": true
   }
 }
