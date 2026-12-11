@@ -27,9 +27,7 @@ const totpHint = (value: string) =>
 const inputType = { secret: "password", totp: "password", url: "url", email: "email" } as const;
 /** „Läuft ab am“ (#193) is picked as a date, which the browser hands over as YYYY-MM-DD */
 const typeOf = (field: InputField) =>
-  field.id === EXPIRES_FIELD && !field.own
-    ? "date"
-    : (inputType[field.kind as keyof typeof inputType] ?? "text");
+  field.id === EXPIRES_FIELD ? "date" : (inputType[field.kind as keyof typeof inputType] ?? "text");
 
 /** Fills a TOTP field from the service's setup QR code (K-306 part 4b) */
 const ScanButton = (props: { onValue: (value: string) => void }) => {

@@ -46,10 +46,8 @@ describe("the expiry field in the editor", () => {
     expect(values).toEqual(["2027-02-28", ""]);
   });
 
-  it("leaves other fields as they are, also an own field that happens to have the ID", () => {
+  it("leaves other fields as they are", () => {
     const username = newInput("login").fields[0] as InputField;
     expect(inputOf(username).type).toBe("text");
-    dispose();
-    expect(inputOf({ ...expiresField(), own: true }).type).toBe("text");
   });
 });

@@ -96,8 +96,7 @@ export const withTag = (tags: readonly string[], tag: string): string[] => {
 
 /** A field added in the dialog needs a name; „Läuft ab am“ (#193) is only stored with a day */
 const isStored = (field: InputField) =>
-  (!field.added || field.name.trim() !== "") &&
-  !(field.id === EXPIRES_FIELD && !field.own && field.value === "");
+  (!field.added || field.name.trim() !== "") && !(field.id === EXPIRES_FIELD && field.value === "");
 
 /**
  * The content to save; a field added in the dialog and left without a name is left out, and so

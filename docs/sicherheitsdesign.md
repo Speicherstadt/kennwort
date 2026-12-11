@@ -2803,9 +2803,10 @@ und `packages/core/src/auth/sign-in.ts` (`signInWithLoginKey`, „unreachable“
 
 ### P-23 Sicherheits-Übersicht und Datenleck-Prüfung
 
-Die Seite „Sicherheit“ (K-603) zeigt schwache, mehrfach verwendete und geleakte Passwörter und die
-Einträge mit Änderungs-Markierung (P-11), dazu für Inhaber und Admins einen Monatsbericht.
-Schwach und mehrfach rechnet das Gerät wie unter „Zum Ändern“ aus den entschlüsselten Einträgen im
+Die Seite „Sicherheit“ (K-603) zeigt schwache, mehrfach verwendete und geleakte Passwörter, die
+Einträge mit Änderungs-Markierung (P-11) und die Einträge, die in höchstens 30 Tagen ablaufen
+(P-09, Ablaufdatum), dazu für Inhaber und Admins einen Monatsbericht.
+Schwach, mehrfach und bald ablaufend rechnet das Gerät wie unter „Zum Ändern“ aus den entschlüsselten Einträgen im
 Speicher aus (`apps/web/src/entries/to-change.ts`); dafür geht nichts hinaus. Geprüft werden die
 Passwörter der eigenen Tresore, nicht die mit dem Konto geteilten Einträge.
 

@@ -28,7 +28,7 @@ export const ChangeNow = (props: { entry: ShownEntry }) => (
   </Show>
 );
 
-const Row = (props: { nav: Navigation; entry: ShownEntry; note: string; change: boolean }) => (
+const Row = (props: { nav: Navigation; entry: ShownEntry; note: string; changeNow: boolean }) => (
   <li class="flex items-center gap-2 px-3 py-2">
     <Link
       nav={props.nav}
@@ -38,7 +38,7 @@ const Row = (props: { nav: Navigation; entry: ShownEntry; note: string; change: 
       <span class="truncate font-medium">{props.entry.title}</span>
       <span class="truncate text-xs text-muted-foreground">{props.note}</span>
     </Link>
-    <Show when={props.change}>
+    <Show when={props.changeNow}>
       <ChangeNow entry={props.entry} />
     </Show>
   </li>
@@ -75,7 +75,7 @@ export const ReasonList = (props: {
               nav={props.nav}
               entry={entry}
               note={props.note(entry)}
-              change={props.changeNow ?? true}
+              changeNow={props.changeNow ?? true}
             />
           )}
         </For>
