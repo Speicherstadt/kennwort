@@ -83,6 +83,41 @@ export const onlyEditorsDelete = async (t: Target) => {
   ]);
 };
 
+/**
+ * A tombstone makes the server delete, so the server takes one only with its author's signature:
+ * a session alone, a stolen token without the account's keys, deletes nothing (P-09, P-21)
+ */
+export const sessionAloneDeletesNothing = async (t: Target) => {
+  const { entryKey } = await bueroWithTrash(t);
+  const share = makeShare(
+    contextFor(jonas).author,
+    entryKey,
+    certificate(sandra),
+    { vaultId, entryId: e1 },
+    { validUntil: 0, time: 1_800_000_050 },
+  );
+  await call(t, "t-jonas", "PUT", shares, shareToWire(share));
+  // Anna may edit, and the tombstone names her: but whoever holds her session signed it with a
+  // key that is not hers, or took a tombstone she signed for another version
+  const forged = sealTombstone(
+    { id: anna.id, edSecretKey: max.ed.secretKey },
+    contextFor(anna).ring,
+    e1,
+    3,
+    contextFor(anna).lastSeen,
+  );
+  const moved = { ...tombstoneBy(anna, 4), version: 3 };
+  for (const made of [recordToWire(forged), moved])
+    expect(await call(t, "t-anna", "PUT", records, made)).toEqual([403, { error: "forbidden" }]);
+  expect(((await call(t, "t-jonas", "GET", versions))[1] as unknown[]).length).toBe(2);
+  expect(await call(t, "t-jonas", "GET", shares)).toEqual([200, { shares: [shareToWire(share)] }]);
+  // the one she signed is taken (the control)
+  expect(await call(t, "t-anna", "PUT", records, tombstoneBy(anna, 3))).toEqual([
+    200,
+    { stored: true },
+  ]);
+};
+
 export const tombstoneEndsAnEntry = async (t: Target) => {
   const { server, device } = await bueroWithTrash(t);
   const gone = await sync(purge(device, e1), server, contextFor(jonas));
