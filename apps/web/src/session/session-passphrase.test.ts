@@ -153,6 +153,68 @@ describe("after the passphrase changed", () => {
   });
 });
 
+// Review of #185: a second device that stays open while the passphrase changes elsewhere learns of
+// the replaced box with the next account state it writes; its offline copy must follow
+describe("another device that stayed open while the passphrase changed", () => {
+  /**
+   * The phone open, the laptop changes the passphrase, the phone writes its account state and
+   * locks; then there is no server. `cut`: the connection is gone right after the state was written
+   */
+  const learned = async (cut = false) => {
+    const j = await jonas();
+    j.laptop.session.lock();
+    await j.laptop.session.unlock(PASSPHRASE);
+    expect(await j.change()).toEqual({ ok: true });
+    const written: { sealed?: Uint8Array; counter?: number } = {};
+    const stateApi = {
+      keys: async (token: string) => {
+        const held = await j.server.keys(token);
+        j.net.online = !cut;
+        return held && written.sealed && written.counter
+          ? { ...held, state: written.sealed, stateCounter: written.counter }
+          : held;
+      },
+      writeState: async (_token: string, sealed: Uint8Array, counter: number) => {
+        Object.assign(written, { sealed, counter });
+        return { ok: true as const };
+      },
+    };
+    const saved = await j.phone.session.updateState(stateApi, (state) => ({
+      ...state,
+      neverSave: ["bank.example"],
+    }));
+    expect(saved.ok && saved.value.retiredUnlock).toHaveLength(1);
+    await j.idle(j.phone.copy);
+    j.phone.session.lock();
+    j.net.online = false;
+    return j;
+  };
+
+  it("opens its offline copy with the new passphrase", async () => {
+    const { phone } = await learned();
+    expect(await phone.session.unlock(NEW)).toEqual({ ok: true, value: true });
+    expect(phone.session.opened()?.state.neverSave).toEqual(["bank.example"]);
+  });
+
+  it("and no more with the old one, which it says is not the passphrase", async () => {
+    const { phone } = await learned();
+    expect(await phone.session.unlock(PASSPHRASE)).toEqual({
+      ok: false,
+      error: "wrong-passphrase",
+    });
+    expect(phone.session.opened()).toBeUndefined();
+  });
+
+  it("without the new box, the connection cut in between: the old passphrase is still refused as wrong", async () => {
+    const { phone } = await learned(true);
+    expect(await phone.session.unlock(PASSPHRASE)).toEqual({
+      ok: false,
+      error: "wrong-passphrase",
+    });
+    expect(phone.session.opened()).toBeUndefined();
+  });
+});
+
 describe("a server that plays the replaced box back", () => {
   /** Changed on the laptop; the phone unlocked with the new passphrase once since */
   const changed = async () => {
