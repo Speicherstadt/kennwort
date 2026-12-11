@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { unpinnedImages, unpinnedPackages, unpinnedUses } from "./pins.ts";
+import { unpinnedImages, unpinnedPackages, unpinnedParsed, unpinnedUses } from "./pins.ts";
 
 const SHA = "3d3c42e5aac5ba805825da76410c181273ba90b1";
 const OTHER_SHA = "0c5077e51419868618aeaa5fe8019c62421857d6";
@@ -360,6 +360,85 @@ describe("images of a Quadlet unit", () => {
     expect(images("kennwort.container", unit("ghcr.io/speicherstadt/other:latest"))).toHaveLength(
       1,
     );
+  });
+});
+
+// A line reader cannot know every spelling YAML has for a key, so check-pins.ts also reads each file
+// with Bun's YAML parser. Here the parsed file is written out, as that parser returns it
+describe("what a YAML parser reads and the lines do not show", () => {
+  const messages = (path: string, text: string, parsed: unknown) =>
+    unpinnedParsed(path, text, parsed).map((problem) => problem.message);
+  const steps = (...list: object[]) => ({
+    jobs: { a: { "runs-on": "ubuntu-latest", steps: list } },
+  });
+
+  // GitHub reads all three as `uses: actions/checkout@v7` (@actions/workflow-parser 0.3.62)
+  it.each([
+    ["a block scalar as the key", "      - ? >-\n          uses\n        : actions/checkout@v7\n"],
+    ["an explicit key in a flow mapping", "      - { ? uses : actions/checkout@v7 }\n"],
+    ["the colon on the next line", '    steps: [{"uses"\n: "actions/checkout@v7"}]\n'],
+  ])("fails on a uses no line names: %s", (_, text) => {
+    expect(uses(text)).toEqual([]);
+    expect(messages("ci.yml", text, steps({ uses: "actions/checkout@v7" }))).toEqual([
+      expect.stringContaining("actions/checkout@v7"),
+    ]);
+  });
+
+  it("passes a uses the lines name", () => {
+    const text = `      - uses: actions/checkout@${SHA} # v7.0.1\n`;
+    expect(messages("ci.yml", text, steps({ uses: `actions/checkout@${SHA}` }))).toEqual([]);
+  });
+
+  it("fails on the image of a job container or a service by tag", () => {
+    const job = (container: unknown, db: string) => ({
+      jobs: { a: { container, services: { db: { image: db } }, steps: [] } },
+    });
+    expect(messages("ci.yml", "", job({ image: "node:20" }, "postgres:16"))).toEqual([
+      expect.stringContaining("node:20"),
+      expect.stringContaining("postgres:16"),
+    ]);
+    expect(messages("ci.yml", "", job("node:20", `postgres:16@${DIGEST}`))).toHaveLength(1);
+    expect(messages("ci.yml", "", job(`node:20@${DIGEST}`, `postgres:16@${DIGEST}`))).toEqual([]);
+  });
+
+  it("fails on a werkbank-ref that is not the commit of the call", () => {
+    const reference = `Speicherstadt/werkbank/.github/workflows/board.yml@${SHA}`;
+    const text = `    uses: ${reference} # main\n`;
+    const call = (ref: string | undefined) => ({
+      jobs: {
+        board: { uses: reference, with: { tag: `werkbank-ref: ${SHA}`, "werkbank-ref": ref } },
+      },
+    });
+    expect(messages("board.yml", text, call("main"))).toHaveLength(1);
+    expect(messages("board.yml", text, call(undefined))).toHaveLength(1);
+    expect(messages("board.yml", text, call(SHA))).toEqual([]);
+  });
+
+  it("fails on a BuildKit image of docker/setup-buildx-action that is not pinned by digest", () => {
+    const reference = `docker/setup-buildx-action@${SHA}`;
+    const text = `      - uses: ${reference} # v4.4.1\n`;
+    const step = (opts: string | undefined) =>
+      steps({ uses: reference, with: { "driver-opts": opts, install: `image=x@${DIGEST}` } });
+    expect(messages("ci.yml", text, step(undefined))).toHaveLength(1);
+    expect(messages("ci.yml", text, step("network=host\nimage=moby/buildkit:master"))).toHaveLength(
+      1,
+    );
+    expect(messages("ci.yml", text, step(`image=moby/buildkit:buildx-stable-1@${DIGEST}`))).toEqual(
+      [],
+    );
+  });
+
+  it("fails on an image of a Compose file and of a container action by tag", () => {
+    const compose = (image: string) => ({ services: { caddy: { image } } });
+    expect(messages("docker/compose.yaml", "", compose("caddy:2.11"))).toHaveLength(1);
+    expect(messages("docker/compose.yaml", "", compose(`caddy:2.11@${DIGEST}`))).toEqual([]);
+    const own = `ghcr.io/speicherstadt/kennwort:${"$"}{KENNWORT_VERSION:-latest}`;
+    expect(messages("docker/compose.yaml", "", compose(own))).toEqual([]);
+    const action = (image: string) => ({ runs: { using: "docker", image } });
+    const path = ".github/actions/scan/action.yml";
+    expect(messages(path, "", action("docker://alpine:3.20"))).toHaveLength(1);
+    expect(messages(path, "", action("Dockerfile"))).toHaveLength(1);
+    expect(messages(path, "", action(`docker://alpine:3.20@${DIGEST}`))).toEqual([]);
   });
 });
 
