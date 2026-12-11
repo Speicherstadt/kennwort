@@ -91,6 +91,29 @@ export const sealRecord = (
   return { ...unsigned, signature: sign(author.edSecretKey, "entry", ...signedFields(unsigned)) };
 };
 
+/** STUB */
+export const sealTombstone = (
+  author: Author,
+  ring: VaultKeyring,
+  entryId: Uint8Array,
+  version: number,
+  lastSeen: Uint8Array,
+): EntryRecord => {
+  const unsigned = {
+    vaultId: ring.vaultId,
+    entryId,
+    version,
+    epoch: ring.epoch,
+    entryKey: new Uint8Array(),
+    content: new Uint8Array(),
+    author: author.id,
+    lastSeen,
+  };
+  return { ...unsigned, signature: sign(author.edSecretKey, "entry", ...signedFields(unsigned)) };
+};
+export const isTombstone = (record: EntryRecord) =>
+  record.entryKey.length === 0 && record.content.length === 0;
+
 /** JSON as a value, so content that does not parse is an error value, not a throw */
 export const parseJson = (text: string): Result<unknown, "not-json"> => {
   try {
