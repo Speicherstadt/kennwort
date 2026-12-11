@@ -18,8 +18,18 @@ describe("openableUrl", () => {
     expect(openableUrl("www.datev.test/login")).toBe("https://www.datev.test/login");
   });
 
+  it("reads a port, a device in the network and an umlaut as the app does elsewhere", () => {
+    // The same addresses „Jetzt ändern“ and the autofill match take (change-password.ts)
+    expect(openableUrl("sparkasse.test:8443/login")).toBe("https://sparkasse.test:8443/login");
+    expect(openableUrl("router.test:8080")).toBe("https://router.test:8080/");
+    expect(openableUrl("localhost:3000")).toBe("https://localhost:3000/");
+    expect(openableUrl("192.168.0.1")).toBe("https://192.168.0.1/");
+    expect(openableUrl("münchen.test")).toBe("https://xn--mnchen-3ya.test/");
+    expect(openableUrl("http://nas")).toBe("http://nas/");
+  });
+
   it("offers nothing for what is no address", () => {
-    for (const value of ["", "   ", "siehe Notiz", "kein link", "https://", "http://"])
+    for (const value of ["", "   ", "siehe Notiz", "kein link", "Notiz", "https://", "http://"])
       expect(openableUrl(value), value).toBeUndefined();
   });
 

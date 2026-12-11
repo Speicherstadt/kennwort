@@ -175,4 +175,20 @@ describe("SecretPage", () => {
     const root = show("", async () => ({ ok: false, error: "gone" }));
     expect(root.querySelector('[role="alert"]')?.textContent).toContain("unvollständig");
   });
+
+  // Self-check of issue 199: „das hat gezählt“ only where a fetch went through
+  it("does not say the link was opened after a fetch that took nothing", async () => {
+    for (const error of ["unreachable", "too-many-requests", "gone"] as const) {
+      const made = await link();
+      const first = show(made.hash, async () => ({ ok: false, error }));
+      button(first, "Anzeigen").click();
+      await until(() => first.querySelector('[role="alert"]') !== null);
+      dispose();
+      document.body.innerHTML = "";
+      const again = show("", made.fetchLink);
+      expect(again.querySelector('[role="alert"]')?.textContent, error).toContain("unvollständig");
+      dispose();
+      document.body.innerHTML = "";
+    }
+  });
 });
