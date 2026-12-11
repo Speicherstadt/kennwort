@@ -52,9 +52,11 @@ export const unlockWithPassphrase = (
   });
   if (!accountKey.ok) return err("wrong-key");
   const unlocked = unlockWithAccountKey(accountKey.value, stored);
-  return unlocked.ok && isRetiredBox(unlocked.value.state, stored.unlock.passphrase)
-    ? err("rolled-back")
-    : unlocked;
+  if (!unlocked.ok || !isRetiredBox(unlocked.value.state, stored.unlock.passphrase))
+    return unlocked;
+  // Nothing of a played-back box stays in memory
+  accountKey.value.fill(0);
+  return err("rolled-back");
 };
 
 export const unlockWithRecoveryKey = (

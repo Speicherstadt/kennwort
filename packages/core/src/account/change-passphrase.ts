@@ -105,8 +105,8 @@ const swapOf = (
  * `stored` is the account as the server holds it now. "wrong-key": the current passphrase does not
  * open it, or it opens another AK than the open account's; "damaged": its state does not open or
  * does not merge with this device's; "rolled-back": the server served a box that its state or
- * this device's names as replaced. Every key derived from either passphrase is overwritten before
- * this returns.
+ * this device's names as replaced. Every key derived from either passphrase and the copy of AK
+ * opened from the server's box are overwritten before this returns.
  */
 export const changePassphrase = (
   opened: ChangingAccount,
@@ -120,7 +120,10 @@ export const changePassphrase = (
   try {
     const served = unlockWithPassphrase(stored, passphrases.current, secretKey, () => current);
     if (!served.ok) return served;
-    if (!constantTimeEqual(served.value.accountKey, opened.accountKey)) return err("wrong-key");
+    const own = constantTimeEqual(served.value.accountKey, opened.accountKey);
+    // This copy of AK only showed whose box it is: the open account keeps its own
+    served.value.accountKey.fill(0);
+    if (!own) return err("wrong-key");
     const merged = mergeStates(opened.state, served.value.state);
     if (!merged.ok) return err("damaged");
     // Asked again with what this device knows: a server that plays the old state back with the
