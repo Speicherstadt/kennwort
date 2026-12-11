@@ -11,7 +11,7 @@ Vor jedem Push grün, danach die CI prüfen. Voraussetzung: Bun in der Version a
 ```sh
 bun install --frozen-lockfile
 bun run typecheck        # tsc -b über alle Workspaces
-bun run lint             # Biome, Liste erlaubter Pakete, Dateigröße, Texte de/en, Solid-2-Regeln
+bun run lint             # Biome, Liste erlaubter Pakete, Dateigröße, Pins (Actions per Commit, Images per Digest), Texte de/en, Solid-2-Regeln
 bun run test             # Vitest, dann die Server-Tests (bun test in apps/server)
 bun run build
 ```

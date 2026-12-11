@@ -7,7 +7,8 @@ After=kennwort.service
 
 [Container]
 ContainerName=kennwort-caddy
-Image=docker.io/library/caddy:2.11
+# By digest (scripts/pins.ts), the same as in compose.yaml; Renovate raises both
+Image=docker.io/library/caddy:2.11@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
 EnvironmentFile=/etc/kennwort/kennwort.env
 Network=kennwort.network
 PublishPort=80:80
