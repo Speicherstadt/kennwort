@@ -52,6 +52,11 @@ describe("Caddyfile (Caddy in front of the server)", () => {
     expect(caddyfile).not.toMatch(/\bheader\b/);
     expect(caddyfile.trim().split("\n")[0]).toBe("{$KENNWORT_DOMAIN} {");
   });
+
+  it("passes nothing under /operator on: the status is asked on the server itself (#197)", () => {
+    expect(caddyfile).toContain("@operator path /operator /operator/*");
+    expect(caddyfile).toContain("respond @operator 404");
+  });
 });
 
 describe("Caddyfile.static (Caddy serves the web build)", () => {
@@ -84,7 +89,8 @@ describe("Caddyfile.static (Caddy serves the web build)", () => {
   });
 
   it("passes the server's own paths on, which keep the sandbox policy the server sets", () => {
-    expect(caddyfile).toContain("@server path /api /api/* /auth /auth/* /health");
+    // /operator is not among them (#197)
+    expect(caddyfile).toContain("@server path /api /api/* /auth /auth/* /health\n");
     expect(caddyfile).toMatch(/handle @server \{\n\t\treverse_proxy kennwort:8100\n\t\}/);
   });
 
@@ -115,6 +121,14 @@ describe("compose.yaml", () => {
     expect(Object.keys(compose.volumes)).toContain("kennwort-data");
   });
 
+  it("limits the logs of both containers, which Docker otherwise keeps without end (#197)", () => {
+    for (const service of Object.values(compose.services))
+      expect(service.logging).toEqual({
+        driver: "json-file",
+        options: { "max-size": "10m", "max-file": "5" },
+      });
+  });
+
   it("sets only settings config.ts knows", () => {
     const known = settings();
     for (const name of Object.keys(server.environment as object)) expect(known).toContain(name);
@@ -133,7 +147,7 @@ describe("Dockerfile", () => {
 
   it("builds with the Bun version of package.json", () => {
     const pkg = JSON.parse(read("package.json")) as { packageManager: string };
-    expect(dockerfile).toContain(`ARG BUN_VERSION=${pkg.packageManager.replace("bun@", "")}`);
+    expect(dockerfile).toContain(`FROM oven/bun:${pkg.packageManager.replace("bun@", "")}@sha256:`);
   });
 
   it("runs as an unprivileged user without a shell, with a healthcheck on /health", () => {

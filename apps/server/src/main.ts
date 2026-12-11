@@ -15,6 +15,7 @@ import { createProvider } from "./oidc/provider.ts";
 import { parseCommand, runCommand } from "./operations/command.ts";
 import { PWNED_LIMIT } from "./pwned/routes.ts";
 import { upstreamRanges } from "./pwned/upstream.ts";
+import { shutdown } from "./shutdown.ts";
 import { latestRelease } from "./updates/releases.ts";
 import { startUpdateCheck } from "./updates/update-check.ts";
 import { SERVER_VERSION } from "./version.ts";
@@ -23,8 +24,9 @@ import { SERVER_VERSION } from "./version.ts";
 const exitCode = await runCommand(parseCommand(process.argv.slice(2)), {
   env: process.env,
   log: createLog("info", (line) => console.log(line)),
-  fetch: (url) => fetch(url),
+  fetch: (url, init) => fetch(url, init),
   now: Date.now,
+  print: (text) => console.log(text),
 });
 if (exitCode !== undefined) process.exit(exitCode);
 
@@ -48,6 +50,7 @@ const {
   secure,
   oidc,
   updateCheck,
+  operatorToken,
 } = config.value;
 const log = createLog(logLevel, (line) => console.log(line));
 
@@ -114,6 +117,9 @@ const app = createApp({
   pwned,
   webRoot,
   secure,
+  operator: operatorToken
+    ? { token: operatorToken, database, version: SERVER_VERSION, startedAt: Date.now() }
+    : undefined,
 });
 // The peer address goes to the app as its environment; the rate limits count it
 const server = Bun.serve({
@@ -123,6 +129,13 @@ const server = Bun.serve({
   fetch: (request, bun) => app.fetch(request, { address: bun.requestIP(request)?.address }),
 });
 log("info", "listening", { port: server.port });
+// `docker stop` and Ctrl-C end the server at once and cleanly (#197)
+const stop = shutdown({ server, db, log });
+for (const signal of ["SIGTERM", "SIGINT"] as const)
+  process.once(signal, () => {
+    stop();
+    process.exit(0);
+  });
 // The update notice (K-703), unless the operator turned it off
 if (updateCheck)
   startUpdateCheck({
