@@ -40,5 +40,5 @@ Laufzeit-Abhängigkeiten im Client brauchen einen Eintrag mit Begründung in der
 
 Die Workflows nennen jede Action und jeden wiederverwendeten Workflow mit dem vollen Commit, Dockerfile, Compose und
 Quadlet jedes fremde Image mit seinem Digest; `bun run lint` scheitert an einem Tag. Updates an den Workflows mergt
-Renovate nie selbst. Jedes Release-Image trägt eine signierte Build-Provenance und eine Stückliste (SBOM), siehe
-[Ein Release prüfen](https://kennwort.app/updates.html#ein-release-pruefen).
+Renovate nie selbst. Release-Images nach 0.2.0-rc.1 tragen eine signierte Build-Provenance und eine Stückliste
+(SBOM), siehe [Ein Release prüfen](https://kennwort.app/updates.html#ein-release-pruefen).
