@@ -58,11 +58,18 @@ test.describe("entry shortcuts", { tag: "@phone" }, () => {
       await expect(open).toHaveAttribute("href", "https://sparkasse.test/login");
       await expect(open).toHaveAttribute("target", "_blank");
       await expect(open).toHaveAttribute("rel", /^(?=.*\bnoopener\b)(?=.*\bnoreferrer\b)/);
+      // The bank's page, as far as this test goes: what it can see of where it was opened from
+      await context.route("https://sparkasse.test/**", (route) =>
+        route.fulfill({ contentType: "text/html", body: "<title>Sparkasse</title>" }),
+      );
       const opened = context.waitForEvent("page");
       await open.click();
       const tab = await opened;
-      expect(await tab.opener()).toBeNull();
+      await expect(tab).toHaveTitle("Sparkasse");
+      expect(await tab.evaluate(() => [window.opener, document.referrer])).toEqual([null, ""]);
       await tab.close();
+      // The app stays where it was
+      await expect(page.getByRole("heading", { level: 1, name: "Sparkasse" })).toBeVisible();
     });
 
     await test.step("the note names the other entry with the same password", async () => {
