@@ -86,9 +86,9 @@ Esc bricht ab, Strg/Cmd+Enter speichert, Enter in einem Feld speichert wie gewoh
 verwerfen?“ mit „Weiter bearbeiten“ (Fokus) und „Verwerfen“ in `--danger`; das ist ein echter
 `<dialog>`, wie jede Bestätigung, die etwas zerstört.
 
-**Erster Start** (in der Liste): Solange die Firma keinen Eintrag hat, sieht der Inhaber statt
-„Keine Einträge“ die „Ersten Schritte“: Titel, ein Satz, darunter eine Karte aus drei Zeilen wie in
-den Einstellungen (Icon, Name, ein Satz, Chevron; die ganze Zeile ist anklickbar) – ersten Eintrag
+**Erster Start** (in der Liste): Solange der Inhaber keinen Eintrag sieht, steht bei ihm statt
+„Keine Einträge“ „Erste Schritte“: Titel, ein Satz, darunter eine Karte aus drei Zeilen wie in
+den Einstellungen (`LinkRow`: Icon, Name, ein Satz, Chevron; die ganze Zeile ist anklickbar) – ersten Eintrag
 anlegen, importieren, Team einladen. Wer eine Einladung angenommen hat und noch nicht bestätigt ist,
 liest über der Liste einen Hinweis in `--info-surface` mit Uhr-Icon (`role="status"`): wer noch
 bestätigen muss, und dass Einträge bis dahin warten. Der Name ist der aus der Mitgliederliste, ohne

@@ -4,12 +4,11 @@
  * list of the groups jumps to each; on a phone the rows lead to their own screens. Locking is not
  * a setting: it sits in the rail and, on a phone, in the header of every page.
  */
-import { Button, cn, getLocale, Icon, type Locale, locales, m, pageClass } from "@kennwort/ui";
+import { Button, getLocale, Icon, type Locale, locales, m, pageClass } from "@kennwort/ui";
 import type { IconNode } from "@kennwort/ui/icons";
 import {
   ArrowLeft,
   Building2,
-  ChevronRight,
   Download,
   Import,
   LifeBuoy,
@@ -18,10 +17,11 @@ import {
   ShieldUser,
 } from "@kennwort/ui/icons";
 import type { JSX } from "@solidjs/web";
-import { createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import type { Navigation } from "../navigation.ts";
 import { applyTheme, readTheme, type Theme } from "../theme.ts";
 import { Link } from "./link.tsx";
+import { LinkRow } from "./link-row.tsx";
 import { SectionTabs } from "./settings-tabs.tsx";
 
 export type SettingsProps = {
@@ -69,45 +69,19 @@ const Row = (props: { label: string; help: string; id?: string; children: JSX.El
   </div>
 );
 
-/** A row that opens a page of its own; the whole row takes the click */
-const LinkRow = (props: SettingLink & { open: () => void }) => {
-  const id = createUniqueId();
-  return (
-    <div
-      class={cn(
-        rowClass,
-        "group relative flex-nowrap transition-colors first:rounded-t-xl last:rounded-b-xl hover:bg-accent has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-foreground",
-      )}
-    >
-      <span class="grid size-8 shrink-0 place-items-center rounded-lg border border-border">
-        <Icon icon={props.icon} />
-      </span>
-      <span class="grid min-w-0 flex-1 gap-0.5">
-        {/* The label is the button, stretched over the row: its name is the label alone */}
-        <button
-          type="button"
-          aria-describedby={id}
-          class="w-fit text-left font-medium outline-none after:absolute after:inset-0 after:content-['']"
-          onClick={() => props.open()}
-        >
-          {props.label}
-        </button>
-        <span id={id} class="text-xs text-muted-foreground group-hover:text-foreground">
-          {props.help}
-        </span>
-      </span>
-      <Icon icon={ChevronRight} class="text-muted-foreground" />
-    </div>
-  );
-};
-
 /** The links of a group that this app offers; a group without any is left out */
 const LinkGroup = (props: Group & { links: SettingLink[] }) => (
   <Show when={props.links.filter((link) => link.open).length > 0}>
     <SettingsGroup {...props}>
       <div class={cardClass}>
         <For each={props.links}>
-          {(link) => <Show when={link.open}>{(open) => <LinkRow {...link} open={open()} />}</Show>}
+          {(link) => (
+            <Show when={link.open}>
+              {(open) => (
+                <LinkRow {...link} open={open()} class="first:rounded-t-xl last:rounded-b-xl" />
+              )}
+            </Show>
+          )}
         </For>
       </div>
     </SettingsGroup>

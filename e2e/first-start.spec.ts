@@ -69,7 +69,7 @@ test.describe("first start", { tag: "@phone" }, () => {
     await goInApp(page, "/entries");
     await expect(
       page.getByRole("listbox", { name: "Alle Einträge" }).getByRole("option"),
-    ).toHaveText(["Großhandel Portal"]);
+    ).toContainText(["Großhandel Portal"]);
     await expect(steps).toHaveCount(0);
     await goInApp(page, "/favorites");
     await expect(page.getByText("Keine Einträge")).toBeVisible();

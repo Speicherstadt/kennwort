@@ -1163,8 +1163,9 @@ nur der Verwalter, der die Einladung erstellt hat, solange das Konto kein Zertif
 eingeladenen Konto selbst, und nur ihm, nennt die Liste in seiner eigenen Zeile, wer die Einladung
 erstellt hat (`invitedBy`, eine Konto-ID): Die App sagt damit, wer noch bestätigen muss, mit dem
 Namen aus der Liste. Beides ist das Wort des Servers und bestätigt nichts; ein Server, der hier
-lügt, nennt nur die falsche Person. Ohne Zertifikat signiert das Konto keinen Tresor, auch nicht
-seinen persönlichen ([P-05](#p-05-tresor-anlegen-und-mitglieder-aufnehmen)); weil ihm keine Mitteilung die
+lügt, nennt nur die falsche Person. Ohne Zertifikat legt der Client keinen Tresor an, auch nicht
+den persönlichen: Ein Log, dessen Unterzeichner kein Zertifikat hat, nimmt kein Client
+(`newVault` in `packages/client/src/vaults/vaults.ts`, [P-06](#p-06-mitgliedschafts-log)). Weil ihm keine Mitteilung die
 Bestätigung meldet ([P-24](#p-24-mitteilungen-und-web-push)), lädt sein Client die Tresore alle zehn
 Sekunden neu (nicht, solange der Tab verborgen ist), bis sie da ist, und legt dann den persönlichen
 Tresor an

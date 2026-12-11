@@ -1,53 +1,14 @@
 /**
  * What the entry list says at the first start (#179): to an owner whose company has no entry yet,
- * three first steps instead of „Keine Einträge“; to someone who accepted an invitation, above the
+ * three first steps instead of „Keine Einträge“, rows as in the settings; to someone who accepted an invitation, above the
  * list, who still has to confirm them and that entries have to wait until then (P-05, P-08).
  */
 import { Icon, m } from "@kennwort/ui";
-import type { IconNode } from "@kennwort/ui/icons";
-import { ChevronRight, Clock, Import, Plus, Users } from "@kennwort/ui/icons";
+import { Clock, Import, Plus, Users } from "@kennwort/ui/icons";
 import { Show } from "solid-js";
 import type { Waiting } from "../members/own-status.ts";
 import type { Navigation } from "../navigation.ts";
-import { Link } from "./link.tsx";
-
-/** The label is the control, stretched over its row, as in the settings (DESIGN.md) */
-const actionClass =
-  "w-fit text-left font-medium outline-none after:absolute after:inset-0 after:content-['']";
-
-const Step = (props: {
-  nav: Navigation;
-  icon: IconNode;
-  label: string;
-  help: string;
-  /** The page the step leads to; without one it calls `onOpen` */
-  href?: string;
-  onOpen?: () => void;
-}) => (
-  <li class="group relative flex items-center gap-3 px-3 py-3 transition-colors first:rounded-t-xl last:rounded-b-xl hover:bg-accent has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-foreground">
-    <span class="grid size-10 shrink-0 place-items-center rounded-lg border border-border md:size-8">
-      <Icon icon={props.icon} />
-    </span>
-    <span class="grid min-w-0 flex-1 gap-0.5">
-      <Show
-        when={props.href}
-        fallback={
-          <button type="button" class={actionClass} onClick={() => props.onOpen?.()}>
-            {props.label}
-          </button>
-        }
-      >
-        {(href) => (
-          <Link nav={props.nav} href={href()} class={actionClass}>
-            {props.label}
-          </Link>
-        )}
-      </Show>
-      <span class="text-xs text-muted-foreground group-hover:text-foreground">{props.help}</span>
-    </span>
-    <Icon icon={ChevronRight} class="text-muted-foreground" />
-  </li>
-);
+import { LinkRow } from "./link-row.tsx";
 
 /** The owner's first steps; the first one only where the account can write an entry right now */
 export const FirstSteps = (props: { nav: Navigation; onNew?: (() => void) | undefined }) => (
@@ -60,33 +21,36 @@ export const FirstSteps = (props: { nav: Navigation; onNew?: (() => void) | unde
     </div>
     <ol
       aria-labelledby="first-steps-title"
-      class="divide-y divide-border rounded-xl border border-border"
+      class="divide-y divide-border overflow-hidden rounded-xl border border-border"
     >
       <Show when={props.onNew}>
         {(onNew) => (
-          <Step
-            nav={props.nav}
-            icon={Plus}
-            label={m.first_steps_entry()}
-            help={m.first_steps_entry_help()}
-            onOpen={() => onNew()()}
-          />
+          <li>
+            <LinkRow
+              icon={Plus}
+              label={m.first_steps_entry()}
+              help={m.first_steps_entry_help()}
+              open={() => onNew()()}
+            />
+          </li>
         )}
       </Show>
-      <Step
-        nav={props.nav}
-        icon={Import}
-        label={m.first_steps_import()}
-        help={m.first_steps_import_help()}
-        href="/import"
-      />
-      <Step
-        nav={props.nav}
-        icon={Users}
-        label={m.first_steps_team()}
-        help={m.first_steps_team_help()}
-        href="/members"
-      />
+      <li>
+        <LinkRow
+          icon={Import}
+          label={m.first_steps_import()}
+          help={m.first_steps_import_help()}
+          to={{ nav: props.nav, href: "/import" }}
+        />
+      </li>
+      <li>
+        <LinkRow
+          icon={Users}
+          label={m.first_steps_team()}
+          help={m.first_steps_team_help()}
+          to={{ nav: props.nav, href: "/members" }}
+        />
+      </li>
     </ol>
   </div>
 );
