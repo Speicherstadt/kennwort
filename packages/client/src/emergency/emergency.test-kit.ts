@@ -70,7 +70,7 @@ const inTrash = sealRecord(
   ring,
   new Uint8Array(16).fill(0xe2),
   2,
-  { ...bank, title: "Im Papierkorb", trashedAt: 1_800_000_000 },
+  { ...bank, trashedAt: 1_800_000_000 },
   lastSeen,
 );
 const tombstone = sealTombstone(author, ring, new Uint8Array(16).fill(0xe3), 3, lastSeen);
