@@ -108,7 +108,12 @@ const backup = (database: string, file: string, deps: OperationDeps) => {
   return result.ok ? 0 : 1;
 };
 
-/** Says whether a backup could be restored, without touching it or the database (#188) */
+/**
+ * Says whether a backup could be restored, without touching it or the database (#188): the file's
+ * structure by SQLite's integrity_check ("a low-level formatting and consistency check",
+ * https://sqlite.org/pragma.html#pragma_integrity_check) and its schema. A changed byte inside a
+ * value it does not see; a checksum taken before a transfer does (docs/backup.md).
+ */
 const verify = (file: string, deps: OperationDeps) => {
   const result = checkBackup(file);
   if (!result.ok) deps.log("error", "backup not usable", { file, reason: result.error });

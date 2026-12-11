@@ -167,7 +167,8 @@ Volume und trägt dieselbe signierte Web-App wie das Release. Mehr: [Installatio
 [Updates](https://kennwort.app/updates.html).
 
 > [!IMPORTANT]
-> Backups macht der Server selbst, während er läuft (`kennwort-server backup`); sie enthalten nur Chiffretext, nie
+> Backups macht der Server selbst, während er läuft (in festen Abständen mit `KENNWORT_BACKUP_DIR` oder mit
+> `kennwort-server backup`); sie enthalten nur Chiffretext, nie
 > einen Schlüssel. Ohne Passphrase und Secret Key, das Recovery-Kit oder die Firmen-Recovery kann niemand ein Konto
 > öffnen, auch der Betreiber nicht. Bewahrt die Recovery-Kits gut auf.
 

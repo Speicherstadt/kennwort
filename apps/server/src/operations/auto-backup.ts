@@ -36,6 +36,8 @@ export type AutoBackupDeps = {
   /** When this process started, ms: the age counts from here while no backup was ever made */
   startedAt: number;
   log: Log;
+  /** Deletes the backups past the retention; only tests pass another, to let it fail */
+  prune?: typeof pruneBackups;
 };
 
 /** How often the server looks whether a backup is due or the last one too old */
@@ -94,19 +96,29 @@ const setTrouble = (db: Db, kind: Trouble, at: number) =>
 const clearTrouble = (db: Db) =>
   db.$client.query(`DELETE FROM server_keys WHERE name = '${TROUBLE}'`).run();
 
-/** Tells of a trouble once: a kind already told is only noted again with its time */
-const report = (deps: AutoBackupDeps, kind: Trouble, before: Trouble | undefined) => {
-  setTrouble(deps.db, kind, deps.now());
+/** Notes a trouble and tells of it once: a kind already told brings no second notification */
+const report = (deps: AutoBackupDeps, kind: Trouble, before: Trouble | undefined, at: number) => {
+  setTrouble(deps.db, kind, at);
   if (before !== kind) notifyOperators(deps.db, deps.notify, kind);
 };
 
-const writeBackup = (deps: AutoBackupDeps, dir: string) => {
+const writeBackup = (deps: AutoBackupDeps, dir: string, at: number) => {
   try {
-    const result = backupDatabase(deps.database, join(dir, backupName(deps.now())));
+    const result = backupDatabase(deps.database, join(dir, backupName(at)));
     return result.ok ? undefined : result.error;
   } catch {
     // A directory that cannot be made or written
     return "not-writable" as const;
+  }
+};
+
+/** How many backups past the retention were deleted; the backup is made whether or not that works */
+const deleteOld = (deps: AutoBackupDeps, dir: string) => {
+  try {
+    return (deps.prune ?? pruneBackups)(dir, deps.settings.keep).length;
+  } catch (error) {
+    deps.log("error", "old backups not deleted", { reason: (error as Error).name });
+    return 0;
   }
 };
 
@@ -119,15 +131,17 @@ const backUpWhenDue = (deps: AutoBackupDeps) => {
   const due = last === undefined || now - last >= settings.intervalMs;
   const waiting = before?.value === "backup-failed" && now - before.at < RETRY_MS;
   if (!settings.dir || !due || waiting) return waiting;
-  const failure = writeBackup(deps, settings.dir);
+  // Cleared before the copy is taken, so no backup carries the note of a failure before it
+  if (before) clearTrouble(db);
+  const failure = writeBackup(deps, settings.dir, now);
   if (failure) {
     log("error", "automatic backup failed", { reason: failure });
-    report(deps, "backup-failed", before?.value);
+    report(deps, "backup-failed", before?.value, now);
     return true;
   }
   noteBackup(db, now);
-  const deleted = pruneBackups(settings.dir, settings.keep);
-  log("info", "automatic backup written", { file: backupName(now), deleted: deleted.length });
+  const deleted = deleteOld(deps, settings.dir);
+  log("info", "automatic backup written", { file: backupName(now), deleted });
   return false;
 };
 
@@ -138,9 +152,10 @@ export const runBackupCycle = (deps: AutoBackupDeps) => {
   const { db, settings } = deps;
   const before = trouble(db)?.value;
   const age = deps.now() - (lastBackupAt(db) ?? deps.startedAt);
-  if (settings.maxAgeMs !== undefined && age > settings.maxAgeMs)
-    report(deps, "backup-old", before);
-  else if (before) clearTrouble(db);
+  const old = settings.maxAgeMs !== undefined && age > settings.maxAgeMs;
+  // Noted once, when it begins: the time matters only for the next try after a failure
+  if (old && before !== "backup-old") report(deps, "backup-old", before, deps.now());
+  else if (!old && before) clearTrouble(db);
 };
 
 export const startBackups = (deps: AutoBackupDeps, timers: Timers = realTimers) =>

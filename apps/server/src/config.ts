@@ -115,7 +115,16 @@ export const readConfig = (env: Record<string, string | undefined>) => {
   const parsed = Config.refine(
     (data) => data.KENNWORT_OPERATOR_TOKEN !== data.KENNWORT_AUTH_SECRET,
     { path: ["KENNWORT_OPERATOR_TOKEN"] },
-  ).safeParse(env);
+  )
+    // A backup is never old before the next one is due, or every day brought a notice (#188)
+    .refine(
+      (data) =>
+        !data.KENNWORT_BACKUP_DIR ||
+        data.KENNWORT_BACKUP_MAX_AGE_HOURS === undefined ||
+        data.KENNWORT_BACKUP_MAX_AGE_HOURS >= data.KENNWORT_BACKUP_INTERVAL_HOURS,
+      { path: ["KENNWORT_BACKUP_MAX_AGE_HOURS"] },
+    )
+    .safeParse(env);
   const oidc = readOidcSettings(env);
   if (!parsed.success || !oidc.ok)
     // Each setting once, though a union reports one issue per branch

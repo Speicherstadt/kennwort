@@ -237,6 +237,20 @@ describe("readConfig", () => {
       expect(dir(path)).toEqual(["KENNWORT_BACKUP_DIR"]);
   });
 
+  it("refuses an age below the interval where the server backs up itself: it would tell every day (#188)", () => {
+    const check = (env: Record<string, string>) => {
+      const config = readConfig({ ...base, KENNWORT_BACKUP_INTERVAL_HOURS: "24", ...env });
+      return config.ok ? "ok" : config.error;
+    };
+    const dir = { KENNWORT_BACKUP_DIR: "/backups" };
+    expect(check({ ...dir, KENNWORT_BACKUP_MAX_AGE_HOURS: "12" })).toEqual([
+      "KENNWORT_BACKUP_MAX_AGE_HOURS",
+    ]);
+    expect(check({ ...dir, KENNWORT_BACKUP_MAX_AGE_HOURS: "24" })).toBe("ok");
+    // Without a directory the interval means nothing: backups by hand come as the operator likes
+    expect(check({ KENNWORT_BACKUP_MAX_AGE_HOURS: "12" })).toBe("ok");
+  });
+
   it("refuses an interval, a retention or an age that is no whole number within bounds (#188)", () => {
     const bad: [string, string[]][] = [
       ["KENNWORT_BACKUP_INTERVAL_HOURS", ["0", "-1", "1.5", "721", "daily", ""]],

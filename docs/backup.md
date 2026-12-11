@@ -25,7 +25,7 @@ KENNWORT_BACKUP_DIR=/backups
 | `KENNWORT_BACKUP_DIR` | – | Verzeichnis für die Backups, als absoluter Pfad; ohne sichert der Server nicht selbst |
 | `KENNWORT_BACKUP_INTERVAL_HOURS` | `24` | Abstand zwischen zwei Backups in Stunden |
 | `KENNWORT_BACKUP_KEEP` | `7` | so viele Backups bleiben liegen; ältere löscht der Server |
-| `KENNWORT_BACKUP_MAX_AGE_HOURS` | drei Abstände | ab diesem Alter des letzten Backups bekommen Inhaber und Admins eine [Mitteilung](#die-mitteilung) |
+| `KENNWORT_BACKUP_MAX_AGE_HOURS` | drei Abstände | ab diesem Alter des letzten Backups bekommen Inhaber und Admins eine [Mitteilung](#die-mitteilung); nie kleiner als der Abstand |
 
 Das erste Backup entsteht eine Minute nach dem Start, danach eins je Abstand, gerechnet vom letzten
 Backup, auch über einen Neustart hinweg. Die Dateien heißen `kennwort-<JJJJMMTT>T<hhmmss>Z.db`
@@ -61,16 +61,17 @@ trotzdem nur in Hände, denen du die Datenbank gäbest.
 
 ```sh
 # rsync auf einen anderen Rechner; --ignore-existing fasst vorhandene Kopien nie an
-rsync -a --ignore-existing /mnt/backup/kennwort/ backup@nas.example.de:kennwort/
+rsync -a --ignore-existing --exclude '*.partial-*' /mnt/backup/kennwort/ backup@nas.example.de:kennwort/
 
 # restic: verschlüsselt, dedupliziert, mit eigener Aufbewahrung
-restic -r sftp:backup@nas.example.de:/srv/restic/kennwort backup /mnt/backup/kennwort
+restic -r sftp:backup@nas.example.de:/srv/restic/kennwort backup --exclude '*.partial-*' /mnt/backup/kennwort
 restic -r sftp:backup@nas.example.de:/srv/restic/kennwort forget --keep-daily 14 --keep-monthly 12 --prune
 ```
 
-Beides läuft auf dem Host, etwa als systemd-Timer nach der Zeit des Backups. Eine fertige Datei
-ändert sich nie mehr: Der Server schreibt jedes Backup unter anderem Namen und benennt es erst um,
-wenn es geprüft ist.
+Beides läuft auf dem Host, etwa als systemd-Timer einmal am Tag; die Uhrzeit des Backups wandert
+(nach einem Neustart, einem Fehlschlag oder einem Backup von Hand), darauf abstimmen muss man
+nichts. Eine fertige Datei ändert sich nie mehr: Der Server schreibt jedes Backup zuerst als
+`….partial-…`, deshalb der Ausschluss, und benennt es erst um, wenn es geprüft ist.
 
 ## Die Mitteilung { #die-mitteilung }
 
@@ -117,14 +118,19 @@ der Daten in `kennwort.db-wal`, und die Kopie kann mitten in einem Schreibvorgan
 
 ```sh
 docker compose exec kennwort /app/kennwort-server verify /backups/kennwort-20261211T030100Z.db
-# {"level":"info","message":"backup intact","file":"…","migrations":29}
+# {"time":"…","level":"info","message":"backup intact","file":"…","migrations":29}
 ```
 
 `verify` liest die Datei, ohne sie oder die Datenbank zu ändern, und braucht keine Einstellung: Es
 meldet `backup intact` (Code 0) oder `backup not usable` (Code 1) mit dem Grund: `no-backup` (keine
 Datei), `damaged-backup` (beschädigt), `not-kennwort` (keine Datenbank von Kennwort) oder
-`newer-schema` (von einer neueren Version). Sinnvoll nach jedem Auslagern, auf der ausgelagerten
-Kopie.
+`newer-schema` (von einer neueren Version).
+
+Geprüft wird der Aufbau der Datei mit SQLites `integrity_check` (Seiten, Indexe, Verweise) und das
+Schema, also ob `restore` sie annähme. Ein einzelnes verfälschtes Byte im Inhalt eines Eintrags
+erkennt das nicht sicher. Gegen Fehler beim Übertragen hilft eine Prüfsumme: `sha256sum` vor und
+nach dem Kopieren vergleichen oder `restic check --read-data`. Verfälschten Geheimtext lehnt
+spätestens das Gerät ab, das ihn entschlüsseln will.
 
 ## Was ein Backup enthält
 

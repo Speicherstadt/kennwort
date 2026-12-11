@@ -211,6 +211,65 @@ describe("the notice about backups (#188)", () => {
     expect(told()).toHaveLength(4);
   });
 
+  it("keeps the note of a past failure out of the next backup, so a restore of it starts clean", () => {
+    const { deps, settings, clock, root, files } = setup();
+    const dir = settings.dir ?? "";
+    writeFileSync(join(root, "a-file"), "");
+    settings.dir = join(root, "a-file", "backups");
+    runBackupCycle(deps);
+    settings.dir = dir;
+    clock.now = START + HOUR;
+    runBackupCycle(deps);
+    const copy = openDatabase(join(dir, files()[0] ?? ""));
+    expect(
+      copy.$client.query("SELECT name FROM server_keys WHERE name = 'backup-trouble'").all(),
+    ).toEqual([]);
+    copy.$client.close();
+  });
+
+  it("writes its note about an old backup once, not at every look", () => {
+    const { deps, database, db, clock } = setup({ dir: undefined });
+    expect(recordBackup(database, START - 100 * HOUR)).toBe(true);
+    const noted = () =>
+      db.$client
+        .query("SELECT created_at AS at FROM server_keys WHERE name = 'backup-trouble'")
+        .get();
+    runBackupCycle(deps);
+    expect(noted()).toEqual({ at: START });
+    clock.now = START + 5 * TICK_MS;
+    runBackupCycle(deps);
+    expect(noted()).toEqual({ at: START });
+  });
+
+  it("says why when old backups cannot be cleared away, and still counts the backup as made", () => {
+    const { deps, lines, db, files } = setup();
+    const failing = {
+      ...deps,
+      prune: () => {
+        throw new Error("EACCES: permission denied");
+      },
+    };
+    runBackupCycle(failing);
+    expect(files()).toHaveLength(1);
+    expect(lastBackupAt(db)).toBe(START);
+    expect(lines.map((line) => line.message)).toEqual([
+      "old backups not deleted",
+      "automatic backup written",
+    ]);
+  });
+
+  it("names in the log the file it wrote, though the clock moves on while it writes", () => {
+    const { deps, files, clock } = setup();
+    const logged: (string | number | boolean | undefined)[] = [];
+    runBackupCycle({
+      ...deps,
+      // Every look at the clock is a second later
+      now: () => (clock.now += 1000),
+      log: (_level, _message, fields) => void logged.push(fields?.file),
+    });
+    expect(logged).toEqual(files());
+  });
+
   it("tells owners and admins once when the last backup is older than the limit", () => {
     const { deps, database, told, clock } = setup({ dir: undefined });
     expect(recordBackup(database, START - 71 * HOUR)).toBe(true);
