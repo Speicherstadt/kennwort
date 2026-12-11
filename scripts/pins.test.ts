@@ -1,5 +1,7 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { unpinnedImages, unpinnedPackages, unpinnedParsed, unpinnedUses } from "./pins.ts";
 
@@ -503,6 +505,40 @@ describe("what a YAML parser reads and the lines do not show", () => {
     expect(messages(path, "", action("docker://alpine:3.20"))).toHaveLength(1);
     expect(messages(path, "", action("Dockerfile"))).toHaveLength(1);
     expect(messages(path, "", action(`docker://alpine:3.20@${DIGEST}`))).toEqual([]);
+  });
+});
+
+describe("bun scripts/check-pins.ts", () => {
+  const check = join(import.meta.dirname, "check-pins.ts");
+  const workflow = (action: string) =>
+    `on: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: ${action}\n`;
+  const run = (files: Record<string, string>) => {
+    const repo = mkdtempSync(join(tmpdir(), "kennwort-pins-"));
+    for (const [path, text] of Object.entries(files)) {
+      mkdirSync(dirname(join(repo, path)), { recursive: true });
+      writeFileSync(join(repo, path), text);
+    }
+    return spawnSync("bun", [check], { cwd: repo, encoding: "utf8" });
+  };
+
+  it("passes a workflow with a local composite action, both pinned", () => {
+    const result = run({
+      ".github/workflows/ci.yml": workflow("./.github/actions/setup"),
+      ".github/actions/setup/action.yml": `runs:\n  using: composite\n  steps:\n    - uses: actions/checkout@${SHA} # v7.0.1\n`,
+    });
+    expect(result.stderr).toBe("");
+    expect(result.status).toBe(0);
+  });
+
+  // The runner takes a folder with a Dockerfile and no action.yml as a container action
+  // (actions/runner, ActionManager.cs): no file this lint reads would name its base image
+  it("fails on a local action that is only a Dockerfile", () => {
+    const result = run({
+      ".github/workflows/ci.yml": workflow("./.github/actions/scan"),
+      ".github/actions/scan/Dockerfile": "FROM alpine:3.20\n",
+    });
+    expect(result.stderr).toContain(".github/actions/scan/Dockerfile");
+    expect(result.status).toBe(1);
   });
 });
 
