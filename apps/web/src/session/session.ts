@@ -38,7 +38,7 @@ import {
 } from "./offline-unlock.ts";
 import { createPasskeyUnlock, type PasskeyPlatform } from "./passkey.ts";
 import { recoverAccount } from "./recover.ts";
-import { stateChanges } from "./state-changes.ts";
+import { followingPassphrase, stateChanges } from "./state-changes.ts";
 
 export { signInError } from "@kennwort/client/session/unlock.ts";
 // Shared with the extension (packages/client); named here as well for the app's own modules
@@ -233,7 +233,12 @@ const unlockWith =
 const accountsInMemory = (deps: SessionDeps) => {
   let reset = () => {};
   const lock = createLock(deps, () => reset());
-  const updateState = stateUpdater(lock.opened, lock.setOpened, deps.copy);
+  const updateState = followingPassphrase(
+    deps.api,
+    deps.copy,
+    lock.opened,
+    stateUpdater(lock.opened, lock.setOpened, deps.copy),
+  );
   const companies = createCompanies(deps, lock, updateState);
   reset = companies.reset;
   return { ...lock, updateState, companies };
