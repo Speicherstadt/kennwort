@@ -45,8 +45,9 @@ export const sessionOrigin = (sessionId: string) => `session:${sessionId}`;
 /**
  * The origin of a device the account knows: one that names itself (devices.ts) and signed in to
  * this account before without being signed out since. Its count is its own, so nobody at the same
- * address (NAT, an IPv6 /64, one proxy for all) locks it out. Only the device and the server know
- * the ID; who else learns it gets one more count, never a way around counting.
+ * address (NAT, an IPv6 /64, one proxy for all) locks it out. The ID is known to the device, the
+ * server and the account's own data export; who else learns it gets one more count, never a way
+ * around counting.
  */
 export const knownDeviceOrigin = (db: Db, accountId: string, request: Request) => {
   const device = deviceOf(request);

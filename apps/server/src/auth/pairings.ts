@@ -21,7 +21,7 @@ import { pairings } from "../db/schema.ts";
 import { type Notify, noNotify } from "../notifications/notify.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
 import type { Auth } from "./better-auth.ts";
-import { addressKey, type ClientAddress, type ClientEnv } from "./client-address.ts";
+import type { ClientAddress, ClientEnv } from "./client-address.ts";
 import { startSession } from "./devices.ts";
 
 export const PAIRING_MS = 10 * 60 * 1000;
@@ -66,7 +66,7 @@ const byPollToken = (db: Db, id: string, token: string, at: number) => {
 export const pairingPublicRoutes = ({ db, auth, now, random, allow, address }: PairingDeps) =>
   new Hono()
     .post("/", async (c) => {
-      if (!allow(`pairing:${addressKey(address(c.req.raw, c.env as ClientEnv))}`))
+      if (!allow(`pairing:${address(c.req.raw, c.env as ClientEnv)}`))
         return c.json({ error: "too-many-requests" }, 429);
       const parsed = Announce.safeParse(await c.req.json().catch(() => undefined));
       if (!parsed.success) return c.json({ error: "invalid" }, 400);
@@ -85,7 +85,7 @@ export const pairingPublicRoutes = ({ db, auth, now, random, allow, address }: P
       return c.json({ id, pollToken }, 201);
     })
     .post("/:id/poll", async (c) => {
-      if (!allow(`pairing-poll:${addressKey(address(c.req.raw, c.env as ClientEnv))}`))
+      if (!allow(`pairing-poll:${address(c.req.raw, c.env as ClientEnv)}`))
         return c.json({ error: "too-many-requests" }, 429);
       const parsed = Poll.safeParse(await c.req.json().catch(() => undefined));
       if (!parsed.success) return c.json({ error: "invalid" }, 400);

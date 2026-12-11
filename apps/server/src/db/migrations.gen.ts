@@ -177,7 +177,7 @@ export const migrations: EmbeddedMigration[] = [
     "sql": "DROP TABLE `group_members`;--> statement-breakpoint\nDROP TABLE `vault_groups`;--> statement-breakpoint\nDROP TABLE `groups`;--> statement-breakpoint\nALTER TABLE `oidc_tickets` DROP COLUMN `groups`;--> statement-breakpoint\nALTER TABLE `vault_requests` DROP COLUMN `via_group`;--> statement-breakpoint\nDELETE FROM `notifications` WHERE `kind` = 'group-left';--> statement-breakpoint\nUPDATE `notification_prefs` SET `prefs` = json_object('push', json(COALESCE((SELECT json_group_array(value) FROM json_each(json_extract(`prefs`, '$.push')) WHERE value != 'group-left'), '[]'))) WHERE `prefs` LIKE '%group-left%';"
   },
   {
-    "tag": "0029_chilly_gamma_corps",
+    "tag": "0029_login_failures_origin",
     "when": 1797002486080,
     "breakpoints": true,
     "sql": "DROP INDEX `login_failures_account`;--> statement-breakpoint\nALTER TABLE `login_failures` ADD `origin` text DEFAULT '' NOT NULL;--> statement-breakpoint\nCREATE INDEX `login_failures_origin` ON `login_failures` (`account_id`,`origin`,`at`);--> statement-breakpoint\nCREATE INDEX `login_failures_at` ON `login_failures` (`at`);"

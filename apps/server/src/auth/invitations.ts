@@ -15,7 +15,7 @@ import { accounts, invitations } from "../db/schema.ts";
 import { type Notify, noNotify } from "../notifications/notify.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
 import type { Auth } from "./better-auth.ts";
-import { addressKey, type ClientAddress, type ClientEnv } from "./client-address.ts";
+import type { ClientAddress, ClientEnv } from "./client-address.ts";
 import { startSession } from "./devices.ts";
 import { enrol } from "./enrol.ts";
 
@@ -106,7 +106,7 @@ export const acceptInvitationRoute = ({
   notify = noNotify,
 }: AcceptDeps) =>
   new Hono().post("/invitations/:id/accept", async (c) => {
-    if (!allow(`accept:${addressKey(address(c.req.raw, c.env as ClientEnv))}`))
+    if (!allow(`accept:${address(c.req.raw, c.env as ClientEnv)}`))
       return c.json({ error: "too-many-requests" }, 429);
     const parsed = AcceptRequest.safeParse(await c.req.json().catch(() => undefined));
     if (!parsed.success) return c.json({ error: "invalid" }, 400);

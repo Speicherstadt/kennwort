@@ -115,7 +115,8 @@ const deleteAccount = (deps: DeletionDeps) => async (c: Context<TenantEnv>) => {
   const { accountId, companyId } = session;
   const challenge = takeChallenge(db, parsed.data.challengeId, accountId, at);
   if (!challenge) return c.json({ error: "unknown-challenge" }, 401);
-  // Counted like a failed sign-in, for this device or session only (#180)
+  // Counted like a failed sign-in, for this device or session only (#180); every session Better
+  // Auth makes has an ID, the account stands in only for an Authenticate that names none
   const origin =
     knownDeviceOrigin(db, accountId, c.req.raw) ?? sessionOrigin(session.sessionId ?? accountId);
   if (isLocked(db, accountId, origin, at)) return c.json({ error: "locked" }, 423);

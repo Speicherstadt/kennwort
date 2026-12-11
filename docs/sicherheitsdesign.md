@@ -614,8 +614,9 @@ Geheimtexten.
   (`KENNWORT_BEHIND_PROXY=true`) zählt der letzte Eintrag in `X-Forwarded-For` nur, wenn die
   Verbindung aus einem Loopback- oder privaten Proxy-Netz kommt (genau ein Proxy). IPv4- und
   IPv6-Adressen werden kanonisch normalisiert, sodass abweichende Schreibweisen keinen neuen Zähler
-  bekommen; IPv6 zählt je /64, weil jeder Anschluss mindestens so viele Adressen hat. Ändernde `/api`-Anfragen mit Cookie-Kopfzeile prüft der Server zusätzlich gegen seinen
-  eigenen Origin (`Sec-Fetch-Site`, `Origin`, `Referer`).
+  bekommen. Herausforderung und Antwort zählen IPv6 je /64, weil jeder Anschluss mindestens so
+  viele Adressen hat (RFC 6177). Ändernde `/api`-Anfragen mit Cookie-Kopfzeile prüft der Server
+  zusätzlich gegen seinen eigenen Origin (`Sec-Fetch-Site`, `Origin`, `Referer`).
 - **Sperre je Konto und Herkunft**: Nach fünf Fehlversuchen in 15 Minuten ist die Anmeldung an
   diesem Konto für diese Herkunft gesperrt, bis der älteste der fünf 15 Minuten her ist, auch für
   den richtigen Schlüssel. Das Konto selbst sperrt niemand: Wer nur die Konto-ID kennt (alle
@@ -623,11 +624,11 @@ Geheimtexten.
   auf. Die Herkunft ist, in dieser Reihenfolge:
     1. ein **bekanntes Gerät**: Die Anfrage nennt eine Geräte-ID ([P-04](#p-04-neues-gerat)), mit
        der sich dieses Konto angemeldet hat und die seither nicht abgemeldet wurde. Die ID kennen
-       nur das Gerät und der Server;
+       das Gerät, der Server und der Datenexport des Kontos selbst (P-28);
     2. eine **gültige Sitzung** dieses Kontos, die die Anfrage mitbringt;
-    3. sonst die **Adresse** wie bei den Rate-Limits (nie ein `X-Forwarded-For`, das nicht der eigene
-       Proxy angehängt hat; IPv6 je /64). Der Server speichert von ihr nur einen HMAC mit seinem
-       Geheimnis.
+    3. sonst die **Adresse** wie bei den Rate-Limits (nie ein `X-Forwarded-For`, das nicht der
+       eigene Proxy angehängt hat; IPv6 je /64). Der Server speichert von ihr nur einen HMAC mit
+       seinem Geheimnis.
 
   Ein bekanntes Gerät und eine Sitzung zählen für sich: Wer dieselbe Adresse hat (NAT im Büro, ein
   /64, ein Proxy vor allen), sperrt sie nicht aus, und eine erfundene Geräte-ID oder die Sitzung
@@ -635,18 +636,18 @@ Geheimtexten.
   nur die Fehlversuche ihrer eigenen Herkunft. Erreicht eine Herkunft die Grenze, bekommt das Konto
   die Mitteilung `sign-in-failed` ([P-24](#p-24-mitteilungen-und-web-push)). Die Bestätigung beim
   Löschen des Kontos ([P-28](#p-28-konto-loschen-und-daten-herunterladen)) zählt genauso, für ihr
-  Gerät oder ihre Sitzung. Die Tabelle der Fehlversuche bleibt begrenzt: Zeilen, die älter als
-  15 Minuten sind, gehen beim nächsten Fehlversuch, und über 50 000 Zeilen hinaus die ältesten.
+  Gerät oder ihre Sitzung. Die Tabelle der Fehlversuche bleibt begrenzt: Zeilen, die älter als 15
+  Minuten sind, gehen beim nächsten Fehlversuch, und über 50 000 Zeilen hinaus die ältesten.
 
   **Restrisiko:** Die Sperre bremst je Herkunft, nicht je Konto. Wer viele Adressen hat, bekommt je
-  Adresse fünf Versuche in 15 Minuten; das Raten scheitert am Schlüssel aus `anmelden`, der ohne
-  den Secret Key (128 Bit) nicht zu raten ist. Eine Obergrenze je Konto gibt es bewusst nicht: Sie
-  wäre wieder eine Sperre, die Dritte auslösen. Ein neues Gerät ohne Sitzung kann weiter aussperren,
-  wer seine Adresse teilt, für 15 Minuten; hinter einem Proxy, den `KENNWORT_BEHIND_PROXY` nicht
-  nennt, teilen alle eine Adresse. Wer eine Geräte-ID erfährt (vom Gerät selbst oder aus der
-  Datenbank), bekommt deren fünf Versuche dazu und kann dieses Gerät für 15 Minuten aussperren.
-  Und wer über 50 000 Fehlversuche in 15 Minuten aufbringt, verdrängt die ältesten Zähler; die
-  Rate-Limits je Adresse halten das teuer.
+  Adresse fünf Versuche in 15 Minuten; das Raten scheitert am Schlüssel aus `anmelden`, der ohne den
+  Secret Key (128 Bit) nicht zu raten ist. Eine Obergrenze je Konto gibt es bewusst nicht: Sie wäre
+  wieder eine Sperre, die Dritte auslösen. Ein neues Gerät ohne Sitzung kann weiter aussperren, wer
+  seine Adresse teilt, für 15 Minuten; hinter einem Proxy, den `KENNWORT_BEHIND_PROXY` nicht nennt,
+  teilen alle eine Adresse. Wer eine Geräte-ID erfährt (vom Gerät selbst, aus der Datenbank oder aus
+  einem Datenexport des Kontos), bekommt deren fünf Versuche dazu und kann dieses Gerät für 15
+  Minuten aussperren. Und wer über 50 000 Fehlversuche in 15 Minuten aufbringt, verdrängt die
+  ältesten Zähler; die Rate-Limits je Adresse halten das teuer.
 - Ein unbekanntes Konto bekommt eine Herausforderung mit einem gleichbleibenden
   Schein-Salt, sodass sich Konten nicht erfragen lassen. Auch eine Einladung verrät nichts über
   Konten: Erst das gültige Token, dann die Frage, ob die Konto-ID schon vergeben ist.

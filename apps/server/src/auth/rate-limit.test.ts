@@ -118,6 +118,17 @@ describe("rate limit", () => {
         (await setup.request("/auth/login-key/challenge", { body: { accountId: "x" }, ip })).status,
       );
     expect(statuses).toEqual([200, 200, 429, 200]);
+    const answers: number[] = [];
+    for (const ip of ["2001:db8:9:9::1", "2001:db8:9:9::2", "2001:db8:9:9::3"])
+      answers.push(
+        (
+          await setup.request("/auth/login-key/verify", {
+            body: { challengeId: "nichts", signature: "A".repeat(87) },
+            ip,
+          })
+        ).status,
+      );
+    expect(answers).toEqual([401, 401, 429]);
   });
 
   it("limits accepting invitations as well", async () => {

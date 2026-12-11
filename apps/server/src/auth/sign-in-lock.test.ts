@@ -2,7 +2,7 @@
 // someone who only knows an account ID cannot lock its owner out, while guessing stays braked.
 // Weber Haustechnik: Jonas works in the office (198.51.100.7), a stranger tries from elsewhere.
 import { describe, expect, it } from "bun:test";
-import { encodeBytes, signInWithPassphrase } from "@kennwort/core";
+import { encodeBytes, signInWithPassphrase, signInWithRecoveryKey } from "@kennwort/core";
 import { count, eq } from "drizzle-orm";
 import { loginFailures, notifications } from "../db/schema.ts";
 import { ownerWithKeys, quick } from "../testing/owner-with-keys.ts";
@@ -63,6 +63,29 @@ describe("sign-in lock per account and origin (#180)", () => {
       "locked",
     ]);
     expect(await outcome(o, { ip: OFFICE })).toBe("ok");
+  });
+
+  it("attack: a stranger's failures do not keep the person from signing in with the Recovery Key", async () => {
+    const o = await weber();
+    const recover = async (from: From, key: Uint8Array) => {
+      const result = await signInWithRecoveryKey(
+        async (path, body) => {
+          const answer = await o.setup.request(path, { body, ...from });
+          return { status: answer.status, json: await answer.json() };
+        },
+        o.owner.accountId,
+        key,
+      );
+      return result.ok ? "ok" : result.error;
+    };
+    const wrong = new Uint8Array(o.owner.recoveryKey.length).fill(9);
+    const tries: string[] = [];
+    for (let attempt = 0; attempt <= LOCKOUT.failures; attempt++)
+      tries.push(await recover({ ip: STRANGER }, wrong));
+    expect(tries).toEqual([...Array(LOCKOUT.failures).fill("denied"), "locked"]);
+    // Passphrase and Recovery Key share the stranger's count, and the person has their own
+    expect(await outcome(o, { ip: STRANGER })).toBe("locked");
+    expect(await recover({ ip: OFFICE }, o.owner.recoveryKey)).toBe("ok");
   });
 
   it("brakes guessing per address: after five failures even the right passphrase waits for the window", async () => {

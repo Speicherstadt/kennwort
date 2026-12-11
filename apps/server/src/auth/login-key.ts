@@ -51,8 +51,8 @@ export type LoginKeyDeps = {
   random: (length: number) => Uint8Array;
   allow: (key: string) => boolean;
   address: ClientAddress;
-  /** Tells a request that carries a session; without it only device and address count */
-  authenticate?: Authenticate | undefined;
+  /** Tells a request that carries a session of the account (#180) */
+  authenticate: Authenticate;
   notify: Notify;
 };
 
@@ -69,7 +69,7 @@ const originOf = async (
 ) => {
   const device = knownDeviceOrigin(db, accountId, request);
   if (device) return device;
-  const session = await authenticate?.(request);
+  const session = await authenticate(request);
   return session?.accountId === accountId && session.sessionId
     ? sessionOrigin(session.sessionId)
     : addressOrigin(secret, address(request, env));

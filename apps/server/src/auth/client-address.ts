@@ -29,6 +29,7 @@ export const clientAddress = (behindProxy: boolean): ClientAddress => {
 
 /**
  * What a limit counts an address as (#180): IPv4 as it is, IPv6 by its /64, since every IPv6
- * subscriber has at least that many addresses and could pick a fresh one per request
+ * subscriber has at least that many addresses and could pick a fresh one per request (RFC 6177,
+ * section 2: end sites get "/64, and in most cases significantly more")
  */
 export const addressKey = (address: string) => rateLimitKey(address) ?? address;
