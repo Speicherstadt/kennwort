@@ -6,6 +6,7 @@ import { createPopupAccount } from "../account/popup-account.ts";
 import { serverApiFor } from "../account/server-api.ts";
 import type { MenuAnswer, MenuRequest } from "../fill/messages.ts";
 import { browserSessionArea, KEYS_ITEM } from "../session-keys.ts";
+import { readSettings } from "../settings.ts";
 import { InlineMenu } from "./inline-menu.tsx";
 import { tracksVisibility } from "./visibility.ts";
 
@@ -34,6 +35,9 @@ if (root && runtime) {
           request,
           now: () => performance.now(),
           verifiable: tracksVisibility(),
+          // The content script's frame allows this page to write to the clipboard (menu-frame.ts)
+          copy: (text) => navigator.clipboard.writeText(text),
+          copyAfterFill: async () => (await readSettings(area)).copyCodeAfterFill,
         }}
       />
     ),

@@ -254,7 +254,10 @@ describe("the inline menu and one-time codes", () => {
     expect(menu.onMessage(code(), WORKER)).toEqual({ ok: false, error: "no-field" });
     expect(values(field)).toEqual(["", "", ""]);
     menu.onFocusIn(event(field("otp")));
-    expect(menu.onMessage(fill({ nonce: NONCE }), WORKER)).toEqual({ ok: false, error: "no-field" });
+    expect(menu.onMessage(fill({ nonce: NONCE }), WORKER)).toEqual({
+      ok: false,
+      error: "no-field",
+    });
     expect(values(field)).toEqual(["", "", ""]);
   });
 

@@ -126,14 +126,17 @@ describe("loginOf and one-time codes", () => {
     expect(loginOf(byId("pass"))).toEqual({ username: byId("user"), password: byId("pass") });
   });
 
-  it.each(["text", "tel", "number", "password"])("reads the mark on an input of type %s", (type) => {
-    document.body.innerHTML = `<input id="otp" type="${type}" autocomplete="ONE-TIME-CODE">`;
-    expect(loginOf(byId("otp"))).toEqual({ code: byId("otp") });
-  });
+  it.each(["text", "tel", "number", "password"])(
+    "reads the mark on an input of type %s",
+    (type) => {
+      document.body.innerHTML = `<input id="otp" type="${type}" autocomplete="ONE-TIME-CODE">`;
+      expect(loginOf(byId("otp"))).toEqual({ code: byId("otp") });
+    },
+  );
 
   it("reads the mark from the attribute, as Firefox does not reflect it", () => {
     document.body.innerHTML = `<input id="otp" autocomplete="one-time-code">`;
-    geckoAutocomplete(byId("otp") as HTMLInputElement);
+    geckoAutocomplete();
     expect(loginOf(byId("otp"))).toEqual({ code: byId("otp") });
   });
 

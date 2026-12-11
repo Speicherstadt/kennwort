@@ -36,7 +36,13 @@ const show = async (start: Phase, pageUrl = vi.fn(async () => "https://bank.test
   const root = document.createElement("div");
   document.body.append(root);
   dispose = render(
-    () => <Popup account={account as unknown as PopupAccount} pageUrl={pageUrl} />,
+    () => (
+      <Popup
+        account={account as unknown as PopupAccount}
+        pageUrl={pageUrl}
+        settings={{ area: undefined, shortcut: async () => undefined }}
+      />
+    ),
     root,
   );
   flush();

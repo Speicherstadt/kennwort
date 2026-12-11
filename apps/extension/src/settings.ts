@@ -1,0 +1,45 @@
+/**
+ * What the person chose for this browser (#183). So far one choice: whether the one-time code of a
+ * login goes to the clipboard after a fill, off unless they turn it on. It is no secret and no key,
+ * but the extension keeps no store that reaches the disk (build/storage-rules.ts), so it lies in
+ * the session area like everything else it remembers, and is gone when the browser closes.
+ */
+import type { SessionArea } from "./session-keys.ts";
+
+export const SETTINGS_ITEM = "kennwort-settings";
+
+export type Settings = {
+  /** After a login was filled in, its current one-time code is copied */
+  copyCodeAfterFill: boolean;
+};
+
+const DEFAULTS: Settings = { copyCodeAfterFill: false };
+
+/** Only a stored literal `true` turns a setting on; anything else is the default */
+const parse = (stored: unknown): Settings => ({
+  copyCodeAfterFill:
+    typeof stored === "object" &&
+    stored !== null &&
+    (stored as { copyCodeAfterFill?: unknown }).copyCodeAfterFill === true,
+});
+
+/** The stored settings; the defaults where nothing is stored or the area fails */
+export const readSettings = async (area: SessionArea | undefined): Promise<Settings> => {
+  if (!area) return DEFAULTS;
+  try {
+    return parse((await area.get(SETTINGS_ITEM))[SETTINGS_ITEM]);
+  } catch {
+    return DEFAULTS;
+  }
+};
+
+/** Stores the settings; false when the area did not take them */
+export const writeSettings = async (area: SessionArea | undefined, settings: Settings) => {
+  if (!area) return false;
+  try {
+    await area.set({ [SETTINGS_ITEM]: settings });
+    return true;
+  } catch {
+    return false;
+  }
+};

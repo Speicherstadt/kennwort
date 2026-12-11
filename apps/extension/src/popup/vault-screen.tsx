@@ -1,16 +1,27 @@
 /**
  * The popup while the account is open (DESIGN.md, Extension-Popup): search, the entries for the
  * page in the active tab, all entries or the favorites, the generator, and a footer with the lock
- * time and a link to the web app. Vaults and entries load as account/load-entries.ts describes.
+ * time and a link to the web app, and the settings. Vaults and entries load as
+ * account/load-entries.ts describes. A match for the page shows its one-time code (#183).
  */
-import { Button, Icon, m, SearchInput, type Toasts, toggleVariants } from "@kennwort/ui";
+import {
+  Button,
+  createSecondClock,
+  Icon,
+  IconButton,
+  m,
+  SearchInput,
+  type Toasts,
+  toggleVariants,
+} from "@kennwort/ui";
 import { GeneratorPanel } from "@kennwort/ui/generator/generator-panel.tsx";
-import { WandSparkles } from "@kennwort/ui/icons";
+import { Settings, WandSparkles } from "@kennwort/ui/icons";
 import { createMemo, createSignal, Match, onSettled, Show, Switch } from "solid-js";
 import { createEntryLoad } from "../account/load-entries.ts";
 import type { PopupAccount } from "../account/popup-account.ts";
 import { refreshAlertList } from "../alert/alert-refresh.ts";
 import { EntrySection } from "./entry-list.tsx";
+import { type SettingsDeps, SettingsPanel } from "./settings-panel.tsx";
 import { forPage, listed } from "./view.ts";
 
 const Chip = (props: { pressed: boolean; onClick: () => void; children: string }) => (
@@ -29,6 +40,10 @@ export const VaultScreen = (props: {
   /** The host of the page in the active tab, if there is one the extension may read */
   host: () => string | undefined;
   toasts: Toasts;
+  /** Where the settings lie and what the browser's shortcut for the popup is */
+  settings: SettingsDeps;
+  /** The time of day in milliseconds, by which the one-time codes go; tests pass a fixed one */
+  now?: () => number;
 }) => {
   const { load, entries, start } = createEntryLoad(props.account, {
     policy: true,
@@ -36,7 +51,11 @@ export const VaultScreen = (props: {
   });
   const [search, setSearch] = createSignal("");
   const [favoritesOnly, setFavoritesOnly] = createSignal(false);
-  const [generator, setGenerator] = createSignal(false);
+  /** What takes the place of the list: the generator or the settings */
+  const [panel, setPanel] = createSignal<"generator" | "settings">();
+  const toggle = (name: "generator" | "settings") => setPanel(panel() === name ? undefined : name);
+  const now = () => (props.now ?? Date.now)();
+  const time = createSecondClock(now);
   const matches = createMemo(() => forPage(entries(), props.host()));
   const rest = createMemo(() => listed(entries(), search(), favoritesOnly()));
 
@@ -54,14 +73,21 @@ export const VaultScreen = (props: {
     <>
       <main aria-label={m.app_name()} class="flex min-h-0 flex-1 flex-col">
         <Show
-          when={!generator()}
+          when={panel() === undefined}
           fallback={
-            <section aria-labelledby="generator-title" class="grid gap-3 overflow-y-auto p-4">
-              <h1 id="generator-title" class="text-[15px] font-semibold">
-                {m.nav_generator()}
-              </h1>
-              <GeneratorPanel toasts={props.toasts} />
-            </section>
+            <Show
+              when={panel() === "generator"}
+              fallback={
+                <SettingsPanel area={props.settings.area} shortcut={props.settings.shortcut} />
+              }
+            >
+              <section aria-labelledby="generator-title" class="grid gap-3 overflow-y-auto p-4">
+                <h1 id="generator-title" class="text-[15px] font-semibold">
+                  {m.nav_generator()}
+                </h1>
+                <GeneratorPanel toasts={props.toasts} />
+              </section>
+            </Show>
           }
         >
           <div class="grid gap-2 border-b border-border p-3">
@@ -113,6 +139,7 @@ export const VaultScreen = (props: {
                         entries={matches()}
                         empty={m.popup_no_matches()}
                         toasts={props.toasts}
+                        codes={{ time, now, show: true }}
                       />
                     )}
                   </Show>
@@ -122,6 +149,7 @@ export const VaultScreen = (props: {
                   entries={rest()}
                   empty={m.list_empty()}
                   toasts={props.toasts}
+                  codes={{ time, now, show: false }}
                 />
               </Match>
             </Switch>
@@ -132,8 +160,8 @@ export const VaultScreen = (props: {
         <Button
           size="sm"
           variant="ghost"
-          aria-pressed={generator() ? "true" : "false"}
-          onClick={() => setGenerator(!generator())}
+          aria-pressed={panel() === "generator" ? "true" : "false"}
+          onClick={() => toggle("generator")}
         >
           <Icon icon={WandSparkles} />
           {m.nav_generator()}
@@ -149,6 +177,13 @@ export const VaultScreen = (props: {
         >
           {m.popup_open_web_app()}
         </a>
+        <IconButton
+          label={m.nav_settings()}
+          aria-pressed={panel() === "settings" ? "true" : "false"}
+          onClick={() => toggle("settings")}
+        >
+          <Icon icon={Settings} />
+        </IconButton>
       </footer>
     </>
   );

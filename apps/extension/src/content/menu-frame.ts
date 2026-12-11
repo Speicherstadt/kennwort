@@ -173,6 +173,8 @@ export const createMenuFrame = (doc: Document, menuUrl: string, title: string) =
       const iframe = doc.createElement("iframe");
       iframe.src = `${menuUrl}#${nonce}`;
       iframe.title = title;
+      // The menu copies a one-time code on a click inside it (#183); it reads no clipboard
+      iframe.allow = "clipboard-write";
       iframe.style.cssText = FRAME_STYLE;
       host.attachShadow({ mode: "closed" }).append(iframe);
       const below = new Set(topLayer(doc));
