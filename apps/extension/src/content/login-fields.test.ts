@@ -113,3 +113,45 @@ describe("loginOf", () => {
     expect(loginOf(document)).toBeUndefined();
   });
 });
+
+// #183: a field the page marks for a one-time code gets the menu like a password field
+describe("loginOf and one-time codes", () => {
+  it("takes a field marked one-time-code as a code field, alone", () => {
+    document.body.innerHTML = `<form>
+      <input id="user" autocomplete="username"><input id="pass" type="password">
+      <input id="otp" autocomplete="one-time-code" inputmode="numeric">
+    </form>`;
+    expect(loginOf(byId("otp"))).toEqual({ code: byId("otp") });
+    // The login beside it stays a login: a code never rides along with user name and password
+    expect(loginOf(byId("pass"))).toEqual({ username: byId("user"), password: byId("pass") });
+  });
+
+  it.each(["text", "tel", "number", "password"])("reads the mark on an input of type %s", (type) => {
+    document.body.innerHTML = `<input id="otp" type="${type}" autocomplete="ONE-TIME-CODE">`;
+    expect(loginOf(byId("otp"))).toEqual({ code: byId("otp") });
+  });
+
+  it("reads the mark from the attribute, as Firefox does not reflect it", () => {
+    document.body.innerHTML = `<input id="otp" autocomplete="one-time-code">`;
+    geckoAutocomplete(byId("otp") as HTMLInputElement);
+    expect(loginOf(byId("otp"))).toEqual({ code: byId("otp") });
+  });
+
+  it("takes no field for a code the page does not mark, hides or disables", () => {
+    document.body.innerHTML = `<input id="plain" name="otp">
+      <input id="hidden" autocomplete="one-time-code" style="opacity:0">
+      <input id="off" autocomplete="one-time-code" disabled>
+      <input id="fixed" autocomplete="one-time-code" readonly>
+      <input id="box" type="checkbox" autocomplete="one-time-code">`;
+    for (const id of ["plain", "hidden", "off", "fixed", "box"])
+      expect(loginOf(byId(id)), id).toBeUndefined();
+  });
+
+  it("never takes a code field for the user name of a login after it", () => {
+    document.body.innerHTML = `<form>
+      <input id="user" type="text"><input id="otp" autocomplete="one-time-code">
+      <input id="pass" type="password">
+    </form>`;
+    expect(loginOf(byId("pass"))).toEqual({ username: byId("user"), password: byId("pass") });
+  });
+});
