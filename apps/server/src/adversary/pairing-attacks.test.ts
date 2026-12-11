@@ -7,9 +7,9 @@ import {
   approveRecovery,
   encodeBytes,
   PollWire,
+  StoredWire,
   sealDevicePackage,
   stateHash,
-  StoredWire,
 } from "@kennwort/core";
 import { deviceCode, xwingKeyPair } from "@kennwort/crypto";
 import { annaDeposits, makeRecoveryKey, weberWithAnna } from "../testing/recovery-setup.ts";

@@ -1,10 +1,16 @@
 import { type Stored, stateHash } from "@kennwort/core";
-import { deviceEntryCode, deviceFingerprint, wrap, xwingKeyPair } from "@kennwort/crypto";
+import {
+  deviceCode,
+  deviceEntryCode,
+  deviceFingerprint,
+  wrap,
+  xwingKeyPair,
+} from "@kennwort/crypto";
 import { flush } from "solid-js";
 import { describe, expect, it } from "vitest";
 import { derive, fakeApi, memory, PASSPHRASE } from "../session/session.test-kit.ts";
 import { createSession } from "../session/session.ts";
-import { announce, answerPairing, joinAccount, poll } from "./pairing.ts";
+import { announce, answerPairing, joinAccount, type NewDevicePairing, poll } from "./pairing.ts";
 
 // K-303 part 5 (P-04): both sides of adding a device, against a server stand-in in memory
 const unlockedOwner = async () => {
@@ -17,7 +23,7 @@ const unlockedOwner = async () => {
   return { api, owner, opened, secretKey: made.value.secretKey };
 };
 
-/** What the server keeps for one pairing; the honest one hands the package on unchanged */
+/** What the server keeps for one pairing; the honest one hands the package out once confirmed */
 const pairingServer = (stored: () => Promise<Stored | undefined>) => {
   const state: { publicKey?: Uint8Array; pkg?: Uint8Array; confirmed: boolean } = {
     confirmed: false,
@@ -29,11 +35,11 @@ const pairingServer = (stored: () => Promise<Stored | undefined>) => {
       return { id: "p1", pollToken: "t1" };
     },
     pollPairing: async () =>
-      !state.pkg
+      !state.pkg || !state.publicKey
         ? ({ state: "waiting" } as const)
         : state.confirmed
           ? ({ state: "confirmed", package: state.pkg, token: "signed-in-0" } as const)
-          : ({ state: "package", package: state.pkg } as const),
+          : ({ state: "answered", code: deviceCode(state.publicKey, state.pkg) } as const),
     pairingKey: async () => state.publicKey,
     answerPairing: async (_token: string, _id: string, pkg: Uint8Array) => {
       state.pkg = pkg;
@@ -42,6 +48,12 @@ const pairingServer = (stored: () => Promise<Stored | undefined>) => {
     keys: stored,
   };
 };
+
+/** The person read the entry code off the new device and typed it, in the app (no link opened) */
+const typed = (pairing: NewDevicePairing) => ({
+  code: deviceEntryCode(pairing.keys.publicKey, pairing.link.secret),
+  byLink: false,
+});
 
 describe("adding a device", () => {
   it("joins the new device to the account once the code is confirmed", async () => {
@@ -53,14 +65,15 @@ describe("adding a device", () => {
     expect(pairing.link.secret).toHaveLength(32);
     expect(await poll(server, pairing)).toEqual({ state: "waiting" });
 
-    const answered = await answerPairing(server, opened, secretKey, pairing.link);
+    const answered = await answerPairing(server, opened, secretKey, pairing.link, typed(pairing));
     if (!answered.ok) throw new Error(answered.error);
-    const waiting = await poll(server, pairing);
-    expect(waiting.state === "package" && waiting.code).toBe(answered.code);
+    // Before the confirmation: the code to compare, and no package
+    expect(await poll(server, pairing)).toEqual({ state: "answered", code: answered.code });
 
     server.state.confirmed = true;
     const confirmed = await poll(server, pairing);
     if (confirmed.state !== "confirmed") throw new Error(confirmed.state);
+    expect(confirmed.code).toBe(answered.code);
     expect(confirmed.content.secretKey).toEqual(secretKey);
     const joined = await joinAccount(api, confirmed.content, confirmed.token);
     expect(joined?.state).toEqual(opened.state);
@@ -85,6 +98,7 @@ describe("adding a device", () => {
     // The server knows the one-time key, not the secret from the QR code
     const to = { publicKey: pairing.keys.publicKey, fingerprint: pairing.link.fingerprint };
     server.state.pkg = wrap(to, new Uint8Array(112), { purpose: "device", context: [] });
+    server.state.confirmed = true;
     expect(await poll(server, pairing)).toEqual({ state: "failed" });
     expect(await poll({ pollPairing: async () => undefined }, pairing)).toEqual({
       state: "failed",
@@ -109,24 +123,25 @@ describe("adding a device", () => {
     const server = pairingServer(() => api.keys("signed-in-0"));
     const pairing = await announce(server);
     if (!pairing) throw new Error("announce");
+    const consent = typed(pairing);
     const swapped = { ...server, pairingKey: async () => xwingKeyPair().publicKey };
-    expect(await answerPairing(swapped, opened, secretKey, pairing.link)).toEqual({
+    expect(await answerPairing(swapped, opened, secretKey, pairing.link, consent)).toEqual({
       ok: false,
       error: "other-key",
     });
     expect(server.state.pkg).toBeUndefined();
     const gone = { ...server, pairingKey: async () => undefined };
-    expect(await answerPairing(gone, opened, secretKey, pairing.link)).toEqual({
+    expect(await answerPairing(gone, opened, secretKey, pairing.link, consent)).toEqual({
       ok: false,
       error: "gone",
     });
     const noKeys = { ...server, keys: async () => undefined };
-    expect(await answerPairing(noKeys, opened, secretKey, pairing.link)).toEqual({
+    expect(await answerPairing(noKeys, opened, secretKey, pairing.link, consent)).toEqual({
       ok: false,
       error: "unexpected",
     });
     const refused = { ...server, answerPairing: async () => false };
-    expect(await answerPairing(refused, opened, secretKey, pairing.link)).toEqual({
+    expect(await answerPairing(refused, opened, secretKey, pairing.link, consent)).toEqual({
       ok: false,
       error: "gone",
     });
@@ -137,10 +152,11 @@ describe("adding a device", () => {
     const server = pairingServer(() => api.keys("signed-in-0"));
     const pairing = await announce(server);
     if (!pairing) throw new Error("announce");
-    await answerPairing(server, opened, secretKey, pairing.link);
+    await answerPairing(server, opened, secretKey, pairing.link, typed(pairing));
+    server.state.confirmed = true;
     const result = await poll(server, pairing);
     const stored = await api.keys("signed-in-0");
-    expect(result.state === "package" && result.content.stateHash).toEqual(
+    expect(result.state === "confirmed" && result.content.stateHash).toEqual(
       stateHash(stored?.state ?? new Uint8Array()),
     );
   });
@@ -206,8 +222,8 @@ describe("a pairing link someone else sent", () => {
       error: "wrong-code",
     });
     expect(server.state.pkg).toBeUndefined();
-    expect((await answer({ code: ` ${code.slice(0, 3)} ${code.slice(3)} `, byLink: false })).ok).toBe(
-      true,
-    );
+    expect(
+      (await answer({ code: ` ${code.slice(0, 3)} ${code.slice(3)} `, byLink: false })).ok,
+    ).toBe(true);
   });
 });

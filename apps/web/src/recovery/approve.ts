@@ -1,19 +1,34 @@
 /**
  * The owner's side of company recovery (K-307 part c, P-13). The member's new device shows the
- * pairing link (P-04); the owner's client checks the device's key against the link's fingerprint,
- * opens its own grant of the recovery key (only with the fingerprint of the policy in force), checks
+ * pairing link (P-04); the owner's client checks the device's key against the link's fingerprint
+ * and the person's consent (the entry code typed, the passphrase for a dialog a link opened;
+ * issue 175) before it opens its own grant of the recovery key (only with the fingerprint of the policy in force), checks
  * the member's deposit (signature, commitment, key block, root) and wraps the member's AK to the new
  * device. Both show the comparison code; confirming signs a "recovery" event into the audit log
  * (P-20) and only then gives the device a session for the member.
  */
 import { ownRecoveryKey, type RecoveryDeps } from "@kennwort/client/policy/recovery.ts";
+import type { AccountApi } from "@kennwort/client/session/api.ts";
 import type { PairingApi } from "@kennwort/client/session/pairing-api.ts";
-import { approveRecovery, encodeBytes, type MemberView, signAudit } from "@kennwort/core";
+import {
+  approveRecovery,
+  type Derive,
+  encodeBytes,
+  type MemberView,
+  signAudit,
+} from "@kennwort/core";
 import { constantTimeEqual, deviceCode, deviceFingerprint } from "@kennwort/crypto";
+import {
+  type Consent,
+  type ConsentError,
+  entryCodeMatches,
+  passphraseOpens,
+} from "../pairing/consent.ts";
 import type { PairingLink } from "../pairing/link.ts";
 import type { Opened } from "../session/session.ts";
 
 export type ApproveDeps = Pick<PairingApi, "pairingKey" | "confirmPairing"> &
+  Pick<AccountApi, "keys"> &
   Pick<
     RecoveryDeps,
     "company" | "recoveryGrant" | "memberRecovery" | "answerRecovery" | "auditAction"
@@ -23,19 +38,51 @@ export type ApproveDeps = Pick<PairingApi, "pairingKey" | "confirmPairing"> &
  * - gone: the pairing ran out or was answered; other-key: the server swapped the device's key
  * - no-key: this owner holds no recovery key the policy names; no-deposit: the member has none
  * - refused: the deposit does not check out (made by the server, for an earlier key, another root)
+ * - wrong-code, wrong-passphrase: the owner's consent does not check out; nothing was opened
  */
-export type ApproveError = "gone" | "other-key" | "no-key" | "no-deposit" | "refused";
+export type ApproveError =
+  | "gone"
+  | "other-key"
+  | "no-key"
+  | "no-deposit"
+  | "refused"
+  | "unexpected"
+  | ConsentError;
+
+/** What the owner typed, and the Secret Key of this device to check a passphrase against */
+export type OwnerConsent = Consent & { secretKey?: Uint8Array | undefined; derive?: Derive };
+
+/** The passphrase of the owner's own account, due when a link from outside opened the dialog */
+const passphraseRefusal = async (
+  api: Pick<AccountApi, "keys">,
+  opened: Opened,
+  consent: OwnerConsent,
+): Promise<"unexpected" | "wrong-passphrase" | undefined> => {
+  if (!consent.byLink) return undefined;
+  const stored = await api.keys(opened.token);
+  if (!stored || !consent.secretKey) return "unexpected";
+  const account = { accountKey: opened.accountKey, secretKey: consent.secretKey };
+  return passphraseOpens(stored, account, consent.passphrase, consent.derive)
+    ? undefined
+    : "wrong-passphrase";
+};
 
 export const approveMember = async (
   api: ApproveDeps,
   opened: Opened,
   member: MemberView,
   link: PairingLink,
+  consent: OwnerConsent,
 ): Promise<{ ok: true; code: string } | { ok: false; error: ApproveError }> => {
   const publicKey = await api.pairingKey(opened.token, link.id);
   if (!publicKey) return { ok: false, error: "gone" };
   if (!constantTimeEqual(deviceFingerprint(publicKey), link.fingerprint))
     return { ok: false, error: "other-key" };
+  // Before the recovery key is opened: the member's AK is not even unwrapped without consent
+  if (!entryCodeMatches(publicKey, link.secret, consent.code))
+    return { ok: false, error: "wrong-code" };
+  const refused = await passphraseRefusal(api, opened, consent);
+  if (refused) return { ok: false, error: refused };
   const recoveryKey = await ownRecoveryKey(api, opened);
   if (!recoveryKey.ok) return { ok: false, error: "no-key" };
   // Only a member the pinned root certified: its certificate is what the deposit is checked against

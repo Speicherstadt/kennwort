@@ -1,8 +1,9 @@
 /**
- * The new device (P-04): shows a QR code with the pairing link, polls, shows the comparison code
- * once the unlocked device answered, and joins the account when the user agrees and the other
- * device confirmed. A package it cannot open, or one whose code is not the one shown, ends the
- * pairing; after the confirmation it stops polling, as the server then forgets the pairing.
+ * The new device (P-04): shows a QR code with the pairing link and the entry code to type on the
+ * other device, polls, shows the comparison code once the unlocked device answered, and joins the
+ * account when the user agrees and the other device confirmed. A package it cannot open, or one
+ * whose code is not the one shown, ends the pairing; after the confirmation it stops polling, as
+ * the server then forgets the pairing.
  */
 
 import type { AccountApi } from "@kennwort/client/session/api.ts";
@@ -11,14 +12,15 @@ import { Button, m } from "@kennwort/ui";
 import { createSignal, onSettled, Show } from "solid-js";
 import type { Navigation } from "../navigation.ts";
 import { pairingLink } from "../pairing/link.ts";
+import { LinkStep } from "../pairing/link-step.tsx";
 import {
   announce,
+  entryCode,
   joinAccount,
   type NewDevicePairing,
   type PollState,
   poll,
 } from "../pairing/pairing.ts";
-import { QrCode } from "../pairing/qr-code.tsx";
 import type { Session } from "../session/session.ts";
 import { Card } from "./form.tsx";
 
@@ -78,11 +80,7 @@ export const PairPage = (props: {
   });
   const code = () => {
     const now = state();
-    return now.state === "package" || now.state === "confirmed" ? now.code : undefined;
-  };
-  const link = () => {
-    const current = pairing();
-    return current ? pairingLink(location.origin, current.link) : undefined;
+    return now.state === "answered" || now.state === "confirmed" ? now.code : undefined;
   };
 
   return (
@@ -90,20 +88,13 @@ export const PairPage = (props: {
       <Show
         when={code()}
         fallback={
-          <Show when={link()}>
-            {(text) => (
-              <>
-                <p class="text-[13px] text-muted-foreground">{m.pair_text()}</p>
-                <div class="grid place-items-center">
-                  <QrCode text={text()} label={m.pair_qr_label()} />
-                </div>
-                <p
-                  class="font-mono text-xs break-all text-muted-foreground"
-                  data-testid="pairing-link"
-                >
-                  {text()}
-                </p>
-              </>
+          <Show when={pairing()}>
+            {(current) => (
+              <LinkStep
+                text={m.pair_text()}
+                link={pairingLink(location.origin, current().link)}
+                entryCode={entryCode(current())}
+              />
             )}
           </Show>
         }

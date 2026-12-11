@@ -1,8 +1,8 @@
 /**
  * The member's new device in company recovery (K-307 part c, P-13): it lost passphrase, Recovery
- * Key and Secret Key. It announces a pairing like any new device (P-04); a package it cannot open
- * with the secret from its own QR code was not made by an owner and counts as failure, so an AK the
- * server wrapped never gets in. After the owner confirmed, the device checks that the AK opens the
+ * Key and Secret Key. It announces a pairing like any new device (P-04) and gets the package only
+ * with the owner's confirmation; a package it cannot open with the secret from its own QR code was
+ * not made by an owner and counts as failure, so an AK the server wrapped never gets in. After the owner confirmed, the device checks that the AK opens the
  * account's key block and exactly the state the owner saw, and that the company root certified the
  * key block's keys for this account. Then the member chooses a new passphrase; the device makes a
  * new Secret Key and a new Recovery Key and replaces the unlock ways, proven by the account's own
@@ -25,7 +25,7 @@ import type { NewKeys, Opened } from "../session/session.ts";
 
 export type RecoveryPoll =
   | { state: "waiting" }
-  | { state: "package"; content: RecoveryPackage; code: string }
+  | { state: "answered"; code: string }
   | { state: "confirmed"; content: RecoveryPackage; code: string; token: string }
   | { state: "failed" };
 
@@ -35,13 +35,12 @@ export const pollRecovery = async (
 ): Promise<RecoveryPoll> => {
   const answer = await api.pollPairing(pairing.id, pairing.pollToken);
   if (!answer) return { state: "failed" };
-  if (answer.state === "waiting") return answer;
+  // Before the owner confirmed there is only the code the server names (P-04)
+  if (answer.state !== "confirmed") return answer;
   const opened = openRecoveryPackage(pairing.keys, pairing.link.secret, answer.package);
   if (!opened.ok) return { state: "failed" };
   const code = deviceCode(pairing.keys.publicKey, answer.package);
-  return answer.state === "package"
-    ? { state: "package", content: opened.value, code }
-    : { state: "confirmed", content: opened.value, code, token: answer.token };
+  return { state: "confirmed", content: opened.value, code, token: answer.token };
 };
 
 export type RecoverDeps = {
