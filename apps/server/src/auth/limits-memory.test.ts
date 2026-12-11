@@ -27,4 +27,28 @@ describe("rateLimiter's memory (#181)", () => {
     expect(allow("a")).toBe(false);
     expect(allow.size()).toBe(2);
   });
+
+  it("attack: a key that is refused over and over does not keep others in memory", () => {
+    let time = 0;
+    const allow = rateLimiter(1, 60_000, () => time);
+    expect(allow("angreifer")).toBe(true);
+    const allowedAt: number[] = [];
+    for (let i = 0; i < 100; i++) {
+      time += 1000;
+      allow(`einmal-${i}`);
+      if (allow("angreifer")) allowedAt.push(time);
+    }
+    // Once per window, however often it asks: the call at 0 leaves the window at 60 000
+    expect(allowedAt).toEqual([60_000]);
+    // 100 s later: only the calls of the last window are left
+    expect(allow.size()).toBeLessThanOrEqual(62);
+  });
+
+  it("limits each key on its own, as before", () => {
+    let time = 0;
+    const allow = rateLimiter(2, 1000, () => time);
+    expect([allow("a"), allow("a"), allow("a"), allow("b")]).toEqual([true, true, false, true]);
+    time = 1001;
+    expect([allow("a"), allow("a"), allow("a")]).toEqual([true, true, false]);
+  });
 });

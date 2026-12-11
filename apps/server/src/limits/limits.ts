@@ -63,7 +63,8 @@ export const usageMeter = (measure: (companyId: string) => number, now: () => nu
   return {
     bytes: (companyId: string) => usage(companyId).bytes,
     add: (companyId: string, bytes: number) => {
-      usage(companyId).bytes += bytes;
+      const kept = usage(companyId);
+      known.set(companyId, { ...kept, bytes: kept.bytes + bytes });
     },
   };
 };

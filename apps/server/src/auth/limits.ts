@@ -9,24 +9,25 @@ import { loginFailures } from "../db/schema.ts";
 export const LOCKOUT = { failures: 5, windowMs: 15 * 60 * 1000 };
 
 /**
- * At most `max` calls per key in `windowMs`; returns whether this call may go on. Once per window
- * it forgets every key without a call in the window, so its memory is bounded by the calls of one
- * window, not by every address ever seen (#181); `size` says how many keys it holds.
+ * At most `max` calls per key in `windowMs`; returns whether this call may go on. The keys are kept
+ * in the order of their last call, so the idle ones are at the front: every call drops those
+ * without a counted call in the window. Its memory is bounded by the calls of about two windows,
+ * not by every address ever seen (#181); `size` says how many keys it holds.
  */
 export const rateLimiter = (max: number, windowMs: number, now: () => number = Date.now) => {
   const calls = new Map<string, number[]>();
-  const sweep = { next: now() + windowMs };
-  const forgetIdle = (since: number) => {
-    for (const [key, times] of calls) if (!times.some((at) => at > since)) calls.delete(key);
-    sweep.next = now() + windowMs;
-  };
   const allow = (key: string) => {
-    const since = now() - windowMs;
-    if (now() >= sweep.next) forgetIdle(since);
-    const recent = (calls.get(key) ?? []).filter((at) => at > since);
+    const at = now();
+    const since = at - windowMs;
+    for (const [idle, times] of calls) {
+      if ((times.at(-1) ?? Number.NEGATIVE_INFINITY) > since) break;
+      calls.delete(idle);
+    }
+    const recent = (calls.get(key) ?? []).filter((time) => time > since);
     const allowed = recent.length < max;
-    if (allowed) recent.push(now());
-    calls.set(key, recent);
+    // Deleted first, so the key moves to the end of the order
+    calls.delete(key);
+    calls.set(key, allowed ? [...recent, at] : recent);
     return allowed;
   };
   return Object.assign(allow, { size: () => calls.size });
