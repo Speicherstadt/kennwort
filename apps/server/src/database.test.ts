@@ -75,6 +75,15 @@ describe("database", () => {
     );
   });
 
+  it("lists its migrations in the order of their time, the order drizzle-orm applies them in (#187)", () => {
+    // drizzle applies what is newer than the last row's created_at and compares no hash
+    // (drizzle-orm 0.45.4, sqlite-core/dialect.js, SQLiteSyncDialect.migrate): a migration sorted
+    // in before the newest one would never run
+    const times = migrations.map((migration) => migration.when);
+    expect(times).toEqual([...times].sort((a, b) => a - b));
+    expect(new Set(times).size).toBe(times.length);
+  });
+
   it("drops groups without losing vault members, logs, keys or non-group notifications", () => {
     const db = openDatabase(":memory:");
     // Bring up to 0027 (before dropping groups)
