@@ -61,15 +61,32 @@ const noteVersion = (db: Db, version: string, at: number) =>
     )
     .run(version, at);
 
-/** Deletes all but the newest copies; only files named exactly as this module names them */
-const pruneCopies = (database: string) => {
+const besideDatabase = (database: string, pattern: RegExp) => {
   const prefix = `${basename(database)}${COPY_INFIX}`;
-  const times = readdirSync(dirname(database))
-    .filter((name) => name.startsWith(prefix) && /^\d+$/.test(name.slice(prefix.length)))
-    .map((name) => Number(name.slice(prefix.length)))
-    .sort((a, b) => b - a);
-  for (const time of times.slice(KEPT_COPIES))
-    rmSync(join(dirname(database), `${prefix}${time}`), { force: true });
+  return readdirSync(dirname(database))
+    .filter((name) => name.startsWith(prefix) && pattern.test(name.slice(prefix.length)))
+    .map((name) => join(dirname(database), name));
+};
+
+/**
+ * Deletes what a copy left behind that was cut off, such as by a kill or a power cut: the
+ * unfinished file of backup.ts, which nothing else removes and which would fill the volume
+ */
+const clearCutOffCopies = (database: string) => {
+  for (const file of besideDatabase(database, /^\d+\.partial-[0-9a-f]{12}$/))
+    rmSync(file, { force: true });
+};
+
+/**
+ * Deletes all but the newest copies; only files named exactly as this module names them. The copy
+ * just written always stays, whatever its time: a clock set back must not make it the oldest
+ */
+const pruneCopies = (database: string, written: string) => {
+  const time = (file: string) => Number(file.slice(file.lastIndexOf("-") + 1));
+  const earlier = besideDatabase(database, /^\d+$/)
+    .filter((file) => file !== written)
+    .sort((a, b) => time(b) - time(a));
+  for (const file of earlier.slice(KEPT_COPIES - 1)) rmSync(file, { force: true });
 };
 
 /** False when the copy was not written, whether the backup says so or throws (no space, no right) */
@@ -93,10 +110,11 @@ export const upgradeDatabase = (db: Db, database: string, deps: UpgradeDeps): Up
     pending > 0 && before.length > 0 && database !== ":memory:"
       ? `${database}${COPY_INFIX}${deps.now()}`
       : undefined;
+  if (copy) clearCutOffCopies(database);
   if (copy && !copied(deps.backup ?? backupDatabase, database, copy))
     return { ok: false, error: "copy-failed" };
   // Before migrating: a migration that fails on every restart must not pile up copies
-  if (copy) pruneCopies(database);
+  if (copy) pruneCopies(database, copy);
   migrate(db, [...list]);
   if (pending > 0 || migratedBy(db) === undefined) noteVersion(db, deps.version, deps.now());
   return { ok: true, value: { applied: pending, copy } };
