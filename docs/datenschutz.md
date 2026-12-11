@@ -17,7 +17,7 @@ findest du dasselbe unter **Einstellungen → Datenschutz**.
 | Was | Wozu | Lesbar für den Server |
 | --- | --- | --- |
 | Konto: eine zufällige ID, die Firma, die Rolle, wann es angelegt wurde und wann es ausgetreten ist | Anmelden, Rechte prüfen | ja |
-| öffentlicher Anmeldeschlüssel und Salt, fehlgeschlagene Anmeldungen (Zeitpunkte) | Anmelden mit der Passphrase, Sperre nach zu vielen Versuchen | ja (aus dem Schlüssel lässt sich die Passphrase nicht erraten) |
+| öffentlicher Anmeldeschlüssel und Salt, fehlgeschlagene Anmeldungen (Zeitpunkt und Herkunft: Geräte-ID, Sitzung oder ein Schlüssel-Hash der Adresse, nie die Adresse selbst) | Anmelden mit der Passphrase, Sperre nach zu vielen Versuchen | ja (aus dem Schlüssel lässt sich die Passphrase nicht erraten) |
 | öffentliche Schlüssel und Zertifikat, frühere Zertifikate nach einer Schlüsselerneuerung | damit andere prüfen können, was du signiert hast | ja |
 | Schlüsselbund, Kontozustand und die beiden Kopien des Kontoschlüssels | Entsperren auf jedem Gerät | nein, verschlüsselt |
 | Geräte und Sitzungen: Name des Geräts, Browser, IP-Adresse, wann angemeldet und zuletzt gesehen | Geräteliste, Abmelden einzelner Geräte | ja |

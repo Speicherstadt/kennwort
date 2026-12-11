@@ -13,9 +13,16 @@ import { verify } from "@kennwort/crypto";
 import { and, eq, gt } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
-import { clearFailures, isLocked, recordFailure } from "../auth/limits.ts";
+import {
+  clearFailures,
+  failedSignIn,
+  isLocked,
+  knownDeviceOrigin,
+  sessionOrigin,
+} from "../auth/limits.ts";
 import type { Db } from "../db/database.ts";
 import { accounts, loginChallenges, loginKeys, vaults } from "../db/schema.ts";
+import type { Notify } from "../notifications/notify.ts";
 import { membersOf, storedEntries } from "../sync/vault-chain.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
 import { eraseAccount, eraseCompany, eraseVault } from "./erase.ts";
@@ -28,6 +35,7 @@ export type DeletionDeps = {
   db: Db;
   now: () => number;
   random: (length: number) => Uint8Array;
+  notify: Notify;
 };
 
 /** What deleting would do now: the company's fate and each vault's (by the stored logs) */
@@ -107,12 +115,16 @@ const deleteAccount = (deps: DeletionDeps) => async (c: Context<TenantEnv>) => {
   const { accountId, companyId } = session;
   const challenge = takeChallenge(db, parsed.data.challengeId, accountId, at);
   if (!challenge) return c.json({ error: "unknown-challenge" }, 401);
-  if (isLocked(db, accountId, at)) return c.json({ error: "locked" }, 423);
+  // Counted like a failed sign-in, for this device or session only (#180); every session Better
+  // Auth makes has an ID, the account stands in only for an Authenticate that names none
+  const origin =
+    knownDeviceOrigin(db, accountId, c.req.raw) ?? sessionOrigin(session.sessionId ?? accountId);
+  if (isLocked(db, accountId, origin, at)) return c.json({ error: "locked" }, 423);
   if (!confirmed(db, accountId, challenge.challenge, parsed.data.signature)) {
-    recordFailure(db, accountId, at);
+    failedSignIn(deps, accountId, origin, at);
     return c.json({ error: "denied" }, 401);
   }
-  clearFailures(db, accountId);
+  clearFailures(db, accountId, origin);
   const plan = planFor(db, companyId, accountId, at);
   const refused = refusal(plan);
   if (refused) return c.json({ error: refused, vaults: plan.vaults["sole-manager"] }, 409);

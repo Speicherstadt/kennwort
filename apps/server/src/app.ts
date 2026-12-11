@@ -97,9 +97,16 @@ const mountSignIn = (
     log,
     notify,
     signIn,
-  }: { db: Db; log: Log; notify: ReturnType<typeof createNotifier>; signIn: SignIn },
+    authenticate,
+  }: {
+    db: Db;
+    log: Log;
+    notify: ReturnType<typeof createNotifier>;
+    signIn: SignIn;
+    authenticate: Authenticate;
+  },
 ) => {
-  const deps = { db, ...signIn, notify };
+  const deps = { db, ...signIn, notify, authenticate };
   // Invitations, pairing, one-time links, deleting the account and its data export (K-607)
   for (const routes of [createInvitationRoute, pairingApiRoutes, linkApiRoutes, deletionRoutes])
     api.route("/", routes(deps));
@@ -218,7 +225,7 @@ export const createApp = ({
       ...(keepAliveMs ? { keepAliveMs } : {}),
     }),
   );
-  if (signIn) mountSignIn(app, api, { db, log, notify, signIn });
+  if (signIn) mountSignIn(app, api, { db, log, notify, signIn, authenticate });
   app.route("/api", api);
   if (webRoot) app.on(["GET", "HEAD"], "*", webFiles(webRoot, secure));
 

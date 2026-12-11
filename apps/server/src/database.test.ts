@@ -77,8 +77,9 @@ describe("database", () => {
 
   it("drops groups without losing vault members, logs, keys or non-group notifications", () => {
     const db = openDatabase(":memory:");
-    // Bring up to 0027 (before dropping groups)
-    migrate(db, migrations.slice(0, -1));
+    // Bring up to 0027 (before dropping groups), whatever came after
+    const dropsGroups = migrations.findIndex((m) => m.tag.startsWith("0028_"));
+    migrate(db, migrations.slice(0, dropsGroups));
     db.run(sql`INSERT INTO companies (id, created_at) VALUES ('weber', 1)`);
     db.run(
       sql`INSERT INTO accounts (id, company_id, role, created_at) VALUES ('jonas', 'weber', 'owner', 1), ('anna', 'weber', 'member', 2)`,

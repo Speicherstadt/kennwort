@@ -26,6 +26,8 @@ export const NOTIFICATION_KINDS = Object.freeze([
   "member-enrolled",
   // To owners and admins: a newer release of Kennwort is out (K-703)
   "update-available",
+  // To the account itself: an origin used up its failed sign-ins (#180, P-02)
+  "sign-in-failed",
 ] as const);
 export const NotificationKind = z.enum(NOTIFICATION_KINDS);
 export type NotificationKind = z.infer<typeof NotificationKind>;
