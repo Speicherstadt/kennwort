@@ -1,8 +1,8 @@
 /**
- * One field in the entry dialog (K-306 part 2), by its kind: a secret as a password field (with
- * the generator for passwords and passphrases), a TOTP key with a QR scan, long text in a text
- * area; the owner's own fields
- * also with their name and kind, and a way to remove them
+ * One field in the entry form (K-306 part 2), by its kind: a secret as a password field with an
+ * eye to show and hide it (and the generator for passwords and passphrases, issue 199), a TOTP key
+ * with a QR scan, long text in a text area; the owner's own fields also with their name and kind,
+ * and a way to remove them
  */
 
 import {
@@ -12,11 +12,12 @@ import {
 } from "@kennwort/client/entries/entry-types.ts";
 import { parseTotp } from "@kennwort/core";
 import { Icon, IconButton, Input, m, TextArea } from "@kennwort/ui";
-import { ScanQrCode, Trash2, WandSparkles } from "@kennwort/ui/icons";
+import { Eye, EyeOff, ScanQrCode, Trash2, WandSparkles } from "@kennwort/ui/icons";
 import { createSignal, Show } from "solid-js";
 import { QrScanDialog } from "../qr/qr-scan-dialog.tsx";
 import { Choice } from "./choice.tsx";
 import type { InputField } from "./entry-input.ts";
+import { createFieldGenerator, GeneratorOptions } from "./field-generator.tsx";
 
 const GENERATED = new Set(["password", "passphrase"]);
 
@@ -24,14 +25,23 @@ const GENERATED = new Set(["password", "passphrase"]);
 const totpHint = (value: string) =>
   value.trim() === "" || parseTotp(value).ok ? m.totp_hint() : m.totp_invalid();
 // A TOTP key is as secret as a password; the detail shows its codes, never the key
-const inputType = { secret: "password", totp: "password", url: "url", email: "email" } as const;
+const SECRETS = new Set(["secret", "totp"]);
+const inputType = { url: "url", email: "email" } as const;
+
+/** A touch target of 44 px on a phone (DESIGN.md), the size of the fields beside it */
+const sideButtonClass = "size-11 md:size-8";
 
 /** Fills a TOTP field from the service's setup QR code (K-306 part 4b) */
 const ScanButton = (props: { onValue: (value: string) => void }) => {
   const [open, setOpen] = createSignal(false);
   return (
     <>
-      <IconButton type="button" label={m.qr_scan()} onClick={() => setOpen(true)}>
+      <IconButton
+        type="button"
+        class={sideButtonClass}
+        label={m.qr_scan()}
+        onClick={() => setOpen(true)}
+      >
         <Icon icon={ScanQrCode} />
       </IconButton>
       <Show when={open()}>
@@ -51,69 +61,91 @@ export const FieldValue = (props: {
   field: InputField;
   label: string;
   onValue: (value: string) => void;
-  generate: () => string;
-}) => (
-  <Show
-    when={props.field.kind !== "note"}
-    fallback={
-      <TextArea
-        label={props.label}
-        value={props.field.value}
-        onInput={(event) => props.onValue(event.currentTarget.value)}
-      />
-    }
-  >
-    <div class="flex items-end gap-2">
-      <div class="grid flex-1">
-        <Input
+}) => {
+  const [revealed, setRevealed] = createSignal(false);
+  // What the wand made is there to see, never a password nobody has read
+  const generator = createFieldGenerator((value) => {
+    setRevealed(true);
+    props.onValue(value);
+  });
+  const secret = () => SECRETS.has(props.field.kind);
+  /** Typed exactly as it is: no spell check, no capital first letter */
+  const verbatim = () => secret() || props.field.kind === "url" || props.field.kind === "email";
+  return (
+    <Show
+      when={props.field.kind !== "note"}
+      fallback={
+        <TextArea
           label={props.label}
-          type={inputType[props.field.kind as keyof typeof inputType] ?? "text"}
-          autocomplete={
-            props.field.kind === "secret" || props.field.kind === "totp" ? "new-password" : "off"
-          }
-          spellcheck={
-            props.field.kind === "url" ||
-            props.field.kind === "email" ||
-            props.field.kind === "secret" ||
-            props.field.kind === "totp"
-              ? false
-              : undefined
-          }
-          autocapitalize={
-            props.field.kind === "url" ||
-            props.field.kind === "email" ||
-            props.field.kind === "secret" ||
-            props.field.kind === "totp"
-              ? "off"
-              : undefined
-          }
           value={props.field.value}
           onInput={(event) => props.onValue(event.currentTarget.value)}
-          hint={props.field.kind === "totp" ? totpHint(props.field.value) : undefined}
         />
+      }
+    >
+      <div class="grid gap-2">
+        <div class="flex items-end gap-2">
+          <div class="grid flex-1">
+            <Input
+              label={props.label}
+              type={
+                secret()
+                  ? revealed()
+                    ? "text"
+                    : "password"
+                  : (inputType[props.field.kind as keyof typeof inputType] ?? "text")
+              }
+              autocomplete={secret() ? "new-password" : "off"}
+              // The string: Solid leaves the attribute out for `false`, and a shown secret is a text field
+              // the browser would check the spelling of
+              spellcheck={verbatim() ? "false" : undefined}
+              autocapitalize={verbatim() ? "off" : undefined}
+              translate={secret() ? "no" : undefined}
+              class={secret() && revealed() ? "font-mono" : undefined}
+              value={props.field.value}
+              onInput={(event) => props.onValue(event.currentTarget.value)}
+              hint={props.field.kind === "totp" ? totpHint(props.field.value) : undefined}
+            />
+          </div>
+          <Show when={secret()}>
+            <IconButton
+              type="button"
+              class={sideButtonClass}
+              label={
+                revealed()
+                  ? m.field_hide({ field: props.label })
+                  : m.field_reveal({ field: props.label })
+              }
+              aria-pressed={revealed() ? "true" : "false"}
+              onClick={() => setRevealed(!revealed())}
+            >
+              <Icon icon={revealed() ? EyeOff : Eye} />
+            </IconButton>
+          </Show>
+          <Show when={props.field.kind === "totp"}>
+            <ScanButton onValue={props.onValue} />
+          </Show>
+          <Show when={props.field.kind === "secret" && GENERATED.has(props.field.id)}>
+            <IconButton
+              type="button"
+              class={sideButtonClass}
+              label={m.entry_editor_generate_for({ field: props.label })}
+              onClick={() => generator.make()}
+            >
+              <Icon icon={WandSparkles} />
+            </IconButton>
+          </Show>
+        </div>
+        <GeneratorOptions generator={generator} field={props.label} />
       </div>
-      <Show when={props.field.kind === "totp"}>
-        <ScanButton onValue={props.onValue} />
-      </Show>
-      <Show when={props.field.kind === "secret" && GENERATED.has(props.field.id)}>
-        <IconButton
-          type="button"
-          label={m.entry_editor_generate_for({ field: props.label })}
-          onClick={() => props.onValue(props.generate())}
-        >
-          <Icon icon={WandSparkles} />
-        </IconButton>
-      </Show>
-    </div>
-  </Show>
-);
+    </Show>
+  );
+};
 
 /** An own field: its name and kind, then its value; a kind this app does not offer stays as it is */
 export const OwnField = (props: {
   field: InputField;
   onChange: (field: InputField) => void;
   onRemove: () => void;
-  generate: () => string;
 }) => (
   <fieldset class="grid gap-2">
     <div class="flex items-end gap-2">
@@ -134,6 +166,7 @@ export const OwnField = (props: {
       </Show>
       <IconButton
         type="button"
+        class={sideButtonClass}
         label={
           props.field.name.trim()
             ? m.entry_editor_remove_field({ name: props.field.name })
@@ -148,7 +181,6 @@ export const OwnField = (props: {
       field={props.field}
       label={props.field.name || kindLabel(props.field.kind)}
       onValue={(value) => props.onChange({ ...props.field, value })}
-      generate={props.generate}
     />
   </fieldset>
 );
