@@ -11,8 +11,8 @@ export const LOCKOUT = { failures: 5, windowMs: 15 * 60 * 1000 };
 /**
  * At most `max` calls per key in `windowMs`; returns whether this call may go on. The keys are kept
  * in the order of their last call, so the idle ones are at the front: every call drops those
- * without a counted call in the window. Its memory is bounded by the calls of about two windows,
- * not by every address ever seen (#181); `size` says how many keys it holds.
+ * without a counted call in the window. Its memory is bounded by the keys that called within one
+ * window, not by every address ever seen (#181); `size` says how many keys it holds.
  */
 export const rateLimiter = (max: number, windowMs: number, now: () => number = Date.now) => {
   const calls = new Map<string, number[]>();
