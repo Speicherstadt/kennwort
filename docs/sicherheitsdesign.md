@@ -684,9 +684,8 @@ Platte (`apps/extension/build/storage-rules.ts`) lässt genau diese eine Stelle 
 im fertigen Bundle. Anders als der Sitzungsbereich ist `chrome.storage.local` für die Content
 Scripts der Extension von Haus aus offen. Die Extension bittet den Browser bei jedem Entsperren und
 jedem Öffnen des Popups, ihn zu schließen (`setAccessLevel`), bevor sie den Eintrag schreibt; wo der
-Browser das für diesen Bereich nicht kann (Firefox, Safari
-und ältere Chrome und Edge, unten „Je Browser“), bleibt er offen, und ein Fehlschlag hält das
-Schreiben nicht auf. Ein Content Script der Extension, oder wer dessen Prozess übernimmt, kann den
+Browser das für diesen Bereich nicht kann (Firefox, Chrome und Edge vor 140, Safari vor 27.2, unten
+„Je Browser“), bleibt er offen, und ein Fehlschlag hält das Schreiben nicht auf. Ein Content Script der Extension, oder wer dessen Prozess übernimmt, kann den
 Eintrag dort lesen, löschen oder durch eine ältere Kopie ersetzen; mehr als den Geheimtext bekommt
 es nicht.
 
@@ -2419,7 +2418,7 @@ durch etwas Gleichwertiges ersetzt; wo nicht, steht das Restrisiko hier.
 | Eigenschaft | Chrome, Edge | Firefox (Desktop, Android) | Safari (macOS, iOS) |
 | --- | --- | --- | --- |
 | Entsperrte Schlüssel nur in `storage.session` | ja, `setAccessLevel(TRUSTED_CONTEXTS)` | ja; `setAccessLevel` fehlt, der Bereich ist für Content Scripts aber ohnehin gesperrt und lässt sich nicht öffnen | ja, `setAccessLevel` ab Safari 17.1 |
-| Kontozustand auf der Platte (`storage.local`) für Content Scripts geschlossen ([P-03](#p-03-entsperren)) | nur wo `setAccessLevel` auch diesen Bereich kennt (neuere Versionen); sonst offen | nein, `setAccessLevel` fehlt | nur wo `setAccessLevel` auch diesen Bereich kennt; sonst offen |
+| Kontozustand auf der Platte (`storage.local`) für Content Scripts geschlossen ([P-03](#p-03-entsperren)) | ab Chrome und Edge 140, davor kennt `setAccessLevel` nur den Sitzungsbereich und der Bereich bleibt offen | nein, `setAccessLevel` fehlt | ab Safari 27.2, davor offen |
 | Sperr-Alarm | `alarms`, Service Worker | `alarms`, Hintergrundseite (Event Page) | `alarms`, Service Worker |
 | Adresse von Menü und Leiste | wechselt je Browser-Sitzung (`use_dynamic_url`) | zufällige UUID je Profil, fest bis zur Neuinstallation | wechselt bei jedem Start von Safari |
 | Klick nur bei sichtbarem Menü (IntersectionObserver v2) | ja | fehlt: kein Ausfüllen, Speichern, Signieren | fehlt: kein Ausfüllen, Speichern, Signieren |
