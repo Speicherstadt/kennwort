@@ -286,6 +286,11 @@ describe("server actions", () => {
       expect(SERVER_ACTIONS).toContain(action);
   });
 
+  it("name a sign-in that locked after a series of failures, which no client can sign (#196)", () => {
+    expect(SERVER_ACTIONS).toContain("sign-in-locked");
+    expect(isClientAction("sign-in-locked")).toBe(false);
+  });
+
   it("name an enrolment and a link through OpenID Connect, which only the server sees (K-604)", () => {
     for (const action of ["oidc-enrolled", "oidc-linked"]) {
       expect(SERVER_ACTIONS).toContain(action);

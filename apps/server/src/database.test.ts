@@ -33,6 +33,7 @@ describe("database", () => {
       "entry_shares",
       "instance",
       "invitations",
+      "known_devices",
       "login_challenges",
       "login_failures",
       "login_keys",
@@ -78,7 +79,8 @@ describe("database", () => {
   it("drops groups without losing vault members, logs, keys or non-group notifications", () => {
     const db = openDatabase(":memory:");
     // Bring up to 0027 (before dropping groups)
-    migrate(db, migrations.slice(0, -1));
+    const dropsGroups = migrations.findIndex((m) => m.tag === "0028_closed_mathemanic");
+    migrate(db, migrations.slice(0, dropsGroups));
     db.run(sql`INSERT INTO companies (id, created_at) VALUES ('weber', 1)`);
     db.run(
       sql`INSERT INTO accounts (id, company_id, role, created_at) VALUES ('jonas', 'weber', 'owner', 1), ('anna', 'weber', 'member', 2)`,
@@ -108,7 +110,7 @@ describe("database", () => {
       sql`INSERT INTO notification_prefs (account_id, prefs) VALUES ('jonas', '{"push":["root-changed","group-left"]}')`,
     );
 
-    migrate(db);
+    migrate(db, migrations.slice(0, dropsGroups + 1));
 
     expect(tables(db)).not.toContain("groups");
     expect(tables(db)).not.toContain("group_members");
@@ -128,6 +130,48 @@ describe("database", () => {
     ]);
     expect(db.all(sql`SELECT prefs FROM notification_prefs WHERE account_id = 'jonas'`)).toEqual([
       { prefs: '{"push":["root-changed"]}' },
+    ]);
+  });
+
+  it("knows every device that is signed in when known devices arrive, and pushes a new one to who chose kinds before (#196)", () => {
+    const db = openDatabase(":memory:");
+    const upTo = migrations.findIndex((migration) => migration.tag === "0029_known_devices");
+    expect(upTo).toBeGreaterThan(0);
+    migrate(db, migrations.slice(0, upTo));
+    expect(tables(db)).not.toContain("known_devices");
+    db.run(sql`INSERT INTO companies (id, created_at) VALUES ('weber', 1)`);
+    db.run(
+      sql`INSERT INTO accounts (id, company_id, role, created_at) VALUES ('jonas', 'weber', 'owner', 1), ('anna', 'weber', 'member', 2)`,
+    );
+    db.run(
+      sql`INSERT INTO auth_user (id, name, email, email_verified, created_at, updated_at, company_id) VALUES ('jonas', '', 'jonas@accounts.kennwort.invalid', 0, 1, 1, 'weber'), ('anna', '', 'anna@accounts.kennwort.invalid', 0, 1, 1, 'weber')`,
+    );
+    db.run(
+      sql`INSERT INTO auth_session (id, expires_at, token, created_at, updated_at, user_id) VALUES ('s1', 9, 't1', 1, 1, 'jonas'), ('s2', 9, 't2', 1, 1, 'jonas'), ('s3', 9, 't3', 1, 1, 'anna')`,
+    );
+    db.run(
+      sql`INSERT INTO device_sessions (session_id, account_id, device_id, name, created_at, last_seen_at) VALUES ('s1', 'jonas', 'laptop', 'Firefox', 5, 6), ('s2', 'jonas', 'phone', 'Safari', 7, 8), ('s3', 'anna', 'laptop', 'Chrome', 9, 9)`,
+    );
+    db.run(
+      sql`INSERT INTO notification_prefs (account_id, prefs) VALUES ('jonas', '{"push":["root-changed"]}'), ('anna', '{"push":[]}')`,
+    );
+
+    migrate(db);
+
+    expect(
+      db.all(
+        sql`SELECT account_id, device_id, first_seen_at FROM known_devices ORDER BY account_id, device_id`,
+      ),
+    ).toEqual([
+      { account_id: "anna", device_id: "laptop", first_seen_at: 9 },
+      { account_id: "jonas", device_id: "laptop", first_seen_at: 5 },
+      { account_id: "jonas", device_id: "phone", first_seen_at: 7 },
+    ]);
+    expect(
+      db.all(sql`SELECT account_id, prefs FROM notification_prefs ORDER BY account_id`),
+    ).toEqual([
+      { account_id: "anna", prefs: '{"push":["new-device"]}' },
+      { account_id: "jonas", prefs: '{"push":["root-changed","new-device"]}' },
     ]);
   });
 });
