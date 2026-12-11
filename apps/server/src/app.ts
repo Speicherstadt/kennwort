@@ -21,6 +21,7 @@ import { pairingApiRoutes, pairingPublicRoutes } from "./auth/pairings.ts";
 import { setupRoute } from "./auth/setup.ts";
 import type { Db } from "./db/database.ts";
 import { accounts } from "./db/schema.ts";
+import { DEFAULT_LIMITS, type Limits, limitBody, usageMeter } from "./limits/limits.ts";
 import { linkApiRoutes, linkPublicRoutes } from "./links/routes.ts";
 import { type Log, pathForLog } from "./log.ts";
 import { createNotifier, type NotificationHub } from "./notifications/notify.ts";
@@ -35,6 +36,7 @@ import { createHub, type Hub } from "./sync/hub.ts";
 import { logRoutes } from "./sync/log-routes.ts";
 import { requestRoutes } from "./sync/request-routes.ts";
 import { syncRoutes } from "./sync/routes.ts";
+import { storedBytes } from "./sync/scope.ts";
 import { shareRoutes } from "./sync/share-routes.ts";
 import { companyRoutes, type TenantEnv } from "./tenancy/routes.ts";
 import { companyScope } from "./tenancy/scope.ts";
@@ -75,6 +77,8 @@ export type Deps = {
   secure?: boolean;
   /** The leak check's proxy (K-603); without it the route answers that the check is off */
   pwned?: PwnedDeps | undefined;
+  /** What a company and an account may store (#181, KENNWORT_LIMIT_*) */
+  limits?: Limits;
   /** The operator's status (#197); without a token the route does not exist */
   operator?: OperatorDeps | undefined;
 };
@@ -142,6 +146,7 @@ export const createApp = ({
   webRoot,
   secure = false,
   pwned,
+  limits = DEFAULT_LIMITS,
   operator,
 }: Deps) => {
   const app = new Hono();
@@ -171,6 +176,9 @@ export const createApp = ({
   // The extension's popup calls the API from its own origin (K-402); before the session check,
   // which a preflight without a token would fail
   app.use(extensionCors);
+
+  // No body over 2 MiB on any route, with or without a session (#181)
+  app.use(limitBody);
 
   app.get("/health", (c) => {
     const ok = databaseReachable(db);
@@ -213,7 +221,11 @@ export const createApp = ({
   api.route("/", requestRoutes({ db, now, notify }));
   api.route("/", shareRoutes({ db, now, notify }));
   api.route("/", pwnedRoutes(pwned));
-  api.route("/", syncRoutes({ db, hub, now, ...(keepAliveMs ? { keepAliveMs } : {}) }));
+  const usage = usageMeter((companyId) => storedBytes(db, companyId), now);
+  api.route(
+    "/",
+    syncRoutes({ db, hub, now, limits, usage, ...(keepAliveMs ? { keepAliveMs } : {}) }),
+  );
   api.route(
     "/",
     notificationRoutes({

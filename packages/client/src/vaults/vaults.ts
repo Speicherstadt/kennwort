@@ -170,7 +170,8 @@ export const loadVaults = async (
   return { ok: true, value: { vaults, refused, people, trust, left } };
 };
 
-export type CreateError = "uncertified" | "unreachable" | "refused" | "exists";
+/** limit: the company or the account has as many vaults as the server allows (#181) */
+export type CreateError = "uncertified" | "unreachable" | "refused" | "exists" | "limit";
 
 /**
  * The personal vault's ID, derived from the account key: every device of the account picks the same
@@ -206,6 +207,7 @@ export const newVault = async (
   const made = createVault(signer, me, seconds(), pick);
   const { token } = opened;
   const created = await api.newVault(token, made.ring.vaultId);
+  if (created === "limit") return { ok: false, error: "limit" };
   if (created === "failed" || (created === "taken" && !personal))
     return { ok: false, error: created === "taken" ? "refused" : "unreachable" };
   const appended = await api.appendLog(token, made.genesis, made.wrappedKey);

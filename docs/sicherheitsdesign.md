@@ -621,6 +621,10 @@ Geheimtexten.
   Schlüssel. Ein unbekanntes Konto bekommt eine Herausforderung mit einem gleichbleibenden
   Schein-Salt, sodass sich Konten nicht erfragen lassen. Auch eine Einladung verrät nichts über
   Konten: Erst das gültige Token, dann die Frage, ob die Konto-ID schon vergeben ist.
+- Eine Herausforderung bekommt jeder, auch ohne Konto, und jeder Fehlversuch hinterlässt eine
+  Zeile. Abgelaufene Herausforderungen und Fehlversuche, die für die Sperre nicht mehr zählen,
+  löscht der Server deshalb beim Start und danach jede Stunde (`auth/cleanup.ts`); der Zähler im
+  Speicher vergisst Adressen, die ein Fenster lang nicht mehr angefragt haben.
 
 Umgesetzt in `apps/server/src/auth/` und `apps/server/src/app.ts` (Better Auth mit Passkeys,
 Bearer-Sitzungen und den gemeinsamen Grundwerten aus `@speicherstadt/auth-baseline` – 20/min
@@ -2686,8 +2690,11 @@ Handlung. Weil der Server kein Geheimnis kennt, könnte er die ganze Kette neu b
 hilft der Stand, den sich ein Client gemerkt hat: Ist die Kette kürzer, ist sie gekürzt, steht an
 seiner Stelle ein anderer Hash, ist sie umgeschrieben.
 
-`GET /api/audit` gibt Inhabern und Admins die Kette ihrer Firma als Export für Prüfer,
-`POST /api/audit` nimmt eine signierte Handlung eines Clients an.
+`GET /api/audit` gibt Inhabern und Admins die Kette ihrer Firma als Export für Prüfer, in Seiten
+von höchstens 500 Ereignissen: `?from=<Folgenummer>` nennt den Anfang, `?limit=` eine kleinere
+Seite, und `next` in der Antwort die Folgenummer der nächsten Seite (`null` nach der letzten). Wer
+die Kette prüft, liest alle Seiten und prüft sie am Stück. `POST /api/audit` nimmt eine signierte
+Handlung eines Clients an, je Konto höchstens 1 000 in 24 Stunden (danach `429`).
 
 Umgesetzt in `packages/core/src/audit/chain.ts` (Kette, Signatur, Prüfung; Mutation-Tests bei
 100 %) und `apps/server/src/audit/` (Tabelle `audit_events`, Routen).
@@ -2741,7 +2748,19 @@ ablehnt, sammelt ein Abgleich über alle Abrufe, auch die nach einem Konflikt.
 | `GET /api/vaults/:id/events` | SSE: `ready`, dann je neue Version `record` mit Eintrag und Version |
 
 Der Server prüft nur, was er ohne Schlüssel prüfen kann: die Firma, die nächste Versionsnummer, dass
-der Autor eines Eintrags die angemeldete Person ist, und höchstens 1 MiB je Eintrag. Ein Ereignis
+der Autor eines Eintrags die angemeldete Person ist, und höchstens 1 MiB je Eintrag (die Anfrage,
+wie sie übertragen wird, der verschlüsselte Inhalt also rund 780 KB; darüber `413`). Jedes Feld aus Bytes ist begrenzt, ohne eigene Länge auf
+1 MiB, und keine Anfrage an irgendeine Route ist größer als 2 MiB. Was eine Firma und ein Konto
+speichern dürfen, hat Obergrenzen ([Grenzen](verwaltung.md#grenzen)): Tresore je Firma und je
+Konto, Versionen je Eintrag und der Speicher aller Einträge der Firma. Über einer Obergrenze
+antwortet der Server mit `403` und `{"error": "limit", "limit": …}` (`vaults`, `account-vaults`,
+`versions`, `storage`); der Client lässt die Änderung in der Warteschlange und nennt der Person
+die Grenze. Sicherheit geht vor Kontingent: Die erste Version eines Eintrags in einer neueren Epoche,
+also das Neuschreiben nach einem Schlüsselwechsel (P-11), nimmt der Server über beide Grenzen
+hinaus an, einmal je Eintrag und Epoche, und zählt sie mit. Sonst bliebe ein Eintrag mit dem
+Schlüssel lesbar, den eine ausgeschiedene Person noch hält. Weil ein Verwalter beliebig viele
+Epochen beginnen kann, hat die Ausnahme eine Decke: das Doppelte der Speicher-Grenze der Firma,
+darüber `storage` wie sonst. Ein Ereignis
 sagt nur, dass es Neues gibt; der Client holt den Eintrag und prüft ihn wie jeden anderen. Wer
 Mitglied eines Tresors ist, prüft der Server noch nicht – das steht im signierten Log und kommt mit
 den Tresor-Rechten (K-305); bis dahin schützt die Verschlüsselung, und ein Test liest die Datenbank

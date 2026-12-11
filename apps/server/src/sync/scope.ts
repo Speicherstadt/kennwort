@@ -3,9 +3,10 @@
  * by the session's company: a vault of another company does not exist for these functions.
  */
 import { EntryRecord, encodeBytes } from "@kennwort/core";
-import { and, asc, eq, max, sql } from "drizzle-orm";
+import { and, asc, count, eq, inArray, max, sql } from "drizzle-orm";
 import type { Db } from "../db/database.ts";
 import { entryRecords, vaults } from "../db/schema.ts";
+import type { Limits } from "../limits/limits.ts";
 
 type Row = typeof entryRecords.$inferSelect;
 
@@ -37,8 +38,58 @@ const toRecord = (row: Row): EntryRecord =>
   });
 
 export type Appended =
-  | { stored: true }
-  | { stored: false; current: EntryRecord | undefined; epoch?: true };
+  | { stored: true; bytes: number }
+  | { stored: false; current: EntryRecord | undefined; epoch?: true }
+  | { stored: false; limit: "versions" | "storage" };
+
+/** What a record takes of its company's storage (#181): its ciphertexts and the signature */
+const bytesOf = (record: EntryRecord) =>
+  record.entryKey.length + record.content.length + record.lastSeen.length + record.signature.length;
+
+/** The bytes of all entry records of a company, as bytesOf counts each; a scan, so asked rarely */
+export const storedBytes = (db: Db, companyId: string) =>
+  db
+    .select({
+      bytes: sql<number>`coalesce(sum(length(${entryRecords.entryKey}) + length(${entryRecords.content}) + length(${entryRecords.lastSeen}) + length(${entryRecords.signature})), 0)`,
+    })
+    .from(entryRecords)
+    .where(
+      inArray(
+        entryRecords.vaultId,
+        db.select({ id: vaults.id }).from(vaults).where(eq(vaults.companyId, companyId)),
+      ),
+    )
+    .get()?.bytes ?? 0;
+
+/**
+ * A new vault; an ID that exists anywhere on the server is taken. None beyond the limits of the
+ * company and of the account that asks (#181)
+ */
+const vaultCreation = (db: Db, companyId: string) => {
+  const vaultCount = (createdBy?: string) =>
+    db
+      .select({ n: count() })
+      .from(vaults)
+      .where(
+        and(
+          eq(vaults.companyId, companyId),
+          createdBy ? eq(vaults.createdBy, createdBy) : undefined,
+        ),
+      )
+      .get()?.n ?? 0;
+  return (
+    vaultId: string,
+    createdAt: number,
+    createdBy: string,
+    limits: Pick<Limits, "companyVaults" | "accountVaults">,
+  ) => {
+    if (db.select().from(vaults).where(eq(vaults.id, vaultId)).get()) return "taken" as const;
+    if (vaultCount() >= limits.companyVaults) return "vaults" as const;
+    if (vaultCount(createdBy) >= limits.accountVaults) return "account-vaults" as const;
+    db.insert(vaults).values({ id: vaultId, companyId, createdAt, createdBy }).run();
+    return "created" as const;
+  };
+};
 
 export const syncScope = (db: Db, companyId: string) => {
   const vault = (vaultId: string) =>
@@ -61,12 +112,7 @@ export const syncScope = (db: Db, companyId: string) => {
 
   return {
     vault,
-    /** A new vault; an ID that exists anywhere on the server is taken */
-    createVault: (vaultId: string, createdAt: number, createdBy: string) => {
-      if (db.select().from(vaults).where(eq(vaults.id, vaultId)).get()) return "taken" as const;
-      db.insert(vaults).values({ id: vaultId, companyId, createdAt, createdBy }).run();
-      return "created" as const;
-    },
+    createVault: vaultCreation(db, companyId),
     /** The newest version of every entry in the vault, or undefined for a vault not in the company */
     latest: (vaultId: string) => {
       if (!vault(vaultId)) return undefined;
@@ -104,17 +150,33 @@ export const syncScope = (db: Db, companyId: string) => {
         : undefined,
     /**
      * Stores a record only as the next version of its entry (P-21) and only in the vault's current
-     * epoch (P-11); else names the current one
+     * epoch (P-11); else names the current one. `room` is what the limits leave (#181): the most
+     * versions of an entry, and the bytes the company may still store. The rewrite after a key
+     * change is taken beyond both, up to `rewriteBytes`
      */
-    append: (record: EntryRecord, storedAt: number, epoch: number): Appended | undefined => {
+    append: (
+      record: EntryRecord,
+      storedAt: number,
+      epoch: number,
+      room: { versions: number; bytes: number; rewriteBytes: number },
+    ): Appended | undefined => {
       const vaultId = encodeBytes(record.vaultId);
       if (!vault(vaultId)) return undefined;
-      return db.transaction((tx) => {
+      return db.transaction((tx): Appended => {
         const current = latestOf(vaultId, encodeBytes(record.entryId));
         if (record.epoch !== epoch) return { stored: false, current, epoch: true as const };
         if ((current?.version ?? 0) + 1 !== record.version) return { stored: false, current };
+        // An entry's first version in a newer epoch is its rewrite after a key change (P-11):
+        // the limits do not keep it out, or the entry stays readable with a key someone who left
+        // holds. Once per entry and epoch; a manager starts as many epochs as they like, so the
+        // bytes have a ceiling of their own, and with them the versions
+        const rewrite = current !== undefined && current.epoch < record.epoch;
+        const bytes = bytesOf(record);
+        if (!rewrite && record.version > room.versions) return { stored: false, limit: "versions" };
+        if (bytes > (rewrite ? room.rewriteBytes : room.bytes))
+          return { stored: false, limit: "storage" };
         tx.insert(entryRecords).values(toRow(record, storedAt)).run();
-        return { stored: true };
+        return { stored: true, bytes };
       });
     },
   };
