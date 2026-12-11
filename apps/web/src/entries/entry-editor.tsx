@@ -199,7 +199,14 @@ const ActionBar = (props: { unsaved: boolean; locked: boolean; onCancel: () => v
         <Button class="ml-auto h-11 md:h-8" onClick={() => props.onCancel()}>
           {m.entry_editor_cancel()}
         </Button>
-        <Button type="submit" variant="primary" class="h-11 md:h-8" disabled={props.locked}>
+        {/* Locked it still takes the tap that would hit it: a tap must not fall through to what lies
+            under the bar, and a test can tell that the offline notice does not cover it */}
+        <Button
+          type="submit"
+          variant="primary"
+          class="h-11 disabled:pointer-events-auto! md:h-8"
+          disabled={props.locked}
+        >
           {m.entry_editor_save()}
         </Button>
       </div>
