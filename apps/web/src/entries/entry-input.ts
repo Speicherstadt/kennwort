@@ -6,8 +6,8 @@
 
 import type { LoginInput } from "@kennwort/client/entries/entries.ts";
 import { historyAfter } from "@kennwort/client/entries/entry-history.ts";
-import { type EntryType, TEMPLATES, templateField } from "@kennwort/client/entries/entry-types.ts";
-import type { EntryContent } from "@kennwort/core";
+import { type EntryType, fieldsOf, templateField } from "@kennwort/client/entries/entry-types.ts";
+import { type EntryContent, EXPIRES_FIELD } from "@kennwort/core";
 
 type StoredField = EntryContent["fields"][number];
 /**
@@ -19,7 +19,7 @@ export type EntryInput = { type: EntryType; title: string; fields: InputField[];
 
 /** The type's fields; a stored field keeps the kind it was stored with (review of K-306 part 2) */
 const fromTemplate = (type: EntryType, stored: (id: string) => StoredField | undefined) =>
-  TEMPLATES[type].map(
+  fieldsOf(type).map(
     (t): InputField => ({
       id: t.id,
       name: t.label(),
@@ -94,8 +94,14 @@ export const withTag = (tags: readonly string[], tag: string): string[] => {
   return [...tags, tag.trim()].sort((a, b) => a.localeCompare(b));
 };
 
+/** A field added in the dialog needs a name; „Läuft ab am“ (#193) is only stored with a day */
+const isStored = (field: InputField) =>
+  (!field.added || field.name.trim() !== "") &&
+  !(field.id === EXPIRES_FIELD && !field.own && field.value === "");
+
 /**
- * The content to save; a field added in the dialog and left without a name is left out. `now`
+ * The content to save; a field added in the dialog and left without a name is left out, and so
+ * is an expiry without a day, so an entry that never expires is stored as before. `now`
  * (seconds, as the merge's) dates the secrets the change replaced.
  */
 export const contentOf = (
@@ -103,7 +109,7 @@ export const contentOf = (
   base?: EntryContent,
   now = Math.floor(Date.now() / 1000),
 ): EntryContent => {
-  const fields = input.fields.filter((f) => !f.added || f.name.trim() !== "").map(trimmed);
+  const fields = input.fields.filter(isStored).map(trimmed);
   return {
     type: input.type,
     title: input.title.trim(),

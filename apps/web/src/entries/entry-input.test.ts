@@ -33,11 +33,13 @@ describe("entry input", () => {
         { id: "expiry", name: "Gültig bis", value: "", kind: "text", own: false },
         { id: "cvc", name: "Prüfnummer", value: "", kind: "secret", own: false },
         { id: "pin", name: "PIN", value: "", kind: "secret", own: false },
+        { id: "expires", name: "Läuft ab am", value: "", kind: "text", own: false },
       ],
       tags: [],
     });
     expect(newInput("note").fields).toEqual([
       { id: "note", name: "Notiz", value: "", kind: "note", own: false },
+      { id: "expires", name: "Läuft ab am", value: "", kind: "text", own: false },
     ]);
   });
 
@@ -49,6 +51,7 @@ describe("entry input", () => {
         { id: "ssid", name: "Netzwerkname", value: "Weber-Buero", kind: "text", own: false },
         { id: "password", name: "Passwort", value: "Rohr-2026", kind: "secret", own: false },
         { id: "security", name: "Sicherheit", value: "WPA3", kind: "text", own: false },
+        { id: "expires", name: "Läuft ab am", value: "", kind: "text", own: false },
         { id: "c-router", name: "Router", value: "192.168.1.1", kind: "url", own: true },
         { id: "x-totp", name: "Einmalcode", value: "otpauth://totp/x", kind: "totp", own: true },
       ],
@@ -62,6 +65,7 @@ describe("entry input", () => {
       ["ssid", ""],
       ["password", "Rohr-2026"],
       ["security", ""],
+      ["expires", ""],
     ]);
   });
 
@@ -141,6 +145,7 @@ describe("entry input", () => {
         // Same ID in both types: the value goes along
         { id: "password", name: "Passwort", value: "pw", kind: "secret", own: false },
         { id: "security", name: "Sicherheit", value: "", kind: "text", own: false },
+        { id: "expires", name: "Läuft ab am", value: "", kind: "text", own: false },
         // A filled field the new type lacks becomes an own one; an empty one (username) goes
         { id: "website", name: "Website", value: "https://r.lan", kind: "url", own: true },
         { id: "c-1", name: "Seriennummer", value: "123", kind: "text", own: true },
@@ -195,13 +200,23 @@ describe("loginInput (K-802)", () => {
       ["password", "M0nteur-App", "secret"],
       ["website", "android://com.heizungsapp.monteur", "url"],
       ["totp", "", "totp"],
+      ["expires", "", "text"],
     ]);
   });
 });
 
 // #193: „Läuft ab am“ is a field every type has, set and cleared like any other
 describe("entry input: expiry", () => {
-  const TYPES = ["login", "note", "wifi", "card", "ssh-key", "api-key", "identity", "passkey"] as const;
+  const TYPES = [
+    "login",
+    "note",
+    "wifi",
+    "card",
+    "ssh-key",
+    "api-key",
+    "identity",
+    "passkey",
+  ] as const;
   const expires = (value: string) => ({ id: "expires", name: "Läuft ab am", value, kind: "text" });
 
   it("offers the field for every type, after the type's own fields", () => {
@@ -223,9 +238,12 @@ describe("entry input: expiry", () => {
     ]);
     const again = inputOf(saved);
     expect(again.fields.at(-1)).toEqual({ ...expires("2027-01-31"), own: false });
-    expect(contentOf(set(again, ""), saved, 10).fields.at(-1)).toEqual(expires(""));
+    // Cleared, the field is gone: the entry is stored as one that never had an expiry
+    const cleared = contentOf(set(again, ""), saved, 10);
+    expect(cleared.fields.map((f) => f.id)).toEqual(["username", "password", "website", "totp"]);
+    expect(cleared.fields).toEqual(contentOf({ ...newInput("login"), title: "Domain" }).fields);
     // No secret: clearing it leaves nothing among the earlier passwords
-    expect(contentOf(set(again, ""), saved, 10).history).toEqual([]);
+    expect(cleared.history).toEqual([]);
   });
 
   it("reads the day an import or another device stored, whatever name it gave the field", () => {

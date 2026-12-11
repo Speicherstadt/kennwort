@@ -10,7 +10,7 @@ import {
   type FieldKindChoice,
   kindLabel,
 } from "@kennwort/client/entries/entry-types.ts";
-import { parseTotp } from "@kennwort/core";
+import { EXPIRES_FIELD, parseTotp } from "@kennwort/core";
 import { Icon, IconButton, Input, m, TextArea } from "@kennwort/ui";
 import { ScanQrCode, Trash2, WandSparkles } from "@kennwort/ui/icons";
 import { createSignal, Show } from "solid-js";
@@ -25,6 +25,11 @@ const totpHint = (value: string) =>
   value.trim() === "" || parseTotp(value).ok ? m.totp_hint() : m.totp_invalid();
 // A TOTP key is as secret as a password; the detail shows its codes, never the key
 const inputType = { secret: "password", totp: "password", url: "url", email: "email" } as const;
+/** „Läuft ab am“ (#193) is picked as a date, which the browser hands over as YYYY-MM-DD */
+const typeOf = (field: InputField) =>
+  field.id === EXPIRES_FIELD && !field.own
+    ? "date"
+    : (inputType[field.kind as keyof typeof inputType] ?? "text");
 
 /** Fills a TOTP field from the service's setup QR code (K-306 part 4b) */
 const ScanButton = (props: { onValue: (value: string) => void }) => {
@@ -67,7 +72,7 @@ export const FieldValue = (props: {
       <div class="grid flex-1">
         <Input
           label={props.label}
-          type={inputType[props.field.kind as keyof typeof inputType] ?? "text"}
+          type={typeOf(props.field)}
           autocomplete={
             props.field.kind === "secret" || props.field.kind === "totp" ? "new-password" : "off"
           }

@@ -223,6 +223,7 @@ describe("protectXml", () => {
 // #193: „Läuft ab am“ as KeePass' own expiry, the day's start in UTC (KdbxXmlWriter::writeEntry
 // writes ExpiryTime and Expires inside Times); the import's keepass-xml.ts reads it back
 describe("kdbxXml and an entry's expiry", () => {
+  const banking = flatEntry(BUERO.entries[0] as (typeof BUERO.entries)[0]);
   const xmlOf = (entry: typeof banking) =>
     textOf(kdbxXml([{ name: "x", entries: [entry] }], counter(), 1_800_000_000));
   const expiring = {

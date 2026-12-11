@@ -1,13 +1,7 @@
 import { digest, encode, openEntryKey, sign } from "@kennwort/crypto";
 import { describe, expect, it } from "vitest";
 import type { EntryContent } from "./content.ts";
-import {
-  entryKeyFor,
-  openRecord,
-  openRecordWithKey,
-  recordToWire,
-  sealRecord,
-} from "./record.ts";
+import { entryKeyFor, openRecord, openRecordWithKey, recordToWire, sealRecord } from "./record.ts";
 import { anna, bank, contextFor, id, jonas, log, max, trust } from "./test/fixtures.ts";
 
 const ctx = contextFor(jonas);
@@ -168,7 +162,17 @@ describe("an entry's expiry date on the wire (P-09)", () => {
   it("is in no part of the record the server can read", () => {
     const wire = JSON.stringify(recordToWire(sealed));
     expect(Object.keys(sealed).sort()).toEqual(
-      ["author", "content", "entryId", "entryKey", "epoch", "lastSeen", "signature", "vaultId", "version"].sort(),
+      [
+        "author",
+        "content",
+        "entryId",
+        "entryKey",
+        "epoch",
+        "lastSeen",
+        "signature",
+        "vaultId",
+        "version",
+      ].sort(),
     );
     const latin1 = Object.values(sealed)
       .map((part) => (part instanceof Uint8Array ? Buffer.from(part).toString("latin1") : ""))

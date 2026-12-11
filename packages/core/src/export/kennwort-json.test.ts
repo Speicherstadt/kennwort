@@ -172,7 +172,12 @@ describe("Kennwort export and an entry's expiry", () => {
   it("keeps the expiry field through writing and reading, and not in plain text", async () => {
     const [entry] = WEBER[0]?.entries ?? [];
     if (!entry) throw new Error("no entry");
-    const expires = { id: "expires", name: "Läuft ab am", value: "2027-01-31", kind: "text" as const };
+    const expires = {
+      id: "expires",
+      name: "Läuft ab am",
+      value: "2027-01-31",
+      kind: "text" as const,
+    };
     const expiring = { ...entry, fields: [...entry.fields, expires] };
     const file = await writeKennwortExport("Kessel Rohr", {
       ...payload,

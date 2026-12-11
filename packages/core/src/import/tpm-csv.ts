@@ -9,7 +9,7 @@
  */
 import { err, ok } from "../result.ts";
 import { readRows } from "./csv.ts";
-import { custom, type DraftField, login } from "./entry.ts";
+import { custom, type DraftField, expires, login } from "./entry.ts";
 import type { ImportedEntry, Parser } from "./types.ts";
 
 const COLUMNS = 20;
@@ -24,7 +24,10 @@ const customFields = (names: string, cells: string[]): DraftField[] => {
     .map((value, index) => custom(labels[index]?.trim() || `Custom ${index + 1}`, value, "secret"));
 };
 
-/** mm-dd-yyyy as yyyy-mm-dd, so no reader takes the month for the day; anything else as written */
+/**
+ * mm-dd-yyyy as yyyy-mm-dd, so no reader takes the month for the day; anything else as written.
+ * A day of the calendar becomes the entry's expiry (#193), anything else an own field.
+ */
 const isoDate = (value: string) => value.trim().replace(/^(\d{2})-(\d{2})-(\d{4})$/, "$3-$1-$2");
 
 /** Access information is a link or host when it has no spaces, otherwise a note such as a place */
@@ -42,7 +45,7 @@ const entryOf = (cells: string[]): ImportedEntry => {
       custom("Access", isAddress(access) ? "" : access),
       custom("Email", username === "" ? "" : email, "email"),
       ...customFields(cell(8), cells),
-      custom("Expiry date", isoDate(cell(19))),
+      expires(isoDate(cell(19)), "Expiry date", cell(19).trim()),
     ],
     notes: cell(6),
     tags: cell(7).split(","),

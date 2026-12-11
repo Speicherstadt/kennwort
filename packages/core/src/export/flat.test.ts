@@ -108,7 +108,10 @@ describe("flatEntry", () => {
     });
     const unread = flatEntry(expires("Ende Januar"));
     expect(unread.expires).toBeUndefined();
-    expect(unread.fields).toEqual([{ name: "Läuft ab am", value: "Ende Januar", secret: false }, customer]);
+    expect(unread.fields).toEqual([
+      { name: "Läuft ab am", value: "Ende Januar", secret: false },
+      customer,
+    ]);
     expect(flatEntry(expires("")).expires).toBeUndefined();
     expect(flatEntry(banking).expires).toBeUndefined();
   });

@@ -19,7 +19,7 @@ import {
 import { Plus, Users } from "@kennwort/ui/icons";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { entries as demoEntries, vaultName } from "../demo.ts";
-import { toChange } from "../entries/to-change.ts";
+import { expiresUrgently, toChange } from "../entries/to-change.ts";
 import { shownEntries, toChangeCount } from "../filter.ts";
 import type { Navigation } from "../navigation.ts";
 import { type ListFilter, routePath } from "../routes.ts";
@@ -111,8 +111,11 @@ export const EntryList = (props: {
           <Icon icon={entryIcon[entry.type]} />
         </span>
       ),
+      // Red in the last week before an entry expires and after it (#193)
       trailing: toChange(entry)
-        ? () => <Badge tone="warning">{m.badge_change()}</Badge>
+        ? () => (
+            <Badge tone={expiresUrgently(entry) ? "danger" : "warning"}>{m.badge_change()}</Badge>
+          )
         : undefined,
     })),
   );

@@ -136,7 +136,10 @@ describe("entry detail: expiry", () => {
     const base = entry("edit");
     return {
       ...base,
-      fields: [...base.fields, { id: "expires", label: "Läuft ab am", value: day, kind: "text" as const }],
+      fields: [
+        ...base.fields,
+        { id: "expires", label: "Läuft ab am", value: day, kind: "text" as const },
+      ],
       expires: day,
       expiresIn,
     };

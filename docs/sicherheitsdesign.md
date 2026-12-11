@@ -1140,6 +1140,11 @@ signatur  = F-03(autor, "entry", tresor-ID, eintrags-ID, version, epoche, SHA-51
 - **Alle Felder in einem Geheimtext**: Titel, URLs, Benutzername, Passwort, TOTP, Notizen, eigene
   Felder, Tags, Favorit und frühere Passwörter. Unverschlüsselt sind nur IDs, Version, Epoche und
   Zeitpunkte. Kein Feld lässt sich einzeln tauschen oder lesen (E-11, E-14).
+- **Ablaufdatum**: „Läuft ab am“ ist ein Feld des Inhalts wie jedes andere, mit der festen ID
+  `expires`, der Art `text` und einem Kalendertag als `JJJJ-MM-TT`; ohne Tag fehlt das Feld. Das
+  Format ändert sich dadurch nicht: Ein älterer Client zeigt es als Textfeld und behält es. Die
+  Tage bis dahin zählt das Gerät (`packages/core/src/expiry.ts`); der Server sieht das Datum nicht
+  und kann deshalb auch nicht daran erinnern.
 - **AAD** mit Tresor-ID, Eintrags-ID und Version (E-12, E-13).
 - **Versionszähler**: Der Client merkt sich die höchste Version je Eintrag und lehnt kleinere ab
   (E-13).

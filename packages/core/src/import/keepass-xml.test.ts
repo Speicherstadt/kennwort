@@ -148,7 +148,11 @@ describe("KeePass XML (K-502)", () => {
       ${entry("Leer", "<Expires>True</Expires>")}
     </Group></Root></KeePassFile>`;
     expect(compact(parseKeePassXml(xml))).toEqual([
-      { type: "login", title: "Zertifikat", fields: [["expires", "Expires on", "2027-01-31", "text"]] },
+      {
+        type: "login",
+        title: "Zertifikat",
+        fields: [["expires", "Expires on", "2027-01-31", "text"]],
+      },
       { type: "login", title: "Lizenz", fields: [["expires", "Expires on", "2027-06-30", "text"]] },
       { type: "login", title: "Nie", fields: [] },
       { type: "login", title: "Ohne", fields: [] },

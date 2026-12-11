@@ -10,19 +10,17 @@ describe("createToday", () => {
   it("is the device's calendar day and moves on at midnight", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 11, 11, 23, 58));
-    createRoot((dispose) => {
-      const today = createToday();
-      flush();
-      expect(today()).toBe("2026-12-11");
-      vi.advanceTimersByTime(60_000);
-      flush();
-      expect(today()).toBe("2026-12-11");
-      vi.advanceTimersByTime(2 * 60_000);
-      flush();
-      expect(today()).toBe("2026-12-12");
-      dispose();
-      // Disposed with its owner: no timer keeps running
-      expect(vi.getTimerCount()).toBe(0);
-    });
+    const { today, dispose } = createRoot((dispose) => ({ today: createToday(), dispose }));
+    flush();
+    expect(today()).toBe("2026-12-11");
+    vi.advanceTimersByTime(60_000);
+    flush();
+    expect(today()).toBe("2026-12-11");
+    vi.advanceTimersByTime(2 * 60_000);
+    flush();
+    expect(today()).toBe("2026-12-12");
+    dispose();
+    // Disposed with its owner: no timer keeps running
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

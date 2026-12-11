@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { dayOf, daysUntil, EXPIRES_FIELD, expiryOf, isDay, utcDayOf } from "./expiry.ts";
+import {
+  dayOf,
+  daysUntil,
+  EXPIRES_FIELD,
+  expiryOf,
+  isDay,
+  utcDayOf,
+  utcSecondsOf,
+} from "./expiry.ts";
 
 // #193: „Läuft ab am“ is a field of the entry (P-09) holding a calendar day; the device counts
 // the days. Expected values are counted by hand on a calendar.
@@ -21,7 +29,6 @@ describe("expiry date of an entry", () => {
       " 2027-01-31",
       "2027-01-31 ",
       "x2027-01-31",
-      "0000-01-01",
     ])
       expect(isDay(text)).toBe(false);
   });
@@ -38,6 +45,12 @@ describe("expiry date of an entry", () => {
     // The night the clocks change in Europe has 23 hours; a day is still one day
     expect(daysUntil("2027-03-29", "2027-03-27")).toBe(2);
     expect(daysUntil("2027-12-11", "2026-12-11")).toBe(365);
+    // The first century, which Date.UTC would take for 1900 to 1999
+    expect(daysUntil("0099-01-02", "0099-01-01")).toBe(1);
+    expect(isDay("0099-12-31")).toBe(true);
+    // A text that is no day counts as 1970-01-01
+    expect(daysUntil("bald", "1970-01-03")).toBe(-2);
+    expect(daysUntil("1970-01-03", "heute")).toBe(2);
   });
 
   it("reads the entry's expiry from its field, only a real day", () => {
@@ -57,5 +70,9 @@ describe("expiry date of an entry", () => {
     expect(dayOf(new Date(987, 2, 9, 12))).toBe("0987-03-09");
     expect(utcDayOf(Date.UTC(2027, 0, 31, 23, 59, 59))).toBe("2027-01-31");
     expect(utcDayOf(Date.UTC(2027, 1, 1))).toBe("2027-02-01");
+    // 2027-01-31T00:00:00Z, counted with Python's datetime
+    expect(utcSecondsOf("2027-01-31")).toBe(1_801_353_600);
+    expect(utcSecondsOf("1970-01-02")).toBe(86_400);
+    expect(utcSecondsOf("31.01.2027")).toBe(0);
   });
 });
