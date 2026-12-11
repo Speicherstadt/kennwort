@@ -85,6 +85,22 @@ describe("passphraseWeakness", () => {
     expect(passphraseWeakness("Tür Öl Äpfel Übung Löwe Bär")).toBeUndefined();
   });
 
+  // Review of #185: a piece repeated stays one when it is made of signs, which no letter rule sees
+  it("refuses one piece of signs repeated", () => {
+    for (const pattern of [
+      "!!!!!!!!!!!!!!!!",
+      "????????????????",
+      "- - - - - - - - -",
+      "?!?!?!?!?!?!?!?!",
+      "+-*/+-*/+-*/+-*/",
+      "a-b-a-b-a-b-a-b-",
+    ])
+      expect([pattern, passphraseWeakness(pattern)]).toEqual([pattern, "passphrase-common"]);
+    // Signs between words or in a random password are no repetition
+    for (const good of ["x9$Lq2!vBn7#Tz4k", "Kupfer!Zange?Licht#Rohr", "Tor + Rad = Hut & Bus"])
+      expect([good, passphraseWeakness(good)]).toEqual([good, undefined]);
+  });
+
   it("does not take a real passphrase for a pattern because it holds a common word", () => {
     for (const good of [
       "mein passwort ist ziemlich lang",
