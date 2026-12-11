@@ -48,6 +48,7 @@ const IMAGE = key("image");
 const CONTAINER = key("container");
 const SERVICES = key("services");
 const RUNS = key("runs");
+const WERKBANK_REF = key("werkbank-ref");
 
 /**
  * What a line says for a key: its scalar ("" when nothing follows the colon), `false` when the key
@@ -83,21 +84,25 @@ const usesProblem = (reference: string, comment: string | undefined): string | u
   return undefined;
 };
 
-/** The lines of the job a `uses:` on line `index` belongs to, up to the next job or top-level key */
-const restOfJob = (lines: string[], index: number): string[] => {
-  const rest = lines.slice(index + 1);
-  const end = rest.findIndex((line) => /^ {0,2}\S/.test(line) && !/^\s*#/.test(line));
-  return end === -1 ? rest : rest.slice(0, end);
+/** The lines of the job a line belongs to: from its key to the next job or top-level key */
+const jobOf = (lines: string[], index: number): string[] => {
+  const outside = (line: string) => /^ {0,2}\S/.test(line) && !/^\s*#/.test(line);
+  const start = lines.slice(0, index).findLastIndex(outside);
+  const end = lines.findIndex((line, at) => at > index && outside(line));
+  return lines.slice(start + 1, end === -1 ? undefined : end);
 };
 
+// Every werkbank-ref of the job has to name the commit: the first one alone could be the text of
+// another input, with the input itself on a branch
 const werkbankProblem = (reference: string, job: string[]): string | undefined => {
   const commit = reference.split("@")[1] ?? "";
-  const given = job
-    .map((line) => /^\s+werkbank-ref:\s*(["']?)([^"'\s#]+)\1/.exec(line)?.[2])
-    .find((value) => value !== undefined);
-  return given === commit
+  const given = job.flatMap((line) => {
+    const ref = read(WERKBANK_REF, line);
+    return ref ? [ref.value] : [];
+  });
+  return given.length > 0 && given.every((value) => value === commit)
     ? undefined
-    : `${reference}: pass werkbank-ref: ${commit}, or its tools come from ${given ?? "main"}`;
+    : `${reference}: pass werkbank-ref: ${commit}, or its tools come from ${given.find((value) => value !== commit) ?? "main"}`;
 };
 
 /** What is wrong with the `uses:` of a line, if it has one */
@@ -107,7 +112,7 @@ const usesOf = (lines: string[], index: number): string | undefined => {
   if (!uses || uses.value === "") return unreadable(USES);
   return (
     usesProblem(uses.value, uses.comment) ??
-    (WERKBANK.test(uses.value) ? werkbankProblem(uses.value, restOfJob(lines, index)) : undefined)
+    (WERKBANK.test(uses.value) ? werkbankProblem(uses.value, jobOf(lines, index)) : undefined)
   );
 };
 
@@ -131,6 +136,7 @@ const ancestors = (lines: string[], index: number): string[] =>
  */
 const imageOf = (path: string, lines: string[], index: number): string | undefined => {
   const line = lines[index] ?? "";
+  if (read(WERKBANK_REF, line) === false) return unreadable(WERKBANK_REF);
   const container = read(CONTAINER, line);
   if (container === false) return unreadable(CONTAINER);
   if (container?.value) return DIGEST.test(container.value) ? undefined : untagged(container.value);
