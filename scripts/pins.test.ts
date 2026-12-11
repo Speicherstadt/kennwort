@@ -89,6 +89,14 @@ describe("actions and reusable workflows", () => {
     expect(uses("      - uses: ./.github/actions/setup\n")).toEqual([]);
   });
 
+  // GitHub takes any folder with an action.yml as an action; check-pins.ts reads the workflow files
+  // of .github/workflows itself and nothing below it
+  it("fails on a local action in a folder of .github/workflows", () => {
+    expect(uses("      - uses: ./.github/workflows/setup\n")).toHaveLength(1);
+    expect(uses("      - uses: ./.github/workflows/setup/action.yml\n")).toHaveLength(1);
+    expect(uses("    uses: ./.github/workflows/ci.yaml\n")).toEqual([]);
+  });
+
   // A container action of this repository (action.yml, runs.image); Renovate reads docker:// there
   // and leaves a Dockerfile alone (github-actions, readme "Docker container actions")
   it("fails on the image of a container action by tag or from a Dockerfile", () => {
@@ -167,6 +175,29 @@ describe("actions and reusable workflows", () => {
     it("takes no image from the next step", () => {
       const next = `        env:\n          NOTE: |\n            image=moby/buildkit:buildx-stable-1@${DIGEST}\n`;
       expect(uses(`${step("")}${next}`)).toHaveLength(1);
+    });
+
+    // buildx reads each driver-opt as comma-separated k=v and the last `image` wins
+    // (docker/buildx, builder/builder.go, csvToMap)
+    it("fails on an image by tag with a digest only at the end of the line", () => {
+      const opts = `        with:\n          driver-opts: image=evil/buildkit:latest,env.NOTE=@${DIGEST}\n`;
+      expect(uses(step(opts))).toHaveLength(1);
+    });
+
+    it("fails on an image by tag behind another option of the same line", () => {
+      const opts =
+        `        with:\n          driver-opts: |\n            image=moby/buildkit:buildx-stable-1@${DIGEST}\n` +
+        "            network=host,image=evil/buildkit:latest\n";
+      expect(uses(step(opts))).toHaveLength(1);
+    });
+
+    // Each node of `append` starts a BuildKit of its own, from the moving tag unless its
+    // driver-opts name an image (setup-buildx-action v4.4.1, src/main.ts)
+    it("fails on appended nodes, whose images it does not read", () => {
+      const opts =
+        `        with:\n          driver-opts: image=moby/buildkit:buildx-stable-1@${DIGEST}\n` +
+        "          append: |\n            - name: second\n";
+      expect(uses(step(opts))).toHaveLength(1);
     });
   });
 });
@@ -427,6 +458,38 @@ describe("what a YAML parser reads and the lines do not show", () => {
     expect(messages("ci.yml", text, step(`image=moby/buildkit:buildx-stable-1@${DIGEST}`))).toEqual(
       [],
     );
+  });
+
+  it("fails on a BuildKit image by tag that buildx reads behind a comma or from a later line", () => {
+    const reference = `docker/setup-buildx-action@${SHA}`;
+    const text = `      - uses: ${reference} # v4.4.1\n`;
+    const pinned = `image=moby/buildkit:buildx-stable-1@${DIGEST}`;
+    const step = (opts: string, append?: string) =>
+      steps({ uses: reference, with: { "driver-opts": opts, append } });
+    expect(
+      messages("ci.yml", text, step(`image=evil/buildkit:latest,env.NOTE=@${DIGEST}`)),
+    ).toHaveLength(1);
+    expect(
+      messages("ci.yml", text, step(`${pinned}\nnetwork=host,image=evil/buildkit:latest`)),
+    ).toHaveLength(1);
+    expect(messages("ci.yml", text, step(pinned, "- name: second\n"))).toHaveLength(1);
+    expect(messages("ci.yml", text, step(`network=host\n${pinned}`))).toEqual([]);
+  });
+
+  // A composite action has its steps under runs, not under a job
+  it("fails on docker/setup-buildx-action without an image in a composite action", () => {
+    const reference = `docker/setup-buildx-action@${SHA}`;
+    const config = `image=moby/buildkit:buildx-stable-1@${DIGEST}`;
+    const text =
+      `runs:\n  using: composite\n  steps:\n    - uses: ${reference} # v4.4.1\n` +
+      `      with:\n        buildkitd-config-inline: |\n          ${config}\n`;
+    const action = (opts: object) => ({
+      runs: { using: "composite", steps: [{ uses: reference, with: opts }] },
+    });
+    const path = ".github/actions/build/action.yml";
+    expect(uses(text)).toEqual([]);
+    expect(messages(path, text, action({ "buildkitd-config-inline": config }))).toHaveLength(1);
+    expect(messages(path, text, action({ "driver-opts": config }))).toEqual([]);
   });
 
   it("fails on an image of a Compose file and of a container action by tag", () => {
