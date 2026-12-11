@@ -148,4 +148,24 @@ describe("after the browser was closed and started again", () => {
     const account = createPopupAccount({ ...deps, area: memoryArea(), disk: undefined });
     expect(await account.connect(input)).toEqual({ ok: true });
   });
+
+  // Review of #189: the kept state has one place. Without the disk area, or with one that takes
+  // no write, it is kept nowhere, not in the session area next to the keys
+  it("keeps the state in no other store when the disk area is missing or refuses the write", async () => {
+    const { deps, input, server } = setup();
+    const session = memoryArea();
+    const account = createPopupAccount({ ...deps, area: session, disk: undefined });
+    expect(await account.connect(input)).toEqual({ ok: true });
+    const written = await account.updateState(server.api, (state) => ({ ...state, policy: 7 }));
+    expect(written.ok).toBe(true);
+    expect([...session.items.keys()].sort()).toEqual([DEVICE_ITEM, KEYS_ITEM]);
+
+    const full = memoryArea();
+    const disk = { ...full, set: async () => Promise.reject(new Error("QUOTA_BYTES")) };
+    const other = memoryArea();
+    const refused = createPopupAccount({ ...deps, area: other, disk });
+    expect(await refused.connect(input)).toEqual({ ok: true });
+    expect([...other.items.keys()].sort()).toEqual([DEVICE_ITEM, KEYS_ITEM]);
+    expect(full.items.size).toBe(0);
+  });
 });
