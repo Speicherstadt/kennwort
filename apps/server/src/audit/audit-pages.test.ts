@@ -25,9 +25,9 @@ describe("GET /api/audit in pages (#181)", () => {
     const first = await page(setup, "?limit=3");
     expect(first.events.map((e) => e.seq)).toEqual([0, 1, 2]);
     expect(first.next).toBe(3);
-    const second = await page(setup, `?after=${first.next}&limit=3`);
+    const second = await page(setup, `?from=${first.next}&limit=3`);
     expect(second.events.map((e) => e.seq)).toEqual([3, 4, 5]);
-    const last = await page(setup, `?after=${second.next}&limit=3`);
+    const last = await page(setup, `?from=${second.next}&limit=3`);
     expect(last.events.map((e) => e.seq)).toEqual([6]);
     expect(last.next).toBeNull();
     expect(last.companyId).toBe("weber");
@@ -36,7 +36,7 @@ describe("GET /api/audit in pages (#181)", () => {
   it("ends exactly at the last event without an empty page to follow", async () => {
     const setup = await withEvents(3);
     expect((await page(setup, "?limit=3")).next).toBeNull();
-    expect(await page(setup, "?after=3")).toMatchObject({ events: [], next: null });
+    expect(await page(setup, "?from=3")).toMatchObject({ events: [], next: null });
   });
 
   it("attack: gives at most one page however many are asked for", async () => {
@@ -49,14 +49,7 @@ describe("GET /api/audit in pages (#181)", () => {
 
   it("refuses a page that is no whole number in range", async () => {
     const setup = await withEvents(1);
-    for (const query of [
-      "?limit=0",
-      "?limit=-1",
-      "?limit=1.5",
-      "?limit=x",
-      "?after=-1",
-      "?after=x",
-    ])
+    for (const query of ["?limit=0", "?limit=-1", "?limit=1.5", "?limit=x", "?from=-1", "?from=x"])
       expect((await setup.request(`/api/audit${query}`, "t-jonas")).status).toBe(400);
   });
 

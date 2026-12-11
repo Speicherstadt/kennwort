@@ -41,32 +41,24 @@ export const recordAudit = (db: Db, fields: Omit<AuditFields, "seq">): AuditEven
     return event;
   });
 
-export const auditLog = (db: Db, companyId: string) =>
+/** At most `limit` events from sequence number `from` on, oldest first (#181) */
+export const auditPage = (db: Db, companyId: string, from: number, limit: number) =>
   db
     .select()
     .from(auditEvents)
-    .where(eq(auditEvents.companyId, companyId))
-    .orderBy(asc(auditEvents.seq))
-    .all()
-    .map(toEvent);
-
-/** At most `limit` events from sequence number `after` on, oldest first (#181) */
-export const auditPage = (db: Db, companyId: string, after: number, limit: number) =>
-  db
-    .select()
-    .from(auditEvents)
-    .where(and(eq(auditEvents.companyId, companyId), gte(auditEvents.seq, after)))
+    .where(and(eq(auditEvents.companyId, companyId), gte(auditEvents.seq, from)))
     .orderBy(asc(auditEvents.seq))
     .limit(limit)
     .all()
     .map(toEvent);
 
-/** Whether the company's log holds this action on this subject already (P-20) */
+/** Whether the company's log holds this action on this subject (P-20), by this actor if one is named */
 export const auditHas = (
   db: Db,
   companyId: string,
   action: AuditEvent["action"],
   subject: string,
+  actor?: string,
 ) =>
   db
     .select({ seq: auditEvents.seq })
@@ -76,6 +68,7 @@ export const auditHas = (
         eq(auditEvents.companyId, companyId),
         eq(auditEvents.action, action),
         eq(auditEvents.subject, subject),
+        actor === undefined ? undefined : eq(auditEvents.actor, actor),
       ),
     )
     .limit(1)

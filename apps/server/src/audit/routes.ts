@@ -10,6 +10,7 @@ import { AuditText, bytes, CLIENT_ACTIONS, toWire } from "@kennwort/core";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { Db } from "../db/database.ts";
+import { AUDIT_EVENTS_PER_DAY } from "../limits/limits.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
 import { exportRefusal } from "./export-access.ts";
 
@@ -24,7 +25,7 @@ const whole = z
   .transform(Number);
 const PageQuery = z.object({
   /** The first sequence number of the page */
-  after: whole.default(0),
+  from: whole.default(0),
   limit: whole.pipe(z.number().min(1)).default(AUDIT_PAGE.max),
 });
 
@@ -34,14 +35,7 @@ const ClientEventRequest = z.object({
   signature: bytes(65),
 });
 
-export type AuditDeps = {
-  db: Db;
-  now: () => number;
-  /** Audit events one account signs itself within 24 hours (#181) */
-  eventsPerDay: number;
-};
-
-export const auditRoutes = ({ db, now, eventsPerDay }: AuditDeps) =>
+export const auditRoutes = ({ db, now }: { db: Db; now: () => number }) =>
   new Hono<TenantEnv>()
     .get("/audit", (c) => {
       const me = c.var.scope.account(c.var.session.accountId);
@@ -51,7 +45,7 @@ export const auditRoutes = ({ db, now, eventsPerDay }: AuditDeps) =>
       if (!query.success) return c.json({ error: "invalid" }, 400);
       const limit = Math.min(query.data.limit, AUDIT_PAGE.max);
       // One more than the page says whether another page follows
-      const events = c.var.scope.auditPage(query.data.after, limit + 1);
+      const events = c.var.scope.auditPage(query.data.from, limit + 1);
       return c.json({
         companyId: c.var.session.companyId,
         events: events.slice(0, limit).map((event) => toWire(event)),
@@ -80,7 +74,7 @@ export const auditRoutes = ({ db, now, eventsPerDay }: AuditDeps) =>
       if (c.var.scope.auditHas(action, subject)) return c.json({ error: "duplicate" }, 409);
       const at = now();
       const today = c.var.scope.auditCount(c.var.session.accountId, CLIENT_ACTIONS, at - DAY_MS);
-      if (today >= eventsPerDay) return c.json({ error: "too-many-requests" }, 429);
+      if (today >= AUDIT_EVENTS_PER_DAY) return c.json({ error: "too-many-requests" }, 429);
       const event = c.var.scope.audit({
         time: at,
         actor: c.var.session.accountId,

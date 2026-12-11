@@ -52,14 +52,17 @@ Sitzung gestohlen hat, weder den Arbeitsspeicher noch die Platte für alle Firme
 Fest sind:
 
 - **Anfragen**: höchstens 2 MiB je Anfrage, auf jeder Route und auch ohne Anmeldung. Mehr lehnt der
-  Server mit `413` ab, ohne es zu lesen; `docker/Caddyfile` lehnt dasselbe schon davor ab.
-- **Einträge**: höchstens 1 MiB je Version eines Eintrags, so wie sie übertragen wird. Dateien
-  gehören nicht in einen Eintrag.
+  Server mit `413` ab; mit `docker/Caddyfile` reicht schon Caddy nicht mehr weiter.
+- **Einträge**: höchstens 1 MiB je Version eines Eintrags, gemessen an der Anfrage, wie sie
+  übertragen wird; der verschlüsselte Inhalt selbst darf damit rund 780 KB haben. Dateien gehören
+  nicht in einen Eintrag.
+- **Audit-Ereignisse**, die ein Konto selbst unterschreibt (Export, Recovery, Schlüsselwechsel,
+  Notfallzugriff): höchstens 1 000 je Konto in 24 Stunden.
 - **Schlüssel erneuern**: Wer seine Konto-Schlüssel erneuert ([Schlüssel erneuern](konto.md#schlussel-erneuern)), schickt
   alle seine Tresor-Schlüssel in einer Anfrage, einen je Tresor und Schlüsselwechsel. In 2 MiB passen
   rund 1 200 davon.
 - **Audit-Log lesen**: `GET /api/audit` antwortet in Seiten von höchstens 500 Ereignissen;
-  `next` nennt die Folgenummer für `?after=`, `null` nach der letzten Seite.
+  `next` nennt die Folgenummer für `?from=`, `null` nach der letzten Seite.
 - **Anmeldung**: Abgelaufene Anmelde-Anfragen und Fehlversuche, die für die Sperre nicht mehr zählen,
   löscht der Server beim Start und danach jede Stunde.
 
@@ -71,17 +74,20 @@ Einstellbar je Server, als Umgebungsvariable ([Installation](installation.md#ein
 | Tresore, die ein Konto angelegt hat | `KENNWORT_LIMIT_VAULTS_PER_ACCOUNT` | 200 |
 | Versionen je Eintrag | `KENNWORT_LIMIT_VERSIONS` | 1 000 |
 | Speicher für Einträge je Firma, in MiB | `KENNWORT_LIMIT_STORAGE_MB` | 1 024 |
-| Audit-Ereignisse, die ein Konto selbst unterschreibt, je 24 Stunden | `KENNWORT_LIMIT_AUDIT_EVENTS` | 1 000 |
 
 Jede Grenze ist eine ganze Zahl ab 1. Der Speicher zählt die Chiffretexte und Unterschriften aller
 Versionen aller Einträge der Firma. Der persönliche Tresor jedes Mitglieds zählt zu den Tresoren.
 
 Ist eine Grenze erreicht, lehnt der Server ab, und die App sagt, welche es ist: beim Speichern
-eines Eintrags (zu groß, zu viele Versionen, Speicher voll) und beim Anlegen eines Tresors. Ein
-abgelehnter Eintrag bleibt auf dem Gerät und wird gespeichert, sobald wieder Platz ist. Der Server
-löscht von sich aus keine Version: Platz entsteht erst, wenn du die Grenze anhebst und den Server
-neu startest. Ein Eintrag, der seine höchste Zahl an Versionen erreicht hat, lässt sich nicht mehr
-ändern; lege ihn dann neu an.
+eines Eintrags (zu groß, zu viele Versionen, Speicher voll) und beim Anlegen eines Tresors. Bei vollem Speicher bleibt eine abgelehnte Änderung auf dem Gerät
+und wird gespeichert, sobald wieder Platz ist. Der Server löscht von sich aus keine Version: Platz
+entsteht erst, wenn du die Grenze anhebst und den Server neu startest. Ein Eintrag, der seine
+höchste Zahl an Versionen erreicht hat, lässt sich nicht mehr ändern; lege ihn dann neu an.
+
+Eine Ausnahme macht der Schlüsselwechsel: Verlässt jemand einen Tresor, schreibt Kennwort jeden
+Eintrag unter dem neuen Schlüssel neu ([Team](team.md)). Diese eine neue Version je Eintrag nimmt
+der Server auch über der Versions- und der Speicher-Grenze an und zählt sie mit. Sicherheit geht
+hier vor: Kein Eintrag bleibt wegen einer vollen Grenze mit dem alten Schlüssel lesbar.
 
 ## Den Server betreiben
 

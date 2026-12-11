@@ -202,7 +202,7 @@ export const createApp = ({
   };
   api.use(requireSession);
   api.route("/", companyRoutes());
-  api.route("/", auditRoutes({ db, now, eventsPerDay: limits.auditEventsPerDay }));
+  api.route("/", auditRoutes({ db, now }));
   api.route("/", accountRoutes({ db, now }));
   api.route("/", rekeyRoutes({ db, now, notify }));
   api.route("/", memberRoutes({ db, now }));

@@ -33,7 +33,6 @@ describe("readConfig", () => {
       KENNWORT_LIMIT_VAULTS_PER_ACCOUNT: "5",
       KENNWORT_LIMIT_VERSIONS: "20",
       KENNWORT_LIMIT_STORAGE_MB: "3",
-      KENNWORT_LIMIT_AUDIT_EVENTS: "7",
     });
     expect(read).toMatchObject({
       ok: true,
@@ -43,7 +42,6 @@ describe("readConfig", () => {
           accountVaults: 5,
           entryVersions: 20,
           companyBytes: 3 * 1024 * 1024,
-          auditEventsPerDay: 7,
         },
       },
     });
@@ -52,16 +50,14 @@ describe("readConfig", () => {
       accountVaults: 200,
       entryVersions: 1000,
       companyBytes: 1024 * 1024 * 1024,
-      auditEventsPerDay: 1000,
     });
     for (const name of [
       "KENNWORT_LIMIT_VAULTS",
       "KENNWORT_LIMIT_VAULTS_PER_ACCOUNT",
       "KENNWORT_LIMIT_VERSIONS",
       "KENNWORT_LIMIT_STORAGE_MB",
-      "KENNWORT_LIMIT_AUDIT_EVENTS",
     ])
-      for (const value of ["0", "-1", "1.5", "viele", "", "1e3", "12345678901"])
+      for (const value of ["0", "-1", "1.5", "viele", "", "1e3", "10000000"])
         expect(readConfig({ ...base, [name]: value })).toEqual({ ok: false, error: [name] });
   });
 

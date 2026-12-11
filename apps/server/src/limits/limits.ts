@@ -20,8 +20,6 @@ export type Limits = {
   entryVersions: number;
   /** Bytes of entry records of one company: ciphertexts and signatures */
   companyBytes: number;
-  /** Audit events one account signs itself within 24 hours */
-  auditEventsPerDay: number;
 };
 
 export const DEFAULT_LIMITS: Limits = {
@@ -29,8 +27,10 @@ export const DEFAULT_LIMITS: Limits = {
   accountVaults: 200,
   entryVersions: 1000,
   companyBytes: 1024 * 1024 * 1024,
-  auditEventsPerDay: 1000,
 };
+
+/** Audit events one account signs itself within 24 hours; fixed, like the size of a request */
+export const AUDIT_EVENTS_PER_DAY = 1000;
 
 /** Which limit kept a request out; the clients name it to the person */
 export type LimitName = "vaults" | "account-vaults" | "versions" | "storage";
