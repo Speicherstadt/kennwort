@@ -126,7 +126,7 @@ describe("loginOf and one-time codes", () => {
     expect(loginOf(byId("pass"))).toEqual({ username: byId("user"), password: byId("pass") });
   });
 
-  it.each(["text", "tel", "number", "password"])(
+  it.each(["text", "search", "password", "tel", "number"])(
     "reads the mark on an input of type %s",
     (type) => {
       document.body.innerHTML = `<input id="otp" type="${type}" autocomplete="ONE-TIME-CODE">`;

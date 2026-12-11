@@ -45,7 +45,7 @@ der Seite aus, das die Passkeys brauchen.
 | Inline-Menü füllt aus | ja | nein, verweist aufs Kopieren | nein, verweist aufs Kopieren | nein, verweist aufs Kopieren |
 | Einmalcode: im Popup zeigen und kopieren | ja | ja | ja | ja |
 | Einmalcode: im Inline-Menü ausfüllen und kopieren | ja | nein, das Menü zeigt ihn nur | nein, das Menü zeigt ihn nur | nein, das Menü zeigt ihn nur |
-| Tastenkürzel für das Popup | ja | ja | nein, Firefox für Android kennt keine | ja; auf iOS nicht änderbar |
+| Tastenkürzel für das Popup | ja | ja | nein, Firefox für Android kennt keine | ja; änderbar erst ab Safari 26 |
 | Login speichern, Passkeys signieren | ja | nein, verweist auf Web-App oder anderes Gerät | nein | nein |
 | Phishing-Warnung | ja | ja, bleibt bis zum Verlassen der Seite | ja, bleibt bis zum Verlassen der Seite | ja, bleibt bis zum Verlassen der Seite |
 | Adresse der Seiten von Menü und Leiste | wechselt je Browser-Sitzung | zufällig je Profil | zufällig je Profil | wechselt bei jedem Start |
@@ -127,8 +127,9 @@ die Tasten, vergibt der Browser das Kürzel nicht; welches gilt, steht im Popup 
 
 - **Chrome, Edge**: `chrome://extensions/shortcuts` (Edge: `edge://extensions/shortcuts`).
 - **Firefox**: `about:addons`, Zahnrad, **Tastenkombinationen von Erweiterungen verwalten**.
-- **Safari** (macOS): **Einstellungen → Erweiterungen**. Auf iOS und in Firefox für Android gibt es
-  kein Tastenkürzel zum Ändern.
+- **Safari** (macOS, ab Safari 26): **Einstellungen → Erweiterungen**. Ältere Versionen von Safari
+  und Safari auf iOS nehmen das vorgeschlagene Kürzel, ändern lässt es sich dort nicht; Firefox
+  für Android kennt keine Tastenkürzel.
 
 Was das Popup zeigt, lädt es mit demselben Code wie die Web-App (`packages/client`): Jedes Log ist
 gegen den gemerkten Firmen-Schlüssel geprüft, jeder Eintrag gegen sein Log. Einträge, die jemand
@@ -167,8 +168,9 @@ für ihn genauso. Er verlässt das Menü nur nach deinem Klick oder Enter, geht 
 Host und nie in einen fremden Frame, und er geht allein auf die Reise: Mit Benutzername und
 Passwort wird nie ein Code mitgeschickt, und in ein Feld für den Code schreibt die Extension nie
 etwas anderes als einen Code. Auch **Kopieren** im Menü zählt nur bei sichtbarem, nicht
-abgedecktem Menü. Einen kopierten Code nimmt die Extension nicht wieder aus der Zwischenablage; er
-gilt ohnehin nur kurz. Verbietet eine Seite sich und ihren Frames die Zwischenablage
+abgedecktem Menü. Einen im Menü kopierten Code nimmt die Extension nicht wieder aus der
+Zwischenablage: Das Menü schließt sich vorher, und der Code gilt ohnehin nur kurz. Das Popup
+behandelt ihn wie jedes kopierte Geheimnis. Verbietet eine Seite sich und ihren Frames die Zwischenablage
 (`Permissions-Policy: clipboard-write=()`), kopiert das Menü trotzdem, über die Auswahl in einem
 eigenen Feld.
 

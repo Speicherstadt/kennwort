@@ -116,3 +116,15 @@ it("offers no settings while locked or not connected", async () => {
     dispose();
   }
 });
+
+it("shows the entries again after a lock with the settings open", async () => {
+  const { root, account } = await show("open");
+  (root.querySelector(`button[aria-label="${texts.de.settings}"]`) as HTMLButtonElement).click();
+  flush();
+  (root.querySelector(`button[aria-label="${texts.de.lock}"]`) as HTMLButtonElement).click();
+  flush();
+  expect(account.lock).toHaveBeenCalledOnce();
+  await account.restore();
+  flush();
+  expect(root.textContent).toContain("entries");
+});

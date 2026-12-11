@@ -22,10 +22,16 @@ type Chrome = {
   commands: { getAll(): Promise<{ name?: string; shortcut?: string }[]> };
 };
 
+/** Linux with Xvfb and the two libraries e2e/x11-keys.ts loads */
 const hasXvfb = () => {
   try {
     execFileSync("which", ["Xvfb"], { stdio: "ignore" });
-    return process.platform === "linux";
+    const libraries = execFileSync("ldconfig", ["-p"], { encoding: "utf8" });
+    return (
+      process.platform === "linux" &&
+      libraries.includes("libX11.so.6") &&
+      libraries.includes("libXtst.so.6")
+    );
   } catch {
     return false;
   }
@@ -48,7 +54,10 @@ test.describe("the keyboard shortcut", () => {
   });
 
   test("opens the popup on a real key press and fills nothing", async () => {
-    test.skip(!hasXvfb(), "needs Linux with Xvfb and XTest for a key press the browser handles");
+    test.skip(
+      !hasXvfb(),
+      "needs Linux with Xvfb, libX11 and libXtst for a key press the browser handles",
+    );
     test.setTimeout(90_000);
     const number = displayNumber(test.info().parallelIndex);
     const DISPLAY = `:${number}`;

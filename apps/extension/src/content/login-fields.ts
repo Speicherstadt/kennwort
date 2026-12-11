@@ -20,8 +20,14 @@ export type Login = {
 };
 
 const USER_TYPES = new Set(["text", "email", "tel"]);
-/** The types pages give a field for a one-time code */
-const CODE_TYPES = new Set(["text", "tel", "number", "password"]);
+/**
+ * The input types a code field may have. The HTML Standard puts `one-time-code` into the control
+ * group "Password", which it allows on text, search and password inputs (form control
+ * infrastructure, "Autofill detail tokens" and their control groups). Pages also put the token on
+ * `tel` and `number` inputs to get a number pad; those are taken too, since only the page's own
+ * token makes a field a code field and the worker's checks do not depend on the type.
+ */
+const CODE_TYPES = new Set(["text", "search", "password", "tel", "number"]);
 
 const isInput = (node: unknown): node is HTMLInputElement =>
   typeof node === "object" && node !== null && (node as Element).tagName === "INPUT";

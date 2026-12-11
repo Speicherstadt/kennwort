@@ -2171,8 +2171,10 @@ Prüfungen unter „Abhängigkeiten“ oben und ein Audit.
   Der iFrame des Menüs darf dafür in die Zwischenablage schreiben (`allow="clipboard-write *"`,
   mit `*`, weil Chrome das Menü unter der wechselnden Adresse lädt und die Herkunft des Dokuments
   eine andere ist); das gibt einem Dokument in diesem Rahmen nichts, was die Seite nicht selbst
-  hat, und lesen kann das Menü die Zwischenablage nicht. Restrisiko: Ein kopierter Code bleibt in
-  der Zwischenablage, bis etwas anderes kopiert wird; er gilt je nach Dienst 30 bis 90 Sekunden.
+  hat, und lesen kann das Menü die Zwischenablage nicht. Restrisiko: Ein im Menü kopierter Code bleibt
+  in der Zwischenablage, bis etwas anderes kopiert wird (das Menü schließt sich, bevor es ihn
+  leeren könnte); er gilt einen Schritt lang, in der Regel 30 Sekunden (RFC 6238), und so lange
+  darüber hinaus, wie der Dienst nachsieht.
   Die Einstellung liegt in `chrome.storage.session` (`kennwort-settings`) und ist kein Geheimnis.
 - Das Tastenkürzel (`commands`, `_execute_action`) öffnet nur das Popup. Ein eigenes Kommando, das
   ausfüllt, gibt es nicht und lässt die Build-Regel nicht zu: Ausgefüllt wird weiter nur nach der

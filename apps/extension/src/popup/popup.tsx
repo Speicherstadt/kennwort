@@ -31,7 +31,15 @@ export const Popup = (props: {
   return (
     <Shell
       toasts={toasts}
-      onLock={open() ? () => void props.account.lock() : undefined}
+      onLock={
+        open()
+          ? () => {
+              // The next unlock shows the entries, not the settings left open
+              setSettingsOpen(false);
+              void props.account.lock();
+            }
+          : undefined
+      }
       settings={
         open()
           ? { open: settingsOpen(), onToggle: () => setSettingsOpen(!settingsOpen()) }

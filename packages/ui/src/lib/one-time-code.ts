@@ -4,7 +4,7 @@
  * `totpCode` in @kennwort/core; here is only the clock that says when to work it out again, and
  * the two groups a person reads it in.
  */
-import { createSignal, onSettled } from "solid-js";
+import { createEffect, createSignal } from "solid-js";
 
 /** "287082" as "287 082", "94287082" as "9428 7082" */
 export const groupedCode = (code: string) => {
@@ -18,15 +18,14 @@ export const groupedCode = (code: string) => {
  * K-306 part 4a)
  */
 export const createSecondClock = (now: () => number = Date.now) => {
-  const [time, setTime] = createSignal(now());
-  onSettled(() => {
-    const timer: { id?: ReturnType<typeof setTimeout> } = {};
-    const tick = () => {
-      setTime(now());
-      timer.id = setTimeout(tick, 1000 - (now() % 1000));
-    };
-    timer.id = setTimeout(tick, 1000 - (now() % 1000));
-    return () => clearTimeout(timer.id);
-  });
+  // Every tick counts, also one that reads the same time again (a test's fixed clock)
+  const [time, setTime] = createSignal(now(), { equals: false });
+  createEffect(
+    () => time(),
+    () => {
+      const next = setTimeout(() => setTime(now()), 1000 - (now() % 1000));
+      return () => clearTimeout(next);
+    },
+  );
   return time;
 };
