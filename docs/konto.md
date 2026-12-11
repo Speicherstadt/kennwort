@@ -165,13 +165,24 @@ werden alle Passkeys entfernt; richte sie danach neu ein.
 ## Neues Gerät verbinden
 
 Ohne Konto-ID und Secret Key abzutippen: Wähle auf dem neuen Gerät **Mit einem anderen Gerät
-verbinden**. Es zeigt einen QR-Code und darunter denselben Link.
+verbinden**. Es zeigt einen QR-Code, darunter denselben Link und einen sechsstelligen
+**Gerätecode**.
 
-1. Scanne den Code mit der Kamera eines Geräts, auf dem Kennwort entsperrt ist; der Link öffnet dort
-   **Gerät hinzufügen**. Oder öffne dort **Einstellungen → Gerät hinzufügen** und füge den Link ein.
-2. Beide Geräte zeigen einen sechsstelligen Code. Nur wenn er gleich ist: auf dem neuen Gerät
-   **Code stimmt**, auf dem entsperrten **Code stimmt – Gerät hinzufügen**.
-3. Das neue Gerät ist entsperrt und kennt dein Konto; später entsperrt es mit deiner Passphrase.
+1. Scanne den QR-Code mit der Kamera eines Geräts, auf dem Kennwort entsperrt ist; der Link öffnet
+   dort **Gerät hinzufügen**. Oder öffne dort **Einstellungen → Gerät hinzufügen** und füge den Link
+   ein.
+2. Tippe dort den Gerätecode ein, den das neue Gerät zeigt, und deine Passphrase. Dann
+   **Verbinden**.
+3. Beide Geräte zeigen jetzt einen zweiten sechsstelligen Code. Nur wenn er gleich ist: auf dem
+   neuen Gerät **Code stimmt**, auf dem entsperrten **Code stimmt – Gerät hinzufügen**.
+4. Das neue Gerät ist entsperrt und kennt dein Konto; später entsperrt es mit deiner Passphrase.
+
+!!! warning "Nur ein Gerät, das vor dir liegt"
+    Das neue Gerät bekommt dein ganzes Konto mit allen Tresoren. Verbinde nur ein Gerät, das du
+    selbst in der Hand hast. Schickt dir jemand einen Link zum Verbinden oder einen Gerätecode,
+    etwa per E-Mail oder Chat, brich ab: Kein Kollege und kein Support braucht das. Deshalb reicht
+    ein Klick nicht, und deshalb fragt Kennwort nach Gerätecode und Passphrase, bevor es etwas
+    sendet.
 
 Der Link enthält ein Geheimnis, das der Server nie sieht; ohne es kann er dem neuen Gerät kein
 falsches Konto unterschieben. Eine Verbindung gilt zehn Minuten.
@@ -257,12 +268,14 @@ der Server liefere einen anderen Schlüssel, wurde nichts hinterlegt: Sag einem 
 **Wiederherstellen.**
 
 1. Wähle auf einem neuen Gerät **Alles verloren? Über die Firma wiederherstellen**. Es zeigt einen
-   QR-Code und darunter einen Link.
-2. Ein Inhaber scannt den Code mit seinem entsperrten Gerät oder fügt den Link unter
-   **Einstellungen → Gerät hinzufügen** ein, wählt unter **Gerät für** „*Name* wiederherstellen“ und
-   tippt **Verbinden**.
-3. Beide Geräte zeigen einen sechsstelligen Code. Vergleicht ihn – am besten nebeneinander oder am
-   Telefon. Nur wenn er gleich ist: auf deinem Gerät **Code stimmt**, beim Inhaber
+   QR-Code, darunter einen Link und einen sechsstelligen **Gerätecode**.
+2. Ein Inhaber scannt den QR-Code mit seinem entsperrten Gerät oder fügt den Link unter
+   **Einstellungen → Gerät hinzufügen** ein, wählt unter **Gerät für** „*Name* wiederherstellen“,
+   tippt den Gerätecode von deinem Gerät und seine eigene Passphrase ein und wählt
+   **Verbinden**. Das Gerät bekommt dein ganzes Konto: Der Inhaber macht
+   das nur, wenn du ihm Gerät oder Code selbst zeigst, nie auf eine Nachricht hin.
+3. Beide Geräte zeigen jetzt einen zweiten sechsstelligen Code. Vergleicht ihn – am besten
+   nebeneinander oder am Telefon. Nur wenn er gleich ist: auf deinem Gerät **Code stimmt**, beim Inhaber
    **Code stimmt – Zugang wiederherstellen**.
 4. Wähle eine neue Passphrase. Du bekommst einen neuen Secret Key und ein neues Recovery-Kit;
    speichere es wie beim Anlegen.

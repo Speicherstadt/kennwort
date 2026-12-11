@@ -1,14 +1,16 @@
 /**
  * Adding a device (P-04), both sides. The new device announces a one-time key and a secret for the
- * QR code, then polls: a package it cannot open with that secret was not made by an unlocked
- * device of the account and counts as failure. The unlocked device checks the key against the
- * fingerprint from the QR code, wraps AK, account ID, Secret Key and the hash of the sealed state,
- * and both show the comparison code before anyone confirms.
+ * QR code, shows the entry code over both and polls: before the confirmation it hears only the
+ * comparison code, with it the package, and a package it cannot open with that secret was not made
+ * by an unlocked device of the account and counts as failure. The unlocked device checks the key
+ * against the fingerprint from the QR code and wraps AK, account ID, Secret Key and the hash of the
+ * sealed state only after the person typed the entry code and the passphrase (consent.ts). Both show the comparison code before anyone confirms.
  */
 
 import type { AccountApi } from "@kennwort/client/session/api.ts";
 import type { PairingApi } from "@kennwort/client/session/pairing-api.ts";
 import {
+  type Derive,
   type DevicePackage,
   openDevicePackage,
   PAIRING_SECRET_LENGTH,
@@ -19,11 +21,13 @@ import {
 import {
   constantTimeEqual,
   deviceCode,
+  deviceEntryCode,
   deviceFingerprint,
   randomBytes,
   xwingKeyPair,
 } from "@kennwort/crypto";
 import type { Opened } from "../session/session.ts";
+import { type Consent, type ConsentError, entryCodeMatches, passphraseOpens } from "./consent.ts";
 import type { PairingLink } from "./link.ts";
 
 export type NewDevicePairing = {
@@ -48,9 +52,13 @@ export const announce = async (
   return { keys, id: announced.id, pollToken: announced.pollToken, link };
 };
 
+/** The code the new device shows beside its QR code, for the person to type on the other one */
+export const entryCode = (pairing: NewDevicePairing) =>
+  deviceEntryCode(pairing.keys.publicKey, pairing.link.secret);
+
 export type PollState =
   | { state: "waiting" }
-  | { state: "package"; content: DevicePackage; code: string }
+  | { state: "answered"; code: string }
   | { state: "confirmed"; content: DevicePackage; code: string; token: string }
   | { state: "failed" };
 
@@ -60,14 +68,13 @@ export const poll = async (
 ): Promise<PollState> => {
   const answer = await api.pollPairing(pairing.id, pairing.pollToken);
   if (!answer) return { state: "failed" };
-  if (answer.state === "waiting") return answer;
+  // The code is the server's word until the package is here; the page compares the two
+  if (answer.state !== "confirmed") return answer;
   const { publicKey, secretKey } = pairing.keys;
   const opened = openDevicePackage(secretKey, publicKey, pairing.link.secret, answer.package);
   if (!opened.ok) return { state: "failed" };
   const code = deviceCode(publicKey, answer.package);
-  return answer.state === "package"
-    ? { state: "package", content: opened.value, code }
-    : { state: "confirmed", content: opened.value, code, token: answer.token };
+  return { state: "confirmed", content: opened.value, code, token: answer.token };
 };
 
 /** The new device's first unlock with the session the confirmation gave it */
@@ -82,22 +89,32 @@ export const joinAccount = async (
   return unlocked.ok ? { ...unlocked.value, accountId: content.accountId, token } : undefined;
 };
 
-export type AnswerError = "gone" | "other-key" | "unexpected";
+export type AnswerError = "gone" | "other-key" | "unexpected" | ConsentError;
 
-/** The unlocked device answers the pairing in the link; returns the comparison code */
+/**
+ * The unlocked device answers the pairing in the link; returns the comparison code. Nothing is
+ * wrapped, and so nothing leaves the device, before the person's consent checks out.
+ */
 export const answerPairing = async (
   api: Pick<PairingApi, "pairingKey" | "answerPairing"> & Pick<AccountApi, "keys">,
   opened: Pick<Opened, "accountKey" | "accountId" | "token">,
   secretKey: Uint8Array,
   link: PairingLink,
+  consent: Consent,
+  derive?: Derive,
 ): Promise<{ ok: true; code: string } | { ok: false; error: AnswerError }> => {
   const publicKey = await api.pairingKey(opened.token, link.id);
   if (!publicKey) return { ok: false, error: "gone" };
   // The server hands out the key; only the fingerprint from the QR code says it is the device's
   if (!constantTimeEqual(deviceFingerprint(publicKey), link.fingerprint))
     return { ok: false, error: "other-key" };
+  if (!entryCodeMatches(publicKey, link.secret, consent.code))
+    return { ok: false, error: "wrong-code" };
   const stored = await api.keys(opened.token);
   if (!stored) return { ok: false, error: "unexpected" };
+  const account = { accountKey: opened.accountKey, secretKey };
+  if (!passphraseOpens(stored, account, consent.passphrase, derive))
+    return { ok: false, error: "wrong-passphrase" };
   const pkg = sealDevicePackage(publicKey, link.secret, {
     accountKey: opened.accountKey,
     accountId: opened.accountId,
