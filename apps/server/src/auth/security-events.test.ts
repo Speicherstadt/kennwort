@@ -249,19 +249,21 @@ describe("attack: forged log lines (#196)", () => {
     expect(w.lines.join("\n")).not.toContain("198.51.100.23");
   });
 
-  it("a path with an encoded line break and a forged line bans nobody but the sender", async () => {
+  it("a path with an encoded line break and a forged line bans nobody", async () => {
     const w = await weber({ rateLimit: 1 });
     const path = `/auth/pairings/${encodeURIComponent(FORGED)}/poll`;
     await w.setup.request(path, { body: {}, ip: ATTACKER });
     expect((await w.setup.request(path, { body: {}, ip: ATTACKER })).status).toBe(429);
+    // The limit's own line is there, with the sender's address; the filter no longer counts it
+    expect(w.security()).toMatchObject([{ event: "rate-limited", address: ATTACKER }]);
     const banned = w.lines.map((line) => failregex().exec(line)?.groups?.addr).filter(Boolean);
-    expect(banned).toEqual([ATTACKER]);
+    expect(banned).toEqual([]);
     for (const line of w.lines) expect(line).not.toMatch(/[\n\r\u0085\u2028\u2029]/);
   });
 });
 
 describe("the fail2ban filter of docs/verwaltung.md (#196)", () => {
-  it("finds the address of each failed and limited sign-in, and of nothing else", async () => {
+  it("finds the address of each failed sign-in, and of nothing else", async () => {
     const w = await weber({ rateLimit: 30 });
     for (let attempt = 0; attempt <= LOCKOUT.failures; attempt++) await w.guess();
     for (let i = 0; i < 40; i++)
@@ -272,12 +274,11 @@ describe("the fail2ban filter of docs/verwaltung.md (#196)", () => {
     const matched = w.lines
       .filter((line) => failregex().test(line))
       .map((line) => JSON.parse(line));
-    // Not a try on a locked account: the person kept out by a stranger's failures writes that
-    // line too (review of #196)
-    expect(w.security().map((line) => line.event)).toContain("sign-in-while-locked");
-    expect(new Set(matched.map((line: Line) => line.event))).toEqual(
-      new Set(["sign-in-failed", "rate-limited"]),
-    );
+    // Not a try on a locked account or a reached limit: an uninvolved person writes those lines
+    // too, kept out by a stranger's failures or sent here by a stranger's page (review of #196)
+    for (const event of ["sign-in-while-locked", "rate-limited"])
+      expect(w.security().map((line) => line.event)).toContain(event);
+    expect(new Set(matched.map((line: Line) => line.event))).toEqual(new Set(["sign-in-failed"]));
     expect(new Set(matched.map((line: Line) => line.address))).toEqual(new Set([ATTACKER]));
     // The owner's own requests from another address are in the log, and match nothing
     expect(w.lines.some((line) => line.includes('"message":"request"'))).toBe(true);
