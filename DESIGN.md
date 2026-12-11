@@ -115,8 +115,7 @@ Einmal-Links, Firmen, Datenschutz, Schlüssel erneuern) markieren „Einstellung
 und haben oben den Link „← Einstellungen“.
 
 **Einstellungen**: Gruppen mit Titel und einem Satz – Allgemein, Firma, Daten, Konto, Geräte und
-Anmeldung. Sperren ist keine Einstellung und nichts Gefährliches: Es steht in der Rail und am Handy
-in der Kopfzeile, nicht in einer roten Gruppe. Jede Gruppe ist eine Karte aus
+Anmeldung. Sperren ist keine Einstellung (Rail, am Handy Kopfzeile). Jede Gruppe ist eine Karte aus
 Zeilen: links Name und Hilfe, rechts die Steuerung; eine Zeile, die eine eigene Seite öffnet, ist
 ganz anklickbar, mit Icon und Chevron; der Knopf darin heißt nur wie die Zeile. Die Gruppen wechseln
 über Tabs (`role="tablist"` mit Pfeiltasten und roving `tabindex`): ab `md` als klebende vertikale
