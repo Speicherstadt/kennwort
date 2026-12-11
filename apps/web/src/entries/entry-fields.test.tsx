@@ -3,7 +3,7 @@ import { readSettings } from "@kennwort/ui/generator/settings.ts";
 import { render } from "@solidjs/web";
 import { createSignal, flush } from "solid-js";
 import { afterEach, describe, expect, it } from "vitest";
-import { FieldValue } from "./entry-fields.tsx";
+import { FieldValue, OwnField } from "./entry-fields.tsx";
 import type { InputField } from "./entry-input.ts";
 
 // Issue 199: a secret typed into the form can be shown and hidden again, and a generated password
@@ -68,6 +68,17 @@ describe("a secret field in the entry form", () => {
     expect(f.input().type).toBe("password");
   });
 
+  // Shown, the field is a text field: only these attributes keep the browser from checking the
+  // spelling of a password (in some browsers with a service on the net) or remembering it
+  it("keeps a shown secret from the browser's spell check and its memory of forms", () => {
+    const f = shownField(field({ value: "Rohr-Ventil-2026!" }));
+    f.press("Passwort aufdecken");
+    expect(f.input().type).toBe("text");
+    expect(f.input().getAttribute("spellcheck")).toBe("false");
+    expect(f.input().getAttribute("autocapitalize")).toBe("off");
+    expect(f.input().getAttribute("autocomplete")).toBe("new-password");
+  });
+
   it("offers the eye for a TOTP key and an own secret, not for plain text", () => {
     const totp = shownField(field({ id: "totp", name: "Einmalcode", kind: "totp" }));
     expect(totp.button("Einmalcode aufdecken")).not.toBeNull();
@@ -114,5 +125,30 @@ describe("a secret field in the entry form", () => {
     symbols.click();
     flush();
     expect(f.values.at(-1)).toMatch(/^[a-zA-Z0-9]{32}$/);
+  });
+
+  // DESIGN.md: icon buttons beside fields are 44 px on a phone, the bin of an own field too
+  it("gives the bin of an own field the touch target of the buttons beside it", () => {
+    setLocale("de", { reload: false });
+    const root = document.createElement("div");
+    document.body.append(root);
+    dispose = render(
+      () => (
+        <OwnField
+          field={field({ id: "c-1", name: "PIN", own: true })}
+          onChange={() => {}}
+          onRemove={() => {}}
+        />
+      ),
+      root,
+    );
+    flush();
+    const sizes = [...root.querySelectorAll<HTMLButtonElement>("button[aria-label]")].map(
+      (button) => [button.getAttribute("aria-label"), button.classList.contains("size-11")],
+    );
+    expect(sizes).toEqual([
+      ["PIN entfernen", true],
+      ["PIN aufdecken", true],
+    ]);
   });
 });
