@@ -14,29 +14,40 @@ import {
   type Author,
   type EntryKey,
   entryKeyFor,
+  NO_CONTENT,
   openRecordWithKey,
   sealRecord,
+  sealTombstone,
   type VaultKeyring,
 } from "./record.ts";
 
 /**
  * An entry as the device knows it; key is the entry key it was opened or sealed with, kept only in
- * memory, so the next version keeps it and a share covers that version too (P-09, P-10)
+ * memory, so the next version keeps it and a share covers that version too (P-09, P-10). gone: the
+ * version is a tombstone, the entry is deleted for good; the device keeps it to tell a server that
+ * hides the tombstone or plays the entry back (E-13, E-15)
  */
-export type Known = { entryId: Uint8Array; version: number; content: EntryContent; key?: EntryKey };
+export type Known = {
+  entryId: Uint8Array;
+  version: number;
+  content: EntryContent;
+  key?: EntryKey;
+  gone?: true;
+};
 /** Someone who left: their account (base64url), when, and the epochs whose vault key they held */
 export type Exposure = { account: string; at: number; epochs: readonly number[] };
 /**
  * A change; base is the version it started from, absent for a new entry. rekey seals it under a
  * new entry key, whatever key a pull brings meanwhile: revoking a share (P-10). exposedTo marks the
  * secrets of the version it replaces "to change" if that version lay in an epoch the person who
- * left could read (P-11)
+ * left could read (P-11). gone writes a tombstone instead of content (P-09)
  */
 export type Pending = {
   entryId: Uint8Array;
   base: { version: number; content: EntryContent } | undefined;
   content: EntryContent;
   rekey?: true;
+  gone?: true;
   exposedTo?: Exposure;
 };
 export type Device = { known: ReadonlyMap<string, Known>; queue: readonly Pending[] };
@@ -61,12 +72,13 @@ export type SyncContext = {
  * ("newer-epoch") a record of an epoch the checked log does not reach: the server withholds a
  * rotation or rolled the log back (E-07, E-26), or ("older-epoch") a newer version in an older
  * epoch than the one the device holds the entry in: written by someone the server kept from the
- * rotation, readable for whoever left and without the rotation's marks (P-11, E-08)
+ * rotation, readable for whoever left and without the rotation's marks (P-11, E-08), or
+ * ("deleted") an entry above a tombstone the device holds: what is gone stays gone (P-09)
  */
 export type Refused = {
   entryId: Uint8Array;
   version: number;
-  error: AcceptError | "missing" | "rollback" | "newer-epoch" | "older-epoch";
+  error: AcceptError | "missing" | "rollback" | "newer-epoch" | "older-epoch" | "deleted";
 };
 
 export const emptyDevice = (): Device => ({ known: new Map(), queue: [] });
@@ -79,9 +91,14 @@ export const emptyDevice = (): Device => ({ known: new Map(), queue: [] });
 const carryMarks = (previous: EntryContent | undefined, content: EntryContent) =>
   withMarks(content, previous ? settleMarks(marksOf(previous), previous, content) : []);
 
-/** Queues a change; a second change to the same entry before a sync keeps the first one's base */
+/**
+ * Queues a change; a second change to the same entry before a sync keeps the first one's base. An
+ * entry that is gone, or about to be, takes no change
+ */
 export const edit = (device: Device, entryId: Uint8Array, content: EntryContent): Device => {
   const queued = device.queue.find((op) => idKey(op.entryId) === idKey(entryId));
+  const known = device.known.get(idKey(entryId));
+  if (queued?.gone || known?.gone) return device;
   if (queued) {
     const next = carryMarks(queued.content, content);
     return {
@@ -89,27 +106,40 @@ export const edit = (device: Device, entryId: Uint8Array, content: EntryContent)
       queue: device.queue.map((op) => (op === queued ? { ...op, content: next } : op)),
     };
   }
-  const known = device.known.get(idKey(entryId));
   const base = known && { version: known.version, content: known.content };
   const op = { entryId, base, content: carryMarks(known?.content, content) };
   return { ...device, queue: [...device.queue, op] };
 };
 
+/** The entry as the device knows it, as a change that writes it once more: a tombstone as one */
+const again = (known: Known): Pending => ({
+  entryId: known.entryId,
+  base: { version: known.version, content: known.content },
+  content: known.content,
+  ...(known.gone && { gone: true as const }),
+});
+
+/**
+ * Queues what the device knows of an entry unchanged, to be signed anew by this device: a re-save
+ * (P-09). A change already waiting for the entry goes out instead.
+ */
+export const rewrite = (device: Device, known: Known): Device =>
+  device.queue.some((op) => idKey(op.entryId) === idKey(known.entryId))
+    ? device
+    : { ...device, queue: [...device.queue, again(known)] };
+
 /**
  * After someone left and the vault key rotated (P-11): every entry the device knows is written
  * again, under the new epoch's key and so under a new entry key, and the secrets of a version the
- * person could read are marked "to change". Queued changes go along and get the marks too. After a
+ * person could read are marked "to change". Queued changes go along and get the marks too, and a
+ * tombstone is signed anew, so it too counts by who may edit now. After a
  * member only renewed her keys (P-12) nobody left: no exposure, no marks, the same person stays.
  */
 export const rotateEntries = (device: Device, exposure?: Exposure): Device => {
   const queued = new Set(device.queue.map((op) => idKey(op.entryId)));
   const unchanged = [...device.known.values()]
     .filter((known) => !queued.has(idKey(known.entryId)))
-    .map((known) => ({
-      entryId: known.entryId,
-      base: { version: known.version, content: known.content },
-      content: known.content,
-    }));
+    .map(again);
   const queue = [...device.queue, ...unchanged].map((op) =>
     exposure ? { ...op, exposedTo: exposure } : op,
   );
@@ -186,12 +216,16 @@ export const pull = async (
     // epoch (P-11). A newer version of an older epoch comes from a writer kept from the rotation.
     if (opened.ok && record.epoch < (mine?.key?.epoch ?? 0))
       refused.push({ entryId: record.entryId, version: record.version, error: "older-epoch" });
+    // Only another tombstone follows a tombstone: no server and no editor brings an entry back
+    else if (opened.ok && mine?.gone && !opened.value.gone)
+      refused.push({ entryId: record.entryId, version: record.version, error: "deleted" });
     else if (opened.ok)
       known.set(idKey(record.entryId), {
         entryId: record.entryId,
         version: record.version,
         content: opened.value.content,
         key: { entryKey: opened.value.entryKey, epoch: record.epoch },
+        ...(opened.value.gone && { gone: true as const }),
       });
     // The version the device already has is no news; an older one is a rollback (E-13)
     else if (opened.error !== "stale" || record.version < knownVersion)
@@ -257,6 +291,37 @@ const refusedAbove = (refused: readonly Refused[], entryId: Uint8Array) =>
       .map((r) => r.version),
   );
 
+/**
+ * Whether a change has nothing left to write. A tombstone: the device does not know the entry,
+ * someone else deleted it meanwhile, or took it back out of the trash it was deleted from. Anything
+ * else: the entry is gone, and a late change does not bring it back (P-09).
+ */
+const isSettled = (op: Pending, current: Known | undefined) => {
+  if (!op.gone) return current?.gone === true;
+  if (!current) return true;
+  if (current.gone) return current.version > (op.base?.version ?? 0);
+  return op.base?.content.trashedAt !== undefined && current.content.trashedAt === undefined;
+};
+
+/** The change as the entry's next version, and the entry as the device knows it once that is stored */
+const nextVersion = (
+  op: Pending,
+  ctx: SyncContext,
+  current: Known | undefined,
+  version: number,
+) => {
+  const { author, ring, lastSeen } = ctx;
+  if (op.gone) {
+    const key = { entryKey: new Uint8Array(), epoch: ring.epoch };
+    const known: Known = { entryId: op.entryId, version, content: NO_CONTENT, key, gone: true };
+    return { record: sealTombstone(author, ring, op.entryId, version, lastSeen), known };
+  }
+  const content = contentFor(op, ctx, current);
+  const key = entryKeyFor(ring, op.rekey ? undefined : current?.key);
+  const known: Known = { entryId: op.entryId, version, content, key };
+  return { record: sealRecord(author, ring, op.entryId, version, content, lastSeen, key), known };
+};
+
 /** Pushes one change as the next version, pulling and merging again when someone was faster */
 const pushChange = async (
   start: Pulled,
@@ -268,25 +333,11 @@ const pushChange = async (
   let state = start;
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     const current = state.device.known.get(idKey(op.entryId));
-    const content = contentFor(op, ctx, current);
+    if (isSettled(op, current)) return { state, done: true };
     const version = Math.max(current?.version ?? 0, refusedAbove(state.refused, op.entryId)) + 1;
-    const key = entryKeyFor(ctx.ring, op.rekey ? undefined : current?.key);
-    const record = sealRecord(
-      ctx.author,
-      ctx.ring,
-      op.entryId,
-      version,
-      content,
-      ctx.lastSeen,
-      key,
-    );
-    if ((await server.push(record)).ok) {
-      const known = new Map(state.device.known).set(idKey(op.entryId), {
-        entryId: op.entryId,
-        version,
-        content,
-        key,
-      });
+    const next = nextVersion(op, ctx, current, version);
+    if ((await server.push(next.record)).ok) {
+      const known = new Map(state.device.known).set(idKey(op.entryId), next.known);
       return { state: { ...state, device: { ...state.device, known } }, done: true };
     }
     state = await pull(state.device, server, ctx);

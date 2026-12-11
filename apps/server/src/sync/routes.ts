@@ -2,8 +2,9 @@
  * The sync API under /api (K-204, docs/sicherheitsdesign.md P-21): vaults, entry records with all
  * their versions, and a live stream (SSE) that names each new version. The server checks what it
  * can without keys: the company, that the session is a current member of the vault by its stored
- * log (to read) and an editor or manager (to write), the next version number and that the session
- * signed as itself; signatures, roles and contents are still the client's to check (P-09).
+ * log (to read) and an editor or manager (to write), the next version number, that the session
+ * signed as itself and that nothing but a tombstone follows a tombstone; signatures, roles and
+ * contents are still the client's to check (P-09).
  */
 import { bytes, EntryRecord, encodeBytes, recordToWire } from "@kennwort/core";
 import type { Context } from "hono";
@@ -93,8 +94,10 @@ export const syncRoutes = ({ db, hub, now, keepAliveMs = 20_000 }: SyncDeps) =>
         if (!appended.stored) {
           const current = appended.current ? recordToWire(appended.current) : null;
           // A record in another epoch than the log's: an older key may be with someone who left
-          return appended.epoch
-            ? c.json({ error: "epoch", current }, 409)
+          if (appended.epoch) return c.json({ error: "epoch", current }, 409);
+          // An entry above a tombstone: what was deleted for good does not come back (P-09)
+          return appended.deleted
+            ? c.json({ error: "deleted", current }, 409)
             : c.json({ current }, 409);
         }
         hub.publish(vaultId, {

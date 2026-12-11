@@ -159,7 +159,9 @@ describe("the tombstone (P-09)", () => {
     expect(record.signature).toEqual(
       sign(author.edSecretKey, "entry", vaultId, e1, 7, 2, empty, id(0xaa)),
     );
-    expect(Buffer.from(record.signature).toString("hex")).toMatchInlineSnapshot(`"01be59fef4ce54195014112833d2e81a120f150aff0dc3d37bc31fe146b9490798be54715cc0c4274c94880dde83a39f3f688bf94ff64d6ceb41ed61ed63d42d0b"`);
+    expect(Buffer.from(record.signature).toString("hex")).toMatchInlineSnapshot(
+      `"01be59fef4ce54195014112833d2e81a120f150aff0dc3d37bc31fe146b9490798be54715cc0c4274c94880dde83a39f3f688bf94ff64d6ceb41ed61ed63d42d0b"`,
+    );
   });
 
   it("drops a change made on a device that had not heard the entry is gone", async () => {

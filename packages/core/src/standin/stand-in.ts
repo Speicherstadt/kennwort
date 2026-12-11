@@ -10,7 +10,7 @@ import type { Certificate } from "../membership/certificate.ts";
 import { entryHash, GENESIS_HASH, type LogEntry } from "../membership/log-entry.ts";
 import { idKey, type LogError, verifyLog } from "../membership/verify-log.ts";
 import { bytes, encodeBytes } from "../sync/bytes.ts";
-import { EntryRecord, parseJson, recordToWire } from "../sync/record.ts";
+import { EntryRecord, isTombstone, parseJson, recordToWire } from "../sync/record.ts";
 import { LogEntryWire } from "../sync/wire.ts";
 import { json, notFound } from "./answers.ts";
 import { standInShares } from "./stand-in-shares.ts";
@@ -171,6 +171,7 @@ const pushRecord = (
   vaultId: string,
   vault: Vault,
   body: string,
+  dropShares: (entryId: string) => void,
 ) => {
   const role = roleOf(vault, session.accountId, company.now());
   if (role !== "edit" && role !== "manage") return json({ error: "forbidden" }, 403);
@@ -187,7 +188,13 @@ const pushRecord = (
     return json({ error: "epoch", current: current ? recordToWire(current) : null }, 409);
   if ((current?.version ?? 0) + 1 !== record.version)
     return json({ current: current ? recordToWire(current) : null }, 409);
-  vault.entries.set(entryId, [...versions, record]);
+  // A tombstone ends the entry (P-09): only another tombstone follows, the versions before it and
+  // the entry's shares go
+  const gone = isTombstone(record);
+  if (current && isTombstone(current) && !gone)
+    return json({ error: "deleted", current: recordToWire(current) }, 409);
+  if (gone) dropShares(entryId);
+  vault.entries.set(entryId, gone ? [record] : [...versions, record]);
   for (const listener of vault.listeners) listener({ entryId, version: record.version });
   return json({ stored: true });
 };
@@ -250,7 +257,10 @@ export const standIn = (
     if (call === "GET /records") return json(newest(vault));
     if (call === "GET /versions")
       return json((vault.entries.get(versions?.[1] as string) ?? []).map(recordToWire));
-    if (call === "PUT /records") return pushRecord(company, session, vaultId, vault, body);
+    if (call === "PUT /records")
+      return pushRecord(company, session, vaultId, vault, body, (entryId) =>
+        shares.drop(vaultId, entryId),
+      );
     if (call === "GET /events") return events(vault, signal, isMember);
     return notFound();
   };

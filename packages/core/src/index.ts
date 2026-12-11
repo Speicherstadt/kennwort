@@ -243,11 +243,13 @@ export {
   type EntryKey,
   EntryRecord,
   entryKeyFor,
+  isTombstone,
   type Opened,
   openRecord,
   openRecordWithKey,
   recordToWire,
   sealRecord,
+  sealTombstone,
   type VaultKeyring,
 } from "./sync/record.ts";
 export { refusedByReaders, resaveBy, restoreRefused, writtenByReaders } from "./sync/resave.ts";
@@ -264,6 +266,7 @@ export {
   WRAPPED_ENTRY_KEY_LENGTH,
 } from "./sync/share.ts";
 export { parseSse, type SseEvent } from "./sync/sse.ts";
+export { purge, restore, trash } from "./sync/trash.ts";
 export {
   CertificateWire,
   LogEntryWire,
