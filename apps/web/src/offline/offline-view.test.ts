@@ -24,7 +24,10 @@ const browser = (onLine: boolean) => {
   return { host, fire, listeners };
 };
 
-const view = (onLine: boolean, copy: Partial<LocalCopy> | undefined = { reachable: () => true }) => {
+/** A copy whose server answered every request so far */
+const answered = { reachable: () => true } as unknown as LocalCopy;
+
+const view = (onLine: boolean, copy: LocalCopy | "none" = answered) => {
   const b = browser(onLine);
   const session = {
     opened: () => ({ token: "t" }),
@@ -33,7 +36,7 @@ const view = (onLine: boolean, copy: Partial<LocalCopy> | undefined = { reachabl
   const reload = vi.fn(async () => {});
   const made = createRoot((dispose) => ({
     dispose,
-    ...createOfflineView(() => copy as LocalCopy | undefined, session, reload, b.host),
+    ...createOfflineView(() => (copy === "none" ? undefined : copy), session, reload, b.host),
   }));
   flush();
   return { ...b, ...made, reload };
@@ -59,7 +62,7 @@ describe("createOfflineView", () => {
   });
 
   it("stays as before without a copy: nothing to read from, so never „offline“", () => {
-    const v = view(true, undefined);
+    const v = view(true, "none");
     v.fire("offline");
     expect(v.offline()).toBe(false);
     v.dispose();

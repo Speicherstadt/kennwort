@@ -150,7 +150,10 @@ describe("EntryEditor inline", () => {
 // Issue 199: without a connection the form says one thing. Offline it does not save (the app's
 // notice „Offline – nur lesen“ says why), and what was typed stays until the connection is back
 describe("EntryEditor without a connection", () => {
-  const mount = (saved: { ok: false; error: "unreachable" | "read-only" }, startOffline = false) => {
+  const mount = (
+    saved: { ok: false; error: "unreachable" | "read-only" },
+    startOffline = false,
+  ) => {
     setLocale("de", { reload: false });
     const onSave = vi.fn(async () => saved);
     const onClose = vi.fn();
@@ -211,6 +214,10 @@ describe("EntryEditor without a connection", () => {
     e.go(true);
     expect(e.alerts()).toEqual([]);
     expect(e.onClose).not.toHaveBeenCalled();
+    // Back online, that failed try does not come up as an error now
+    e.go(false);
+    expect(e.alerts()).toEqual([]);
+    expect(e.save().disabled).toBe(false);
   });
 
   it("says that nothing was saved where no offline notice can (a device without a copy)", async () => {

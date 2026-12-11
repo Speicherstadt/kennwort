@@ -78,8 +78,13 @@ denselben Eintrag gleichzeitig geändert, führt Kennwort beide Stände zusammen
 stillschweigend zu verwerfen. In einem Tresor, in dem du nur lesen darfst, ist **Bearbeiten**
 ausgegraut.
 
-Erreicht dein Gerät den Server gerade nicht, sagt Kennwort das; die Änderung wartet auf dem Gerät,
-bis du es wieder versuchst.
+Geheime Felder tippst du verdeckt; das Auge neben dem Feld zeigt, was dort steht, und verdeckt es
+wieder.
+
+Verliert dein Gerät die Verbindung, während das Formular offen ist, zeigt Kennwort **Offline – nur
+lesen** und sperrt **Speichern**, bis der Server wieder antwortet. Deine Eingaben bleiben so lange
+im Formular stehen; gespeichert ist nichts, und nichts wartet im Hintergrund
+([Ohne Verbindung](konto.md#ohne-verbindung)).
 
 ### Frühere Passwörter
 
@@ -213,9 +218,11 @@ erraten, der deine Einstellungen kennt. Unter 60 Bit gilt als schwach, ab 80 Bit
 Passwort mit 20 Zeichen und allen Arten hat 124 Bit, eine Passphrase aus fünf Wörtern 64 Bit.
 **Neu erzeugen** würfelt neu, **Kopieren** legt das Ergebnis in die Zwischenablage.
 
-Kennwort merkt sich auf diesem Gerät die Einstellungen, nie ein erzeugtes Passwort. Im Dialog
+Kennwort merkt sich auf diesem Gerät die Einstellungen, nie ein erzeugtes Passwort. Im Formular
 eines Eintrags füllt **Passwort erzeugen** (bei SSH-Schlüsseln **Passphrase erzeugen**) das Feld
-mit den zuletzt gewählten Einstellungen für Passwörter.
+mit den zuletzt gewählten Einstellungen für Passwörter und zeigt es an. Darunter stehen dann Länge
+und Zeichenarten wie im Generator; änderst du sie, würfelt Kennwort neu und merkt sich die
+Einstellung.
 
 ## Was dein Gerät prüft
 

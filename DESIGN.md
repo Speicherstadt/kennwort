@@ -78,7 +78,12 @@ des Eintrags, mittig in derselben Spalte wie die Anzeige (nichts springt beim Ö
 (Symbol, Titel) und denselben Abschnitten (Überschrift klein in Großbuchstaben, darunter eine Karte mit einer Zeile je Feld, Trennlinien und grauen Labels wie in der Anzeige);
 am Handy ein eigener Screen ohne Liste. Titel (`h1`, „Neuer Eintrag“ oder „Eintrag
 bearbeiten“) mit dem Tastenhinweis darunter, dann Panels: Allgemein (Tresor und Art beim Anlegen,
-Titel), Felder (mit „Feld hinzufügen“ als Ghost-Knopf), Tags. Unten klebt die Leiste mit dem Badge
+Titel), Felder (mit „Feld hinzufügen“ als Ghost-Knopf), Tags. Ein geheimes Feld ist verdeckt und hat
+rechts ein Auge (Ghost-Icon-Knopf mit `aria-pressed`, „… aufdecken“/„… verdecken“); aufgedeckt steht
+es in Geist Mono. Der Zauberstab daneben erzeugt ein Passwort, deckt es auf und zeigt darunter auf
+`--muted` Länge und Zeichenarten des Generators. Icon-Knöpfe neben Feldern sind am Handy 44 px.
+Offline ist „Speichern“ gesperrt; die eine Meldung ist der Hinweis „Offline – nur lesen“, das
+Formular bleibt mit den Eingaben offen. Unten klebt die Leiste mit dem Badge
 „Nicht gespeichert“, sobald sich etwas geändert hat, „Abbrechen“ und dem Hauptknopf „Speichern“.
 Esc bricht ab, Strg/Cmd+Enter speichert, Enter in einem Feld speichert wie gewohnt. Wer mit
 Änderungen geht (Abbrechen, Esc, ein Link in der App, Schließen des Tabs), wird gefragt: „Änderungen
