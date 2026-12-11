@@ -27,7 +27,8 @@ Einträge speichern; eine halbe Transaktion kommt nie hinein. Die Kopie entsteht
 anderen Namen, wird mit `PRAGMA integrity_check` geprüft und erst dann umbenannt: Eine Datei unter
 dem Namen des Backups ist immer ganz. Eine vorhandene Datei überschreibt `backup` nie, und die
 Kopie darf nur ihr Besitzer lesen (0600). Der Befehl braucht nur `KENNWORT_DATABASE`, nicht das
-Sitzungsgeheimnis.
+Sitzungsgeheimnis. Den Zeitpunkt vermerkt er in der Datenbank; die
+[Betreiber-Auskunft](verwaltung.md#betreiber-auskunft) nennt ihn als `lastBackupAt`.
 
 Einfach die Datei kopieren, während der Server läuft, ist kein Backup: Im WAL-Modus liegt ein Teil
 der Daten in `kennwort.db-wal`, und die Kopie kann mitten in einem Schreibvorgang liegen.

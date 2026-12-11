@@ -5,5 +5,9 @@
 # Strict-Transport-Security headers are an error. To serve the web build from Caddy instead, take
 # Caddyfile.static, which sends exactly the headers of the table.
 {$KENNWORT_DOMAIN} {
+	# The operator's status (docs/verwaltung.md) is asked on the server itself, never from outside
+	@operator path /operator /operator/*
+	respond @operator 404
+
 	reverse_proxy kennwort:8100
 }

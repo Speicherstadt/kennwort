@@ -16,6 +16,7 @@ import { migrations } from "../db/migrations.gen.ts";
 import { companies } from "../db/schema.ts";
 import { backupDatabase, isIntact } from "./backup.ts";
 import { parseCommand, runCommand } from "./command.ts";
+import { lastBackupAt, recordBackup } from "./last-backup.ts";
 import { restoreDatabase } from "./restore.ts";
 
 const scratch = () => mkdtempSync(join(tmpdir(), "kennwort-ops-"));
@@ -184,29 +185,38 @@ describe("restoreDatabase", () => {
 });
 
 describe("parseCommand", () => {
-  it("serves without arguments and knows health, backup and restore", () => {
+  it("serves without arguments and knows health, status, backup and restore", () => {
     expect(parseCommand([])).toEqual({ kind: "serve" });
     expect(parseCommand(["health"])).toEqual({ kind: "health" });
+    expect(parseCommand(["status"])).toEqual({ kind: "status" });
     expect(parseCommand(["backup", "/data/b.db"])).toEqual({ kind: "backup", file: "/data/b.db" });
     expect(parseCommand(["restore", "b.db"])).toEqual({ kind: "restore", file: "b.db" });
   });
 
   it("shows the usage for anything else", () => {
-    for (const args of [["backup"], ["restore", "a", "b"], ["health", "x"], ["serve"]])
+    for (const args of [
+      ["backup"],
+      ["restore", "a", "b"],
+      ["health", "x"],
+      ["status", "x"],
+      ["serve"],
+    ])
       expect(parseCommand(args)).toEqual({ kind: "usage" });
   });
 });
 
 describe("runCommand", () => {
   const lines: string[] = [];
+  const printed: string[] = [];
   const deps = (
     env: Record<string, string>,
-    fetch: (url: string) => Promise<Response> = async () => new Response("{}"),
+    fetch: (url: string, init?: RequestInit) => Promise<Response> = async () => new Response("{}"),
   ) => ({
     env,
     log: (_level: string, message: string) => void lines.push(message),
+    print: (text: string) => void printed.push(text),
     fetch,
-    now: () => 1,
+    now: () => 1_800_000_000_000,
   });
 
   it("starts the server for serve", async () => {
@@ -225,6 +235,62 @@ describe("runCommand", () => {
     expect(await runCommand({ kind: "health" }, deps({}, down))).toBe(1);
     const refused = async () => Promise.reject(new Error("refused"));
     expect(await runCommand({ kind: "health" }, deps({}, refused))).toBe(1);
+  });
+
+  it("asks the operator's status on this machine with the token and prints it (#197)", async () => {
+    const token = "operator-token-of-weber-haustechnik-2026";
+    const asked: { url: string; authorization: string | null; redirect: unknown }[] = [];
+    const server = async (url: string, init?: RequestInit) => {
+      const authorization = new Headers(init?.headers).get("authorization");
+      asked.push({ url, authorization, redirect: init?.redirect });
+      return authorization === `Bearer ${token}`
+        ? Response.json({ version: "1.2.3", companies: 2 })
+        : Response.json({ error: "unauthenticated" }, { status: 401 });
+    };
+    const env = { KENNWORT_PORT: "8123", KENNWORT_OPERATOR_TOKEN: token };
+    printed.length = 0;
+    expect(await runCommand({ kind: "status" }, deps(env, server))).toBe(0);
+    expect(asked).toEqual([
+      // Straight to this machine, following nothing: the token goes nowhere else
+      {
+        url: "http://127.0.0.1:8123/operator/status",
+        authorization: `Bearer ${token}`,
+        redirect: "error",
+      },
+    ]);
+    expect(printed.map((text) => JSON.parse(text))).toEqual([{ version: "1.2.3", companies: 2 }]);
+
+    printed.length = 0;
+    lines.length = 0;
+    const wrong = { ...env, KENNWORT_OPERATOR_TOKEN: "another-token-of-at-least-32-characters" };
+    expect(await runCommand({ kind: "status" }, deps(wrong, server))).toBe(1);
+    // Without a token nothing is asked at all
+    asked.length = 0;
+    expect(await runCommand({ kind: "status" }, deps({}, server))).toBe(1);
+    expect(asked).toEqual([]);
+    const refused = async () => Promise.reject(new Error("refused"));
+    expect(await runCommand({ kind: "status" }, deps(env, refused))).toBe(1);
+    expect(printed).toEqual([]);
+    expect(lines.join("\n")).not.toContain("token-of");
+  });
+
+  it("notes the time of a backup in the database it copied, not in the copy (#197)", async () => {
+    const dir = scratch();
+    const { path, db } = liveDatabase(dir);
+    try {
+      const file = join(dir, "b.db");
+      expect(lastBackupAt(db)).toBeUndefined();
+      expect(await runCommand({ kind: "backup", file }, deps({ KENNWORT_DATABASE: path }))).toBe(0);
+      expect(lastBackupAt(db)).toBe(1_800_000_000_000);
+      const copy = openDatabase(file);
+      expect(lastBackupAt(copy)).toBeUndefined();
+      copy.$client.close();
+      // A backup that failed is not noted
+      expect(await runCommand({ kind: "backup", file }, deps({ KENNWORT_DATABASE: path }))).toBe(1);
+      expect(recordBackup(join(dir, "none", "kennwort.db"), 5)).toBe(false);
+    } finally {
+      db.$client.close();
+    }
   });
 
   it("backs up and restores the configured database, without the auth secret", async () => {

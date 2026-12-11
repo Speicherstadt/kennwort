@@ -6,10 +6,19 @@
 #   docker compose exec kennwort /app/kennwort-server backup /data/backups/kennwort-$(date +%F).db
 name: kennwort
 
+# Docker keeps a container's log without end by default, one line per request here: five files
+# of 10 MB each, then the oldest goes
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
   kennwort:
     image: ghcr.io/speicherstadt/kennwort:${KENNWORT_VERSION:-latest}
     restart: unless-stopped
+    logging: *logging
     env_file:
       - path: .env
         required: true
@@ -31,6 +40,7 @@ services:
   caddy:
     image: caddy:2.11
     restart: unless-stopped
+    logging: *logging
     depends_on:
       kennwort:
         condition: service_healthy

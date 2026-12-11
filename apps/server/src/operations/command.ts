@@ -1,16 +1,19 @@
 /**
  * What the server binary does besides serving (K-703): `health` for the container's healthcheck
- * (the image has no shell and no curl), `backup <file>` while the server runs, `restore <file>`
- * while it is stopped. Each reads only the settings it needs, so a backup needs no auth secret.
+ * (the image has no shell and no curl), `status` for the operator (#197), `backup <file>` while the
+ * server runs, `restore <file>` while it is stopped. Each reads only the settings it needs, so a
+ * backup needs no auth secret.
  */
 import { z } from "zod";
 import type { Log } from "../log.ts";
 import { backupDatabase } from "./backup.ts";
+import { recordBackup } from "./last-backup.ts";
 import { restoreDatabase } from "./restore.ts";
 
 export type Command =
   | { kind: "serve" }
   | { kind: "health" }
+  | { kind: "status" }
   | { kind: "backup"; file: string }
   | { kind: "restore"; file: string }
   | { kind: "usage" };
@@ -18,7 +21,7 @@ export type Command =
 export const parseCommand = (args: readonly string[]): Command => {
   const [name, file, ...rest] = args;
   if (name === undefined) return { kind: "serve" };
-  if (name === "health" && file === undefined) return { kind: "health" };
+  if ((name === "health" || name === "status") && file === undefined) return { kind: name };
   if ((name === "backup" || name === "restore") && file && rest.length === 0)
     return { kind: name, file };
   return { kind: "usage" };
@@ -31,24 +34,55 @@ const Settings = z.object({
     .regex(/^\d{1,5}$/)
     .default("8100"),
   KENNWORT_DATABASE: z.string().min(1).default("data/kennwort.db"),
+  KENNWORT_OPERATOR_TOKEN: z.string().optional(),
 });
 
 export type OperationDeps = {
   env: Record<string, string | undefined>;
   log: Log;
-  fetch: (url: string) => Promise<Response>;
+  fetch: (url: string, init?: RequestInit) => Promise<Response>;
   now: () => number;
+  /** Writes what a command answers with, the status, as it is; a log line would wrap it */
+  print?: (text: string) => void;
 };
 
-const HEALTH_TIMEOUT_MS = 3000;
+const ANSWER_TIMEOUT_MS = 3000;
+
+/** The answer of the server on this machine, undefined when none comes in time */
+const ask = (port: string, path: string, deps: OperationDeps, init?: RequestInit) =>
+  Promise.race([
+    deps.fetch(`http://127.0.0.1:${port}${path}`, init).catch(() => undefined),
+    new Promise<undefined>((resolve) => setTimeout(resolve, ANSWER_TIMEOUT_MS)),
+  ]);
 
 /** 0 when the server on this machine answers /health with its database ok */
-const health = async (port: string, deps: OperationDeps) => {
-  const answer = await Promise.race([
-    deps.fetch(`http://127.0.0.1:${port}/health`).catch(() => undefined),
-    new Promise<undefined>((resolve) => setTimeout(resolve, HEALTH_TIMEOUT_MS)),
-  ]);
-  return answer?.ok ? 0 : 1;
+const health = async (port: string, deps: OperationDeps) =>
+  (await ask(port, "/health", deps))?.ok ? 0 : 1;
+
+/** Prints the operator's status (operator/status.ts); the token goes to this machine only */
+const status = async (port: string, token: string | undefined, deps: OperationDeps) => {
+  const answer = token
+    ? await ask(port, "/operator/status", deps, {
+        headers: { authorization: `Bearer ${token}` },
+        redirect: "error",
+      })
+    : undefined;
+  if (!answer?.ok) {
+    deps.log("error", "no status: is the server running with the same KENNWORT_OPERATOR_TOKEN?");
+    return 1;
+  }
+  deps.print?.(await answer.text());
+  return 0;
+};
+
+const backup = (database: string, file: string, deps: OperationDeps) => {
+  const result = backupDatabase(database, file);
+  if (!result.ok) deps.log("error", "backup failed", { reason: result.error });
+  else {
+    deps.log("info", "backup written", { file, bytes: result.value.bytes });
+    if (!recordBackup(database, deps.now())) deps.log("warn", "backup time not noted");
+  }
+  return result.ok ? 0 : 1;
 };
 
 /** The exit code, or undefined when the server is to start */
@@ -59,17 +93,13 @@ export const runCommand = async (
   if (command.kind === "serve") return undefined;
   const settings = Settings.safeParse(deps.env);
   if (command.kind === "usage" || !settings.success) {
-    deps.log("error", "usage: kennwort-server [health | backup <file> | restore <file>]");
+    deps.log("error", "usage: kennwort-server [health | status | backup <file> | restore <file>]");
     return 2;
   }
   const { KENNWORT_PORT: port, KENNWORT_DATABASE: database } = settings.data;
   if (command.kind === "health") return health(port, deps);
-  if (command.kind === "backup") {
-    const result = backupDatabase(database, command.file);
-    if (!result.ok) deps.log("error", "backup failed", { reason: result.error });
-    else deps.log("info", "backup written", { file: command.file, bytes: result.value.bytes });
-    return result.ok ? 0 : 1;
-  }
+  if (command.kind === "status") return status(port, settings.data.KENNWORT_OPERATOR_TOKEN, deps);
+  if (command.kind === "backup") return backup(database, command.file, deps);
   const result = restoreDatabase(command.file, database, { now: deps.now });
   if (!result.ok) deps.log("error", "restore failed", { reason: result.error });
   else deps.log("info", "backup restored", { database, replaced: result.value.replaced });
