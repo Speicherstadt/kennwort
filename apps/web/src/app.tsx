@@ -32,6 +32,7 @@ import { createLabels } from "./labels/label-wiring.tsx";
 import { SecretPage } from "./links/secret-page.tsx";
 import type { MemberExits } from "./members/member-exit.tsx";
 import { MembersPage } from "./members/members-page.tsx";
+import { createOwnStatus } from "./members/own-status.ts";
 import type { Navigation, TakenFragment } from "./navigation.ts";
 import { createNotifications } from "./notifications/notifications-wiring.tsx";
 import type { LocalCopy } from "./offline/local-copy.ts";
@@ -78,6 +79,7 @@ const OpenedFrame = (props: {
   const reload = () => store.reload().then(() => undefined);
   const { offline, online } = createOfflineView(() => props.copy, props.session, reload);
   const { canWrite, vaultName, shownVaults } = vaultViews(store);
+  const own = createOwnStatus(store, () => props.session.opened()?.accountId);
   /** Every entry this account sees, marked „Zum Ändern“ against all of them (K-306 part 5) */
   const allEntries = createMemo(() =>
     markToChange(namedMarks([...entries.entries(), ...sharing.entries()], peopleOf(store))),
@@ -116,6 +118,8 @@ const OpenedFrame = (props: {
         entries={allEntries}
         vaultName={vaultName}
         onNewEntry={canWrite() ? online(entries.startNew) : undefined}
+        firstSteps={own.owner()}
+        waiting={own.waiting()}
         onEditEntry={online(entries.startChange)}
         editing={entries.editing}
         editor={() => <Editor nav={props.nav} vaults={store} />}
