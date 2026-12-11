@@ -13,11 +13,19 @@ import { bodyLimit } from "hono/body-limit";
 import { streamSSE } from "hono/streaming";
 import { z } from "zod";
 import type { Db } from "../db/database.ts";
+import type { NotificationHub } from "../notifications/notify.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
 import type { Hub, LiveChange } from "./hub.ts";
 import { currentEpoch, currentMembers } from "./vault-chain.ts";
 
-export type SyncDeps = { db: Db; hub: Hub; now: () => number; keepAliveMs?: number };
+export type SyncDeps = {
+  db: Db;
+  hub: Hub;
+  /** The accounts' own live channels (P-24): each member's hears which vault changed */
+  accounts?: NotificationHub;
+  now: () => number;
+  keepAliveMs?: number;
+};
 
 const VaultRequest = z.object({ id: bytes(16) });
 /** One record holds one entry; 1 MiB leaves room for attachments' keys, not for files */
@@ -43,7 +51,7 @@ const audienceOf = (db: Db, c: Context<TenantEnv>, vaultId: string, now: number)
     ),
   );
 
-export const syncRoutes = ({ db, hub, now, keepAliveMs = 20_000 }: SyncDeps) =>
+export const syncRoutes = ({ db, hub, accounts, now, keepAliveMs = 20_000 }: SyncDeps) =>
   new Hono<TenantEnv>()
     .post("/vaults", async (c) => {
       const parsed = VaultRequest.safeParse(await c.req.json().catch(() => undefined));
@@ -100,11 +108,14 @@ export const syncRoutes = ({ db, hub, now, keepAliveMs = 20_000 }: SyncDeps) =>
             ? c.json({ error: "deleted", current }, 409)
             : c.json({ current }, 409);
         }
+        const audience = audienceOf(db, c, vaultId, now());
         hub.publish(vaultId, {
           entryId: encodeBytes(parsed.data.entryId),
           version: parsed.data.version,
-          audience: audienceOf(db, c, vaultId, now()),
+          audience,
         });
+        // One stream per account serves every vault: an app with many vaults needs no more (P-21)
+        for (const accountId of audience) accounts?.publish(accountId, { vault: vaultId });
         return c.json({ stored: true });
       },
     )

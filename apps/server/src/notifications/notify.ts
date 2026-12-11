@@ -27,8 +27,12 @@ export type NotifyEvent = {
   actor?: string | null;
 };
 export type Notify = (event: NotifyEvent) => void;
-/** The live channel per account: an event says only that there is something new */
-export type NotificationHub = ReturnType<typeof createHub<null>>;
+/**
+ * What an account's live channel says: something is new among its notifications (null), nothing
+ * more; or a vault it is a member of has a new version of an entry (P-21), so its devices pull it
+ */
+export type AccountEvent = null | { vault: string };
+export type NotificationHub = ReturnType<typeof createHub<AccountEvent>>;
 
 export const prefsOf = (db: Db, accountId: string): NotificationPrefs => {
   const row = db

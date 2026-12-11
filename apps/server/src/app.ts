@@ -23,7 +23,7 @@ import type { Db } from "./db/database.ts";
 import { accounts } from "./db/schema.ts";
 import { linkApiRoutes, linkPublicRoutes } from "./links/routes.ts";
 import { type Log, pathForLog } from "./log.ts";
-import { createNotifier, type NotificationHub } from "./notifications/notify.ts";
+import { type AccountEvent, createNotifier, type NotificationHub } from "./notifications/notify.ts";
 import { createPusher, type PushDeps } from "./notifications/push.ts";
 import { notificationRoutes } from "./notifications/routes.ts";
 import { oidcApiRoutes } from "./oidc/api-routes.ts";
@@ -132,7 +132,7 @@ export const createApp = ({
   authenticate,
   signIn,
   hub = createHub(),
-  notificationHub = createHub<null>(),
+  notificationHub = createHub<AccountEvent>(),
   push,
   now = Date.now,
   keepAliveMs,
@@ -207,7 +207,16 @@ export const createApp = ({
   api.route("/", requestRoutes({ db, now, notify }));
   api.route("/", shareRoutes({ db, now, notify }));
   api.route("/", pwnedRoutes(pwned));
-  api.route("/", syncRoutes({ db, hub, now, ...(keepAliveMs ? { keepAliveMs } : {}) }));
+  api.route(
+    "/",
+    syncRoutes({
+      db,
+      hub,
+      accounts: notificationHub,
+      now,
+      ...(keepAliveMs ? { keepAliveMs } : {}),
+    }),
+  );
   api.route(
     "/",
     notificationRoutes({
