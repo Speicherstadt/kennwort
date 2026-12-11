@@ -49,8 +49,9 @@ jobs:
           other="$(grep -Ev '\.md$|^docs/|^LICENSE$' <<< "$changed" || true)$(grep -E "$tested" <<< "$changed" || true)"
           if [ -n "$changed" ] && [ -z "$other" ]; then code=false; else code=true; fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
-          # The image (K-703) builds only when its files change; release.yml builds it on every tag
-          if grep -Eq '^(docker/|\.dockerignore$|\.github/workflows/release\.yml$)' <<< "$changed"; then image=true; else image=false; fi
+          # The image (K-703) builds only when its files change, or the server's start and stop (#197: PID 1
+          # and `docker stop`); release.yml builds it on every tag
+          if grep -Eq '^(docker/|\.dockerignore$|\.github/workflows/release\.yml$|apps/server/src/(main|shutdown)\.ts$)' <<< "$changed"; then image=true; else image=false; fi
           echo "image=$image" >> "$GITHUB_OUTPUT"
 
   unit:
@@ -195,6 +196,19 @@ jobs:
           curl -fsS http://127.0.0.1:28710/health
           curl -fsSI http://127.0.0.1:28710/ | grep -i "^content-security-policy: default-src 'none'; script-src 'self'"
           docker exec kennwort /app/kennwort-server backup /data/backups/ci.db
+      # #197: the server is PID 1 in the container; it must end on SIGTERM itself, not by the kill
+      # after Docker's timeout (which would be code 137 after ten seconds)
+      - name: Stops within two seconds with code 0
+        run: |
+          set -euo pipefail
+          started="$(date +%s%N)"
+          docker stop kennwort
+          ms="$(( ($(date +%s%N) - started) / 1000000 ))"
+          code="$(docker inspect -f '{{.State.ExitCode}}' kennwort)"
+          echo "stopped after ${ms} ms with code ${code}"
+          docker logs --tail 3 kennwort
+          [ "$code" = 0 ]
+          [ "$ms" -lt 2000 ]
 
   # One result for the rules on main (required check "check"), however many parts the jobs split into
   check:

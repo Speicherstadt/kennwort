@@ -352,8 +352,9 @@ im Audit-Log.
 
 ## Automatisch sperren
 
-Kennwort sperrt sich nach zehn Minuten ohne Tastendruck oder Klick, und sofort mit **Sperren** in der
-Seitenleiste oder in den Einstellungen. Die Zeit legt ein Inhaber für die ganze Firma fest, unter
+Kennwort sperrt sich nach zehn Minuten ohne Tastendruck oder Klick, und sofort mit **Sperren**: am
+Desktop unten in der linken Leiste (oder Strg+L), am Handy mit dem Schloss oben rechts auf jeder
+Seite. Die Zeit legt ein Inhaber für die ganze Firma fest, unter
 **Team → Mitglieder → Firmen-Richtlinien**, zwischen einer und sechzig Minuten; sie gilt
 auf allen Geräten aller Mitglieder. Die Richtlinie ist mit dem Firmenschlüssel unterschrieben, der
 Server kann sie nicht ändern. Beim Sperren löscht Kennwort die Schlüssel aus dem Speicher;
