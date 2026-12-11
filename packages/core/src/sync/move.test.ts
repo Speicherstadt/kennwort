@@ -27,6 +27,9 @@ describe("an entry arriving from another vault", () => {
     const server = memoryServer();
     const waiting = edit(emptyDevice(), e1, bank);
     expect(moveIn(waiting, e1, marked)).toBe(waiting);
+    expect(moveIn(waiting, id(0xe2), marked).queue.map((op) => op.entryId[0])).toEqual([
+      0xe1, 0xe2,
+    ]);
     const known = (await sync(waiting, server, contextFor(jonas))).device;
     expect(moveIn(known, e1, marked)).toBe(known);
     expect(moveIn(known, id(0xe2), marked).queue.length).toBe(1);
