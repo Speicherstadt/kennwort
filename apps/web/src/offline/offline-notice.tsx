@@ -1,8 +1,9 @@
 /**
  * The notice that the app reads from the device's offline copy (K-308 part b): offline, only
  * reading, and when the device last had the vault list from the server. It stays while the server
- * does not answer; changes wait until it does. Centred at the bottom on the desktop, above the tab
- * bar on a phone.
+ * does not answer; changes wait until it does. Centred at the bottom on the desktop; on a phone a
+ * band of the frame above the tab bar, which takes room instead of covering what is above it, such
+ * as the editor's „Abbrechen“ and „Speichern“.
  */
 import { getLocale, Icon, m } from "@kennwort/ui";
 import { CloudOff } from "@kennwort/ui/icons";
@@ -14,7 +15,7 @@ const when = (time: number) =>
 export const OfflineNotice = (props: { offline: boolean; syncedAt: number | undefined }) => (
   <div role="status" aria-live="polite">
     <Show when={props.offline}>
-      <div class="fixed right-4 bottom-20 left-4 z-50 flex items-center gap-3 rounded-xl border border-border bg-background p-3 text-[13px] shadow-lg md:right-auto md:bottom-4 md:left-1/2 md:w-96 md:-translate-x-1/2">
+      <div class="flex items-center gap-3 border-t border-border bg-background px-4 py-2 text-[13px] md:fixed md:bottom-4 md:left-1/2 md:z-50 md:w-96 md:-translate-x-1/2 md:rounded-xl md:border md:p-3 md:shadow-lg">
         <span class="text-warning">
           <Icon icon={CloudOff} size={18} />
         </span>

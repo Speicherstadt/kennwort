@@ -1,7 +1,12 @@
 import { type BrowserContext, expect, type Frame, type Page, test } from "@playwright/test";
 import { newDevice, PASSPHRASE, setUpCompany, unlock } from "./account.ts";
 import { addEntry } from "./entries.ts";
-import { extensionWorker, launchExtension, openPopup } from "./extension.ts";
+import {
+  expectOnlySealedStateOnDisk,
+  extensionWorker,
+  launchExtension,
+  openPopup,
+} from "./extension.ts";
 
 // K-404: saving and updating logins, in a real Chromium with the extension loaded, against test
 // pages under .test. Jonas has the portal's login in Kennwort and unlocks the extension; after a
@@ -337,7 +342,8 @@ test.describe
       await signIn(tab, `${SITE("bestellung")}/login`, USERNAME, "Bestell-Liste-6!");
       await armedPrompt(tab, "Login speichern?");
 
-      // Nothing on the disk, and neither the site nor a password in plain text in the session area
+      // Only the sealed account state on the disk, and neither the site nor a password in plain
+      // text there or in the session area
       const areas = await (await extensionWorker(context)).evaluate(async () => {
         const chrome = (globalThis as unknown as { chrome: Chrome }).chrome;
         return {
@@ -345,8 +351,10 @@ test.describe
           local: await chrome.storage.local.get(null),
         };
       });
-      expect(areas.local).toEqual({});
-      for (const secret of ["werkstatt", "Werkbank-Hobel", "Bestell-Liste", NEW_PASSWORD])
+      expectOnlySealedStateOnDisk(areas.local);
+      for (const secret of ["werkstatt", "Werkbank-Hobel", "Bestell-Liste", NEW_PASSWORD]) {
         expect(areas.session).not.toContain(secret);
+        expect(JSON.stringify(areas.local)).not.toContain(secret);
+      }
     });
   });
