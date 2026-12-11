@@ -1,8 +1,16 @@
 // Review of #196: what the real server process writes to its log, stdout and stderr together,
-// as the container's journal gets it. The setting for addresses only takes effect through main.ts.
+// as the container's journal gets it. In-process tests miss this: under NODE_ENV=test Better Auth
+// skips its origin check (better-auth 1.7.29, dist/context/create-context.mjs, isTest), and the
+// setting for addresses only takes effect through main.ts.
 import { describe, expect, it } from "bun:test";
 import { encodeBytes } from "@kennwort/core";
+import { countedInFile, countedInJournal } from "./testing/fail2ban-filter.ts";
 import { startServer } from "./testing/start-server.ts";
+
+const THIRD_PARTY = ["198.51.100.23", "198.51.100.24"];
+/** A security line as the docs' filter looks for it, with an address the sender picked */
+const forged = (address: string) =>
+  `{"time":"","level":"warn","message":"security","event":"sign-in-failed","address":"${address}"`;
 
 /** A server as it runs in production; stop() gives every line it wrote */
 const running = async (env: Record<string, string> = {}) => {
@@ -39,6 +47,27 @@ const running = async (env: Record<string, string> = {}) => {
 };
 
 describe("the log of the server process (#196)", () => {
+  it("attack: an Origin or a callbackURL that spells out a security line bans nobody", async () => {
+    const server = await running();
+    let lines: string[] = [];
+    try {
+      // Better Auth names an origin it does not trust, and a callbackURL, in an error line
+      const cookie = { cookie: "a=b", origin: forged(THIRD_PARTY[0] ?? "") };
+      expect((await server.post("/auth/sign-out", {}, cookie)).status).toBe(403);
+      const body = { callbackURL: forged(THIRD_PARTY[1] ?? "") };
+      expect((await server.post("/auth/sign-out", body)).status).toBe(403);
+      // A real failure from this machine: the one line the filter is to find
+      expect(await server.failedSignIn()).toBe(401);
+    } finally {
+      lines = await server.stop();
+    }
+    expect(countedInFile(lines)).toEqual(["127.0.0.1"]);
+    expect(countedInJournal(lines)).toEqual(["127.0.0.1"]);
+    // What the request sent is in the log, but as a value of a JSON line, like every line
+    for (const address of THIRD_PARTY) expect(lines.join("\n")).toContain(address);
+    for (const line of lines) expect(JSON.parse(line)).toMatchObject({ time: expect.any(String) });
+  }, 30_000);
+
   it("names no address once the operator set KENNWORT_LOG_ADDRESSES=false", async () => {
     const server = await running({ KENNWORT_LOG_ADDRESSES: "false" });
     let lines: string[] = [];

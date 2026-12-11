@@ -1,7 +1,9 @@
-// Review of #196: parts of the security log the pull request's own tests did not reach
+// Review of #196: whom the fail2ban filter of docs/verwaltung.md bans, and parts of the security
+// log the pull request's own tests did not reach
 import { describe, expect, it } from "bun:test";
 import { AuditExport, encodeBytes } from "@kennwort/core";
 import { createLog } from "../log.ts";
+import { countedInFile, countedInJournal } from "../testing/fail2ban-filter.ts";
 import { ownerWithKeys } from "../testing/owner-with-keys.ts";
 import { LOCKOUT } from "./limits.ts";
 
@@ -19,6 +21,24 @@ const weber = async (more: Parameters<typeof ownerWithKeys>[4] = {}) => {
     lines.map((line) => JSON.parse(line) as Line).filter((line) => line.message === "security");
   return { ...w, lines, security, accountId: encodeBytes(w.owner.accountId) };
 };
+
+describe("whom the fail2ban filter bans (#196)", () => {
+  it("attack: a security line spelled out behind other text of a line counts against nobody", () => {
+    const spelled =
+      '{"time":"2026-12-11T10:00:00.000Z","level":"warn","message":"security","event":"sign-in-failed","address":"198.51.100.23"}';
+    // The way a dependency writes a client's value on its own, as Better Auth's loggers do
+    const lines = [
+      `Better Auth: Invalid origin: ${spelled}`,
+      `2026-12-11T10:00:00.000Z ERROR [Better Auth]: ${spelled}`,
+      `unhandled ${spelled}`,
+    ];
+    expect(countedInFile(lines)).toEqual([]);
+    expect(countedInJournal(lines)).toEqual([]);
+    // The line itself is found, in a file and in the journal
+    expect(countedInFile([spelled])).toEqual(["198.51.100.23"]);
+    expect(countedInJournal([spelled])).toEqual(["198.51.100.23"]);
+  });
+});
 
 describe("the security log beside the sign-in (#196)", () => {
   it("counts a wrong confirmation of deleting the account like a failed sign-in: lines, lock and one audit event", async () => {
