@@ -66,7 +66,7 @@ gespeichert wurde, ist danach weg ([was die Geräte dann zeigen](backup.md#wiede
     ```
 
     Gab es beim Update keine Migration, gibt es keine Kopie und nichts zurückzuspielen: Die alte
-    Version startet dann einfach wieder. Statt der Kopie geht auch das Backup aus Schritt 2
+    Version startet dann wieder. Statt der Kopie geht auch das Backup aus Schritt 2
     ([Wiederherstellen](backup.md#wiederherstellen)).
 
 4. Starten: `docker compose up -d` oder `systemctl start kennwort-caddy`.
