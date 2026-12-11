@@ -86,6 +86,27 @@ describe("upgradeDatabase", () => {
     });
   });
 
+  it("notes its version on a database from before it kept one, for an older server to name", () => {
+    const path = scratch();
+    expect(start(path, "1.3.0").ok).toBe(true);
+    // What a server from before #187 left: every migration, no word on who applied them
+    const db = new Database(path);
+    db.exec("DELETE FROM server_keys WHERE name = 'migrated-by'");
+    db.close();
+    expect(start(path, "1.3.1", migrations, 77)).toEqual({
+      ok: true,
+      value: { applied: 0, copy: undefined },
+    });
+    expect(
+      query(path, "SELECT value, created_at FROM server_keys WHERE name = 'migrated-by'"),
+    ).toEqual([{ value: "1.3.1", created_at: 77 }]);
+    expect(start(path, "1.2.0", older)).toEqual({
+      ok: false,
+      error: "newer-schema",
+      migratedBy: "1.3.1",
+    });
+  });
+
   it("copies the old state next to the database before a migration, for restore to put back", () => {
     const path = scratch();
     expect(start(path, "1.2.0", older).ok).toBe(true);
@@ -140,6 +161,49 @@ describe("upgradeDatabase", () => {
       `${basename(path)}.before-migration-2000`,
       `${basename(path)}.before-migration-300`,
     ]);
+    for (const file of bystanders) expect(existsSync(file)).toBe(true);
+  });
+
+  it("keeps the copy it just wrote when the clock went back behind the older copies", () => {
+    const path = scratch();
+    expect(start(path, "1.2.0", older).ok).toBe(true);
+    addCompany(path, "weber");
+    // Copies of earlier updates, named by a clock that was ahead of the one now (no RTC, a reset)
+    for (const time of [5000, 6000, 7000])
+      expect(backupDatabase(path, `${path}.before-migration-${time}`).ok).toBe(true);
+
+    const copy = `${path}.before-migration-2000`;
+    expect(start(path, "1.3.0", migrations, 2000)).toEqual({
+      ok: true,
+      value: { applied: 1, copy },
+    });
+    // The only copy of the state this migration changed is still there, among no more than three
+    expect(existsSync(copy)).toBe(true);
+    expect(companyIds(copy)).toEqual(["weber"]);
+    expect(copies(path)).toEqual([
+      `${basename(path)}.before-migration-2000`,
+      `${basename(path)}.before-migration-6000`,
+      `${basename(path)}.before-migration-7000`,
+    ]);
+  });
+
+  it("removes what a copy that was cut off left behind, and nothing named otherwise", () => {
+    const path = scratch();
+    expect(start(path, "1.2.0", older).ok).toBe(true);
+    // A server killed while it copied leaves the unfinished file of backup.ts, as large as it got
+    const leftovers = [
+      `${path}.before-migration-5.partial-0123456789ab`,
+      `${path}.before-migration-6.partial-ba9876543210`,
+    ];
+    const bystanders = [
+      `${path}.before-migration-5.partial-notes`,
+      `${path}.partial-0123456789ab`,
+      join(dirname(path), "other.db.before-migration-5.partial-0123456789ab"),
+    ];
+    for (const file of [...leftovers, ...bystanders]) writeFileSync(file, "half a copy");
+
+    expect(start(path, "1.3.0", migrations, 2000).ok).toBe(true);
+    for (const file of leftovers) expect(existsSync(file)).toBe(false);
     for (const file of bystanders) expect(existsSync(file)).toBe(true);
   });
 
