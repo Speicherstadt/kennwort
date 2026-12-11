@@ -140,7 +140,9 @@ Der Server liest nur Umgebungsvariablen; das Image setzt `KENNWORT_PORT=8100`,
   kein curl). `/health` antwortet erst, wenn die Datenbank antwortet.
 - **Nachprüfbar**: Die Web-App im Image ist Byte für Byte die des Releases; der Release-Workflow
   vergleicht `release.json` und `release.sig`, und jeder kann den Build nachbauen
-  ([Nachbauen und vergleichen](sicherheitsdesign.md#nachbauen-und-vergleichen-k-408)).
+  ([Nachbauen und vergleichen](sicherheitsdesign.md#nachbauen-und-vergleichen-k-408)). Dazu tragen
+  Release-Images nach 0.2.0-rc.1 eine signierte Build-Provenance und eine Stückliste (SBOM):
+  [Ein Release prüfen](updates.md#ein-release-pruefen).
 
 Selbst bauen, im Repository:
 
