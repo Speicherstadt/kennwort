@@ -9,8 +9,8 @@ import { extensionWorker, launchExtension } from "./extension.ts";
 // (e2e/x11-keys.ts). Where there is no Xvfb (macOS, Windows, a machine without it) the test is
 // skipped and says so; that the browser registered the shortcut is checked everywhere in
 // e2e/extension-totp.spec.ts. The shortcut alone fills nothing: that takes the choice of an entry.
-const DISPLAY = ":97";
-const SOCKET = "/tmp/.X11-unix/X97";
+/** An X display of its own for each worker, clear of a person's (:0, :1) and of xvfb-run's (:99) */
+const displayNumber = (worker: number) => 170 + worker;
 const PAGE = "https://portal.weber-haustechnik.test/login";
 const BODY = `<!doctype html><html lang="de"><title>Portal</title><body style="margin:16px">
   <h1>Portal</h1><form><label>Benutzername <input name="user" autocomplete="username"></label>
@@ -50,8 +50,12 @@ test.describe("the keyboard shortcut", () => {
   test("opens the popup on a real key press and fills nothing", async () => {
     test.skip(!hasXvfb(), "needs Linux with Xvfb and XTest for a key press the browser handles");
     test.setTimeout(90_000);
+    const number = displayNumber(test.info().parallelIndex);
+    const DISPLAY = `:${number}`;
     xvfb = spawn("Xvfb", [DISPLAY, "-screen", "0", "1280x800x24"], { stdio: "ignore" });
-    await expect.poll(() => existsSync(SOCKET), { timeout: 15_000 }).toBe(true);
+    await expect
+      .poll(() => existsSync(`/tmp/.X11-unix/X${number}`), { timeout: 15_000 })
+      .toBe(true);
     ({ context, close } = await launchExtension("de-DE", "light", "e2e", 1, DISPLAY));
     await context.route("https://*.test/**", (route) =>
       route.fulfill({ contentType: "text/html", body: BODY }),
@@ -76,8 +80,9 @@ test.describe("the keyboard shortcut", () => {
       );
     expect(await popups()).toEqual([]);
 
-    // A click into the page, then the keys, as a person at the keyboard
-    execFileSync("bun", ["e2e/x11-keys.ts", "400", "500", ...keysyms(shortcut as string)], {
+    // A click into the page (the window is 360 wide and starts at the screen's corner), then the
+    // keys, as a person at the keyboard
+    execFileSync("bun", ["e2e/x11-keys.ts", "180", "400", ...keysyms(shortcut as string)], {
       env: { ...process.env, DISPLAY },
       stdio: "inherit",
     });

@@ -98,6 +98,8 @@ const show = async (
   document.body.append(root);
   const toasts = createToasts();
   const area = memoryArea();
+  // The popup's head opens and closes the settings (shell.tsx)
+  const [settingsOpen, setSettingsOpen] = createSignal(false);
   dispose = render(
     () => (
       <VaultScreen
@@ -106,12 +108,18 @@ const show = async (
         toasts={toasts}
         now={() => AT}
         settings={{ area, shortcut: async () => shortcut }}
+        settingsOpen={settingsOpen()}
+        onSettingsClose={() => setSettingsOpen(false)}
       />
     ),
     root,
   );
   await settle();
-  return { root, toasts, area };
+  const settings = async (open: boolean) => {
+    setSettingsOpen(open);
+    await settle();
+  };
+  return { root, toasts, area, settings };
 };
 
 const sections = (root: HTMLElement) =>
@@ -264,9 +272,8 @@ describe("the popup's settings", () => {
     root.querySelector<HTMLInputElement>('input[role="switch"]') as HTMLInputElement;
 
   it.each(["de", "en"] as const)("copy no code after a fill by default, in %s", async (locale) => {
-    const { root, area } = await show(undefined, locale);
-    button(root, texts[locale].settings).click();
-    await settle();
+    const { root, area, settings } = await show(undefined, locale);
+    await settings(true);
     expect(root.querySelector("h1")?.textContent).toBe(texts[locale].settings);
     expect(root.textContent).toContain(texts[locale].copyCode);
     expect(toggle(root).checked).toBe(false);
@@ -274,9 +281,8 @@ describe("the popup's settings", () => {
   });
 
   it("remember the choice to copy the code after a fill", async () => {
-    const { root, area } = await show(undefined);
-    button(root, texts.de.settings).click();
-    await settle();
+    const { root, area, settings } = await show(undefined);
+    await settings(true);
     toggle(root).click();
     await settle();
     expect(area.items.get(SETTINGS_ITEM)).toEqual({ copyCodeAfterFill: true });
@@ -287,34 +293,37 @@ describe("the popup's settings", () => {
   });
 
   it("show what was chosen before", async () => {
-    const { root, area } = await show(undefined);
+    const { root, area, settings } = await show(undefined);
     area.items.set(SETTINGS_ITEM, { copyCodeAfterFill: true });
-    button(root, texts.de.settings).click();
-    await settle();
+    await settings(true);
     expect(toggle(root).checked).toBe(true);
   });
 
   it("name the keyboard shortcut the browser has for the popup", async () => {
-    const { root } = await show(undefined);
-    button(root, texts.de.settings).click();
-    await settle();
+    const { root, settings } = await show(undefined);
+    await settings(true);
     expect(root.querySelector("kbd")?.textContent).toBe("Ctrl+Shift+Y");
   });
 
   it("say so when the browser has no shortcut for the popup", async () => {
-    const { root } = await show(undefined, "de", "");
-    button(root, texts.de.settings).click();
-    await settle();
+    const { root, settings } = await show(undefined, "de", "");
+    await settings(true);
     expect(root.querySelector("kbd")).toBeNull();
     expect(root.textContent).toContain(texts.de.noShortcut);
   });
 
-  it("go back to the entries", async () => {
-    const { root } = await show(undefined);
-    button(root, texts.de.settings).click();
+  it("go back to the entries, and make way for the generator", async () => {
+    const { root, settings } = await show(undefined);
+    await settings(true);
+    expect(root.querySelector("input[type=search]")).toBeNull();
+    await settings(false);
+    expect(root.querySelector("input[type=search]")).not.toBeNull();
+    await settings(true);
+    button(root, texts.de.generator).click();
     await settle();
-    button(root, texts.de.settings).click();
-    flush();
+    expect(root.querySelector("h1")?.textContent).toBe(texts.de.generator);
+    button(root, texts.de.generator).click();
+    await settle();
     expect(root.querySelector("input[type=search]")).not.toBeNull();
   });
 });

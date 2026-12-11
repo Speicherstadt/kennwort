@@ -132,10 +132,10 @@ Liste mit 40-px-Icons; Eintrag mit Zurück-Link, großem Icon, Feldkarte; unten 
 (Einträge, Generator, „Links“ für die Einmal-Links, Team, Einstellungen) und Safe-Area-Abstand.
 Berührungsziele mindestens 44 px.
 
-**Extension-Popup (360 × 600)**: Kopf mit Logo und Sperren, Suche, Filter-Chips „Alle“ und
+**Extension-Popup (360 × 600)**: Kopf mit Logo, Einstellungen (Zahnrad) und Sperren, Suche, Filter-Chips „Alle“ und
 „Favoriten“, „Für <Host>“ mit Treffern (Kopieren von Benutzername, Passwort und Einmalcode als
 Icon-Knöpfe; ausgefüllt wird im Inline-Menü), darunter alle Einträge, Fußzeile mit „Generator“,
-Sperrzeit, Link zur Web-App und rechts dem Zahnrad „Einstellungen“. Ein Treffer mit Einmalcode zeigt
+Sperrzeit und Link zur Web-App. Ein Treffer mit Einmalcode zeigt
 ihn als dritte Zeile: Geist Mono 13 px in zwei Gruppen, daneben klein „noch 25 s“. Generator und
 Einstellungen ersetzen die Liste, ihr Knopf ist dann gedrückt; die Einstellungen sind Schalter mit
 Titel und einer Zeile Erklärung, darunter das Tastenkürzel als `kbd`. Gesperrt: Schloss, „Kennwort ist gesperrt“, der Server darunter in Geist Mono, die

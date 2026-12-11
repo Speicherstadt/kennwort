@@ -114,8 +114,8 @@ Entsperren mit Passkey gibt es bisher nur in der Web-App ([Konto und Entsperren]
 - **Generator** unten, derselbe wie in der Web-App; seine Einstellungen merkt sich die Extension
   nicht.
 - **Sperren** oben rechts; die Fußzeile nennt die Sperrzeit und verlinkt die Web-App.
-- **Einstellungen** (Zahnrad unten rechts): **Einmalcode nach dem Ausfüllen kopieren** und das
-  Tastenkürzel (beides unten).
+- **Einstellungen** (Zahnrad oben rechts, neben dem Sperren): **Einmalcode nach dem Ausfüllen
+  kopieren** und das Tastenkürzel (beides unten).
 
 ### Tastenkürzel
 

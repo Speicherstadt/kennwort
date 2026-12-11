@@ -22,6 +22,8 @@ export const Popup = (props: {
 }) => {
   const toasts = createToasts();
   const [host, setHost] = createSignal<string>();
+  const [settingsOpen, setSettingsOpen] = createSignal(false);
+  const open = () => props.account.phase() === "open";
   onSettled(() => {
     void props.account.restore();
     void props.pageUrl().then((url) => setHost(pageHost(url)));
@@ -29,7 +31,12 @@ export const Popup = (props: {
   return (
     <Shell
       toasts={toasts}
-      onLock={props.account.phase() === "open" ? () => void props.account.lock() : undefined}
+      onLock={open() ? () => void props.account.lock() : undefined}
+      settings={
+        open()
+          ? { open: settingsOpen(), onToggle: () => setSettingsOpen(!settingsOpen()) }
+          : undefined
+      }
       onUse={() => props.account.touch()}
     >
       <Switch>
@@ -51,6 +58,8 @@ export const Popup = (props: {
             host={host}
             toasts={toasts}
             settings={props.settings}
+            settingsOpen={settingsOpen()}
+            onSettingsClose={() => setSettingsOpen(false)}
           />
         </Match>
       </Switch>

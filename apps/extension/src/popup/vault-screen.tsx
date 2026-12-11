@@ -1,21 +1,21 @@
 /**
  * The popup while the account is open (DESIGN.md, Extension-Popup): search, the entries for the
  * page in the active tab, all entries or the favorites, the generator, and a footer with the lock
- * time and a link to the web app, and the settings. Vaults and entries load as
- * account/load-entries.ts describes. A match for the page shows its one-time code (#183).
+ * time and a link to the web app. The generator or the settings (opened from the popup's head,
+ * shell.tsx) take the place of the list. Vaults and entries load as account/load-entries.ts
+ * describes. A match for the page shows its one-time code (#183).
  */
 import {
   Button,
   createSecondClock,
   Icon,
-  IconButton,
   m,
   SearchInput,
   type Toasts,
   toggleVariants,
 } from "@kennwort/ui";
 import { GeneratorPanel } from "@kennwort/ui/generator/generator-panel.tsx";
-import { Settings, WandSparkles } from "@kennwort/ui/icons";
+import { WandSparkles } from "@kennwort/ui/icons";
 import { createMemo, createSignal, Match, onSettled, Show, Switch } from "solid-js";
 import { createEntryLoad } from "../account/load-entries.ts";
 import type { PopupAccount } from "../account/popup-account.ts";
@@ -42,6 +42,9 @@ export const VaultScreen = (props: {
   toasts: Toasts;
   /** Where the settings lie and what the browser's shortcut for the popup is */
   settings: SettingsDeps;
+  /** Whether the settings show in place of the list; the popup's head opens and closes them */
+  settingsOpen: boolean;
+  onSettingsClose: () => void;
   /** The time of day in milliseconds, by which the one-time codes go; tests pass a fixed one */
   now?: () => number;
 }) => {
@@ -51,9 +54,13 @@ export const VaultScreen = (props: {
   });
   const [search, setSearch] = createSignal("");
   const [favoritesOnly, setFavoritesOnly] = createSignal(false);
-  /** What takes the place of the list: the generator or the settings */
-  const [panel, setPanel] = createSignal<"generator" | "settings">();
-  const toggle = (name: "generator" | "settings") => setPanel(panel() === name ? undefined : name);
+  const [generator, setGenerator] = createSignal(false);
+  /** What takes the place of the list: the settings, else the generator */
+  const panel = () => (props.settingsOpen ? "settings" : generator() ? "generator" : undefined);
+  const toggleGenerator = () => {
+    setGenerator(panel() !== "generator");
+    props.onSettingsClose();
+  };
   const now = () => (props.now ?? Date.now)();
   const time = createSecondClock(now);
   const matches = createMemo(() => forPage(entries(), props.host()));
@@ -161,7 +168,7 @@ export const VaultScreen = (props: {
           size="sm"
           variant="ghost"
           aria-pressed={panel() === "generator" ? "true" : "false"}
-          onClick={() => toggle("generator")}
+          onClick={toggleGenerator}
         >
           <Icon icon={WandSparkles} />
           {m.nav_generator()}
@@ -177,13 +184,6 @@ export const VaultScreen = (props: {
         >
           {m.popup_open_web_app()}
         </a>
-        <IconButton
-          label={m.nav_settings()}
-          aria-pressed={panel() === "settings" ? "true" : "false"}
-          onClick={() => toggle("settings")}
-        >
-          <Icon icon={Settings} />
-        </IconButton>
       </footer>
     </>
   );
