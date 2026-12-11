@@ -1,10 +1,10 @@
 // Review of #196: whom the fail2ban filter of docs/verwaltung.md bans, and parts of the security
 // log the pull request's own tests did not reach
 import { describe, expect, it } from "bun:test";
-import { AuditExport, encodeBytes } from "@kennwort/core";
+import { AuditExport, encodeBytes, signInWithPassphrase } from "@kennwort/core";
 import { createLog } from "../log.ts";
 import { countedInFile, countedInJournal } from "../testing/fail2ban-filter.ts";
-import { ownerWithKeys } from "../testing/owner-with-keys.ts";
+import { ownerWithKeys, quick } from "../testing/owner-with-keys.ts";
 import { LOCKOUT } from "./limits.ts";
 
 const CODE = "setup-code-of-weber-haustechnik";
@@ -19,10 +19,35 @@ const weber = async (more: Parameters<typeof ownerWithKeys>[4] = {}) => {
   const w = await ownerWithKeys(CODE, PASSPHRASE, true, false, { ...more, log });
   const security = () =>
     lines.map((line) => JSON.parse(line) as Line).filter((line) => line.message === "security");
-  return { ...w, lines, security, accountId: encodeBytes(w.owner.accountId) };
+  const signIn = (ip: string, passphrase: string) =>
+    signInWithPassphrase(
+      async (path, body) => {
+        const answer = await w.setup.request(path, { body, ip });
+        return { status: answer.status, json: await answer.json() };
+      },
+      w.owner.accountId,
+      passphrase,
+      w.owner.secretKey,
+      quick,
+    );
+  return { ...w, lines, security, signIn, accountId: encodeBytes(w.owner.accountId) };
 };
 
 describe("whom the fail2ban filter bans (#196)", () => {
+  it("attack: a stranger locks the account; the person's own tries then count against nobody", async () => {
+    const w = await weber();
+    for (let attempt = 0; attempt < LOCKOUT.failures; attempt++)
+      await w.signIn(STRANGER, "falsch geraten");
+    // Jonas, with the right passphrase, is kept out by the lock, as often as he tries
+    for (let attempt = 0; attempt < 12; attempt++)
+      expect(await w.signIn(JONAS_AT_HOME, PASSPHRASE)).toEqual({ ok: false, error: "locked" });
+    // The operator still sees each of his tries ...
+    expect(w.security().filter((line) => line.address === JONAS_AT_HOME)).toHaveLength(12);
+    // ... but the lines fail2ban counts are the stranger's alone
+    expect(new Set(countedInFile(w.lines))).toEqual(new Set([STRANGER]));
+    expect(new Set(countedInJournal(w.lines))).toEqual(new Set([STRANGER]));
+  });
+
   it("attack: a security line spelled out behind other text of a line counts against nobody", () => {
     const spelled =
       '{"time":"2026-12-11T10:00:00.000Z","level":"warn","message":"security","event":"sign-in-failed","address":"198.51.100.23"}';
