@@ -299,12 +299,12 @@ const refusedAbove = (refused: readonly Refused[], entryId: Uint8Array) =>
 const isSettled = (op: Pending, current: Known | undefined) => {
   if (!op.gone) return current?.gone === true;
   if (!current) return true;
-  if (current.gone) return current.version > (op.base?.version ?? 0);
+  const newer = current.version > (op.base?.version ?? 0);
+  if (current.gone) return newer;
   // Out of the trash since, in a version this device had not seen when the person deleted: also
   // when it lies there again, since that is another deletion with thirty days of its own
   const deletedAt = op.base?.content.trashedAt;
-  const moved = deletedAt !== undefined && current.content.trashedAt !== deletedAt;
-  return moved && current.version > (op.base?.version ?? 0);
+  return newer && deletedAt !== undefined && current.content.trashedAt !== deletedAt;
 };
 
 /** The change as the entry's next version, and the entry as the device knows it once that is stored */

@@ -265,6 +265,13 @@ describe("the tombstone (P-09)", () => {
     });
   });
 
+  it("deletes for good an entry it saw outside the trash, also once another device moved it there", async () => {
+    const { server, phone, laptop } = await saved();
+    await sync(trash(phone, e1, T), server, contextFor(jonas));
+    const gone = await sync(purge(laptop, e1), server, contextFor(anna));
+    expect(knownOf(gone.device)).toMatchObject({ version: 3, gone: true });
+  });
+
   it("writes no second tombstone for an entry another device deleted, in the trash or not", async () => {
     const { server, phone, laptop } = await saved();
     let onPhone = (await sync(trash(phone, e1, T), server, contextFor(jonas))).device;
