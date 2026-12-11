@@ -63,7 +63,7 @@ export const softPasskey = (setup: Setup, accountId: string) => {
     const signature = sign(
       "sha256",
       Buffer.concat([authenticatorData, createHash("sha256").update(clientDataJSON).digest()]),
-      { key: privateKey, dsaEncoding: "der" },
+      { key: privateKey, dsaEncoding: "der" }, // i18n-ignore: the encoding DER, not a word
     );
     return setup.request("/auth/passkey/verify-authentication", {
       headers: { ...headers, cookie, origin: ORIGIN },
