@@ -95,7 +95,9 @@ export const FieldValue = (props: {
                   : (inputType[props.field.kind as keyof typeof inputType] ?? "text")
               }
               autocomplete={secret() ? "new-password" : "off"}
-              spellcheck={verbatim() ? false : undefined}
+              // The string: Solid leaves the attribute out for `false`, and a shown secret is a text field
+              // the browser would check the spelling of
+              spellcheck={verbatim() ? "false" : undefined}
               autocapitalize={verbatim() ? "off" : undefined}
               translate={secret() ? "no" : undefined}
               class={secret() && revealed() ? "font-mono" : undefined}
@@ -164,6 +166,7 @@ export const OwnField = (props: {
       </Show>
       <IconButton
         type="button"
+        class={sideButtonClass}
         label={
           props.field.name.trim()
             ? m.entry_editor_remove_field({ name: props.field.name })
