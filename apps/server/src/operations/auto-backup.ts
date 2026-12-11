@@ -79,27 +79,41 @@ export const pruneBackups = (dir: string, keep: number) => {
   return old;
 };
 
-/** The trouble owners and admins were told of and not yet over, with the time it was last met */
-const trouble = (db: Db) =>
-  db.$client
-    .query(`SELECT value, created_at AS at FROM server_keys WHERE name = '${TROUBLE}'`)
-    .get() as { value: Trouble; at: number } | null;
+/** Marks a trouble nobody could be told of yet: no company had an owner or admin then */
+const UNTOLD = " untold";
+type Noted = { kind: Trouble; at: number; told: boolean };
 
-const setTrouble = (db: Db, kind: Trouble, at: number) =>
+/** The trouble not yet over, the time it was last met and whether anyone was told of it */
+const trouble = (db: Db): Noted | undefined => {
+  const row = db.$client
+    .query(`SELECT value, created_at AS at FROM server_keys WHERE name = '${TROUBLE}'`)
+    .get() as { value: string; at: number } | null;
+  if (!row) return undefined;
+  const told = !row.value.endsWith(UNTOLD);
+  const kind = (told ? row.value : row.value.slice(0, -UNTOLD.length)) as Trouble;
+  return { kind, at: row.at, told };
+};
+
+const setTrouble = (db: Db, { kind, at, told }: Noted) =>
   db.$client
     .query(
       `INSERT INTO server_keys (name, value, created_at) VALUES ('${TROUBLE}', ?1, ?2)
        ON CONFLICT (name) DO UPDATE SET value = ?1, created_at = ?2`,
     )
-    .run(kind, at);
+    .run(told ? kind : kind + UNTOLD, at);
 
 const clearTrouble = (db: Db) =>
   db.$client.query(`DELETE FROM server_keys WHERE name = '${TROUBLE}'`).run();
 
-/** Notes a trouble and tells of it once: a kind already told brings no second notification */
-const report = (deps: AutoBackupDeps, kind: Trouble, before: Trouble | undefined, at: number) => {
-  setTrouble(deps.db, kind, at);
-  if (before !== kind) notifyOperators(deps.db, deps.notify, kind);
+/**
+ * Notes a trouble and tells of it once: a kind already told brings no second notification. Told
+ * is it only when somebody was there to hear, so a trouble from before the first company was set
+ * up reaches its owner at the next look.
+ */
+const report = (deps: AutoBackupDeps, kind: Trouble, before: Noted | undefined, at: number) => {
+  const told =
+    (before?.kind === kind && before.told) || notifyOperators(deps.db, deps.notify, kind) > 0;
+  setTrouble(deps.db, { kind, at, told });
 };
 
 const writeBackup = (deps: AutoBackupDeps, dir: string, at: number) => {
@@ -129,14 +143,14 @@ const backUpWhenDue = (deps: AutoBackupDeps) => {
   const last = lastBackupAt(db);
   const before = trouble(db);
   const due = last === undefined || now - last >= settings.intervalMs;
-  const waiting = before?.value === "backup-failed" && now - before.at < RETRY_MS;
+  const waiting = before?.kind === "backup-failed" && now - before.at < RETRY_MS;
   if (!settings.dir || !due || waiting) return waiting;
   // Cleared before the copy is taken, so no backup carries the note of a failure before it
   if (before) clearTrouble(db);
   const failure = writeBackup(deps, settings.dir, now);
   if (failure) {
     log("error", "automatic backup failed", { reason: failure });
-    report(deps, "backup-failed", before?.value, now);
+    report(deps, "backup-failed", before, now);
     return true;
   }
   noteBackup(db, now);
@@ -150,11 +164,13 @@ export const runBackupCycle = (deps: AutoBackupDeps) => {
   const failed = backUpWhenDue(deps);
   if (failed) return;
   const { db, settings } = deps;
-  const before = trouble(db)?.value;
-  const age = deps.now() - (lastBackupAt(db) ?? deps.startedAt);
+  const before = trouble(db);
+  const now = deps.now();
+  const age = now - (lastBackupAt(db) ?? deps.startedAt);
   const old = settings.maxAgeMs !== undefined && age > settings.maxAgeMs;
+  const noted = before?.kind === "backup-old" ? before : undefined;
   // Noted once, when it begins: the time matters only for the next try after a failure
-  if (old && before !== "backup-old") report(deps, "backup-old", before, deps.now());
+  if (old && !noted?.told) report(deps, "backup-old", before, noted?.at ?? now);
   else if (!old && before) clearTrouble(db);
 };
 

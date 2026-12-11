@@ -29,9 +29,15 @@ export const companyAccounts = (
 
 /**
  * What concerns whoever runs the server (a new release, a backup in trouble): one notification of
- * the kind to the owners and admins of every company on it, never to members
+ * the kind to the owners and admins of every company on it, never to members. Gives how many
+ * accounts that were: none on a server where no company is set up yet.
  */
 export const notifyOperators = (db: Db, notify: Notify, kind: NotificationKind) => {
-  for (const { id } of db.select({ id: companies.id }).from(companies).all())
-    notify({ companyId: id, recipients: companyAccounts(db, id, ["owner", "admin"]), kind });
+  let told = 0;
+  for (const { id } of db.select({ id: companies.id }).from(companies).all()) {
+    const recipients = companyAccounts(db, id, ["owner", "admin"]);
+    notify({ companyId: id, recipients, kind });
+    told += recipients.length;
+  }
+  return told;
 };
