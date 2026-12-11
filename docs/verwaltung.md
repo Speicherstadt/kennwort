@@ -55,6 +55,9 @@ Fest sind:
   Server mit `413` ab, ohne es zu lesen; `docker/Caddyfile` lehnt dasselbe schon davor ab.
 - **Einträge**: höchstens 1 MiB je Version eines Eintrags, so wie sie übertragen wird. Dateien
   gehören nicht in einen Eintrag.
+- **Schlüssel erneuern**: Wer seine Konto-Schlüssel erneuert ([Schlüssel erneuern](konto.md#schlussel-erneuern)), schickt
+  alle seine Tresor-Schlüssel in einer Anfrage, einen je Tresor und Schlüsselwechsel. In 2 MiB passen
+  rund 1 200 davon.
 - **Audit-Log lesen**: `GET /api/audit` antwortet in Seiten von höchstens 500 Ereignissen;
   `next` nennt die Folgenummer für `?after=`, `null` nach der letzten Seite.
 - **Anmeldung**: Abgelaufene Anmelde-Anfragen und Fehlversuche, die für die Sperre nicht mehr zählen,
