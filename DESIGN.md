@@ -77,7 +77,8 @@ rechts Zugriff und Verlauf.
 des Eintrags, mittig in derselben Spalte wie die Anzeige (nichts springt beim Öffnen; zwei Spalten nur, wenn der Eintrag Zugriff und Verlauf zeigt), mit demselben Kopf
 (Symbol, Titel) und denselben Abschnitten (Überschrift klein in Großbuchstaben, darunter eine Karte mit einer Zeile je Feld, Trennlinien und grauen Labels wie in der Anzeige);
 am Handy ein eigener Screen ohne Liste. Titel (`h1`, „Neuer Eintrag“ oder „Eintrag
-bearbeiten“) mit dem Tastenhinweis darunter, dann Panels: Allgemein (Tresor und Art beim Anlegen,
+bearbeiten“) mit dem Tastenhinweis darunter (erst ab `md`, wie das Kürzel der Suche: am Handy gibt es
+keine Tastatur dafür), dann Panels: Allgemein (Tresor und Art beim Anlegen,
 Titel), Felder (mit „Feld hinzufügen“ als Ghost-Knopf), Tags. Unten klebt die Leiste mit dem Badge
 „Nicht gespeichert“, sobald sich etwas geändert hat, „Abbrechen“ und dem Hauptknopf „Speichern“.
 Esc bricht ab, Strg/Cmd+Enter speichert, Enter in einem Feld speichert wie gewohnt. Wer mit
@@ -122,7 +123,7 @@ Einmal-Links, Firmen, Datenschutz, Schlüssel erneuern) markieren „Einstellung
 und haben oben den Link „← Einstellungen“.
 
 **Einstellungen**: Gruppen mit Titel und einem Satz – Allgemein, Firma, Daten, Konto, Geräte und
-Anmeldung, zuletzt die **Gefahrenzone** mit rotem Rahmen (Sperren). Jede Gruppe ist eine Karte aus
+Anmeldung. Sperren ist keine Einstellung (Rail, am Handy Kopfzeile). Jede Gruppe ist eine Karte aus
 Zeilen: links Name und Hilfe, rechts die Steuerung; eine Zeile, die eine eigene Seite öffnet, ist
 ganz anklickbar, mit Icon und Chevron; der Knopf darin heißt nur wie die Zeile. Die Gruppen wechseln
 über Tabs (`role="tablist"` mit Pfeiltasten und roving `tabindex`): ab `md` als klebende vertikale
@@ -133,12 +134,17 @@ Konto, Sonstiges –, je Gruppe ein Titel in 11 px Großbuchstaben und Trennlini
 Rahmen; jede Zeile hat links den Namen und einen kurzen Satz, rechts einen Switch. Ebenso
 einzelne Schalter wie der Datenleck-Abgleich und die Aufnahme über den Anmeldedienst.
 
-**Handy (unter `md`)**: ein Screen zur Zeit, über die URL gewählt; oben bei offenem Konto eine
-schmale Kopfzeile mit der Mitteilungen-Glocke (44 px, Zähler als Badge), großer Titel, Suchfeld,
-Filter-Chips („Alle“, „Favoriten“, „Zum Ändern · 3“, „Mit mir geteilt“ wie in der Seitenleiste),
-Liste mit 40-px-Icons; Eintrag mit Zurück-Link, großem Icon, Feldkarte; unten Tab-Leiste mit 5 Tabs
+**Handy (unter `md`)**: ein Screen zur Zeit, über die URL gewählt; oben auf jeder Seite eine
+schmale Kopfzeile mit der Mitteilungen-Glocke (bei offenem Konto; 44 px, Zähler als Badge) und rechts
+daneben dem Schloss zum Sperren (44 px), großer Titel, Suchfeld,
+Filter-Chips („Alle“, „Favoriten“, „Zum Ändern · 3“, „Mit mir geteilt“ wie in der Seitenleiste) und
+daneben die Auswahl „Alle Tresore“ für einen einzelnen Tresor,
+Liste mit 40-px-Icons, jede Zeile mit dem Namen ihres Tresors (bei einem mit mir geteilten Eintrag „Geteilt von …“) vor dem Benutzernamen; Eintrag mit Zurück-Link, großem Icon, Feldkarte; unten Tab-Leiste mit 5 Tabs
 (Einträge, Generator, „Links“ für die Einmal-Links, Team, Einstellungen) und Safe-Area-Abstand.
-Berührungsziele mindestens 44 px.
+Berührungsziele mindestens 44 px. Der Hinweis „Offline – nur lesen“ schwebt hier nicht: Er ist ein
+Band über der Tab-Leiste und nimmt sich seinen Platz; eine Tabelle,
+deren Spalten nicht passen (Monatsbericht), wird je Zeile eine Karte mit beschrifteten Werten; in
+einer Listenzeile mit Steuerung (Mitglieder) bekommt die Steuerung eine eigene Zeile unter dem Namen.
 
 **Extension-Popup (360 × 600)**: Kopf mit Logo und Sperren, Suche, Filter-Chips „Alle“ und
 „Favoriten“, „Für <Host>“ mit Treffern (Kopieren von Benutzername und Passwort als Icon-Knöpfe; ausgefüllt

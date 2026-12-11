@@ -153,13 +153,13 @@ const OpenedFrame = (props: {
         emergencyPage={emergencyPage(props, shownVaults)}
         renewPage={renewPage(props, store, reload)}
         devices={devicesFor(props)}
+        notice={() => <OfflineNotice offline={offline()} syncedAt={props.copy?.syncedAt()} />}
       />
       <ShareDialog vaults={store} />
       {links.dialog()}
       {handover.startDialog()}
       {handover.finishDialog()}
       {labels.dialog()}
-      <OfflineNotice offline={offline()} syncedAt={props.copy?.syncedAt()} />
       <RotationNotice vaults={shownVaults()} />
       <EmergencyNotice api={props.api} session={props.session} nav={props.nav} />
       {notifications.live()}

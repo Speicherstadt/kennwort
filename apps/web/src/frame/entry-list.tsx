@@ -1,6 +1,8 @@
 /**
- * The list of entries: title of the list, search ("/"), on the phone the filter chips; choosing an
- * entry opens it in the URL, so the phone shows it on its own screen (DESIGN.md, Aufbau)
+ * The list of entries: title of the list, search ("/"), on the phone the filter chips with the
+ * choice of a vault, and in every row there the entry's vault, which the desktop has in the sidebar
+ * and the detail; choosing an entry opens it in the URL, so the phone shows it on its own screen
+ * (DESIGN.md, Aufbau)
  */
 
 import type { ShownEntry } from "@kennwort/client/entries/entries.ts";
@@ -12,13 +14,15 @@ import {
   cn,
   Icon,
   List,
+  type ListItem,
   m,
   SearchInput,
+  selectClass,
   toggleVariants,
 } from "@kennwort/ui";
 import { Plus, Users } from "@kennwort/ui/icons";
 import { createMemo, createSignal, For, Show } from "solid-js";
-import { entries as demoEntries, vaultName } from "../demo.ts";
+import { entries as demoEntries, vaults as demoVaults, vaultName } from "../demo.ts";
 import { toChange } from "../entries/to-change.ts";
 import { shownEntries, toChangeCount } from "../filter.ts";
 import type { Waiting } from "../members/own-status.ts";
@@ -33,6 +37,24 @@ export type ShownVault = { idText: string; name: string | undefined };
 /** How many people a vault has, where the app loaded its log; one (personal) where not */
 export const membersOf = (vault: ShownVault) =>
   (vault as { log?: { members?: ReadonlyMap<string, unknown> } }).log?.members?.size ?? 1;
+
+/** A loaded vault as sidebar and phone name it; `members` counts its people where the app loaded its log */
+type ListedVault = { id: string; name: string; members: number };
+
+/**
+ * The vaults the app loaded, or the demo's while there are none (K-305 replaces them): the
+ * personal vault (only this account in it) first, then the shared ones
+ */
+export const listedVaults = (loaded: ShownVault[] | undefined): ListedVault[] => {
+  const all = loaded
+    ? loaded.map((v) => ({
+        id: v.idText,
+        name: v.name ?? m.vaults_unnamed(),
+        members: membersOf(v),
+      }))
+    : demoVaults.map((v) => ({ ...v, members: (v as { members?: number }).members ?? 1 }));
+  return [...all.filter((v) => v.members <= 1), ...all.filter((v) => v.members > 1)];
+};
 
 /** A shared vault's „Zugriff“: who sees it, on its tab of the team page */
 const VaultAccess = (props: {
@@ -87,11 +109,100 @@ const chips = (entries: readonly ShownEntry[], security: boolean) => [
   ...(security ? [{ href: "/security", kind: "security", label: m.nav_security() }] : []),
 ];
 
+/** The phone's way to one vault: a native selection beside the chips, chosen by the URL like them */
+const VaultChoice = (props: {
+  nav: Navigation;
+  filter: ListFilter;
+  vaults?: ShownVault[] | undefined;
+}) => {
+  const chosen = () => (props.filter.kind === "vault" ? props.filter.id : "");
+  return (
+    <select
+      aria-label={m.list_vault()}
+      // Chosen like a chip that is on, by the attribute and not by a second background class
+      class={cn(selectClass, "max-w-full data-[state=on]:bg-accent")}
+      data-state={chosen() ? "on" : "off"}
+      value={chosen()}
+      onChange={(event) => {
+        const id = event.currentTarget.value;
+        props.nav.go(
+          routePath({ page: "entries", filter: id ? { kind: "vault", id } : { kind: "all" } }),
+        );
+      }}
+    >
+      <option value="" selected={chosen() === ""}>
+        {m.vaults_all()}
+      </option>
+      <For each={listedVaults(props.vaults)}>
+        {(vault) => (
+          <option value={vault.id} selected={vault.id === chosen()}>
+            {vault.name}
+          </option>
+        )}
+      </For>
+    </select>
+  );
+};
+
+/** A row of the list; under md it names where the entry lies: its vault, or who shared it */
+const rowOf = (entry: ShownEntry, nameOf: (vaultId: string) => string): ListItem => ({
+  id: entry.id,
+  label: entry.title,
+  description: () => (
+    <>
+      <span class="md:hidden">
+        {entry.sharedBy === undefined
+          ? nameOf(entry.vault)
+          : m.detail_shared_by({ name: entry.sharedBy })}
+        {entry.subtitle ? " · " : ""}
+      </span>
+      {entry.subtitle}
+    </>
+  ),
+  leading: () => (
+    <span class="grid size-10 shrink-0 place-items-center rounded-lg border border-border md:size-8">
+      <Icon icon={entryIcon[entry.type]} />
+    </span>
+  ),
+  trailing: toChange(entry) ? () => <Badge tone="warning">{m.badge_change()}</Badge> : undefined,
+});
+
+/** The phone's filters: the chips and the choice of a vault */
+const Filters = (props: {
+  nav: Navigation;
+  filter: ListFilter;
+  chips: ReturnType<typeof chips>;
+  vaults?: ShownVault[] | undefined;
+}) => (
+  <nav aria-label={m.list_filters()} class="flex flex-wrap gap-2 md:hidden">
+    <For each={props.chips}>
+      {(chip) => (
+        <Link
+          nav={props.nav}
+          href={chip.href}
+          current={props.filter.kind === chip.kind}
+          class="flex min-h-11 items-center"
+        >
+          <span
+            class={toggleVariants()}
+            data-state={props.filter.kind === chip.kind ? "on" : "off"}
+          >
+            {chip.label}
+          </span>
+        </Link>
+      )}
+    </For>
+    <VaultChoice nav={props.nav} filter={props.filter} vaults={props.vaults} />
+  </nav>
+);
+
 export const EntryList = (props: {
   nav: Navigation;
   filter: ListFilter;
   selected: string | undefined;
   vaults?: ShownVault[] | undefined;
+  /** A vault's name by its ID; the demo's while the app gives none */
+  vaultName?: ((id: string) => string) | undefined;
   /** The entries from the vaults (K-306); the demo's while the app gives none */
   entries?: ShownEntry[] | undefined;
   onNew?: (() => void) | undefined;
@@ -108,19 +219,7 @@ export const EntryList = (props: {
   const all = () => props.entries ?? demoEntries;
   const shown = createMemo(() => shownEntries(all(), props.filter, search()));
   const items = createMemo(() =>
-    shown().map((entry) => ({
-      id: entry.id,
-      label: entry.title,
-      description: entry.subtitle,
-      leading: () => (
-        <span class="grid size-10 shrink-0 place-items-center rounded-lg border border-border md:size-8">
-          <Icon icon={entryIcon[entry.type]} />
-        </span>
-      ),
-      trailing: toChange(entry)
-        ? () => <Badge tone="warning">{m.badge_change()}</Badge>
-        : undefined,
-    })),
+    shown().map((entry) => rowOf(entry, props.vaultName ?? vaultName)),
   );
   return (
     <section
@@ -131,7 +230,9 @@ export const EntryList = (props: {
         props.selected || props.covered ? "hidden md:flex" : "flex",
       )}
     >
-      <div class="grid gap-3 p-4 pb-2 md:p-3">
+      {/* One column that never grows with its content: a long vault name in the title or in the
+          choice of a vault would else push the search and the filters out of a phone's screen */}
+      <div class="grid grid-cols-1 gap-3 p-4 pb-2 md:p-3">
         <div class="flex items-center gap-2">
           <h1
             id="list-title"
@@ -156,25 +257,12 @@ export const EntryList = (props: {
           value={search()}
           onInput={(event) => setSearch(event.currentTarget.value)}
         />
-        <nav aria-label={m.list_filters()} class="flex flex-wrap gap-2 md:hidden">
-          <For each={chips(all(), props.security === true)}>
-            {(chip) => (
-              <Link
-                nav={props.nav}
-                href={chip.href}
-                current={props.filter.kind === chip.kind}
-                class="flex min-h-11 items-center"
-              >
-                <span
-                  class={toggleVariants()}
-                  data-state={props.filter.kind === chip.kind ? "on" : "off"}
-                >
-                  {chip.label}
-                </span>
-              </Link>
-            )}
-          </For>
-        </nav>
+        <Filters
+          nav={props.nav}
+          filter={props.filter}
+          chips={chips(all(), props.security === true)}
+          vaults={props.vaults}
+        />
       </div>
       <div class="min-h-0 flex-1 overflow-auto px-2 pb-2">
         <WaitingNotice waiting={props.waiting} />
