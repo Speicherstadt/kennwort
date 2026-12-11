@@ -71,6 +71,8 @@ export const FieldValue = (props: {
         <Input
           label={props.label}
           type={typeOf(props.field)}
+          // A longer year would be no day (isDay) and stored without a reminder
+          max={props.field.id === EXPIRES_FIELD ? "9999-12-31" : undefined}
           autocomplete={
             props.field.kind === "secret" || props.field.kind === "totp" ? "new-password" : "off"
           }
