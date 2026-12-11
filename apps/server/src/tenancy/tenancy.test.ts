@@ -295,6 +295,22 @@ const maxGrantStays = () =>
       .map((row) => row.grantor),
   ).toEqual(["max"]);
 
+/** An open invitation of Müller Elektro (P-08), which Weber may neither see nor take back */
+const muellerInvitation = encodeBytes(new Uint8Array(16).fill(0xe1));
+const openAtMueller = () =>
+  app.db
+    .insert(invitations)
+    .values({
+      id: muellerInvitation,
+      companyId: "mueller",
+      createdBy: "max",
+      tokenHash: "hash",
+      expiresAt: Number.MAX_SAFE_INTEGER,
+      label: "Lehrling bei Müller",
+    })
+    .onConflictDoNothing()
+    .run();
+
 /**
  * One case per route under /api: Jonas (Weber Haustechnik) asks for what belongs to Müller Elektro.
  * A route without a case here fails the test below, so every new endpoint brings its own.
@@ -324,6 +340,22 @@ const cases: Record<string, () => Promise<void>> = {
         .all()
         .find((row) => row.id === id)?.companyId,
     ).toBe("weber");
+  },
+  "GET /api/invitations": async () => {
+    openAtMueller();
+    const text = await (await asJonas("/api/invitations")).text();
+    expect(text).not.toContain(muellerInvitation);
+    expect(text).not.toContain("Lehrling bei Müller");
+  },
+  "DELETE /api/invitations/:id": async () => {
+    openAtMueller();
+    const answer = await jonasSends("DELETE", `/api/invitations/${muellerInvitation}`, undefined);
+    expect(answer.status).toBe(404);
+    // Still there, and still open for whoever holds its link
+    expect(
+      app.db.select().from(invitations).where(eq(invitations.id, muellerInvitation)).get()
+        ?.acceptedAt,
+    ).toBeNull();
   },
   "GET /api/accounts/:accountId": async () => {
     expect((await asJonas("/api/accounts/max")).status).toBe(404);

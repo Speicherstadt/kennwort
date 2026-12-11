@@ -24,6 +24,9 @@ test.describe("open invitations", { tag: "@phone" }, () => {
     await setUpCompany(page);
     await openMembers(page);
     await expect(invitations(page)).toHaveCount(0);
+    // Every request from here on, also while the device has the link
+    const sent: string[] = [];
+    page.on("request", (request) => sent.push(`${request.url()} ${request.postData() ?? ""}`));
     await page.getByLabel("Name", { exact: true }).fill("Max");
     await page.getByRole("button", { name: "Einladen" }).click();
     const link = await page.getByLabel("Einladungslink").inputValue();
@@ -36,27 +39,26 @@ test.describe("open invitations", { tag: "@phone" }, () => {
     await openMembers(page);
     await expect(page.getByLabel("Einladungslink")).toHaveCount(0);
     await expect(row).toBeVisible();
-    await expect(row.getByRole("button", { name: "Link für Max kopieren" })).toBeVisible();
+    await expect(row.getByRole("button", { name: "Link kopieren für Max" })).toBeVisible();
     const { violations } = await new AxeBuilder({ page }).analyze();
     expect(violations.map((v) => v.id)).toEqual([]);
 
     // After a reload the device has forgotten the link; the invitation itself comes from the server
-    const sent: string[] = [];
-    page.on("request", (request) => sent.push(`${request.url()} ${request.postData() ?? ""}`));
     await page.reload();
     await unlock(page);
     await openMembers(page);
     await expect(row).toBeVisible();
-    await expect(row.getByRole("button", { name: "Link für Max kopieren" })).toHaveCount(0);
+    await expect(row.getByRole("button", { name: "Link kopieren für Max" })).toHaveCount(0);
 
     await row.getByRole("button", { name: "Einladung für Max zurücknehmen" }).click();
     await expect(invitations(page)).toHaveCount(0);
     // Neither the token nor the secret of the link went to the server on the way
     const fragment = new URLSearchParams(link.split("#")[1]);
-    for (const request of sent) {
-      expect(request).not.toContain(fragment.get("s") ?? "-");
-      expect(request).not.toContain(fragment.get("token") ?? "-");
-    }
+    const secrets = [fragment.get("s"), fragment.get("token")];
+    expect(secrets.every((secret) => (secret ?? "").length >= 43)).toBe(true);
+    expect(sent.some((request) => request.includes("/api/invitations"))).toBe(true);
+    for (const request of sent)
+      for (const secret of secrets) expect(request).not.toContain(secret ?? "");
 
     // Max opens the link he got before: the server knows no such invitation any more
     const max = await newDevice(browser);

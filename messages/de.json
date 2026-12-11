@@ -152,7 +152,7 @@
   "members_invitations_title": "Offene Einladungen",
   "members_invitation_dates": "Eingeladen am {from} · gültig bis {until}",
   "members_invitation_copy": "Link kopieren",
-  "members_invitation_copy_of": "Link für {name} kopieren",
+  "members_invitation_for": "für {name}",
   "members_invitation_revoke": "Zurücknehmen",
   "members_invitation_revoke_of": "Einladung für {name} zurücknehmen",
   "members_invitation_revoke_failed": "Die Einladung ließ sich nicht zurücknehmen.",

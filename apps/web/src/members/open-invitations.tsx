@@ -47,13 +47,12 @@ const InvitationRow = (props: {
       </div>
       <Show when={props.link}>
         {(link) => (
-          <Button
-            size="sm"
-            class="h-11 md:h-7"
-            aria-label={m.members_invitation_copy_of({ name: props.invitation.label })}
-            onClick={async () => setCopied(await copy(link()))}
-          >
+          <Button size="sm" class="h-11 md:h-7" onClick={async () => setCopied(await copy(link()))}>
             <Icon icon={Copy} /> {copied() ? m.copied() : m.members_invitation_copy()}
+            {/* Whose link, for a screen reader: the name starts with what the button shows */}
+            <span class="sr-only">
+              {m.members_invitation_for({ name: props.invitation.label })}
+            </span>
           </Button>
         )}
       </Show>

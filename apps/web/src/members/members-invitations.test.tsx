@@ -55,6 +55,13 @@ const openList = (root: ParentNode) =>
   root.querySelector<HTMLElement>('ul[aria-label="Offene Einladungen"]');
 const openRows = (root: ParentNode) =>
   [...(openList(root)?.querySelectorAll("li") ?? [])].map((li) => li.textContent ?? "");
+/** The button that copies the link of the invitation for this name: its text ends with „für <Name>“ */
+const copyButton = (root: ParentNode, name: string) =>
+  [...(openList(root)?.querySelectorAll("button") ?? [])].find(
+    (button) =>
+      /^(Link kopieren|Kopiert)\s*für /.test(button.textContent?.trim() ?? "") &&
+      button.textContent?.trim().endsWith(`für ${name}`),
+  ) ?? null;
 const labelled = (root: ParentNode, label: string) =>
   root.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
 
@@ -100,10 +107,10 @@ describe("open invitations on the members page", () => {
     // Back on the page: the form is empty again, the link is still in this device's memory
     const again = await show(c, s.api, links);
     expect(again.querySelector('[data-testid="invitation-link"]')).toBeNull();
-    labelled(again, "Link für Max kopieren")?.click();
+    copyButton(again, "Max")?.click();
     await settle();
     expect(copied).toEqual([made]);
-    expect(labelled(again, "Link für Max kopieren")?.textContent).toContain("Kopiert");
+    expect(copyButton(again, "Max")?.textContent).toContain("Kopiert");
     // Says „Kopiert“ only when the clipboard took it
     vi.stubGlobal("navigator", {
       clipboard: { writeText: () => Promise.reject(new Error("denied")) },
@@ -111,9 +118,9 @@ describe("open invitations on the members page", () => {
     dispose();
     document.body.innerHTML = "";
     const refused = await show(c, s.api, links);
-    labelled(refused, "Link für Max kopieren")?.click();
+    copyButton(refused, "Max")?.click();
     await settle();
-    expect(labelled(refused, "Link für Max kopieren")?.textContent).toContain("Link kopieren");
+    expect(copyButton(refused, "Max")?.textContent).toContain("Link kopieren");
     vi.stubGlobal("navigator", {
       clipboard: { writeText: async (text: string) => void copied.push(text) },
     });
@@ -122,7 +129,7 @@ describe("open invitations on the members page", () => {
     // After a reload or on another device the memory is empty: the invitation shows, no link
     const reloaded = await show(c, s.api, createInvitationLinks());
     expect(openRows(reloaded)[0]).toContain("Max");
-    expect(labelled(reloaded, "Link für Max kopieren")).toBeNull();
+    expect(copyButton(reloaded, "Max")).toBeNull();
     expect(labelled(reloaded, "Einladung für Max zurücknehmen")).not.toBeNull();
     expect(reloaded.textContent).toContain(
       "Den Link kennt nur das Gerät, das eingeladen hat, und nur bis es sperrt.",
@@ -147,9 +154,9 @@ describe("open invitations on the members page", () => {
     expect(s.open.map((invitation) => invitation.label)).toEqual(["Lea"]);
     expect(openRows(root)).toHaveLength(1);
     expect(openRows(root)[0]).toContain("Lea");
-    expect(labelled(root, "Link für Max kopieren")).toBeNull();
+    expect(copyButton(root, "Max")).toBeNull();
     // The link the form still showed belongs to Lea, the last one made
-    expect(labelled(root, "Link für Lea kopieren")).not.toBeNull();
+    expect(copyButton(root, "Lea")).not.toBeNull();
   });
 
   it("says so when the server does not take it back, and keeps it listed", async () => {
