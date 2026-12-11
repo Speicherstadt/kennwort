@@ -1,4 +1,4 @@
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -122,6 +122,39 @@ describe("GET /operator/status", () => {
       expect(response.status).toBe(404);
       expect(await response.json()).toEqual({ error: "not-found" });
     }
+  });
+
+  it("is no page of the web app either: beside the one path /operator answers 404 as JSON", async () => {
+    // As in the image, where the server serves the web build and every unknown page is index.html
+    const webRoot = mkdtempSync(join(tmpdir(), "kennwort-operator-web-"));
+    writeFileSync(join(webRoot, "index.html"), "<!doctype html><title>Kennwort</title>");
+    for (const token of [TOKEN, undefined]) {
+      const db = openDatabase(":memory:");
+      migrate(db);
+      const app = createApp({
+        db,
+        log: () => undefined,
+        authenticate: async () => undefined,
+        webRoot,
+        operator: token
+          ? { token, database: ":memory:", version: "1.2.3", startedAt: 1 }
+          : undefined,
+      });
+      const paths = ["/operator", "/operator/", "/operator/status/", "/operator/env"];
+      for (const path of token ? paths : [...paths, "/operator/status"]) {
+        const response = await app.request(path, { headers: bearer(TOKEN) });
+        expect(response.status, `${path} with${token ? "" : "out"} the setting`).toBe(404);
+        expect(await response.json()).toEqual({ error: "not-found" });
+      }
+      expect((await app.request("/entries")).status).toBe(200);
+    }
+  });
+
+  it("answers HEAD like GET: nothing without the token", async () => {
+    const { app } = setup();
+    expect((await app.request("/operator/status", { method: "HEAD" })).status).toBe(401);
+    const proxied = { method: "HEAD", headers: { ...bearer(TOKEN), via: "1.1 caddy" } };
+    expect((await app.request("/operator/status", proxied)).status).toBe(404);
   });
 
   it("answers GET only and nothing beside the one path", async () => {

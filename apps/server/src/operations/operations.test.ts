@@ -274,6 +274,34 @@ describe("runCommand", () => {
     expect(lines.join("\n")).not.toContain("token-of");
   });
 
+  it("sends the token through no proxy: with one set for this machine it asks nothing (#197)", async () => {
+    const token = "operator-token-of-weber-haustechnik-2026";
+    const asked: string[] = [];
+    const server = async (url: string) => {
+      asked.push(url);
+      return Response.json({ version: "1.2.3" });
+    };
+    const env = { KENNWORT_OPERATOR_TOKEN: token };
+    // Bun's fetch sends even a request to 127.0.0.1 to the proxy of the environment
+    const proxies = ["HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy"];
+    for (const name of proxies) {
+      const through = { ...env, [name]: "http://proxy.example:3128" };
+      expect(await runCommand({ kind: "status" }, deps(through, server)), name).toBe(1);
+      for (const exempt of ["localhost", "example.de,10.0.0.0/8", ""])
+        expect(
+          await runCommand({ kind: "status" }, deps({ ...through, NO_PROXY: exempt }, server)),
+        ).toBe(1);
+    }
+    expect(asked).toEqual([]);
+    // Exempt by NO_PROXY, the request stays on this machine
+    for (const name of ["NO_PROXY", "no_proxy"])
+      for (const exempt of ["127.0.0.1", "localhost, 127.0.0.1 ,example.de", "*"]) {
+        const direct = { ...env, HTTP_PROXY: "http://proxy.example:3128", [name]: exempt };
+        expect(await runCommand({ kind: "status" }, deps(direct, server))).toBe(0);
+      }
+    expect(asked).toHaveLength(6);
+  });
+
   it("notes the time of a backup in the database it copied, not in the copy (#197)", async () => {
     const dir = scratch();
     const { path, db } = liveDatabase(dir);
