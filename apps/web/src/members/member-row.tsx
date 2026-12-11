@@ -71,7 +71,7 @@ const Role = (props: {
 }) => (
   <Show
     when={props.editable}
-    fallback={<p class="px-3 text-[13px] text-muted-foreground">{roleText(props.view.role)}</p>}
+    fallback={<p class="text-[13px] text-muted-foreground md:px-3">{roleText(props.view.role)}</p>}
   >
     <select
       aria-label={m.members_role_of({ name: props.name })}
@@ -164,8 +164,7 @@ export const MemberRow = (props: {
       >
         {name().slice(0, 1).toUpperCase()}
       </span>
-      {/* On a phone the name and its marks take the row; role and removal go below them */}
-      <div class="grid min-w-0 flex-1 basis-[calc(100%-3.25rem)] gap-1 md:basis-0">
+      <div class="grid min-w-0 flex-1 gap-1">
         <p class="flex min-w-0 items-center gap-1 font-medium">
           <span class="truncate">{name()}</span>
           <Show when={props.isMe && name() !== m.members_you()}>
@@ -199,8 +198,9 @@ export const MemberRow = (props: {
           <NameState {...props} label={personLabel(props.view)} />
         </div>
       </div>
-      {/* One column for the role, so every row lines up whether it is editable or not */}
-      <div class="ml-12 w-36 shrink-0 md:ml-0">
+      {/* One column for the role, so every row lines up whether it is editable or not; on a phone
+          a line of its own under the name, where the column would push into the status */}
+      <div class="order-last basis-full pl-12 md:order-none md:w-36 md:shrink-0 md:basis-auto md:pl-0">
         <Role
           view={props.view}
           name={label()}
@@ -211,7 +211,7 @@ export const MemberRow = (props: {
       </div>
       <Show
         when={props.canRemove}
-        fallback={<span aria-hidden="true" class="size-11 shrink-0 md:size-8" />}
+        fallback={<span aria-hidden="true" class="hidden size-8 shrink-0 md:block" />}
       >
         <TooltipIconButton
           label={m.members_leave_of({ name: label() })}

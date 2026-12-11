@@ -55,7 +55,8 @@ export const AccountState = z.object({
   policyLock: z.number().int().min(1).max(60).default(10),
   /**
    * The sites the extension never offers to save a login for ("Nie für diese Seite", K-404), by
-   * exact host: kept here so every device of the account knows them and no store on the disk does
+   * exact host: kept here so every device of the account knows them and no store on the disk holds
+   * them in plain text
    */
   neverSave: z.array(z.string()).default([]),
   /**

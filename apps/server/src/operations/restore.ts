@@ -7,7 +7,6 @@
  * does not know it cannot migrate. The database it replaces is kept beside it, never deleted.
  */
 import { Database } from "bun:sqlite";
-import { createHash } from "node:crypto";
 import {
   closeSync,
   existsSync,
@@ -19,6 +18,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname } from "node:path";
+import { migrationHash } from "../db/database.ts";
 import type { EmbeddedMigration } from "../db/embed.ts";
 import { migrations } from "../db/migrations.gen.ts";
 import { isIntact } from "./backup.ts";
@@ -30,10 +30,6 @@ export type RestoreError =
   | "not-kennwort"
   | "newer-schema"
   | "in-use";
-
-/** The hashes drizzle-orm writes into __drizzle_migrations, as database.ts computes them */
-const knownHashes = (list: readonly EmbeddedMigration[]) =>
-  new Set(list.map((migration) => createHash("sha256").update(migration.sql).digest("hex")));
 
 /** The migrations a database went through; undefined when it is no Kennwort database */
 const appliedHashes = (path: string) => {
@@ -68,7 +64,7 @@ const checkBackup = (backup: string, list: readonly EmbeddedMigration[]) => {
   if (!isIntact(backup)) return err<RestoreError>("damaged-backup");
   const applied = appliedHashes(backup);
   if (!applied || applied.length === 0) return err<RestoreError>("not-kennwort");
-  const known = knownHashes(list);
+  const known = new Set(list.map(migrationHash));
   if (!applied.every((hash) => known.has(hash))) return err<RestoreError>("newer-schema");
   return ok(applied.length);
 };
