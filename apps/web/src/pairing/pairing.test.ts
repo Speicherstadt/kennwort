@@ -210,6 +210,20 @@ describe("a pairing link someone else sent", () => {
     expect(server.state.pkg).toBeDefined();
   });
 
+  // The link pasted in the unlocked app comes from outside just as a clicked one does: the
+  // attacker sends link and code in a message, the member pastes the one and types the other
+  it("hands out nothing for a pasted link and the code without the passphrase", async () => {
+    const { server, leaking, eve, code, answer } = await attacked();
+    const pasted = { code, byLink: false };
+    expect(await answer(pasted)).toEqual({ ok: false, error: "wrong-passphrase" });
+    expect(await answer({ ...pasted, passphrase: "Falsche Worte hier drin" })).toEqual({
+      ok: false,
+      error: "wrong-passphrase",
+    });
+    expect(server.state.pkg).toBeUndefined();
+    expect(await poll(leaking, eve)).toEqual({ state: "waiting" });
+  });
+
   it("takes only the code of this pairing, with or without the space shown", async () => {
     const { server, code, answer } = await attacked();
     const other = code === "000000" ? "000001" : "000000";
