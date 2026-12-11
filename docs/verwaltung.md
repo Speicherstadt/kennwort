@@ -85,8 +85,12 @@ solchen Zeilen in zehn Minuten für eine Stunde sperrt. Der Filter:
 ```ini
 # /etc/fail2ban/filter.d/kennwort.conf
 [Definition]
-failregex = \{"time":"[^"]*","level":"warn","message":"security","event":"(?:sign-in-failed|sign-in-while-locked|rate-limited)","address":"<ADDR>"
+failregex = ^(?:\S+ \S+ )?\{"time":"[^"]*","level":"warn","message":"security","event":"(?:sign-in-failed|sign-in-while-locked|rate-limited)","address":"<ADDR>"
 ```
+
+Der Anfang `^(?:\S+ \S+ )?` gehört dazu: Der Filter passt nur auf eine Zeile, die mit der
+Sicherheitszeile beginnt (im Journal stehen Rechner und Unit davor), nie auf denselben Text
+mitten in einer anderen Zeile.
 
 Und das Jail, hier für Podman Quadlet oder Docker mit dem Log-Treiber `journald`:
 
