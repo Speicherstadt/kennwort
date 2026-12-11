@@ -26,6 +26,25 @@ und darunter dein persönlicher Tresor (**Nur für dich**).
 Mit **Neuer Tresor** gibst du einen Namen ein und wählst **Tresor anlegen**. Wer einen Tresor
 anlegt, verwaltet ihn.
 
+## Umbenennen und löschen
+
+Wer einen Tresor verwaltet, findet beides im Menü **⋯** oben rechts am Tresor:
+
+- **Umbenennen**: Der neue Name erscheint bei allen Mitgliedern, ohne dass sie neu laden, und steht
+  im **Verlauf** des Tresors. Dein Gerät unterschreibt ihn im Protokoll des Tresors, wie schon den
+  Namen beim Anlegen; spielt der Server einen früheren Namen zurück, öffnet kein Gerät den Tresor
+  (siehe [Was dein Gerät prüft](#was-dein-gerat-pruft)). Steht im Tresor ein Schlüsselwechsel aus,
+  geht Umbenennen erst danach.
+- **Tresor löschen …**: Der Dialog nennt, wie viele Einträge gelöscht werden und wie viele Personen
+  den Zugriff verlieren, und verlangt den Namen des Tresors. Erst wenn er genau stimmt, lässt sich
+  **Endgültig löschen** wählen. Der Server löscht dann die Einträge, ihre Freigaben und alle
+  Schlüssel des Tresors, die Geräte aller Mitglieder vergessen ihn, und im Audit-Log der Firma
+  steht, wer ihn gelöscht hat.
+
+Tresore haben **keinen Papierkorb**: Ein gelöschter Tresor lässt sich nicht zurückholen, auch nicht
+vom Betreiber des Servers. Wer nur einzelne Einträge loswerden will, löscht die Einträge. Der
+persönliche Tresor lässt sich nicht löschen.
+
 ## Mitglieder eines Tresors
 
 Wählst du einen Tresor in der Liste, siehst du rechts seine Mitglieder, geordnet nach ihrer Rolle:
@@ -103,5 +122,8 @@ Zu jedem Tresor gehört ein Protokoll: Wer ihn angelegt hat, wer aufgenommen, ge
 entfernt wurde, jeweils von einem Verwalter signiert. Dein Gerät prüft das ganze Protokoll, bevor
 es den Tresor öffnet, und merkt sich, wie weit es reichte. Fehlt ein Eintrag, ist einer verändert
 oder ist das Protokoll kürzer als beim letzten Mal, zeigt Kennwort den Hinweis, dass das
-Protokoll nicht stimmt, und öffnet den Tresor nicht. Wie das im Einzelnen geschützt ist, steht im
+Protokoll nicht stimmt, und öffnet den Tresor nicht. Ebenso, wenn der Server einen anderen Namen
+liefert als den, den ein Verwalter zuletzt unterschrieben hat. Als gelöscht gilt ein Tresor nur,
+wenn ein Verwalter das Löschen unterschrieben hat: Behauptet es nur der Server, zeigt Kennwort
+denselben Hinweis, statt den Tresor zu vergessen. Wie das im Einzelnen geschützt ist, steht im
 [Sicherheitsdesign](sicherheitsdesign.md#p-06-mitgliedschafts-log).

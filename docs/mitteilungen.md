@@ -27,6 +27,7 @@ löscht eine Mitteilung. Kennwort hebt für jedes Konto die neuesten 200 auf.
 | --- | --- |
 | „Anna bittet um Zugriff auf Büro.“ | du einen Tresor verwaltest und jemand Zugriff anfragt |
 | „Jonas hat dich in Büro aufgenommen.“ | ein Verwalter dich in einen Tresor aufnimmt |
+| „Jonas hat einen Tresor umbenannt: Werkstatt.“ / „Jonas hat den Tresor Büro gelöscht.“ | ein Verwalter einen Tresor umbenennt oder löscht, in dem du Mitglied bist |
 | „Jonas hat einen Eintrag mit dir geteilt.“ | dir jemand einen einzelnen Eintrag teilt |
 | „Anna hat deine Einladung angenommen.“ | jemand deine Einladung annimmt – vergleiche den Code und bestätige die Person |
 | „Anna hat neue Schlüssel.“ | du Inhaber oder Admin bist und jemand neue Schlüssel erstellt hat |

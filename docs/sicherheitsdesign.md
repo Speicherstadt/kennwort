@@ -131,8 +131,8 @@ nicht existiert.
 | E-03 | `apps/server/src/adversary/oidc-attacks.test.ts`, `e2e/oidc.spec.ts` | keine Sitzung, kein Schlüssel: der Anmeldedienst ist kein Schlüsseldienst |
 | E-04 | `packages/core/src/adversary/emergency.test.ts`, `packages/client/src/emergency/emergency.test.ts` | Wartezeit läuft, widersprochen, nicht die eigene Anfrage, wiederholt |
 | E-05 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/root-check.test.ts`, `packages/core/src/adversary/emergency.test.ts`, `apps/server/src/account/emergency.test.ts` | nicht zertifizierter Autor, nicht für mich |
-| E-06 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/account-deletion.test.ts`, `packages/core/src/adversary/handover.test.ts` | kein Verwalter, falsche Signatur |
-| E-07 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/exit.test.ts`, `packages/core/src/adversary/account-deletion.test.ts`, `packages/core/src/adversary/handover.test.ts`, `apps/web/src/session/offline-unlock.test.ts` | Lücke, Rückfall, neuere oder unbekannte Epoche |
+| E-06 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/account-deletion.test.ts`, `packages/core/src/adversary/handover.test.ts`, `packages/core/src/membership/vault-life.test.ts`, `apps/server/src/adversary/vault-life-attacks.test.ts` | kein Verwalter, falsche Signatur; auch für Umbenennen und Löschen eines Tresors |
+| E-07 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/exit.test.ts`, `packages/core/src/adversary/account-deletion.test.ts`, `packages/core/src/adversary/handover.test.ts`, `apps/web/src/session/offline-unlock.test.ts`, `apps/server/src/adversary/vault-life-attacks.test.ts`, `apps/web/src/vaults/vault-life.test.ts` | Lücke, Rückfall, neuere oder unbekannte Epoche; zurückgespielter Name, vorgetäuschtes oder zurückgenommenes Löschen eines Tresors |
 | E-08 | `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/epoch-order.test.ts`, `packages/core/src/adversary/handover.test.ts`, `packages/core/src/account/merge-fork.test.ts` | Gabelung, ältere Epoche, kein Bearbeiter |
 | E-09 | `packages/core/src/adversary/catalog.test.ts`, `apps/web/src/pairing/pairing.test.ts`, `apps/server/src/auth/pairing.test.ts` | ein Gerät des Servers bekommt kein AK: Fingerabdruck aus dem QR-Code passt nicht, Paket öffnet nicht ohne das Kopplungs-Geheimnis. Kennwort hat keine Geräteschlüssel, an die geteilt würde; geteilt wird nur an zertifizierte Kontoschlüssel (E-05) |
 | E-10 | `packages/core/src/adversary/eth.test.ts`, `apps/server/src/adversary/root-attacks.test.ts`, `packages/core/src/membership/root-change.test.ts`, `packages/core/src/membership/verify-log.root.test.ts`, `apps/server/src/account/root.test.ts` | nicht zertifizierter Unterzeichner, Gabelung, ersetzter Wurzelschlüssel |
@@ -814,19 +814,33 @@ nur an Konten, die gerade Mitglied sind; wer entfernt wurde oder abgelaufen ist,
 neuen Eintrag mehr. Seinen alten Schlüssel behält er trotzdem; erst der Schlüsselwechsel
 ([P-11](#p-11-austritt-und-schlusselwechsel)) verteilt ein neues VK, das er nicht bekommt.
 
-Der Name eines Tresors liegt als F-01-Geheimtext mit VKₑ beim Server (`PUT /api/vaults/:id/name`,
-nur von Verwaltern, nur für die aktuelle Epoche):
+Der Name eines Tresors liegt als F-01-Geheimtext mit VKₑ beim Server:
 
 ```text
 name = F-01(VKₑ, Name in UTF-8 NFC, 1 bis 100 Zeichen, zweck = "vault-name", kontext = tresor-ID, epoche)
 ```
 
-Ein Name, den der Server aus einem anderen Tresor herüberschiebt, lässt sich nicht öffnen; der
-Client zeigt dann „Tresor ohne Namen“ (`sealVaultName`, `openVaultName` in
-`packages/core/src/membership/vault-name.ts`). Seit K-307 Teil b öffnet der Client einen Namen mit
-dem Schlüssel seiner eigenen Epoche, damit ein Tresor nach einem Schlüsselwechsel nicht namenlos
-wird, bis ein Verwalter den Namen neu versiegelt hat. Restrisiko: Der Server kann einen früheren
-Namen zurückspielen, derselben oder einer früheren Epoche. Web-App und Extension laden jeden Tresor über `loadVaults`
+Seit #177 bindet ihn das Mitgliedschafts-Log: Beim Anlegen und bei jedem Umbenennen signiert ein
+Verwalter einen Eintrag `umbenennen` ([P-06](#p-06-mitgliedschafts-log)) mit
+`name-bindung = SHA-512/256(name)`, und der Server nimmt den Geheimtext nur zusammen mit genau
+diesem Eintrag (`POST /api/vaults/:id/log` mit `name`; die frühere Route `PUT …/name` gibt es nicht
+mehr). Der Client zeigt nur den Namen, dessen Hash zur neuesten Bindung des geprüften Logs passt,
+geöffnet mit dem Schlüssel der Epoche dieses Eintrags (`boundName`, `renameVault` in
+`packages/core/src/membership/vault-life.ts`, `sealVaultName`, `openVaultName` in `vault-name.ts`).
+Liefert der Server einen anderen Geheimtext – einen früheren Namen, den eines anderen Tresors oder
+keinen –, öffnet der Client den Tresor nicht (`name-rollback`); dasselbe gilt beim Notfallzugriff
+([P-14](#p-14-notfallzugriff)). Nach einem Schlüsselwechsel versiegelt der Client des Verwalters
+den Namen neu und hängt dafür wieder `umbenennen` an; bis dahin liest ihn der ältere Schlüssel, und
+wer erst danach aufgenommen wurde, sieht „Tresor ohne Namen“. Umbenannt wird nicht, solange ein
+Schlüsselwechsel aussteht.
+
+Restrisiko: Ein Tresor aus der Zeit vor #177 hat noch keine Bindung; sein Name öffnet wie bisher
+mit dem Schlüssel der Epoche, die der Server nennt, und der Server kann einen früheren Namen
+zurückspielen, bis ein Verwalter umbenennt oder den Schlüssel wechselt. Und wie bei jedem Eintrag
+des Logs kann der Server einem Gerät, das das neueste `umbenennen` noch nie gesehen hat, das Log
+davor zeigen ([P-06](#p-06-mitgliedschafts-log)).
+
+Web-App und Extension laden jeden Tresor über `loadVaults`
 (`packages/client/src/vaults/vaults.ts`): Log mit `verifyLog` gegen den gemerkten Stand prüfen, VKₑ nur
 mit passender Bindung annehmen, nur öffnen, solange das Konto nach dem Log und der eigenen Uhr
 Mitglied ist, den neuen Stand im Kontozustand merken.
@@ -860,7 +874,25 @@ vk-bindung = bindung(VKₑ, "vault-key", tresor-ID, epoche)    (F-02; leer bei e
                                                               und schlüsselerneuerung)
 ```
 
-Auf dem Draht heißen die Aktionen `create`, `add`, `remove`, `role`, `rotate` und `rekey`.
+Zwei Aktionen haben seit #177 die Version 2 des Eintrags: dieselben Felder unter eigenem Etikett,
+gefolgt von der Bindung an den versiegelten Namen ([P-05](#p-05-tresor-anlegen-und-mitglieder-aufnehmen)).
+
+```text
+eintrag₂ = enc("kennwort/log/v2", …die Felder von v1…, name-bindung) ‖ F-03-Signatur(unterzeichner, "log", …)
+aktion   ∈ { umbenennen, löschen }
+name-bindung = SHA-512/256(F-01-Geheimtext des Namens)    (32 Byte bei umbenennen, leer bei löschen)
+```
+
+Beide nennen als Konto den Unterzeichner selbst, mit leerer Rolle, ohne Ablaufzeit, Fingerabdruck
+und `vk-bindung`, in der aktuellen Epoche; signieren darf sie nur ein Verwalter. `löschen` beendet
+das Log: Danach nimmt `verifyLog` keinen Eintrag mehr an. Ein Eintrag der Version 1 trägt keine
+`name-bindung`; eine angehängte, die seine Signatur nicht deckt, lehnt `verifyLog` ab. Die
+Testvektoren stehen in `packages/crypto/vectors/log-v2.json`, mit libsodium und `node:crypto`
+gerechnet. Ein Client, der Version 2 nicht kennt, öffnet einen Tresor mit einem solchen Eintrag
+nicht (unbekannte Aktion), statt ihn zu überlesen.
+
+Auf dem Draht heißen die Aktionen `create`, `add`, `remove`, `role`, `rotate`, `rekey`, `rename`
+und `delete`.
 `schlüsselerneuerung` (seit K-307 Teil e) nennt für ein Mitglied, dessen Konto seine Schlüssel
 erneuert hat ([P-12](#p-12-recovery-kit)), den Fingerabdruck des neuen Bündels, mit derselben Rolle
 und demselben Ablauf wie bisher; signiert vom Mitglied selbst mit dem neuen Schlüssel, gleich mit
@@ -890,6 +922,11 @@ Der Client prüft bei jedem Abruf die ganze Kette ab seinem letzten Stand:
   `schlüsselwechsel` seiner Epoche (untergeschobener Tresor-Schlüssel: E-16);
 - der letzte Stand (`seq`, `hash`) wird gespeichert; ein kürzeres Log oder ein anderer Hash an
   bekannter Stelle ist ein Angriff, kein Update (zurückgespielt: E-07);
+- ein Tresor gilt nur als gelöscht, wenn das geprüfte Log mit `löschen` endet. Nennt der Server
+  einen Tresor gelöscht, dessen Log das nicht zeigt, meldet der Client `not-deleted` und vergisst
+  nichts; liefert er das Log eines gelöschten Tresors später ohne das `löschen`, ist das ein
+  Rückfall. Der Client, der löscht, merkt sich den Stand mit seinem `löschen` sofort, sodass auch
+  ein Server auffällt, der das Löschen nur bestätigt und den Tresor weiter wie vorher ausliefert;
 - nennt das Log für ein Mitglied ein Bündel, das dessen Konto ersetzt hat (`superseded`), oder
   folgt einer `schlüsselerneuerung` noch kein `schlüsselwechsel`, steht ein Wechsel aus
   (`rotationDue`): Wer die alten Schlüssel hat, kennt VKₑ, also schreibt bis dahin niemand.
@@ -915,6 +952,18 @@ Servers gerade Mitglied sein: Ein Verwalter, dessen Zugriff abgelaufen ist, hän
 zurückdatierten Zeit nichts mehr an (das Restrisiko oben bleibt nur gegen einen bösartigen Server).
 Welche Rechte ein aktuelles Mitglied hat, entscheidet `verifyLog` zur signierten Zeit, die nie
 zurückgeht: ein Verwalter jeden Eintrag, jedes Mitglied die eigene `schlüsselerneuerung`.
+Bei `löschen` löscht der Server in derselben Transaktion die Geheimtexte des Tresors: Einträge mit
+allen Versionen, Freigaben, verpackte Schlüssel, Anfragen und den Namen. Es bleiben die Zeile des
+Tresors, damit niemand unter derselben ID einen neuen anlegt, und das Log als Beleg: Wer beim
+Löschen Mitglied war, bekommt den Tresor in `GET /api/vaults` mit `deleted` genannt und darf nur
+noch das Log lesen; alle anderen Routen des Tresors antworten mit 404. Eine Frist im Papierkorb
+gibt es für Tresore nicht: Sie hieße, dass der Server Geheimtexte und Schlüssel eines Tresors
+behält, den ein Verwalter gelöscht hat. Restrisiko: Ob ein bösartiger Server wirklich löscht, kann
+kein Client prüfen; und ein Gerät, das das `löschen` noch nie gesehen hat, bekommt von ihm das Log
+davor. Den persönlichen Tresor löscht kein Client: Die Prüfung steht im Client
+(`deleteVaultFor` in `packages/client/src/vaults/vault-life.ts`), weil der Server nicht weiß,
+welcher Tresor der persönliche ist.
+
 Wer entfernt und wieder aufgenommen wird, bekommt den Schlüssel neu verpackt. Einen
 `schlüsselwechsel` nimmt er nur mit dem neuen VK für genau die Mitglieder des Logs
 ([P-11](#p-11-austritt-und-schlusselwechsel)). Ob ein
@@ -2609,7 +2658,8 @@ eingeschobene Zeile.
 
 Ein Ereignis ist `enc("kennwort/audit-event/v1", firma, nr, zeit, wer, was, worum, signatur)`; die
 Kette beginnt bei 32 Null-Bytes und hat je Firma eigene Nummern ab 0. Der Server schreibt selbst:
-Anmeldung (jede neue Sitzung), Einladung erstellt und angenommen, Tresor angelegt und die Schritte
+Anmeldung (jede neue Sitzung), Einladung erstellt und angenommen, Tresor angelegt und gelöscht
+(`vault-deleted`, wenn er das signierte `löschen` eines Verwalters speichert, P-06) und die Schritte
 des Notfallzugriffs (P-14). Ein Client signiert `sign("audit", firma, wer, was, worum)` mit seinem
 Ed25519-Schlüssel (Handlungen: `export`, `recovery`, `key-rotation`, `emergency-access` und seit
 K-307 Teil e `account-rekey`); nach einer Erneuerung der Schlüssel (P-12) prüft `verifyAudit` eine
@@ -2885,6 +2935,7 @@ ohnehin bearbeitet, und nur mit dem, was er ohnehin weiß:
 | --- | --- | --- | --- |
 | `access-requested` | die Verwalter des Tresors (gespeichertes Log), nur bei einer neuen Anfrage, nicht bei jeder Wiederholung | Tresor-ID | wer anfragt |
 | `vault-added` | wer aufgenommen wurde (Eintrag `add` im Log) | Tresor-ID | der Verwalter |
+| `vault-renamed`, `vault-deleted` | die übrigen Mitglieder des Tresors (Eintrag `rename` oder `delete` im Log) | Tresor-ID | der Verwalter |
 | `share-received` | wem ein Eintrag zum ersten Mal geteilt wurde | Eintrags-ID | wer teilt |
 | `invitation-accepted` | wer die Einladung erstellt hat | Einladungs-ID | das neue Konto |
 | `member-renewed` | Inhaber und Admins (sie bestätigen die neuen Schlüssel) | Konto-ID | das Konto |
@@ -2910,7 +2961,9 @@ keine Mitteilung.
 
 **Live**: `GET /api/notifications/events` ist ein SSE-Strom je Konto wie der Sync (P-21). Er sagt
 nur `notification`, nie was; die App lädt die Liste dann über ihre Sitzung. Ohne Strom lädt sie alle
-fünf Minuten.
+fünf Minuten. Auf ein `notification` hin lädt die Web-App auch die Tresore neu und prüft ihre Logs
+wie bei jedem Laden; so erscheint ein neuer Name oder ein gelöschter Tresor bei allen Mitgliedern
+sofort, ohne dass die Mitteilung selbst etwas entscheidet.
 
 **Web-Push** (RFC 8030, VAPID nach RFC 8292): Ein Gerät schaltet Push nur nach einem Klick ein; erst
 dann fragt der Browser nach der Erlaubnis für Mitteilungen. Es abonniert beim Push-Dienst seines
