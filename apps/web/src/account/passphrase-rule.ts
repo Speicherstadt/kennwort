@@ -22,11 +22,10 @@ const MIN_LENGTH = 16;
 const ROWS = [
   "abcdefghijklmnopqrstuvwxyz",
   "01234567890",
-  // Letters only as far as both layouts share them: the umlauts at the end of the German rows
-  // would read as text of the app to the check of untranslated texts (`bunx checks`)
-  "qwertzuiop",
+  // The German rows end in ü and in ö, ä. They are compared, never shown: no text of the app
+  "qwertzuiopü", // i18n-ignore: a row of the keyboard
   "qwertyuiop",
-  "asdfghjkl",
+  "asdfghjklöä", // i18n-ignore: a row of the keyboard
   "yxcvbnm",
   "zxcvbnm",
 ];
