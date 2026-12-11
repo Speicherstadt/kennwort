@@ -629,9 +629,10 @@ Geheimtexten.
   Ereignisnamen, die Adresse aus der Regel oben (nie ein fremdes `X-Forwarded-For`), die ID eines
   Kontos, das es gibt, und den Pfad der Route. Was jemand als Kontonamen schickt, steht nie darin:
   Es könnte eine vertippte Passphrase sein oder eine gefälschte Zeile. Jede Log-Zeile ist eine
-  Zeile JSON; Zeilenumbrüche in einem Wert, auch U+0085, U+2028 und U+2029, werden maskiert, und
-  Ereignis und Adresse stehen vor allem, was ein Client beeinflusst. So kann niemand eine fremde
-  Adresse ins Log schreiben und sperren lassen.
+  Zeile JSON, auch die Fehlermeldungen von Better Auth, die einen `Origin` oder eine `callbackURL`
+  aus der Anfrage nennen; Zeilenumbrüche in einem Wert, auch U+0085, U+2028 und U+2029, werden
+  maskiert, und Ereignis und Adresse stehen vor allem, was ein Client beeinflusst. So kann niemand
+  eine fremde Adresse ins Log schreiben und sperren lassen.
 - **Sichtbar** für Inhaber und Admins: Die Sperre steht als `sign-in-locked` im Audit-Log
   ([P-20](#p-20-audit-log)), höchstens einmal je Konto in 15 Minuten und ohne Adresse, denn die
   Kette lässt sich später nicht kürzen. Das Fenster der Sperre gleitet: Sind vier Fehlversuche
