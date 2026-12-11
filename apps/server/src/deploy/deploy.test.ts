@@ -124,7 +124,7 @@ describe("Dockerfile", () => {
 
   it("builds with the Bun version of package.json", () => {
     const pkg = JSON.parse(read("package.json")) as { packageManager: string };
-    expect(dockerfile).toContain(`ARG BUN_VERSION=${pkg.packageManager.replace("bun@", "")}`);
+    expect(dockerfile).toContain(`FROM oven/bun:${pkg.packageManager.replace("bun@", "")}@sha256:`);
   });
 
   it("runs as an unprivileged user without a shell, with a healthcheck on /health", () => {

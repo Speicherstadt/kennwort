@@ -187,7 +187,9 @@ die Folgen für das Bauen stehen in [Entwicklung](entwicklung.md#technik).
 | Mobile-App | Tauri 3 mit der Solid-UI aus `packages/ui`; native Autofill-Plugins: Android `AutofillService` (Kotlin), iOS AutoFill Credential Provider (Swift) | **Abweichung von Tauri 2**: Tauri 3 ist zur Zeit der Mobile-Phase voraussichtlich stabil; als letzte Phase gebaut, Rückfall auf 2.x |
 
 Abhängigkeiten exakt gepinnt, Renovate mit Wartezeit, `bun install --frozen-lockfile`, keine
-Install-Skripte außer `trustedDependencies`.
+Install-Skripte außer `trustedDependencies`. Actions und wiederverwendete Workflows per Commit, fremde
+Images per Digest (`scripts/pins.ts` in `bun run lint`); Updates an Workflows mergt Renovate nicht
+selbst. Release-Images mit signierter Build-Provenance und SBOM.
 
 ## Kryptografie
 

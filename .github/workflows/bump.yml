@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   bump:
-    uses: firsttris/workflows/.github/workflows/bump-version.yml@b66b54d43031638de35c4eb115a7fda258b3f58f # main
+    uses: firsttris/workflows/.github/workflows/bump-version.yml@020f3335e801ed2e1c05d70e7a46ebf723caba3f # v1
     with:
       bump: ${{ inputs.bump }}
     # The ruleset on main refuses pushes with GITHUB_TOKEN; the deploy key is on its bypass list,

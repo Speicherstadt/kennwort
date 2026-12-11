@@ -64,7 +64,7 @@ Der Workflow „PR-Regeln“ aus der Werkbank prüft jeden Pull Request, auch En
 | Funktion über der Grenze neu oder gewachsen, alte große Datei wächst deutlich, Doku-Seite zu lang | Hinweis |
 | Fachlich heikle Pfade (`heikel`): Merge erst nach „OK“ des Maintainers | Hinweis |
 | Pull Request von außen: Selbstprüfung und unabhängiges Review mitbringen | Hinweis |
-| `bun run lint`: Biome, Liste erlaubter Laufzeit-Pakete (`allowed-dependencies.json`), höchstens 400 Zeilen je Datei, jeder Text in beiden Sprachen, keine Muster aus Solid 1.x | CI: Fehler |
+| `bun run lint`: Biome, Liste erlaubter Laufzeit-Pakete (`allowed-dependencies.json`), höchstens 400 Zeilen je Datei, Actions und Workflows per Commit und Images per Digest gepinnt, jeder Text in beiden Sprachen, keine Muster aus Solid 1.x | CI: Fehler |
 | Tests der Oberfläche auf dem Dev-Build von Solid, jede Diagnose von Solid | CI: Fehler |
 | Reproduzierbarer Build, Start des Servers, bekannte Lücken in Paketen (`bun audit`) | CI: Fehler |
 | Mutation-Tests zu 100 % in `packages/crypto` und `packages/core` | jede Nacht; ein roter Lauf wird zuerst behoben |

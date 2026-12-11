@@ -37,3 +37,8 @@ Die Abhängigkeiten hält [Renovate](https://github.com/apps/renovate) aktuell, 
 als Pull Request und läuft durch die ganze CI. Ein neues Release übernimmt Renovate erst nach einigen Tagen; CI und
 Images installieren mit `bun install --frozen-lockfile` genau die Versionen aus `bun.lock`. Neue
 Laufzeit-Abhängigkeiten im Client brauchen einen Eintrag mit Begründung in der Liste erlaubter Pakete.
+
+Die Workflows nennen jede Action und jeden wiederverwendeten Workflow mit dem vollen Commit, Dockerfile, Compose und
+Quadlet jedes fremde Image mit seinem Digest; `bun run lint` scheitert an einem Tag. Updates an den Workflows mergt
+Renovate nie selbst. Jedes Release-Image trägt eine signierte Build-Provenance und eine Stückliste (SBOM), siehe
+[Ein Release prüfen](https://kennwort.app/updates.html#ein-release-pruefen).
