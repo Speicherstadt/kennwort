@@ -37,6 +37,10 @@ const bare = (passphrase: string) =>
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]/gu, "");
 
+/** With its signs: one form of each character, lower case, only the spaces gone */
+const dense = (passphrase: string) =>
+  passphrase.normalize("NFKC").toLowerCase().replace(/\s+/gu, "");
+
 const words = (passphrase: string) =>
   new Set(
     passphrase
@@ -93,5 +97,7 @@ const row = (text: string) => {
 export const passphraseWeakness = (passphrase: string): PassphraseWeakness | undefined => {
   if (tooShort(passphrase)) return "passphrase-short";
   const text = bare(passphrase);
-  return onlyCommon(text) || repeated(text) || row(text) ? "passphrase-common" : undefined;
+  // A piece of signs repeated ("!!!!…", "?!?!…") leaves nothing in `text` to be seen
+  const patterned = repeated(text) || repeated(dense(passphrase)) || row(text);
+  return onlyCommon(text) || patterned ? "passphrase-common" : undefined;
 };
