@@ -3,8 +3,9 @@
 import { describe, expect, it } from "bun:test";
 import { encodeBytes, recordToWire, sealRecord } from "@kennwort/core";
 import { anna, bank, contextFor, id, jonas, withField } from "@kennwort/core/testing";
+import { entryRecords } from "../db/schema.ts";
 import { syncSetup, vaultId } from "../testing/sync-setup.ts";
-import { AUDIT_EVENTS_PER_DAY } from "./limits.ts";
+import { AUDIT_EVENTS_PER_DAY, USAGE_MAX_AGE_MS } from "./limits.ts";
 
 const records = `/api/vaults/${vaultId}/records`;
 const vault = (n: number) => encodeBytes(id(n));
@@ -124,6 +125,21 @@ describe("storage per company (#181)", () => {
     await put(first, "t-jonas", recordBy(jonas, 0xe2, 1));
     const restarted = syncSetup({ limits, db: first.db });
     expect((await put(restarted, "t-jonas", recordBy(jonas, 0xe3, 1)))[0]).toBe(403);
+  });
+
+  // Review of #181: an erased account takes its vaults along (K-607); the count follows within
+  // ten minutes, and until then it is too high, never too low
+  it("measures anew after ten minutes, so room freed in the database is room again", async () => {
+    const setup = syncSetup({ limits });
+    await setup.openBuero();
+    await put(setup, "t-jonas", recordBy(jonas, 0xe1, 1));
+    await put(setup, "t-jonas", recordBy(jonas, 0xe2, 1));
+    setup.db.delete(entryRecords).run();
+    expect((await put(setup, "t-jonas", recordBy(jonas, 0xe3, 1)))[0]).toBe(403);
+    setup.advance(USAGE_MAX_AGE_MS);
+    expect((await put(setup, "t-jonas", recordBy(jonas, 0xe3, 1)))[0]).toBe(200);
+    expect((await put(setup, "t-jonas", recordBy(jonas, 0xe4, 1)))[0]).toBe(200);
+    expect((await put(setup, "t-jonas", recordBy(jonas, 0xe5, 1)))[0]).toBe(403);
   });
 
   it("does not count another company's records", async () => {
