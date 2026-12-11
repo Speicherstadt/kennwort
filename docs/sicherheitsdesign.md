@@ -2158,7 +2158,7 @@ Prüfungen unter „Abhängigkeiten“ oben und ein Audit.
 - Am Handy kopiert Kennwort nur auf Tipp; die App leert die Zwischenablage nach 30 Sekunden und
   markiert sie als sensibel. Die Web-App liest die Zwischenablage nie (`clipboard-read=()`,
   [P-16](#p-16-ausgelieferter-code)); sie leert nach 30 Sekunden ohne Vergleich, nur in Chromium-Browsern und
-  nur, wenn sie dann den Fokus hat und seither nichts anderes aus ihr kopiert wurde. Firefox und
+  nur, wenn sie dann den Fokus hat und seither im selben Fenster nichts anderes aus ihr kopiert wurde. Firefox und
   Safari erlauben das Schreiben nur direkt nach einem Klick, dort bleibt die Kopie liegen
   ([Handy](handy.md#zwischenablage-und-bildschirmschutz)).
 

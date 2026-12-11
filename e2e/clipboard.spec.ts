@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { setUpCompany, test } from "./account.ts";
 import { readClipboard } from "./clipboard.ts";
-import { addEntry } from "./entries.ts";
+import { addEntry, goInApp } from "./entries.ts";
 
 // K-803 in the web app, with the headers of production: a copied secret leaves the clipboard after
 // 30 s although the app may not read it (Permissions-Policy: clipboard-read=()), see #182
@@ -53,5 +53,20 @@ test.describe("clipboard", { tag: "@phone" }, () => {
     await page.keyboard.press("ControlOrMeta+C");
     await page.clock.runFor(30_000);
     expect(await readClipboard(context, page.url())).toBe("Großhandel Portal");
+  });
+
+  test("an invitation link Jonas copies afterwards stays", async ({ page, context }) => {
+    await loginOnScreen(page);
+    await page.getByRole("button", { name: "Passwort kopieren" }).click();
+    await expect(page.getByText("Passwort kopiert")).toBeVisible();
+
+    await goInApp(page, "/members");
+    await page.getByLabel("Name", { exact: true }).fill("Anna");
+    await page.getByRole("button", { name: "Einladen" }).click();
+    const link = await page.getByLabel("Einladungslink").inputValue();
+    await page.getByRole("button", { name: "Kopieren", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Kopiert", exact: true })).toBeVisible();
+    await page.clock.runFor(30_000);
+    expect(await readClipboard(context, page.url())).toBe(link);
   });
 });

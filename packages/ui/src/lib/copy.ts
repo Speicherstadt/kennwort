@@ -24,8 +24,10 @@ type TextClipboard = Pick<Clipboard, "writeText">;
 type Schedule = (run: () => void, ms: number) => unknown;
 
 /**
- * Chromium grants a focused page `clipboard-write`, and then a write needs no click; Firefox and
- * Safari do not know the permission (the query throws) and want a click for every write
+ * Chromium grants every page `clipboard-write` by default ("sanitized clipboard write is allowed by
+ * default", components/permissions/contexts/clipboard_sanitized_write_permission_context.cc), and
+ * with the permission a write needs no click; Firefox and Safari do not know the permission (the
+ * query throws) and want a click for every write
  * (https://developer.mozilla.org/en-US/docs/Web/API/Clipboard_API#security_considerations).
  */
 export const writesWithoutClick = async (scope: { permissions?: Permissions } = navigator) => {
@@ -37,7 +39,10 @@ export const writesWithoutClick = async (scope: { permissions?: Permissions } = 
   }
 };
 
-/** The one copy still to be cleared; any later copy from Kennwort empties the set */
+/**
+ * The one copy still to be cleared; any later copy from this page empties the set. Another tab of
+ * Kennwort or the extension's popup has a set of its own (docs/handy.md names that limit).
+ */
 const pending = new Set<symbol>();
 const forgetPending = () => pending.clear();
 
@@ -65,7 +70,8 @@ export const browserClipboard = ({
     document.addEventListener("copy", forgetPending);
     document.addEventListener("cut", forgetPending);
     schedule(() => {
-      // Without the focus another program may have copied since, and the write would fail anyway
+      // Without the focus another program may have copied since, and Chromium rejects the write
+      // ("Document is not focused.", RejectIfDocumentNotFocused in blink's clipboard_promise.cc)
       if (pending.delete(mine) && hasFocus()) clipboard.writeText("").catch(() => {});
     }, CLEAR_AFTER_MS);
     return true;

@@ -133,10 +133,12 @@ dem Kopieren nennt die 30 Sekunden nur dort.
     - Bist du nach 30 Sekunden in einem anderen Tab oder Programm, etwa weil du das Passwort dort
       gerade einfügst, bleibt die Kopie liegen. Der Browser lässt eine Seite im Hintergrund nicht
       in die Zwischenablage schreiben, und später holt Kennwort das Leeren nicht nach.
-    - Kopierst du danach in Kennwort etwas anderes, bleibt das liegen; ein weiteres Feld mit
+    - Kopierst du danach im selben Fenster von Kennwort etwas anderes, bleibt das liegen; ein weiteres Feld mit
       Kopierknopf wird wieder nach 30 Sekunden geleert, ein Einladungs- oder Einmal-Link nicht.
-    - Kopierst du innerhalb der 30 Sekunden in einem anderen Programm etwas und kehrst zu Kennwort
-      zurück, wird auch das geleert.
+    - Kopierst du innerhalb der 30 Sekunden anderswo etwas und kehrst in dieses Fenster zurück,
+      wird auch das geleert. Anderswo heißt: in einem anderen Programm, auf einer anderen Seite,
+      aber auch in einem zweiten Tab oder Fenster von Kennwort oder im Popup der Extension, denn
+      jedes Fenster weiß nur von seinen eigenen Kopien.
 - **Web-App in Firefox und Safari**: Die Kopie bleibt in der Zwischenablage, bis du etwas anderes
   kopierst. Diese Browser lassen eine Seite nur unmittelbar nach einem Klick in die Zwischenablage
   schreiben, also nicht 30 Sekunden später. Der Hinweis nach dem Kopieren nennt dort kein Leeren.
