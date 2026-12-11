@@ -1,0 +1,246 @@
+/**
+ * The phone (#191): the list narrows to a vault and every row names its vault; locking is one tap
+ * away on every page; members, the offline notice and the monthly report show everything at 360
+ * and 390 px; the keyboard hint of the editor shows only where there is a keyboard.
+ */
+import { expect, type Locator, type Page } from "@playwright/test";
+import { setUpCompany, test } from "./account.ts";
+import { createVault, openVaults, personJoins } from "./company.ts";
+import { goInApp, unique } from "./entries.ts";
+
+test.use({ locale: "de-DE" });
+
+const WIDTHS = [360, 390] as const;
+type Box = { x: number; y: number; width: number; height: number };
+const boxOf = async (locator: Locator): Promise<Box> => {
+  await expect(locator).toBeVisible();
+  return (await locator.boundingBox()) as Box;
+};
+const overlap = (a: Box, b: Box) =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+/** Inside the screen from left to right: nothing cut off, nothing to scroll sideways for */
+const expectInWidth = (box: Box, width: number) => {
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(width);
+};
+const expectNoSidewaysScroll = async (page: Page) =>
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+/** What a tap in the middle of the element would hit is the element itself */
+const expectTappable = async (locator: Locator) =>
+  expect(
+    await locator.evaluate((el) => {
+      const { x, y, width, height } = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(x + width / 2, y + height / 2);
+      return hit !== null && el.contains(hit);
+    }),
+  ).toBe(true);
+
+const addIn = async (page: Page, vault: string, title: string, password = "Weber-2026!") => {
+  await goInApp(page, "/entries");
+  await page.getByRole("button", { name: "Neu", exact: true }).click();
+  const form = page.getByRole("form", { name: "Neuer Eintrag" });
+  await form.getByLabel("Tresor").selectOption({ label: vault });
+  await form.getByLabel("Titel").fill(title);
+  await form.getByLabel("Benutzername").fill("jonas");
+  await form.getByLabel("Passwort", { exact: true }).fill(password);
+  await form.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+  return new URL(page.url()).pathname.split("/").pop() ?? "";
+};
+
+test.describe("the phone", { tag: "@phone" }, () => {
+  test("narrows the list to a vault, and every row names its vault", async ({ page, open }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open("/entries");
+    const office = unique("Büro");
+    await openVaults(page);
+    const vaultUrl = await createVault(page, office);
+    const own = unique("Sparkasse");
+    const shared = unique("Stadtwerke");
+    await addIn(page, "Persönlich", own);
+    await addIn(page, office, shared);
+    await goInApp(page, "/entries");
+    const options = page.getByRole("listbox", { name: "Alle Einträge" }).getByRole("option");
+    await expect(options.filter({ hasText: own })).toContainText("Persönlich");
+    await expect(options.filter({ hasText: shared })).toContainText(office);
+
+    const filters = page.getByRole("navigation", { name: "Filter" });
+    await filters.getByLabel("Tresor").selectOption({ label: office });
+    await expect(page).toHaveURL(vaultUrl);
+    await expect(page.getByRole("heading", { level: 1, name: office })).toBeVisible();
+    const narrowed = page.getByRole("listbox", { name: office }).getByRole("option");
+    await expect(narrowed).toHaveCount(1);
+    await expect(narrowed).toContainText(shared);
+    await expect(narrowed).toContainText(office);
+    await expect((await boxOf(filters.getByLabel("Tresor"))).height).toBeGreaterThanOrEqual(44);
+
+    await filters.getByLabel("Tresor").selectOption({ label: "Alle Tresore" });
+    await expect(page).toHaveURL(/\/entries$/);
+    await expect(options.filter({ hasText: own })).toBeVisible();
+    await expect(options.filter({ hasText: shared })).toBeVisible();
+  });
+
+  test("locks with one tap from every page, the target at least 44 px", async ({ page, open }) => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    await open("/entries");
+    const id = await addIn(page, "Persönlich", unique("Router"));
+    const lock = page.getByRole("button", { name: "Sperren", exact: true });
+    const paths = [
+      "/entries",
+      `/entries/${id}`,
+      "/favorites",
+      "/security",
+      "/generator",
+      "/links",
+      "/members",
+      "/vaults",
+      "/notifications",
+      "/settings",
+      "/import",
+      "/export",
+      "/emergency",
+      "/companies",
+      "/privacy",
+      "/renew",
+      "/nope",
+    ];
+    for (const path of paths) {
+      await goInApp(page, path);
+      await expect(page).toHaveURL(new RegExp(`${path}$`));
+      const box = await boxOf(lock);
+      expect(box.width, path).toBeGreaterThanOrEqual(44);
+      expect(box.height, path).toBeGreaterThanOrEqual(44);
+      expectInWidth(box, 360);
+      await expectTappable(lock);
+    }
+    // The editor has the screen of its own; the lock stays above it
+    await goInApp(page, `/entries/${id}`);
+    await page.getByRole("button", { name: "Bearbeiten" }).click();
+    await expect(page.getByRole("form", { name: "Eintrag bearbeiten" })).toBeVisible();
+    await expectTappable(lock);
+    // No red „Gefahrenzone“ for a harmless button any more
+    await goInApp(page, "/settings");
+    await expect(page.getByRole("tab", { name: "Allgemein" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Gefahrenzone" })).toHaveCount(0);
+    await lock.click();
+    await expect(page.getByRole("heading", { name: "Kennwort ist gesperrt" })).toBeVisible();
+  });
+
+  test("shows the members without anything overlapping at 360 and 390 px", async ({
+    page,
+    browser,
+  }) => {
+    test.slow();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await setUpCompany(page);
+    await personJoins(page, browser, "Anna", "Anna Heizung Bad Fliese");
+    const rows = page.getByRole("list", { name: "Mitglieder" }).getByRole("listitem");
+    const jonas = rows.first();
+    const anna = rows.filter({ hasText: "Anna" });
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 844 });
+      const ownerParts = [
+        jonas.getByText("Du", { exact: true }),
+        jonas.getByText("Bestätigt"),
+        jonas.getByText("Inhaber"),
+      ];
+      const annaParts = [
+        anna.getByText("Anna", { exact: true }),
+        anna.getByText("Bestätigt"),
+        anna.getByRole("combobox", { name: "Rolle von Anna" }),
+        anna.getByRole("button", { name: "Anna aus der Firma entfernen" }),
+      ];
+      for (const parts of [ownerParts, annaParts]) {
+        const boxes = await Promise.all(parts.map(boxOf));
+        for (const box of boxes) expectInWidth(box, width);
+        for (const [i, a] of boxes.entries())
+          for (const b of boxes.slice(i + 1)) expect(overlap(a, b), `${width}px`).toBe(false);
+      }
+      for (const part of annaParts.slice(2)) await expectTappable(part);
+      await expectNoSidewaysScroll(page);
+    }
+  });
+
+  test("keeps „Abbrechen“ and „Speichern“ free of the offline notice at 360 and 390 px", async ({
+    page,
+    open,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open("/entries");
+    const title = unique("Telekom");
+    await addIn(page, "Persönlich", title);
+    await page.getByRole("button", { name: "Bearbeiten" }).click();
+    const form = page.getByRole("form", { name: "Eintrag bearbeiten" });
+    // The connection goes while the form is open: the save fails, the app says it is offline
+    await page.route("**/api/**", (route) => route.abort());
+    await form.getByLabel("Titel").fill(`${title} neu`);
+    await form.getByRole("button", { name: "Speichern" }).click();
+    const notice = page.getByRole("status").filter({ hasText: "Offline – nur lesen." });
+    await expect(notice.locator("> *")).toBeVisible();
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 844 });
+      const noticeBox = await boxOf(notice.locator("> *"));
+      expectInWidth(noticeBox, width);
+      await expect(notice).toContainText("Änderungen gehen erst wieder mit Verbindung.");
+      for (const name of ["Abbrechen", "Speichern"]) {
+        const button = form.getByRole("button", { name });
+        expect(overlap(noticeBox, await boxOf(button)), `${name} at ${width}px`).toBe(false);
+        await expectTappable(button);
+      }
+      const tabs = page.getByRole("navigation", { name: "Hauptnavigation" }).last();
+      expect(overlap(noticeBox, await boxOf(tabs))).toBe(false);
+      await expectNoSidewaysScroll(page);
+    }
+  });
+
+  test("shows every count of the monthly report at 360 and 390 px", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await setUpCompany(page);
+    await addIn(page, "Persönlich", "Mail info@", "sommer2019");
+    await goInApp(page, "/security");
+    const report = page.getByRole("region", { name: /^Monatsbericht / });
+    await expect(report).toBeVisible();
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 844 });
+      const vault = report.getByRole("listitem").filter({ hasText: "Persönlich" });
+      const counts = [
+        ["Einträge", "1"],
+        ["Schwach", "1"],
+        ["Mehrfach verwendet", "0"],
+        ["In Datenlecks", "nicht geprüft"],
+        ["Zum Ändern markiert", "0"],
+      ] as const;
+      for (const [term, value] of counts) {
+        const label = vault.getByRole("term").filter({ hasText: term });
+        expectInWidth(await boxOf(label), width);
+        const number = label.locator("xpath=following-sibling::dd[1]");
+        await expect(number).toHaveText(value);
+        expectInWidth(await boxOf(number), width);
+      }
+      // Nothing inside the report is wider than its box: no column to scroll to
+      expect(
+        await report.evaluate((card) =>
+          [card, ...card.querySelectorAll("*")].every((el) => el.scrollWidth <= el.clientWidth + 1),
+        ),
+      ).toBe(true);
+      await expectNoSidewaysScroll(page);
+    }
+  });
+
+  test("shows the editor's keyboard hint only where there is a keyboard", async ({
+    page,
+    open,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open("/entries");
+    await page.getByRole("button", { name: "Neu", exact: true }).click();
+    const form = page.getByRole("form", { name: "Neuer Eintrag" });
+    await expect(form.getByRole("heading", { level: 1, name: "Neuer Eintrag" })).toBeVisible();
+    const hint = form.getByText("Esc bricht ab, Strg+Enter speichert.");
+    await expect(hint).toBeHidden();
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(hint).toBeVisible();
+  });
+});
