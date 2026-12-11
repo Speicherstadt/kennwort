@@ -8,7 +8,9 @@ name: kennwort
 
 services:
   kennwort:
-    image: ghcr.io/speicherstadt/kennwort:${KENNWORT_VERSION:-latest}
+    # A fixed release, never `latest`: an update happens when KENNWORT_VERSION in .env is raised,
+    # after a backup (docs/updates.md)
+    image: ghcr.io/speicherstadt/kennwort:${KENNWORT_VERSION:-0.1.3}
     restart: unless-stopped
     env_file:
       - path: .env

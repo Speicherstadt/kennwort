@@ -25,6 +25,12 @@ const settings = () => [
   ),
 ];
 
+/**
+ * The release the examples install (#187): a fixed version, never `latest`, so an update happens
+ * when the operator raises it, after a backup (docs/updates.md)
+ */
+const pinned = () => /^# KENNWORT_VERSION=(\S+)$/m.exec(read("docker/kennwort.env.example"))?.[1];
+
 /** The name/value pairs of a Caddy `header` block, names in lower case; `-Name` deletes */
 const headerBlock = (caddyfile: string) => {
   const block = /^\t\theader \{\n([\s\S]*?)\n\t\t\}/m.exec(caddyfile)?.[1] ?? "";
@@ -96,8 +102,11 @@ describe("compose.yaml", () => {
   const server = compose.services.kennwort ?? {};
 
   it("runs the image read-only, without capabilities, with the database in a volume", () => {
-    // Compose fills in the version from .env, latest without one
-    expect(server.image).toBe(`ghcr.io/speicherstadt/kennwort:${"$"}{KENNWORT_VERSION:-latest}`);
+    // Compose takes the version from .env and a fixed one without, never `latest` (#187)
+    expect(pinned()).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(server.image).toBe(
+      `ghcr.io/speicherstadt/kennwort:${"$"}{KENNWORT_VERSION:-${pinned()}}`,
+    );
     expect(server.read_only).toBe(true);
     expect(server.cap_drop).toEqual(["ALL"]);
     expect(server.security_opt).toEqual(["no-new-privileges:true"]);
@@ -166,7 +175,9 @@ describe("Quadlet units", () => {
   const server = units["kennwort.container"]?.Container ?? {};
 
   it("run the same image as Compose, read-only, without capabilities, with the healthcheck", () => {
-    expect(server.Image).toEqual(["ghcr.io/speicherstadt/kennwort:latest"]);
+    expect(server.Image).toEqual([`ghcr.io/speicherstadt/kennwort:${pinned()}`]);
+    // A fixed tag never changes: nothing for `podman auto-update` to pull unasked
+    expect(server.AutoUpdate).toBeUndefined();
     expect(server.ReadOnly).toEqual(["true"]);
     expect(server.DropCapability).toEqual(["all"]);
     expect(server.NoNewPrivileges).toEqual(["true"]);
@@ -198,5 +209,33 @@ describe("Quadlet units", () => {
     expect(names).toContain("KENNWORT_AUTH_SECRET");
     for (const name of names.filter((n) => n !== "KENNWORT_DOMAIN"))
       expect(settings()).toContain(name);
+  });
+});
+
+describe("the version the examples install (#187)", () => {
+  const numbers = (version: string) => version.split("-")[0]?.split(".").map(Number) ?? [];
+
+  it("is a release that exists: not ahead of this repository's version", () => {
+    const [major = 0, minor = 0, patch = 0] = numbers(pinned() ?? "");
+    const pkg = JSON.parse(read("package.json")) as { version: string };
+    const [M = 0, m = 0, p = 0] = numbers(pkg.version);
+    expect(major * 1e6 + minor * 1e3 + patch).toBeLessThanOrEqual(M * 1e6 + m * 1e3 + p);
+  });
+
+  it("is named nowhere as `latest`, in no example and in no command of the docs", () => {
+    const files = [
+      "docker/compose.yaml",
+      "docker/quadlet/kennwort.container",
+      "docker/kennwort.env.example",
+      "docs/installation.md",
+      "docs/backup.md",
+    ];
+    for (const file of files) expect(read(file)).not.toMatch(/kennwort:latest|:-latest/);
+    // docs/updates.md explains the tag in its table; its commands do not use it
+    const commands = [...read("docs/updates.md").matchAll(/```sh\n([\s\S]*?)```/g)].map(
+      (m) => m[1],
+    );
+    expect(commands.length).toBeGreaterThan(0);
+    for (const command of commands) expect(command).not.toContain("latest");
   });
 });
