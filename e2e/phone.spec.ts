@@ -173,12 +173,16 @@ test.describe("the phone", { tag: "@phone" }, () => {
       await page.setViewportSize({ width, height: 844 });
       const ownerParts = [
         jonas.getByText("Du", { exact: true }),
-        jonas.getByText("Bestätigt"),
+        jonas.getByText("Bestätigt", { exact: true }),
+        // Nothing signs the owner's name yet (#190): the mark and the way to sign it
+        jonas.getByText("Name unbestätigt", { exact: true }),
+        jonas.getByRole("button", { name: "Namen bestätigen" }),
         jonas.getByText("Inhaber"),
       ];
       const annaParts = [
         anna.getByText("Anna", { exact: true }),
-        anna.getByText("Bestätigt"),
+        anna.getByText("Bestätigt", { exact: true }),
+        anna.getByRole("button", { name: "Namen von Anna ändern" }),
         anna.getByRole("combobox", { name: "Rolle von Anna" }),
         anna.getByRole("button", { name: "Anna aus der Firma entfernen" }),
       ];
@@ -188,7 +192,7 @@ test.describe("the phone", { tag: "@phone" }, () => {
         for (const [i, a] of boxes.entries())
           for (const b of boxes.slice(i + 1)) expect(overlap(a, b), `${width}px`).toBe(false);
       }
-      for (const part of annaParts.slice(2)) await expectTappable(part);
+      for (const part of [...annaParts.slice(2), ownerParts[3]]) await expectTappable(part);
       await expectNoSidewaysScroll(page);
     }
   });
