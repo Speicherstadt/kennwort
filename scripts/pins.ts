@@ -16,9 +16,12 @@ export type PinProblem = { path: string; line: number; message: string };
 
 const COMMIT = /^[0-9a-f]{40}$/;
 const DIGEST = /@sha256:[0-9a-f]{64}$/;
-// Kennwort's own image where it is run: the operator sets the release in .env for Compose, and
-// podman auto-update follows latest for Quadlet (docs/updates.md)
-const OWN_IMAGE = /^ghcr\.io\/speicherstadt\/kennwort:(?:\$\{KENNWORT_VERSION:-latest\}|latest)$/;
+// Kennwort's own image where it is run, at a fixed release the operator raises: in .env for Compose,
+// in the unit for Quadlet (docs/updates.md); never latest (#187)
+const RELEASE = String.raw`\d+\.\d+\.\d+(?:-[\w.]+)?`;
+const OWN_IMAGE = new RegExp(
+  String.raw`^ghcr\.io/speicherstadt/kennwort:(?:\$\{KENNWORT_VERSION:-${RELEASE}\}|${RELEASE})$`,
+);
 // These check out their own tools at the input werkbank-ref, main unless the caller names a commit
 const WERKBANK = /^Speicherstadt\/werkbank\/\.github\/workflows\//i;
 // Pulls and starts BuildKit as a privileged container (docker/buildx, driver/docker-container), from
