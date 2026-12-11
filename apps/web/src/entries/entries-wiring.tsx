@@ -93,6 +93,26 @@ export const createEntries = (serverFor: ServerFor, session: Session, copy?: Ent
     resave: store.resave,
     restore: store.restore,
     restorable: store.restorable,
+    /** What lies in the trash of the vaults this account may write in, and its writes (issue 176) */
+    trash: {
+      trashed: () =>
+        store
+          .trashed()
+          .filter((entry) => entry.role !== "read" && !entry.rotationDue)
+          .map((entry) => ({
+            id: entry.idText,
+            title: entry.content.title,
+            vault: entry.vaultIdText,
+            trashedAt: entry.content.trashedAt ?? 0,
+          })),
+      trashEntry: store.trashEntry,
+      restoreEntry: store.restoreEntry,
+      purgeEntry: store.purgeEntry,
+    },
+    /** Deletes for good what lay in the trash for longer than it keeps entries */
+    purgeExpired: store.purgeExpired,
+    /** A vault pulled anew when the live channel names it (P-21) */
+    pullVault: store.pullVault,
     /** The vaults and entries as this device knows them, for the exit report */
     seen: store.seen,
     /** Every entry with its decrypted content, for the export (K-504) */

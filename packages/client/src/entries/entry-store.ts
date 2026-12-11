@@ -35,6 +35,7 @@ import type { Vault } from "../vaults/vaults.ts";
 import { withPulled, withSynced } from "./device-merge.ts";
 import type { StoredEntry } from "./entries.ts";
 import { entryImport } from "./entry-import.ts";
+import { entryLive } from "./entry-live.ts";
 import { entryResave } from "./entry-resave.ts";
 import { entryRotation } from "./entry-rotation.ts";
 import { entryTrash, isExpired, isTrashed } from "./entry-trash.ts";
@@ -228,6 +229,24 @@ const entrySyncs = (deps: {
   return { syncEntries, syncChange };
 };
 
+/** The vaults' entries that are not gone and that `keep` takes, as the app shows them */
+const storedIn = (
+  states: readonly VaultState[],
+  keep: (content: EntryContent) => boolean,
+): StoredEntry[] =>
+  states.flatMap((state) =>
+    [...state.device.known.values()]
+      .filter((known) => !known.gone && keep(known.content))
+      .map((known) => ({
+        idText: encodeBytes(known.entryId),
+        vaultIdText: state.vault.idText,
+        role: state.vault.role,
+        rotationDue: state.vault.log.rotationDue,
+        version: known.version,
+        content: known.content,
+      })),
+  );
+
 export const createEntryStore = (serverFor: ServerFor, session: Session, copy?: EntryCopy) => {
   const [states, setStates] = createSignal<VaultState[]>([]);
   let trust: Trust | undefined;
@@ -311,25 +330,11 @@ export const createEntryStore = (serverFor: ServerFor, session: Session, copy?: 
     return current(vaultIdText)?.device.known.get(idKey(entryId));
   };
 
-  /** The entries that are not gone and that `keep` takes, as the app shows them */
-  const stored = (keep: (content: EntryContent) => boolean): StoredEntry[] =>
-    states().flatMap((state) =>
-      [...state.device.known.values()]
-        .filter((known) => !known.gone && keep(known.content))
-        .map((known) => ({
-          idText: encodeBytes(known.entryId),
-          vaultIdText: state.vault.idText,
-          role: state.vault.role,
-          rotationDue: state.vault.log.rotationDue,
-          version: known.version,
-          content: known.content,
-        })),
-    );
-  const entries = () => stored((content) => !isTrashed(content));
+  const entries = () => storedIn(states(), (content) => !isTrashed(content));
   /** What lies in the trash of the vaults and is not due to be deleted for good */
   const trashed = () => {
     const now = Math.floor(Date.now() / 1000);
-    return stored((content) => isTrashed(content) && !isExpired(content, now));
+    return storedIn(states(), (content) => isTrashed(content) && !isExpired(content, now));
   };
   const refused = () => states().flatMap((s) => s.refused);
   return {
@@ -341,6 +346,7 @@ export const createEntryStore = (serverFor: ServerFor, session: Session, copy?: 
     ...entryImport(syncEntries, current, update),
     ...entryRotation({ current, states, pullNow, syncDevice }),
     ...entryResave({ current, pullNow, syncDevice, serverNow }),
+    ...entryLive({ states: () => all, current, pullNow }),
     entries,
     refused,
   };

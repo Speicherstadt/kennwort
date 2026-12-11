@@ -92,6 +92,30 @@ describe("the trash of a vault", () => {
     expect(laptop.trashed()[0]?.content.trashedAt).toBeGreaterThan(1_700_000_000);
   });
 
+  it("shows on a device that is open what another one did, once it hears of the vault", async () => {
+    const w = await buero();
+    const laptop = await w.open();
+    await w.phone.trashEntry(w.vault, w.bank);
+    expect(w.titles(laptop).trashed).toEqual([]);
+    await laptop.pullVault(w.vault);
+    expect(w.titles(laptop)).toEqual({ entries: ["Telekom"], trashed: ["Sparkasse"] });
+    await w.phone.restoreEntry(w.vault, w.bank);
+    await laptop.pullVault();
+    expect(w.titles(laptop)).toEqual({ entries: ["Sparkasse", "Telekom"], trashed: [] });
+    await w.phone.trashEntry(w.vault, w.bank);
+    await w.phone.purgeEntry(w.vault, w.bank);
+    // Changes that come in a burst are one pull, and one more for those that came while it ran
+    const pull = w.real.pull;
+    const pulls = vi.spyOn(w.real, "pull").mockImplementationOnce(() => {
+      for (const _ of [1, 2, 3]) void laptop.pullVault(w.vault);
+      return pull();
+    });
+    await Promise.all([1, 2, 3].map(() => laptop.pullVault(w.vault)));
+    expect(pulls.mock.calls.length).toBe(2);
+    expect(w.titles(laptop)).toEqual({ entries: ["Telekom"], trashed: [] });
+    await laptop.pullVault("unknown");
+  });
+
   it("restores an entry with everything it had", async () => {
     const w = await buero();
     await w.phone.trashEntry(w.vault, w.bank);

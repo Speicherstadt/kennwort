@@ -16,7 +16,7 @@ import {
   SearchInput,
   toggleVariants,
 } from "@kennwort/ui";
-import { Plus, Users } from "@kennwort/ui/icons";
+import { Plus, Trash2, Users } from "@kennwort/ui/icons";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { entries as demoEntries, vaultName } from "../demo.ts";
 import { toChange } from "../entries/to-change.ts";
@@ -97,6 +97,8 @@ export const EntryList = (props: {
   covered?: boolean | undefined;
   /** Whether the security overview is there to link to, as a chip on the phone */
   security?: boolean | undefined;
+  /** The trash of this list (issue 176): how many entries it holds and how to open it */
+  trash?: { count: number; onOpen: () => void } | undefined;
 }) => {
   const [search, setSearch] = createSignal("");
   const all = () => props.entries ?? demoEntries;
@@ -187,6 +189,17 @@ export const EntryList = (props: {
             }
             items={items()}
           />
+        </Show>
+        <Show when={props.trash && props.trash.count > 0 ? props.trash : undefined}>
+          {(trash) => (
+            <Button
+              variant="ghost"
+              class="mt-2 h-11 w-full justify-start gap-2 px-2 text-muted-foreground md:h-8"
+              onClick={() => trash().onOpen()}
+            >
+              <Icon icon={Trash2} /> {m.trash_open({ count: trash().count })}
+            </Button>
+          )}
         </Show>
       </div>
     </section>
