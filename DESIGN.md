@@ -67,11 +67,18 @@ etwas geteilt hat), Tresoren (der persönliche zuerst, geteilte mit Users-Icon u
 Hinweis zur Verschlüsselung · Liste (340 px) mit Titel (bei einem geteilten Tresor daneben „Zugriff · N“, das zu ihm im Team
 führt), Suche (`/`) und Einträgen · Detail mit
 Kopfzeile in einer Reihe (Icon, Titel, darunter Art, Tresor und letzte Änderung; rechts Stern,
-„Bearbeiten“ als einzige Hauptaktion und „⋯“ mit Teilen, Einmal-Link und Etikett als Menü auf der
-Popover-API), Feldkarte (höchstens `max-w-2xl`, Zeilen mindestens 56 px hoch, Kopieren und Aufdecken
+„Bearbeiten“ als einzige Hauptaktion und „⋯“ mit Teilen, Einmal-Link, Etikett und, nur für wer
+bearbeiten darf, zuletzt „Löschen …“ in `--danger` als Menü auf der Popover-API), Feldkarte (höchstens `max-w-2xl`, Zeilen mindestens 56 px hoch, Kopieren und Aufdecken
 als Ghost-Icon-Knöpfe mit Tooltip)
 und – sobald der Bereich mindestens 768 px breit ist (Container-Query, nicht die Fensterbreite) –
 rechts Zugriff und Verlauf.
+
+**Eintrag löschen**: „Löschen …“ fragt in einem Dialog `sm` (`destructive`, „Abbrechen“ hat den
+Fokus) und legt den Eintrag in den Papierkorb seines Tresors. Unter der Liste eines Tresors und
+unter „Alle Einträge“ steht dann, als Ghost-Knopf in `--muted-foreground` mit Papierkorb-Icon,
+„Papierkorb · N“; er öffnet einen Dialog mit einer Zeile je Eintrag (Titel, darunter Tresor und
+letzter Tag, rechts „Wiederherstellen“ und ein Icon-Knopf in `--danger` für „endgültig löschen“, der
+noch einmal fragt). Wer nur liest, sieht weder den Menüpunkt noch den Papierkorb.
 
 **Eintrag bearbeiten und anlegen**: kein Dialog, sondern ein Formular an Ort und Stelle im Bereich
 des Eintrags, mittig in derselben Spalte wie die Anzeige (nichts springt beim Öffnen; zwei Spalten nur, wenn der Eintrag Zugriff und Verlauf zeigt), mit demselben Kopf

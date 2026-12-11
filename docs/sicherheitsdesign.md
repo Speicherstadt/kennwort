@@ -138,9 +138,9 @@ nicht existiert.
 | E-10 | `packages/core/src/adversary/eth.test.ts`, `apps/server/src/adversary/root-attacks.test.ts`, `packages/core/src/membership/root-change.test.ts`, `packages/core/src/membership/verify-log.root.test.ts`, `apps/server/src/account/root.test.ts` | nicht zertifizierter Unterzeichner, Gabelung, ersetzter Wurzelschlüssel |
 | E-11 | `packages/core/src/adversary/catalog.test.ts` | falsche Signatur: alle Felder liegen in einem Geheimtext, es gibt kein Feld zum Vertauschen |
 | E-12 | `packages/core/src/adversary/eth.test.ts`, `apps/server/src/adversary/http-attacks.test.ts` | falsche Signatur, anderer Tresor |
-| E-13 | `packages/core/src/adversary/eth.test.ts`, `apps/server/src/adversary/http-attacks.test.ts`, `apps/web/src/entries/entry-store-offline.test.ts`, `packages/core/src/sync/share.test.ts` | Rückfall |
+| E-13 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/tombstone.test.ts`, `apps/server/src/adversary/http-attacks.test.ts`, `apps/web/src/entries/entry-store-offline.test.ts`, `apps/web/src/entries/entry-store-trash.test.ts`, `packages/core/src/sync/share.test.ts` | Rückfall; ein gelöschter Eintrag, den der Server zurückspielt: Rückfall oder `deleted` |
 | E-14 | `packages/core/src/adversary/catalog.test.ts`, `packages/client/src/autofill/matches.test.ts`, `packages/client/src/autofill/choose.test.ts` | auf dem Draht kein Titel, keine URL, kein Name; eine geänderte URL: falsche Signatur; ausgefüllt wird nur nach der URL aus dem entschlüsselten Inhalt |
-| E-15 | `packages/core/src/adversary/eth.test.ts`, `apps/server/src/adversary/http-attacks.test.ts`, `apps/web/src/entries/entry-store-offline.test.ts` | fehlt |
+| E-15 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/tombstone.test.ts`, `apps/server/src/adversary/http-attacks.test.ts`, `apps/web/src/entries/entry-store-offline.test.ts`, `apps/web/src/entries/entry-store-trash.test.ts` | fehlt; auch ein verschwiegener Grabstein, ein erfundener: falsche Signatur, kein Bearbeiter |
 | E-16 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/exit.test.ts`, `packages/core/src/adversary/emergency.test.ts`, `packages/core/src/membership/emergency-open.test.ts` | falsche Signatur, Bindung passt nicht, nicht im Log |
 | E-17 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/import/bitwarden-protected.test.ts` | falsche Signatur bei anderem Versions-Byte; Bitwarden-EncString ohne HMAC: nicht unterstützt |
 | E-18 | `packages/core/src/adversary/catalog.test.ts`, `packages/crypto/src/passphrase.test.ts` | – die Parameter gehören zur Formatversion; was der Server dazu sagt, liest der Client nicht |
@@ -1159,8 +1159,31 @@ signatur  = F-03(autor, "entry", tresor-ID, eintrags-ID, version, epoche, SHA-51
   `apps/web/src/vaults/demote.ts`).
   Der Schlüssel dazu kommt nur aus einem Zertifikat, das der Firmen-Wurzelschlüssel für genau
   diesen Autor signiert hat und dessen Fingerabdruck das Log für ihn nennt (E-05).
-- **Löschen** ist ein signierter Grabstein mit neuer Version. Verschwindet ein bekannter Eintrag
-  ohne Grabstein, warnt der Client (E-15).
+- **Löschen** in zwei Stufen. Der **Papierkorb** ist eine Marke im Inhalt (`trashedAt`, Zeit des
+  Löschens), geschrieben als nächste Version wie jede Änderung: Der Server sieht sie nicht, der
+  Eintrag behält alles und kommt zurück, indem die Marke wegfällt. Clients zeigen einen Eintrag mit
+  Marke nur im Papierkorb, füllen ihn nicht aus, exportieren ihn nicht und öffnen ihn weder über
+  eine Freigabe noch im Notfallzugriff. Beim Zusammenführen ([P-21](#p-21-sync)) gilt die Marke wie
+  jeder Wert: Die Seite, die sie geändert hat, gewinnt.
+- **Endgültig löschen** ist ein signierter **Grabstein** mit neuer Version: derselbe Datensatz mit
+  leerem `ek` und leerem `inhalt`, signiert wie jede Version (F-03, Zweck `entry`). Die Signatur
+  deckt über den Hash, dass beide leer sind; ein Geheimtext nach F-01 ist nie leer, also sieht kein
+  Eintrag wie ein Grabstein aus, und aus einem Eintrag macht der Server keinen
+  (`falsche Signatur`). Der Client prüft einen Grabstein wie jede Version: Tresor, Epoche, höhere
+  Version, zertifizierter Autor, der jetzt „bearbeiten“ darf. Er merkt ihn sich (in der Web-App auch
+  in der Offline-Kopie, [P-22](#p-22-offline-kopie)) und nimmt für den Eintrag danach nur noch einen
+  Grabstein an: Eine ältere Version ist ein zurückgespielter Stand (E-13), ein Eintrag über dem
+  Grabstein wird als `deleted` abgelehnt, auch wenn ein Bearbeiter ihn signiert hat, und ein
+  Grabstein, den der Server nicht mehr zeigt, fehlt (E-15). Verschwindet ein bekannter Eintrag ohne
+  Grabstein, warnt der Client ebenso (E-15). Eine eigene Änderung, die auf einen Grabstein trifft,
+  verwirft der Client; ein endgültiges Löschen aus dem Papierkorb unterbleibt, wenn ein anderes
+  Gerät den Eintrag inzwischen wiederhergestellt hat. Weil auch ein Grabstein nur zählt, solange
+  sein Autor bearbeiten darf, schreibt ein Schlüsselwechsel ([P-11](#p-11-austritt-und-schlusselwechsel))
+  und das Herabstufen auf „lesen“ ihn neu wie jeden Eintrag.
+- **Frist im Papierkorb**: 30 Tage nach `trashedAt` zeigt kein Client den Eintrag mehr; der nächste
+  Client eines Mitglieds, das bearbeiten darf, schreibt den Grabstein
+  (`packages/client/src/entries/entry-trash.ts`). Der Server kann das nicht: Er sieht die Marke
+  nicht und kann nicht signieren.
 - **Schlüssel**: EK und VKₑ entstehen nur im Client. EK bleibt über die Versionen eines Eintrags
   gleich, neu bei Schlüsselwechsel ([P-11](#p-11-austritt-und-schlusselwechsel)) und Widerruf
   einer Freigabe ([P-10](#p-10-einzelnen-eintrag-teilen)); so öffnet eine Freigabe auch spätere
@@ -1171,7 +1194,10 @@ signatur  = F-03(autor, "entry", tresor-ID, eintrags-ID, version, epoche, SHA-51
   unterschieben (E-16).
 
 Restrisiko: Einen neuen Eintrag, den ein Client nie gesehen hat, kann der Server diesem Client
-vorenthalten.
+vorenthalten. Ebenso eine neue Version und damit einen Grabstein: Zeigt der Server einem Client
+weiter die letzte Version, die dieser kennt, bleibt der Eintrag dort sichtbar, bis der Client den
+Grabstein einmal gesehen hat. Ein Gerät ohne Offline-Kopie (Extension, CLI) vergisst mit dem
+Schließen, was es gesehen hat, und erkennt einen danach zurückgespielten Eintrag nicht.
 
 In Web-App und Extension lädt `packages/client/src/entries/entry-store.ts` die Einträge jedes
 geöffneten Tresors mit `pull` und `sync` aus `packages/core` und prüft jeden Datensatz gegen das
@@ -1836,7 +1862,7 @@ Restrisiken:
 | --- | --- |
 | Konten, Firmen, Geräte, Sitzungen, Anmeldezeiten, IP-Adressen | Passphrase, Secret Key, PRF-Ausgabe, AK, private Schlüssel |
 | Tresor-IDs, Mitglieder, Rollen (im signierten Log) | Tresor-Namen und -Beschreibungen (verschlüsselt mit VKₑ) |
-| Eintrags-IDs, Versionen, Größen, Zeitpunkte, Autor | Titel, URLs, Benutzernamen, Passwörter, TOTP, Notizen, Tags, Favoriten, Anhänge |
+| Eintrags-IDs, Versionen, Größen, Zeitpunkte, Autor; dass ein Eintrag endgültig gelöscht wurde (Grabstein, [P-09](#p-09-eintrage-speichern-und-lesen)) | Titel, URLs, Benutzernamen, Passwörter, TOTP, Notizen, Tags, Favoriten, Anhänge; ob ein Eintrag im Papierkorb liegt |
 | öffentliche Schlüssel, Zertifikate, Fingerabdrücke | Recovery Key, Einladungsgeheimnis, Schlüssel von Einmal-Links |
 | Audit-Ereignisse (wer, was, wann) | Inhalte der Ereignisse, die Einträge betreffen |
 | mit OpenID Connect: Issuer, `sub` und Name der Person beim Anmeldedienst ([P-25](#p-25-anmeldung-uber-openid-connect)) | Token des Anmeldedienstes (nicht gespeichert); einen Schlüssel gibt der Anmeldedienst nie |
@@ -2669,7 +2695,7 @@ kürzt erst eine spätere Änderung auf einem Gerät auf die zehn neuesten je Fe
 nie.
 
 Fehlt in einer Antwort des Servers ein Eintrag, den das Gerät kennt, meldet der Client das als
-verborgenen Eintrag (E-15), eine ältere Version als die bekannte als zurückgespielten Stand (E-13); Löschen geschieht nur über einen signierten Grabstein. Was der Client
+verborgenen Eintrag (E-15), eine ältere Version als die bekannte als zurückgespielten Stand (E-13); Löschen geschieht nur über einen signierten Grabstein ([P-09](#p-09-eintrage-speichern-und-lesen)), den der Client wie jede Version prüft und behält. Was der Client
 ablehnt, sammelt ein Abgleich über alle Abrufe, auch die nach einem Konflikt.
 
 Über HTTP (alle Routen brauchen eine Sitzung und sehen nur Tresore der eigenen Firma):
@@ -2679,11 +2705,24 @@ ablehnt, sammelt ein Abgleich über alle Abrufe, auch die nach einem Konflikt.
 | `POST /api/vaults` | Tresor anlegen; die ID wählt der Client, eine vergebene ID ist vergeben (409) |
 | `GET /api/vaults/:id/records` | die neueste Version jedes Eintrags |
 | `GET /api/vaults/:id/entries/:entry/versions` | alle Versionen eines Eintrags |
-| `PUT /api/vaults/:id/records` | nur als nächste Version; sonst 409 mit dem aktuellen Stand |
+| `PUT /api/vaults/:id/records` | nur als nächste Version; sonst 409 mit dem aktuellen Stand; über einem Grabstein nur ein Grabstein, sonst 409 `deleted` |
 | `GET /api/vaults/:id/events` | SSE: `ready`, dann je neue Version `record` mit Eintrag und Version |
 
+Mit einem Grabstein ([P-09](#p-09-eintrage-speichern-und-lesen)) löscht der Server alle früheren
+Versionen des Eintrags und seine Freigaben ([P-10](#p-10-einzelnen-eintrag-teilen)); der Grabstein
+selbst bleibt, damit jedes Gerät ihn sieht. Eine Freigabe für einen gelöschten Eintrag nimmt er
+nicht an. Dieselbe Regel gilt im Server-Ersatz, der Vertrag (`sync/test/trash-contract.ts`) hält
+beide gleich.
+
+Jede neue Version meldet der Server außerdem auf dem Strom des Kontos
+([P-24](#p-24-mitteilungen-und-web-push)) an die Mitglieder des Tresors, als `vault` mit der
+Tresor-ID: Eine offene App hält so einen Strom für alle Tresore statt einen je Tresor, holt den
+genannten Tresor und prüft ihn wie bei jedem Abruf. Kommt der Strom nach einer Unterbrechung zurück,
+holt sie alle.
+
 Der Server prüft nur, was er ohne Schlüssel prüfen kann: die Firma, die nächste Versionsnummer, dass
-der Autor eines Eintrags die angemeldete Person ist, und höchstens 1 MiB je Eintrag. Ein Ereignis
+der Autor eines Eintrags die angemeldete Person ist, dass auf einen Grabstein nur ein Grabstein
+folgt, und höchstens 1 MiB je Eintrag. Ein Ereignis
 sagt nur, dass es Neues gibt; der Client holt den Eintrag und prüft ihn wie jeden anderen. Wer
 Mitglied eines Tresors ist, prüft der Server noch nicht – das steht im signierten Log und kommt mit
 den Tresor-Rechten (K-305); bis dahin schützt die Verschlüsselung, und ein Test liest die Datenbank
@@ -2910,7 +2949,8 @@ keine Mitteilung.
 
 **Live**: `GET /api/notifications/events` ist ein SSE-Strom je Konto wie der Sync (P-21). Er sagt
 nur `notification`, nie was; die App lädt die Liste dann über ihre Sitzung. Ohne Strom lädt sie alle
-fünf Minuten.
+fünf Minuten. Derselbe Strom sagt `vault` mit der ID eines Tresors, in dem das Konto Mitglied ist und
+der eine neue Version eines Eintrags hat ([P-21](#p-21-sync)); mehr als die ID steht nicht darin.
 
 **Web-Push** (RFC 8030, VAPID nach RFC 8292): Ein Gerät schaltet Push nur nach einem Klick ein; erst
 dann fragt der Browser nach der Erlaubnis für Mitteilungen. Es abonniert beim Push-Dienst seines
