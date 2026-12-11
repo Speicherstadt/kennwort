@@ -209,6 +209,30 @@ describe("changePassphrase", () => {
     expect(change(before, OLD, otherRoot)).toEqual({ ok: false, error: "damaged" });
   });
 
+  it("overwrites every key derived from either passphrase, whether it works or not", () => {
+    const derived: ReturnType<typeof quick>[] = [];
+    const recording: typeof quick = (...args) => {
+      const keys = quick(...args);
+      derived.push(keys);
+      return keys;
+    };
+    const run = (current: string) =>
+      changePassphrase(
+        { accountKey: account.accountKey, accountId: account.accountId, state: account.state },
+        before,
+        { current, next: NEW },
+        account.secretKey,
+        { derive: recording },
+      );
+    expect(run(OLD).ok).toBe(true);
+    expect(run("Falsche Passphrase lang genug").ok).toBe(false);
+    expect(derived).toHaveLength(3);
+    for (const keys of derived)
+      expect([...keys.unlock, ...keys.login].every((byte) => byte === 0)).toBe(true);
+    // ... and the account's own key is left alone
+    expect(account.accountKey.some((byte) => byte !== 0)).toBe(true);
+  });
+
   it("takes fixed random bytes for the salt, so a test can pin them", () => {
     const made = changePassphrase(
       { accountKey: account.accountKey, accountId: account.accountId, state: account.state },
