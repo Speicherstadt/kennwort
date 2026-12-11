@@ -19,6 +19,9 @@ import {
   startView,
 } from "./secret.ts";
 
+/** What a fetch that went through shows: the server counted it */
+const TAKEN = new Set<SecretView["state"]>(["open", "passphrase", "damaged"]);
+
 const notice = (view: SecretView) =>
   view.state === "gone"
     ? m.secret_gone()
@@ -104,9 +107,12 @@ export const SecretPage = (props: {
   const [view, setView] = createSignal<SecretView>(untrack(() => startView(props.fetchId, link)));
   const reveal = async () => {
     if (!link) return;
-    rememberOpened(link.fetchId);
     setView({ state: "loading" });
-    setView(await fetchSecret(props.fetchLink, link));
+    const fetched = await fetchSecret(props.fetchLink, link);
+    // Only a fetch that went through counted against the link; without one a reload is no reason
+    // to say so
+    if (TAKEN.has(fetched.state)) rememberOpened(link.fetchId);
+    setView(fetched);
   };
   const unlock = async (passphrase: string) => {
     const shown = view();

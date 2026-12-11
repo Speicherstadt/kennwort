@@ -83,7 +83,7 @@ nicht an“.
 
 Inhaber und Admins sehen einmal im Monat oben auf der Seite den **Monatsbericht**: je Tresor, den
 ihr Gerät öffnen kann, wie viele Einträge er hat und wie viele davon schwach, mehrfach verwendet,
-in Datenlecks oder zum Ändern markiert sind. Er enthält nur Zahlen und die Namen der Tresore, keine
+in Datenlecks oder nach einem Austritt zu ändern sind. Er enthält nur Zahlen und die Namen der Tresore, keine
 Titel: Ein Titel wie „Kündigung Müller“ sagt manchmal mehr, als auf einem Bildschirm stehen soll, auf
 den jemand mitschaut. **Gelesen** blendet ihn bis zum nächsten Monat aus, auf allen deinen Geräten.
 

@@ -34,8 +34,9 @@ Jede Art bringt ihre Felder mit:
 Geheime Felder – Passwort, Kartennummer, Prüfnummer, PIN, Schlüssel – zeigt Kennwort als Punkte,
 bis du sie aufdeckst. In der Liste steht unter dem Titel das erste ausgefüllte Feld, das nicht
 geheim ist, etwa der Benutzername oder der Netzwerkname. Neben einer Adresse wie **Website** öffnet
-**Öffnen** die Seite in einem neuen Tab, aber nur Adressen mit `http` oder `https`; alles andere
-bleibt Text zum Kopieren.
+**Öffnen** die Seite in einem neuen Tab, aber nur Adressen mit `http` oder `https`; eine Adresse
+ohne Angabe davor wie `sparkasse.de` öffnet Kennwort mit `https`. Alles andere bleibt Text zum
+Kopieren.
 
 **Eigene Felder:** Mit **Feld hinzufügen** bekommt ein Eintrag weitere Felder mit eigenem Namen
 und einer Art: Text, Geheim, Adresse (URL), E-Mail, mehrzeiliger Text oder Einmalcode (TOTP). Ein eigenes Feld

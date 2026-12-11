@@ -1,5 +1,14 @@
 /** A field of the entry; a secret shows as dots until revealed, copy and reveal are own buttons (DESIGN.md) */
-import { buttonClass, cn, copyText, Icon, m, type Toasts, TooltipIconButton } from "@kennwort/ui";
+import {
+  buttonClass,
+  cn,
+  copyText,
+  Icon,
+  m,
+  type Toasts,
+  Tooltip,
+  TooltipIconButton,
+} from "@kennwort/ui";
 import { Copy, ExternalLink, Eye, EyeOff } from "@kennwort/ui/icons";
 import { createSignal, Show } from "solid-js";
 
@@ -47,17 +56,22 @@ export const Field = (props: FieldProps) => {
       </Show>
       <Show when={props.href}>
         {(href) => (
-          // A new tab that gets neither `window.opener` nor the address of the entry it came from
-          <a
-            href={href()}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={m.field_open({ field: props.label })}
-            title={m.field_open({ field: props.label })}
-            class={cn(buttonClass({ variant: "ghost", size: "icon" }), "size-11 md:size-8")}
-          >
-            <Icon icon={ExternalLink} />
-          </a>
+          <Tooltip text={m.field_open({ field: props.label })}>
+            {(trigger) => (
+              <span {...trigger}>
+                {/* A new tab that gets neither `window.opener` nor the address of the entry */}
+                <a
+                  href={href()}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={m.field_open({ field: props.label })}
+                  class={cn(buttonClass({ variant: "ghost", size: "icon" }), "size-11 md:size-8")}
+                >
+                  <Icon icon={ExternalLink} />
+                </a>
+              </span>
+            )}
+          </Tooltip>
         )}
       </Show>
       <TooltipIconButton

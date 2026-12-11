@@ -75,8 +75,8 @@ export const TagList = (props: { tags: string[] }) => (
 export const ToChangeNote = (props: {
   entry: ShownEntry;
   /** The other entries with the same password, each with the link to it */
-  others?: ShownEntry[] | undefined;
-  nav?: Navigation | undefined;
+  others: ShownEntry[];
+  nav: Navigation;
 }) => (
   <Show when={toChange(props.entry)}>
     <div
@@ -92,29 +92,21 @@ export const ToChangeNote = (props: {
       </Show>
       <Show when={props.entry.reused > 1}>
         <p>{m.detail_reused({ count: props.entry.reused })}</p>
-        <Show when={props.nav}>
-          {(nav) => (
-            <ul aria-label={m.detail_reused_in()} class="flex flex-wrap gap-x-3 gap-y-1">
-              <For each={props.others ?? []}>
-                {(other) => (
-                  <li>
-                    <Link
-                      nav={nav()}
-                      href={routePath({
-                        page: "entries",
-                        filter: { kind: "all" },
-                        entry: other.id,
-                      })}
-                      class="inline-flex min-h-11 items-center font-medium underline underline-offset-2 md:min-h-0"
-                    >
-                      {other.title}
-                    </Link>
-                  </li>
-                )}
-              </For>
-            </ul>
-          )}
-        </Show>
+        <ul aria-label={m.detail_reused_in()} class="flex flex-wrap gap-x-3 gap-y-1">
+          <For each={props.others}>
+            {(other) => (
+              <li>
+                <Link
+                  nav={props.nav}
+                  href={routePath({ page: "entries", filter: { kind: "all" }, entry: other.id })}
+                  class="inline-flex min-h-11 items-center font-medium underline underline-offset-2 md:min-h-0"
+                >
+                  {other.title}
+                </Link>
+              </li>
+            )}
+          </For>
+        </ul>
       </Show>
       <For each={props.entry.marks ?? []}>
         {(mark) => (
