@@ -298,7 +298,7 @@ describe("images of the Dockerfile", () => {
   it("passes a stage by its index and fails on Kennwort's own image as a base", () => {
     const text = `FROM oven/bun@${DIGEST}\nFROM scratch\nCOPY --from=0 /a /a\n`;
     expect(images("Dockerfile", text)).toEqual([]);
-    expect(images("Dockerfile", "FROM ghcr.io/speicherstadt/kennwort:latest\n")).toHaveLength(1);
+    expect(images("Dockerfile", "FROM ghcr.io/speicherstadt/kennwort:0.1.3\n")).toHaveLength(1);
   });
 });
 
@@ -310,16 +310,16 @@ describe("images of compose.yaml", () => {
     expect(images("compose.yaml", `    image: "caddy:2.11@${DIGEST}"\n`)).toEqual([]);
   });
 
-  // The operator chooses the release in .env (docs/updates.md); a release is verified by its
-  // provenance instead
+  // The operator chooses the release in .env, a fixed one without (docs/updates.md, #187); a
+  // release is verified by its provenance instead
   it("passes Kennwort's own image, whose version the operator sets", () => {
-    const own = `    image: ghcr.io/speicherstadt/kennwort:${"$"}{KENNWORT_VERSION:-latest}\n`;
-    expect(images("compose.yaml", own)).toEqual([]);
+    const own = (version: string) =>
+      `    image: ghcr.io/speicherstadt/kennwort:${"$"}{KENNWORT_VERSION:-${version}}\n`;
+    expect(images("compose.yaml", own("0.1.3"))).toEqual([]);
+    expect(images("compose.yaml", own("0.2.0-rc.1"))).toEqual([]);
+    expect(images("compose.yaml", own("latest"))).toHaveLength(1);
     expect(
-      images(
-        "compose.yaml",
-        `    image: ghcr.io/other/kennwort:${"$"}{KENNWORT_VERSION:-latest}\n`,
-      ),
+      images("compose.yaml", `    image: ghcr.io/other/kennwort:${"$"}{KENNWORT_VERSION:-0.1.3}\n`),
     ).toHaveLength(1);
   });
 });
@@ -354,12 +354,13 @@ describe("images of a Quadlet unit", () => {
     ).toEqual([]);
   });
 
-  // podman auto-update follows :latest there (docs/installation.md)
-  it("passes Kennwort's own image", () => {
-    expect(images("kennwort.container", unit("ghcr.io/speicherstadt/kennwort:latest"))).toEqual([]);
-    expect(images("kennwort.container", unit("ghcr.io/speicherstadt/other:latest"))).toHaveLength(
-      1,
-    );
+  // A fixed release there, raised by the operator (docs/updates.md, #187)
+  it("passes Kennwort's own image at a fixed release", () => {
+    expect(images("kennwort.container", unit("ghcr.io/speicherstadt/kennwort:0.1.3"))).toEqual([]);
+    expect(
+      images("kennwort.container", unit("ghcr.io/speicherstadt/kennwort:latest")),
+    ).toHaveLength(1);
+    expect(images("kennwort.container", unit("ghcr.io/speicherstadt/other:0.1.3"))).toHaveLength(1);
   });
 });
 
@@ -432,7 +433,7 @@ describe("what a YAML parser reads and the lines do not show", () => {
     const compose = (image: string) => ({ services: { caddy: { image } } });
     expect(messages("docker/compose.yaml", "", compose("caddy:2.11"))).toHaveLength(1);
     expect(messages("docker/compose.yaml", "", compose(`caddy:2.11@${DIGEST}`))).toEqual([]);
-    const own = `ghcr.io/speicherstadt/kennwort:${"$"}{KENNWORT_VERSION:-latest}`;
+    const own = `ghcr.io/speicherstadt/kennwort:${"$"}{KENNWORT_VERSION:-0.1.3}`;
     expect(messages("docker/compose.yaml", "", compose(own))).toEqual([]);
     const action = (image: string) => ({ runs: { using: "docker", image } });
     const path = ".github/actions/scan/action.yml";
