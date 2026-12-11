@@ -60,7 +60,7 @@ dort die Seite, über der du es öffnest, als aktiven Tab; **Zum Entsperren öff
 
 | Berechtigung | Wofür |
 | --- | --- |
-| `storage` | nur `chrome.storage.session` für die entsperrten Schlüssel (unten) |
+| `storage` | `chrome.storage.session` für die entsperrten Schlüssel und `chrome.storage.local` nur für den verschlüsselten Kontozustand (unten) |
 | `alarms` | das automatische Sperren, auch wenn das Popup zu ist |
 | `activeTab` | die Adresse des Tabs, über dem du das Popup öffnest – erst nach deinem Klick auf das Symbol und nur für diesen Tab |
 | `webNavigation` | die Frames eines Tabs und ihre Adressen, damit die Extension beim Ausfüllen selbst prüft, in welchen Frame ein Passwort geht (unten) |
@@ -86,7 +86,7 @@ Anmelde-Schlüssel und ohne Cookies: Jede Anfrage trägt ihr Sitzungs-Token selb
 
 Server, Konto-ID und Secret Key merkt sich die Extension, bis du den Browser schließt; danach fragt
 sie wieder danach. Die Web-App merkt sich Konto-ID und Secret Key im `localStorage`, die Extension
-hat keinen Speicher auf der Festplatte (unten). Mit **Anderes Konto** vergisst sie alle drei sofort.
+schreibt beide nicht auf die Festplatte (unten). Mit **Anderes Konto** vergisst sie alle drei sofort.
 Entsperren mit Passkey gibt es bisher nur in der Web-App ([Konto und Entsperren](konto.md)); in der Extension ist die Passphrase der Weg.
 
 ## Das Popup
@@ -162,7 +162,7 @@ Leiste nach:
 - **Nichts**, wenn Benutzername und Passwort schon so gespeichert sind.
 - **Nie für diese Seite** – die Extension fragt auf diesem Host nie wieder. Die Liste dieser Seiten
   steht verschlüsselt in deinem Kontozustand, gilt also auf allen Geräten deines Kontos und liegt
-  nirgends auf der Festplatte. Herausnehmen kann man eine Seite noch nicht.
+  nirgends im Klartext auf der Festplatte. Herausnehmen kann man eine Seite noch nicht.
 - **Schließen** (×) – diesmal nicht.
 
 Ist Kennwort gesperrt, zeigt die Leiste **Entsperren und speichern** und öffnet das Popup; nach dem
@@ -316,24 +316,52 @@ sobald der Browser schließt, und für Skripte auf Websites nicht erreichbar. Do
 | --- | --- | --- |
 | `kennwort-keys` | Account Key und Sitzungs-Token | beim Sperren, nach der Sperrzeit und beim Schließen des Browsers |
 | `kennwort-device` | Server, Konto-ID, Secret Key und die Geräte-ID für die Geräteliste | bei „Anderes Konto“ und beim Schließen des Browsers |
-| `kennwort-state` | der Kontozustand, wie die Extension ihn zuletzt gesehen oder geschrieben hat, verschlüsselt unter dem Account Key | bei „Anderes Konto“ und beim Schließen des Browsers |
 | `kennwort-alert` | für die Phishing-Warnung je Passwort ein Hash von vier Byte und Hashes seiner Hosts, unter einem Salt je Entsperren; kein Passwort und kein Host im Klartext | beim Sperren, nach der Sperrzeit und beim Schließen des Browsers |
 
 Öffnest du das Popup wieder, öffnet der Account Key den Schlüsselblock und den Kontozustand neu aus den
-Geheimtexten des Servers und führt den gemerkten Kontozustand hinein: Spielt der Server einen älteren
-zurück, vergisst die Extension nicht, was sie schon geprüft hat. Entschlüsselte Einträge leben nur im
-Popup, im Inline-Menü und in der Leiste zum Speichern und sind weg, wenn diese zugehen.
+Geheimtexten des Servers. Entschlüsselte Einträge leben nur im Popup, im Inline-Menü und in der Leiste
+zum Speichern und sind weg, wenn diese zugehen.
+
+### Was auf der Festplatte liegt { #festplatte }
+
+Genau ein Eintrag, in `chrome.storage.local`:
+
+| Eintrag | Inhalt | Weg |
+| --- | --- | --- |
+| `kennwort-state` | der Kontozustand, wie die Extension ihn zuletzt gesehen oder geschrieben hat, verschlüsselt unter dem Account Key, und sein Zähler | bei „Anderes Konto“, beim Entfernen der Extension und wenn du ein anderes Konto verbindest |
+
+Der Kontozustand ist das Gedächtnis der Extension: was sie am Server schon geprüft hat, etwa den
+Schlüssel deiner Firma und wie weit die Tresore waren. Er ist ein Geheimtext, wie ihn der Server
+ohnehin hat; ohne den Account Key, der nie auf die Festplatte kommt, öffnet ihn niemand. Verschlüsselt
+steht darin auch, was sonst zum Kontozustand gehört: die Liste „Nie für diese Seite“, bei
+Inhabern der private Wurzelschlüssel der Firma und, wenn dein Konto mehrere Firmen hat, die Zugänge
+zu den weiteren. Bei
+jedem Entsperren führt die Extension ihn in den Kontozustand ein, den der Server liefert. Spielt der
+Server nach einem Neustart des Browsers einen älteren zurück, vergisst sie so nicht, was sie schon
+geprüft hat.
+
+Das hat Grenzen: Ist der Eintrag weg (Extension neu installiert, anderes Profil; „Browser-Daten
+löschen“ lässt ihn in Chrome, Edge und Firefox stehen) oder hat jemand mit Zugriff auf deine Festplatte ihn auf einen älteren Stand zurückgesetzt, ist
+die Extension gegenüber einem Server, der dazu passend einen älteren Kontozustand liefert, wie ein
+neues Gerät. Genauer steht das im
+[Sicherheitsdesign](sicherheitsdesign.md#p-03-entsperren).
+
+Konto-ID und Secret Key liegen nicht auf der Festplatte: Nach einem Neustart des Browsers tippst du
+sie weiter neu ein. Ob die Extension sie wie die Web-App auf dem Gerät behalten soll, ist noch nicht
+entschieden.
 
 **Automatisches Sperren**: Nach der Sperrzeit der Firma (sonst zehn Minuten) ohne Klick oder
 Tastendruck im Popup sperrt die Extension. Weil das Popup meist zu ist, ist die Sperrzeit ein Alarm
 des Browsers: Klingelt er, löscht der Service Worker die Schlüssel. Findet ein Popup Schlüssel ohne
 laufenden Alarm, sperrt es ebenfalls.
 
-Die Extension legt nichts in einem Speicher ab, der auf die Festplatte geht – weder
-`chrome.storage.local` noch `chrome.storage.sync`, `localStorage` oder IndexedDB. Ein Test schlägt
+Sonst legt die Extension nichts in einem Speicher ab, der auf die Festplatte geht – weder in
+`chrome.storage.local` noch in `chrome.storage.sync`, `localStorage` oder IndexedDB. Ein Test schlägt
 fehl, sobald ihr Code einen davon benutzt, und jeder Build prüft das fertige Bundle samt der Pakete,
-die es einbindet. Sprache sowie Hell und Dunkel folgen darum Browser und System; eine eigene Wahl
-merkt sich die Extension nicht.
+die es einbindet. Die eine Ausnahme ist eine Datei (`src/disk-state.ts`), die `chrome.storage.local`
+genau einmal nennt und nur den Eintrag `kennwort-state` annimmt; Test und Build prüfen auch das.
+Sprache sowie Hell und Dunkel folgen darum Browser und System; eine eigene Wahl merkt sich die
+Extension nicht.
 
 ## Entpackt laden
 
