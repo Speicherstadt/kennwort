@@ -55,7 +55,7 @@ const entries = markToChange([
   login("NAS", SHARED, "nas.weber.test:5001"),
 ]);
 
-const setup = (options: { on?: boolean; report?: string } = {}) => {
+const setup = (options: { on?: boolean; report?: string; entries?: ShownEntry[] } = {}) => {
   const asked: string[] = [];
   const fetchRange: FetchRange = async (prefix) => {
     asked.push(prefix);
@@ -67,7 +67,7 @@ const setup = (options: { on?: boolean; report?: string } = {}) => {
   const choices: boolean[] = [];
   const deps: SecurityDeps = {
     nav: createNavigation(window),
-    entries: () => entries,
+    entries: () => options.entries ?? entries,
     vaultName: () => "Büro",
     leakCheckOn: on,
     setLeakCheck: async (next) => {
@@ -161,5 +161,28 @@ describe("SecurityPage", () => {
   it("shows no report when none is due", () => {
     const { root } = setup();
     expect(root.querySelector('[aria-labelledby="security-report"]')).toBeNull();
+  });
+
+  // #193: the tile and the list „Läuft bald ab“
+  it("counts and lists what expires soon, with when", () => {
+    const certificate = {
+      ...login("Zertifikat", "Ventil-Flansch-Muffe-3", "https://ca.test/"),
+      expires: "2026-12-31",
+      expiresIn: 20,
+    };
+    const tile = (root: HTMLElement) =>
+      [...root.querySelectorAll("dl > div")].find(
+        (div) => div.querySelector("dt")?.textContent === "Läuft bald ab",
+      );
+    const { root } = setup({ entries: [...entries, certificate] });
+    expect(titles(root, "Läuft bald ab")).toEqual(["Zertifikat"]);
+    expect(list(root, "Läuft bald ab")?.textContent).toContain(
+      "Läuft in 20 Tagen ab, am 31.12.2026.",
+    );
+    expect(tile(root)?.querySelector("dd")?.textContent).toBe("1");
+    dispose();
+    const none = setup().root;
+    expect(list(none, "Läuft bald ab")).toBeNull();
+    expect(tile(none)?.querySelector("dd")?.textContent).toBe("0");
   });
 });

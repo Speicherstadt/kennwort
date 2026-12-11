@@ -1,7 +1,13 @@
 import { digest, encode, openEntryKey, sign } from "@kennwort/crypto";
 import { describe, expect, it } from "vitest";
 import type { EntryContent } from "./content.ts";
-import { entryKeyFor, openRecord, openRecordWithKey, sealRecord } from "./record.ts";
+import {
+  entryKeyFor,
+  openRecord,
+  openRecordWithKey,
+  recordToWire,
+  sealRecord,
+} from "./record.ts";
 import { anna, bank, contextFor, id, jonas, log, max, trust } from "./test/fixtures.ts";
 
 const ctx = contextFor(jonas);
@@ -149,3 +155,33 @@ function resign(r: typeof record) {
     r.lastSeen,
   );
 }
+
+// #193: „Läuft ab am“ is a field of the content, so the server gets it only inside the ciphertext
+describe("an entry's expiry date on the wire (P-09)", () => {
+  const day = "2027-01-31";
+  const expiring: EntryContent = {
+    ...bank,
+    fields: [...bank.fields, { id: "expires", name: "Läuft ab am", value: day, kind: "text" }],
+  };
+  const sealed = sealRecord(ctx.author, ctx.ring, entryId, 3, expiring, ctx.lastSeen);
+
+  it("is in no part of the record the server can read", () => {
+    const wire = JSON.stringify(recordToWire(sealed));
+    expect(Object.keys(sealed).sort()).toEqual(
+      ["author", "content", "entryId", "entryKey", "epoch", "lastSeen", "signature", "vaultId", "version"].sort(),
+    );
+    const latin1 = Object.values(sealed)
+      .map((part) => (part instanceof Uint8Array ? Buffer.from(part).toString("latin1") : ""))
+      .join("|");
+    for (const text of [day, "expires", "Läuft ab am", "20270131"]) {
+      expect(wire).not.toContain(text);
+      expect(wire).not.toContain(Buffer.from(text).toString("base64url").slice(0, -2));
+      expect(latin1).not.toContain(Buffer.from(text).toString("latin1"));
+    }
+  });
+
+  it("comes back for a member who opens the record", () => {
+    const opened = openRecord(sealed, ctx.ring, log, trust, 0);
+    expect(opened.ok && opened.value.fields.at(-1)?.value).toBe(day);
+  });
+});

@@ -131,4 +131,29 @@ describe("KeePass XML (K-502)", () => {
     expect(parseKeePassXml("<KeePassFile>")).toEqual({ ok: false, error: "bad-xml" });
     expect(parseKeePassXml(new Uint8Array([0xfe]))).toEqual({ ok: false, error: "not-text" });
   });
+
+  // #193: KeePass' expiry (Times/Expires and ExpiryTime) fills „Läuft ab am“, as the UTC day
+  it("takes an entry's expiry time as its expiry day, only when the entry expires", () => {
+    // 2027-06-30T22:00:00Z as KDBX 4 writes it: seconds since 0001-01-01, uint64 LE, Base64
+    const kdbx4 = Buffer.alloc(8);
+    kdbx4.writeBigUInt64LE(BigInt(1_814_392_800 + 62_135_596_800));
+    const entry = (title: string, times: string) =>
+      `<Entry><String><Key>Title</Key><Value>${title}</Value></String><Times>${times}</Times></Entry>`;
+    const xml = `<KeePassFile><Root><Group>
+      ${entry("Zertifikat", "<Expires>True</Expires><ExpiryTime>2027-01-31T23:59:59Z</ExpiryTime>")}
+      ${entry("Lizenz", `<ExpiryTime>${kdbx4.toString("base64")}</ExpiryTime><Expires>true</Expires>`)}
+      ${entry("Nie", "<Expires>False</Expires><ExpiryTime>2027-01-31T23:59:59Z</ExpiryTime>")}
+      ${entry("Ohne", "<ExpiryTime>2027-01-31T23:59:59Z</ExpiryTime>")}
+      ${entry("Kaputt", "<Expires>True</Expires><ExpiryTime>bald</ExpiryTime>")}
+      ${entry("Leer", "<Expires>True</Expires>")}
+    </Group></Root></KeePassFile>`;
+    expect(compact(parseKeePassXml(xml))).toEqual([
+      { type: "login", title: "Zertifikat", fields: [["expires", "Expires on", "2027-01-31", "text"]] },
+      { type: "login", title: "Lizenz", fields: [["expires", "Expires on", "2027-06-30", "text"]] },
+      { type: "login", title: "Nie", fields: [] },
+      { type: "login", title: "Ohne", fields: [] },
+      { type: "login", title: "Kaputt", fields: [] },
+      { type: "login", title: "Leer", fields: [] },
+    ]);
+  });
 });

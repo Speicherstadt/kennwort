@@ -22,3 +22,14 @@ describe("passkey entries", () => {
     expect(typeLabel("passkey")).toBe("Passkey");
   });
 });
+
+// #193: every type has „Läuft ab am“ as its last field, with the fixed ID the reminder reads
+describe("the expiry field", () => {
+  it("is the last field of every type, a text field", () => {
+    for (const type of [...ENTRY_TYPES, "passkey"] as const) {
+      const last = TEMPLATES[type].at(-1);
+      expect([type, last?.id, last?.kind]).toEqual([type, "expires", "text"]);
+      expect(TEMPLATES[type].filter((f) => f.id === "expires")).toHaveLength(1);
+    }
+  });
+});

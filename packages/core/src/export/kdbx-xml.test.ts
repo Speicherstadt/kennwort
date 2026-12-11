@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fromBase64 } from "../import/base64.ts";
+import { parseKeePassXml } from "../import/keepass-xml.ts";
 import { parseXml } from "../import/xml.ts";
 import { flatEntry } from "./flat.ts";
 import { kdbxTime, kdbxXml, protectXml, toBase64, xmlText } from "./kdbx-xml.ts";
@@ -216,5 +217,43 @@ describe("protectXml", () => {
     expect(new TextDecoder().decode(bytes)).toBe(
       `<a>${toBase64(Uint8Array.of(1, 2))}</a><b>${toBase64(Uint8Array.of(0xff ^ 3))}</b>`,
     );
+  });
+});
+
+// #193: „Läuft ab am“ as KeePass' own expiry, the day's start in UTC (KdbxXmlWriter::writeEntry
+// writes ExpiryTime and Expires inside Times); the import's keepass-xml.ts reads it back
+describe("kdbxXml and an entry's expiry", () => {
+  const xmlOf = (entry: typeof banking) =>
+    textOf(kdbxXml([{ name: "x", entries: [entry] }], counter(), 1_800_000_000));
+  const expiring = {
+    ...banking,
+    passwords: [],
+    expires: { name: "Läuft ab am", value: "2027-01-31", secret: false },
+  };
+
+  it("writes the expiry day into the entry's times and not as a string of its own", () => {
+    const xml = xmlOf(expiring);
+    // 2027-01-31T00:00:00Z is 1 801 353 600 seconds after 1970
+    expect(xml).toContain(
+      `</LastModificationTime><ExpiryTime>${kdbxTime(1_801_353_600)}</ExpiryTime><Expires>True</Expires></Times>`,
+    );
+    expect(xml).not.toContain("Läuft ab am");
+    expect(xml).not.toContain("2027-01-31");
+  });
+
+  it("says nothing about expiry for an entry without one", () => {
+    const xml = xmlOf({ ...banking, passwords: [] });
+    expect(xml).not.toContain("Expir");
+    expect(xml).toContain("</LastModificationTime></Times>");
+  });
+
+  it("comes back through the import as the same day", () => {
+    const read = parseKeePassXml(xmlOf(expiring));
+    expect(read.ok && read.value[0]?.content.fields.find((f) => f.id === "expires")).toEqual({
+      id: "expires",
+      name: "Expires on",
+      value: "2027-01-31",
+      kind: "text",
+    });
   });
 });

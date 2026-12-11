@@ -198,3 +198,41 @@ describe("loginInput (K-802)", () => {
     ]);
   });
 });
+
+// #193: „Läuft ab am“ is a field every type has, set and cleared like any other
+describe("entry input: expiry", () => {
+  const TYPES = ["login", "note", "wifi", "card", "ssh-key", "api-key", "identity", "passkey"] as const;
+  const expires = (value: string) => ({ id: "expires", name: "Läuft ab am", value, kind: "text" });
+
+  it("offers the field for every type, after the type's own fields", () => {
+    for (const type of TYPES)
+      expect(newInput(type).fields.at(-1)).toEqual({ ...expires(""), own: false });
+  });
+
+  it("saves the day, keeps it when the type changes, and clears it again", () => {
+    const set = (input: ReturnType<typeof newInput>, value: string) => ({
+      ...input,
+      fields: input.fields.map((f) => (f.id === "expires" ? { ...f, value } : f)),
+    });
+    const dated = set({ ...newInput("login"), title: "Domain" }, "2027-01-31");
+    const saved = contentOf(dated, undefined, 9);
+    expect(saved.fields.at(-1)).toEqual(expires("2027-01-31"));
+    expect(withType(dated, "note").fields).toEqual([
+      { id: "note", name: "Notiz", value: "", kind: "note", own: false },
+      { ...expires("2027-01-31"), own: false },
+    ]);
+    const again = inputOf(saved);
+    expect(again.fields.at(-1)).toEqual({ ...expires("2027-01-31"), own: false });
+    expect(contentOf(set(again, ""), saved, 10).fields.at(-1)).toEqual(expires(""));
+    // No secret: clearing it leaves nothing among the earlier passwords
+    expect(contentOf(set(again, ""), saved, 10).history).toEqual([]);
+  });
+
+  it("reads the day an import or another device stored, whatever name it gave the field", () => {
+    const stored: EntryContent = {
+      ...wifi,
+      fields: [{ id: "expires", name: "Expires on", value: "2027-03-01", kind: "text" }],
+    };
+    expect(inputOf(stored).fields.at(-1)).toEqual({ ...expires("2027-03-01"), own: false });
+  });
+});
