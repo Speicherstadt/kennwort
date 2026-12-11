@@ -10,21 +10,23 @@ import {
   type PassphraseError,
 } from "@kennwort/client/account/passphrase.ts";
 import { type Derive, encodeBytes } from "@kennwort/core";
-import type { Session } from "../session/session.ts";
+import type { Opened, Session } from "../session/session.ts";
 
 export type { PassphraseApi };
-export type ChangeError = PassphraseError | "locked";
+/** "other-company": another company of the account is on screen (K-605); the passphrase is the own one's */
+export type ChangeError = PassphraseError | "locked" | "other-company";
 
 export const changeOwnPassphrase = async (
   api: PassphraseApi,
-  session: Session,
+  session: Pick<Session, "device" | "passphraseChanged"> & { opened: () => Opened | undefined },
   passphrases: { current: string; next: string },
   derive?: Derive,
 ): Promise<{ ok: true } | { ok: false; error: ChangeError }> => {
   const opened = session.opened();
   const device = session.device();
-  if (!opened || !device || encodeBytes(opened.accountId) !== device.accountId)
-    return { ok: false, error: "locked" };
+  if (!opened || !device) return { ok: false, error: "locked" };
+  if (encodeBytes(opened.accountId) !== device.accountId)
+    return { ok: false, error: "other-company" };
   const done = await changeAccountPassphrase(api, opened, {
     ...passphrases,
     secretKey: device.secretKey,

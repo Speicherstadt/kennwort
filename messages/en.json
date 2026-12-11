@@ -1352,5 +1352,6 @@
   "passphrase_change_back": "Back to the settings",
   "passphrase_change_same": "The new passphrase is the same as the current one.",
   "passphrase_change_unreachable": "The server cannot be reached. The passphrase can only be changed with a connection; nothing was changed.",
-  "passphrase_change_refused": "The server did not accept the new passphrase. Nothing was changed."
+  "passphrase_change_refused": "The server did not accept the new passphrase. Nothing was changed.",
+  "passphrase_change_at_home": "The passphrase belongs to your own company. Switch back to it under Settings → Companies and change it there; it then counts for all your companies."
 }

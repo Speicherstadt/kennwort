@@ -20,6 +20,7 @@ const changeErrorText = (error: ChangeError) =>
     refused: m.passphrase_change_refused(),
     conflict: m.renew_conflict(),
     locked: m.error_unexpected(),
+    "other-company": m.passphrase_change_at_home(),
   })[error];
 
 export const PassphrasePage = (props: {

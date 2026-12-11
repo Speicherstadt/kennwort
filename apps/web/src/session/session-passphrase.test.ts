@@ -102,6 +102,23 @@ describe("after the passphrase changed", () => {
     expect(await change()).toEqual({ ok: false, error: "locked" });
   });
 
+  it("says where to change it while another company of the account is on screen (K-605)", async () => {
+    const { laptop, api, server, before } = await jonas();
+    laptop.session.lock();
+    await laptop.session.unlock(PASSPHRASE);
+    const home = laptop.session.opened();
+    if (!home) throw new Error("locked");
+    // The account on screen is the further company's; the device knows the home account
+    const elsewhere = {
+      ...laptop.session,
+      opened: () => ({ ...home, accountId: new Uint8Array(16).fill(0x42) }),
+    };
+    expect(
+      await changeOwnPassphrase(api, elsewhere, { current: PASSPHRASE, next: NEW }, derive),
+    ).toEqual({ ok: false, error: "other-company" });
+    expect(await server.keys("signed-in-0")).toBe(before);
+  });
+
   it("the device that changed it opens its offline copy with the new passphrase only", async () => {
     const { laptop, change, net, idle } = await jonas();
     laptop.session.lock();
