@@ -23,6 +23,8 @@ export const groupOf: Record<NotificationKind, PushGroup> = {
   "emergency-granted": "emergency",
   "account-recovered": "account",
   "update-available": "other",
+  "backup-failed": "other",
+  "backup-old": "other",
 };
 
 export const groupTitles: Record<PushGroup, () => string> = {
@@ -51,6 +53,8 @@ export const kindDescriptions: Record<NotificationKind, () => string> = {
   "emergency-granted": () => m.push_desc_emergency_granted(),
   "account-recovered": () => m.push_desc_account_recovered(),
   "update-available": () => m.push_desc_update_available(),
+  "backup-failed": () => m.push_desc_backup_failed(),
+  "backup-old": () => m.push_desc_backup_old(),
 };
 
 /** The kinds of one group, in the order of the given list */

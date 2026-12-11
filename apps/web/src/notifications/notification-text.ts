@@ -28,6 +28,8 @@ const texts: Record<NotificationKind, (name: string, vault: string) => string> =
   "security-report": () => m.notifications_security_report(),
   "member-enrolled": (name) => m.notifications_member_enrolled({ name }),
   "update-available": () => m.notifications_update_available(),
+  "backup-failed": () => m.notifications_backup_failed(),
+  "backup-old": () => m.notifications_backup_old(),
   "new-device": () => m.notifications_new_device(),
 };
 
@@ -55,8 +57,10 @@ const hrefOf = (note: Notification): string => {
       return "/links";
     case "security-report":
       return "/security";
-    // The server's operator updates it; the notification itself says how
+    // The server's operator updates it and looks after its backups; the notification says how
     case "update-available":
+    case "backup-failed":
+    case "backup-old":
       return "/notifications";
     // The device list, where the person signs out a device that is not theirs (issue #196)
     case "new-device":
@@ -86,5 +90,7 @@ export const kindLabels: Record<NotificationKind, () => string> = {
   "security-report": () => m.push_kind_security_report(),
   "member-enrolled": () => m.push_kind_member_enrolled(),
   "update-available": () => m.push_kind_update_available(),
+  "backup-failed": () => m.push_kind_backup_failed(),
+  "backup-old": () => m.push_kind_backup_old(),
   "new-device": () => m.push_kind_new_device(),
 };
