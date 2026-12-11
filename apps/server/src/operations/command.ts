@@ -31,15 +31,20 @@ export const parseCommand = (args: readonly string[]): Command => {
 /** The proxy settings of the environment that Bun's fetch follows, for a request to this machine too */
 const PROXY_VARIABLES = ["HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy"] as const;
 
-/** True when a request to 127.0.0.1 would go to a proxy: one is set and NO_PROXY does not exempt it */
-const throughProxy = (env: Record<string, string | undefined>) => {
-  const exempt = `${env.NO_PROXY ?? ""},${env.no_proxy ?? ""}`
+/** True when this NO_PROXY list keeps a request to 127.0.0.1 away from the proxy */
+const exempts = (list: string) =>
+  list
     .split(",")
-    .map((host) => host.trim());
-  return (
-    PROXY_VARIABLES.some((name) => env[name]) &&
-    !exempt.some((host) => host === "127.0.0.1" || host === "*")
-  );
+    .map((host) => host.trim())
+    .some((host) => host === "127.0.0.1" || host === "*");
+
+/**
+ * True when a request to 127.0.0.1 would go to a proxy: one is set and NO_PROXY does not exempt
+ * it. Bun reads no_proxy and, only without it, NO_PROXY; when both are set, both must exempt.
+ */
+const throughProxy = (env: Record<string, string | undefined>) => {
+  const lists = [env.NO_PROXY, env.no_proxy].filter((list) => list !== undefined);
+  return PROXY_VARIABLES.some((name) => env[name]) && !(lists.length > 0 && lists.every(exempts));
 };
 
 const Settings = z.object({
