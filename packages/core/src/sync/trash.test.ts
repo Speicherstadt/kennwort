@@ -165,6 +165,9 @@ describe("the tombstone (P-09)", () => {
     });
   });
 
+  // The literal at the end was checked once against Ed25519 of node:crypto over the same message
+  // (enc of "kennwort/sig/v1", "entry" and the fields), apart from this code: the self-check of
+  // pull request 236
   it("is signed as an entry whose key and content are empty (test vector)", () => {
     const author = {
       id: id(0x10),
@@ -215,6 +218,22 @@ describe("the tombstone (P-09)", () => {
     const result = await sync(purge(trashed, e1), server, contextFor(anna));
     expect(result.device.queue).toEqual([]);
     expect(knownOf(result.device)).toMatchObject({ version: 3, content: bank });
+    expect(knownOf(result.device)?.gone).toBeUndefined();
+  });
+
+  it("does not delete for good what another device restored and deleted anew", async () => {
+    const { server, phone, laptop } = await saved();
+    const trashed = (await sync(trash(laptop, e1, T), server, contextFor(anna))).device;
+    let onPhone = (await pull(phone, server, contextFor(jonas))).device;
+    onPhone = (await sync(restore(onPhone, e1), server, contextFor(jonas))).device;
+    await sync(trash(onPhone, e1, T + 3600), server, contextFor(jonas));
+    // The laptop still shows the trash of before: its thirty days are not this entry's any more
+    const result = await sync(purge(trashed, e1), server, contextFor(anna));
+    expect(result.device.queue).toEqual([]);
+    expect(knownOf(result.device)).toMatchObject({
+      version: 4,
+      content: { ...bank, trashedAt: T + 3600 },
+    });
     expect(knownOf(result.device)?.gone).toBeUndefined();
   });
 

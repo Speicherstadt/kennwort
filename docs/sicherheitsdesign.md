@@ -1134,7 +1134,7 @@ annehmen), `packages/core/src/membership/policy.ts` (Firmen-Richtlinie),
 
 ```text
 eintrag   = { tresor-ID, eintrags-ID, version, epoche, ek: F-01(VKₑ, EK), inhalt: F-01(EK, json), autor, signatur }
-signatur  = F-03(autor, "entry", tresor-ID, eintrags-ID, version, epoche, SHA-512/256(ek ‖ inhalt), zuletzt-gesehen)
+signatur  = F-03(autor, "entry", tresor-ID, eintrags-ID, version, epoche, SHA-512/256(enc(ek, inhalt)), zuletzt-gesehen)
 ```
 
 - **Alle Felder in einem Geheimtext**: Titel, URLs, Benutzername, Passwort, TOTP, Notizen, eigene
@@ -1156,7 +1156,13 @@ signatur  = F-03(autor, "entry", tresor-ID, eintrags-ID, version, epoche, SHA-51
   schreibt sie über der abgelehnten neu – nie eine, die nicht gilt, auch nicht, wenn er sie vorher
   angenommen hatte. Bricht das ab (offline), holt es der Client eines Verwalters nach dem nächsten
   Entsperren nach, wie einen unvollständigen Schlüsselwechsel (`packages/core/src/sync/resave.ts`,
-  `apps/web/src/vaults/demote.ts`).
+  `apps/web/src/vaults/demote.ts`). Für einen Grabstein gilt dasselbe, mit einer Grenze: Schreibt
+  das Mitglied in dieser Lücke einen Grabstein, hat der Server die früheren Versionen schon
+  gelöscht, als er ihn annahm (da durfte das Mitglied nach seinem Log noch bearbeiten). Die Clients
+  lehnen den Grabstein danach als `not-editor` ab und zeigen den Eintrag weiter, wie sie ihn
+  kannten; es gibt aber keine Version mehr, die sich neu schreiben ließe, und über dem Grabstein
+  nimmt der Server nur einen Grabstein. Der Eintrag bleibt dort ein gemeldeter, nicht änderbarer
+  Rest, bis jemand, der bearbeiten darf, selbst einen Grabstein schreibt.
   Der Schlüssel dazu kommt nur aus einem Zertifikat, das der Firmen-Wurzelschlüssel für genau
   diesen Autor signiert hat und dessen Fingerabdruck das Log für ihn nennt (E-05).
 - **Löschen** in zwei Stufen. Der **Papierkorb** ist eine Marke im Inhalt (`trashedAt`, Zeit des
@@ -1177,7 +1183,8 @@ signatur  = F-03(autor, "entry", tresor-ID, eintrags-ID, version, epoche, SHA-51
   Grabstein, den der Server nicht mehr zeigt, fehlt (E-15). Verschwindet ein bekannter Eintrag ohne
   Grabstein, warnt der Client ebenso (E-15). Eine eigene Änderung, die auf einen Grabstein trifft,
   verwirft der Client; ein endgültiges Löschen aus dem Papierkorb unterbleibt, wenn ein anderes
-  Gerät den Eintrag inzwischen wiederhergestellt hat. Weil auch ein Grabstein nur zählt, solange
+  Gerät den Eintrag inzwischen wiederhergestellt hat, auch wenn er danach erneut gelöscht wurde
+  (das ist ein neues Löschen mit eigener Frist). Weil auch ein Grabstein nur zählt, solange
   sein Autor bearbeiten darf, schreibt ein Schlüsselwechsel ([P-11](#p-11-austritt-und-schlusselwechsel))
   und das Herabstufen auf „lesen“ ihn neu wie jeden Eintrag.
 - **Frist im Papierkorb**: 30 Tage nach `trashedAt` zeigt kein Client den Eintrag mehr; der nächste
@@ -2723,10 +2730,8 @@ holt sie alle.
 Der Server prüft nur, was er ohne Schlüssel prüfen kann: die Firma, die nächste Versionsnummer, dass
 der Autor eines Eintrags die angemeldete Person ist, dass auf einen Grabstein nur ein Grabstein
 folgt, und höchstens 1 MiB je Eintrag. Ein Ereignis
-sagt nur, dass es Neues gibt; der Client holt den Eintrag und prüft ihn wie jeden anderen. Wer
-Mitglied eines Tresors ist, prüft der Server noch nicht – das steht im signierten Log und kommt mit
-den Tresor-Rechten (K-305); bis dahin schützt die Verschlüsselung, und ein Test liest die Datenbank
-und findet keinen Klartext.
+sagt nur, dass es Neues gibt; der Client holt den Eintrag und prüft ihn wie jeden anderen. Ein
+Test liest die Datenbank und findet keinen Klartext.
 
 Umgesetzt in `packages/core/src/sync/` (Zod-Schemas für Einträge, Log-Einträge und Zertifikate,
 Warteschlange, Zusammenführen, Server-Ersatz im Speicher, HTTP und SSE), mit Mutation-Tests bei
