@@ -2,9 +2,9 @@
  * The member's new device in company recovery (K-307 part c, P-13): it lost passphrase, Recovery
  * Key and Secret Key. It announces a pairing like any new device (P-04) and gets the package only
  * with the owner's confirmation; a package it cannot open with the secret from its own QR code was
- * not made by an owner and counts as failure, so an AK the server wrapped never gets in. After the owner confirmed, the device checks that the AK opens the
- * account's key block and exactly the state the owner saw, and that the company root certified the
- * key block's keys for this account. Then the member chooses a new passphrase; the device makes a
+ * not made by an owner and counts as failure, so an AK the server wrapped never gets in. After the
+ * owner confirmed, the device checks that the AK opens the account's key block and exactly the
+ * state the owner saw, and that the company root certified the key block's keys for this account. Then the member chooses a new passphrase; the device makes a
  * new Secret Key and a new Recovery Key and replaces the unlock ways, proven by the account's own
  * Ed25519 key.
  */

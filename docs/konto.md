@@ -275,8 +275,8 @@ der Server liefere einen anderen Schlüssel, wurde nichts hinterlegt: Sag einem 
    tippt den Gerätecode von deinem Gerät ein (nach einem geöffneten Link auch seine eigene
    Passphrase) und wählt **Verbinden**. Das Gerät bekommt dein ganzes Konto: Der Inhaber macht
    das nur, wenn du ihm Gerät oder Code selbst zeigst, nie auf eine Nachricht hin.
-3. Beide Geräte zeigen jetzt einen zweiten sechsstelligen Code. Vergleicht ihn – am besten nebeneinander oder am
-   Telefon. Nur wenn er gleich ist: auf deinem Gerät **Code stimmt**, beim Inhaber
+3. Beide Geräte zeigen jetzt einen zweiten sechsstelligen Code. Vergleicht ihn – am besten
+   nebeneinander oder am Telefon. Nur wenn er gleich ist: auf deinem Gerät **Code stimmt**, beim Inhaber
    **Code stimmt – Zugang wiederherstellen**.
 4. Wähle eine neue Passphrase. Du bekommst einen neuen Secret Key und ein neues Recovery-Kit;
    speichere es wie beim Anlegen.

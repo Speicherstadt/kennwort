@@ -1740,13 +1740,12 @@ aus P-04; beide Geräte zeigen ihn. Die Firmen-Recovery hatte dieselbe Lücke wi
 Wer eine Kopplung anmeldete und ihren Link einem Inhaber schickte, bekam den AK des Mitglieds,
 das der Inhaber auswählte, schon nach „Verbinden“ (Angriffstests in
 `apps/server/src/adversary/pairing-attacks.test.ts` und `apps/web/src/recovery/recovery.test.ts`).
-Erst nach „Code stimmt“ auf beiden signiert der
-Inhaber das Ereignis `recovery` ins Audit-Log (P-20, Gegenstand Konto-ID und Kopplungs-ID) und
+Erst nach „Code stimmt“ auf beiden signiert der Inhaber das Ereignis `recovery` ins Audit-Log (P-20, Gegenstand Konto-ID und Kopplungs-ID) und
 bestätigt; nur wer geantwortet hat, kann bestätigen, nur solange er Inhaber ist und erst, wenn sein
 Ereignis `recovery` für genau diese Kopplung im Log steht (sonst lehnt der Server ab; eine
 Wiederherstellung ohne Spur im Audit-Log gibt es so nicht). Die nächste Abfrage gibt dem neuen Gerät
-das Paket und eine Sitzung für das Mitglied. Das neue Gerät öffnet nur ein Paket, das an `r` gebunden ist – ein
-AK, den der Server selbst an den Einmal-Schlüssel verpackt, scheitert. Dann prüft es: Konto-ID und
+das Paket und eine Sitzung für das Mitglied. Das neue Gerät öffnet nur ein Paket, das an `r`
+gebunden ist – ein AK, den der Server selbst an den Einmal-Schlüssel verpackt, scheitert. Dann prüft es: Konto-ID und
 Hash des Kontozustands passen zu dem, was der Server liefert, AK öffnet Schlüsselblock und
 Kontozustand, und der Wurzelschlüssel der Firma hat den Fingerabdruck aus dem Schlüsselblock und hat
 genau dessen Schlüssel für dieses Konto zertifiziert (`checkRecovered`). Danach wählt der
