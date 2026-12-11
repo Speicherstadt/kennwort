@@ -1,6 +1,16 @@
 /** The server's settings from the environment, parsed with Zod like every other boundary */
 import { z } from "zod";
+import type { Limits } from "./limits/limits.ts";
 import { type OidcSettings, readOidcSettings } from "./oidc/settings.ts";
+
+const MIB = 1024 * 1024;
+/** A limit (#181): a whole number of at least 1, with the default the server ships with */
+const limit = (standard: number) =>
+  z
+    .string()
+    .regex(/^[1-9]\d{0,9}$/)
+    .transform(Number)
+    .default(standard);
 
 const Config = z.object({
   KENNWORT_PORT: z
@@ -43,6 +53,14 @@ const Config = z.object({
   // The update notice (K-703): once a day a plain GET to GitHub's API for the newest release;
   // "false" and the server never asks (docs/plan.md, Entscheidungen: "Update-Hinweis")
   KENNWORT_UPDATE_CHECK: z.enum(["true", "false"]).default("true"),
+  // What a company and an account may store (#181, docs/verwaltung.md, "Grenzen"): vaults per
+  // company and per account that created them, versions per entry, MiB of entry records per
+  // company, and audit events an account signs itself per day
+  KENNWORT_LIMIT_VAULTS: limit(1000),
+  KENNWORT_LIMIT_VAULTS_PER_ACCOUNT: limit(200),
+  KENNWORT_LIMIT_VERSIONS: limit(1000),
+  KENNWORT_LIMIT_STORAGE_MB: limit(1024),
+  KENNWORT_LIMIT_AUDIT_EVENTS: limit(1000),
 });
 
 export type Config = {
@@ -64,6 +82,8 @@ export type Config = {
   updateCheck: boolean;
   /** Sign-in with OpenID Connect (K-604), undefined without an issuer */
   oidc: OidcSettings | undefined;
+  /** What a company and an account may store (#181) */
+  limits: Limits;
 };
 
 export const readConfig = (env: Record<string, string | undefined>) => {
@@ -101,6 +121,13 @@ export const readConfig = (env: Record<string, string | undefined>) => {
     pwnedUrl: data.KENNWORT_PWNED_URL === "off" ? undefined : data.KENNWORT_PWNED_URL,
     updateCheck: data.KENNWORT_UPDATE_CHECK === "true",
     oidc: oidc.value,
+    limits: {
+      companyVaults: data.KENNWORT_LIMIT_VAULTS,
+      accountVaults: data.KENNWORT_LIMIT_VAULTS_PER_ACCOUNT,
+      entryVersions: data.KENNWORT_LIMIT_VERSIONS,
+      companyBytes: data.KENNWORT_LIMIT_STORAGE_MB * MIB,
+      auditEventsPerDay: data.KENNWORT_LIMIT_AUDIT_EVENTS,
+    },
   };
   return { ok: true as const, value };
 };

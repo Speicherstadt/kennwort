@@ -3,10 +3,12 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { createApp } from "./app.ts";
 import { authenticateWith, createAuth } from "./auth/better-auth.ts";
+import { startSignInSweep } from "./auth/cleanup.ts";
 import { clientAddress } from "./auth/client-address.ts";
 import { rateLimiter } from "./auth/limits.ts";
 import { readConfig } from "./config.ts";
 import { migrate, openDatabase } from "./db/database.ts";
+import { MAX_BODY_BYTES } from "./limits/limits.ts";
 import { createLog } from "./log.ts";
 import { PUSH_HOSTS, pushHostAllowed } from "./notifications/push.ts";
 import { loadVapid } from "./notifications/vapid.ts";
@@ -47,6 +49,7 @@ const {
   secure,
   oidc,
   updateCheck,
+  limits,
 } = config.value;
 const log = createLog(logLevel, (line) => console.log(line));
 
@@ -100,15 +103,20 @@ const app = createApp({
   pwned,
   webRoot,
   secure,
+  limits,
 });
 // The peer address goes to the app as its environment; the rate limits count it
 const server = Bun.serve({
   port,
   // Bun closes a connection after 10 s without data by default; the live sync pings every 20 s
   idleTimeout: 60,
+  // The app answers a body over its limit itself (limits.ts); this stops what would get past it
+  maxRequestBodySize: 2 * MAX_BODY_BYTES,
   fetch: (request, bun) => app.fetch(request, { address: bun.requestIP(request)?.address }),
 });
 log("info", "listening", { port: server.port });
+// Expired challenges and failed sign-ins that no longer count go, now and every hour (#181)
+startSignInSweep({ db, now: Date.now });
 // The update notice (K-703), unless the operator turned it off
 if (updateCheck)
   startUpdateCheck({

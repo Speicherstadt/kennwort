@@ -11,7 +11,7 @@ import type { SaveError } from "@kennwort/client/entries/entry-store.ts";
 import { type EntryType, typeChoices, typeLabel } from "@kennwort/client/entries/entry-types.ts";
 import { encodeBytes } from "@kennwort/core";
 import { randomBytes } from "@kennwort/crypto";
-import { Badge, Button, cn, Icon, Input, m } from "@kennwort/ui";
+import { Badge, Button, cn, Icon, Input, limitText, m } from "@kennwort/ui";
 import { makePassword } from "@kennwort/ui/generator/make.ts";
 import { readSettings } from "@kennwort/ui/generator/settings.ts";
 import { Plus } from "@kennwort/ui/icons";
@@ -39,7 +39,7 @@ const errorText = (error: SaveError) =>
     ? m.entry_editor_read_only()
     : error === "rotation-due"
       ? m.entry_editor_rotation_due()
-      : m.entry_editor_failed();
+      : (limitText(error) ?? m.entry_editor_failed());
 
 const newOwnField = (): InputField => ({
   id: `c-${encodeBytes(randomBytes(9))}`,

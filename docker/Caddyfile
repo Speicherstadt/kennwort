@@ -4,6 +4,11 @@
 # KENNWORT_PUBLIC_URL on https. This file sets none: two CSP headers would both apply, and two
 # Strict-Transport-Security headers are an error. To serve the web build from Caddy instead, take
 # Caddyfile.static, which sends exactly the headers of the table.
+# No request is larger than the server takes (docs/verwaltung.md, "Grenzen"): Caddy refuses it
+# with 413 before the server reads a byte. A test compares the size with the server's limit.
 {$KENNWORT_DOMAIN} {
+	request_body {
+		max_size 2MiB
+	}
 	reverse_proxy kennwort:8100
 }

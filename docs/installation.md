@@ -81,9 +81,15 @@ deshalb nur durch:
 
 ```text
 {$KENNWORT_DOMAIN} {
+	request_body {
+		max_size 2MiB
+	}
 	reverse_proxy kennwort:8100
 }
 ```
+
+`request_body` lehnt Anfragen über 2 MiB ab, bevor sie den Server erreichen; mehr nimmt auch der
+Server nicht an ([Grenzen](verwaltung.md#grenzen)). Ein anderer Reverse Proxy sollte dasselbe tun.
 
 Setze im Proxy keine dieser Kopfzeilen ein zweites Mal: Zwei CSP-Kopfzeilen gelten beide, zwei
 `Strict-Transport-Security` sind ein Fehler. Mit `KENNWORT_BEHIND_PROXY=true` (setzen Compose und
@@ -114,6 +120,7 @@ Der Server liest nur Umgebungsvariablen; das Image setzt `KENNWORT_PORT=8100`,
 | `KENNWORT_PWNED_URL` | Pwned Passwords | Leak-Check über den Server, `off` schaltet ihn ab ([Einträge](eintraege.md)) |
 | `KENNWORT_OIDC_*` | – | Anmeldedienst, siehe [Anmeldedienst und Deep Links](anmeldedienst.md) |
 | `KENNWORT_UPDATE_CHECK` | `true` | Update-Hinweis an Inhaber und Admins, `false` schaltet ihn ab ([Updates](updates.md)) |
+| `KENNWORT_LIMIT_VAULTS`, `KENNWORT_LIMIT_VAULTS_PER_ACCOUNT`, `KENNWORT_LIMIT_VERSIONS`, `KENNWORT_LIMIT_STORAGE_MB`, `KENNWORT_LIMIT_AUDIT_EVENTS` | siehe [Grenzen](verwaltung.md#grenzen) | Obergrenzen je Firma und Konto: Tresore, Versionen je Eintrag, Speicher und selbst unterschriebene Audit-Ereignisse |
 
 ## Das Image
 
