@@ -158,6 +158,28 @@ describe("SecurityPage", () => {
     expect(root.querySelector('[aria-labelledby="security-report"]')).toBeNull();
   });
 
+  it("names every count of the report beside its number for a phone, where the table's columns do not fit", () => {
+    const { root } = setup({ report: "2026-11" });
+    const card = root.querySelector<HTMLElement>('[aria-labelledby="security-report"]');
+    const vault = card?.querySelector<HTMLElement>(
+      'ul[aria-label="Monatsbericht November 2026"] li',
+    );
+    expect(vault?.querySelector("h3")?.textContent).toBe("Büro");
+    // Four entries; the weak mailbox and the password shared by router and NAS, as the lists say
+    expect(
+      [...(vault?.querySelectorAll("dt") ?? [])].map((term) => [
+        term.textContent,
+        term.nextElementSibling?.textContent,
+      ]),
+    ).toEqual([
+      ["Einträge", "4"],
+      ["Schwach", "1"],
+      ["Mehrfach verwendet", "2"],
+      ["In Datenlecks", "nicht geprüft"],
+      ["Zum Ändern markiert", "0"],
+    ]);
+  });
+
   it("shows no report when none is due", () => {
     const { root } = setup();
     expect(root.querySelector('[aria-labelledby="security-report"]')).toBeNull();

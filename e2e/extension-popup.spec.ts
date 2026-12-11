@@ -5,6 +5,7 @@ import { addEntry } from "./entries.ts";
 import {
   collectErrors,
   expectNoAxeViolations,
+  expectOnlySealedStateOnDisk,
   extensionWorker,
   launchExtension,
   openPopup,
@@ -129,14 +130,14 @@ for (const { locale, colorScheme, text } of cases) {
         .toBe(PORTAL_PASSWORD);
       expect(await tab.evaluate(() => document.querySelectorAll("input").length)).toBe(0);
 
-      // Keys only in chrome.storage.session, and no other store of the extension holds anything
-      // (kennwort-state: the account state, sealed under AK; kennwort-alert: the tags of the
-      // phishing warning, K-405, made once the entries are loaded)
+      // Keys only in chrome.storage.session (kennwort-alert: the tags of the phishing warning,
+      // K-405, made once the entries are loaded); on the disk only the account state, sealed
+      // under AK (#189), and no other store of the extension holds anything
       await expect
         .poll(async () => Object.keys((await storageAreas(context)).session).sort())
-        .toEqual(["kennwort-alert", "kennwort-device", "kennwort-keys", "kennwort-state"]);
+        .toEqual(["kennwort-alert", "kennwort-device", "kennwort-keys"]);
       const areas = await storageAreas(context);
-      expect(areas.local).toEqual({});
+      expectOnlySealedStateOnDisk(areas.local);
       expect(areas.sync).toEqual({});
       expect(
         await popup.evaluate(async () => [
@@ -180,10 +181,8 @@ for (const { locale, colorScheme, text } of cases) {
       // Locking clears the keys and the alert list from the session area and keeps the device
       await again.getByRole("button", { name: text.lock, exact: true }).click();
       await expect(again.getByRole("heading", { level: 1 })).toHaveText(text.lockedTitle);
-      expect(Object.keys((await storageAreas(context)).session).sort()).toEqual([
-        "kennwort-device",
-        "kennwort-state",
-      ]);
+      expect(Object.keys((await storageAreas(context)).session)).toEqual(["kennwort-device"]);
+      expectOnlySealedStateOnDisk((await storageAreas(context)).local);
       await expectNoAxeViolations(again);
 
       // The passphrase alone unlocks again; the lock alarm clears keys and alert list when it rings
@@ -201,9 +200,57 @@ for (const { locale, colorScheme, text } of cases) {
         .poll(async () => Object.keys((await storageAreas(context)).session).sort(), {
           timeout: 15_000,
         })
-        .toEqual(["kennwort-device", "kennwort-state"]);
+        .toEqual(["kennwort-device"]);
     } finally {
       await close();
     }
   });
 }
+
+// #189: what the extension checked at the server must outlive the browser, and nothing else may
+test("a restart of the browser keeps the sealed account state and forgets account and keys", async ({
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  const web = await newDevice(browser);
+  const { accountId, secretKey } = await companyWithLogins(web);
+  await web.context().close();
+  const text = texts.de;
+
+  const first = await launchExtension("de-DE", "light", "e2e");
+  const connect = async (context: BrowserContext) => {
+    const popup = await openPopup(context);
+    await expect(popup.getByRole("heading", { level: 1 })).toHaveText(text.connectTitle);
+    await popup.getByLabel(text.server, { exact: true }).fill(SERVER);
+    await popup.getByLabel(text.accountId, { exact: true }).fill(accountId);
+    await popup.getByLabel(text.secretKey, { exact: true }).fill(secretKey);
+    await popup.getByLabel(text.passphrase, { exact: true }).fill(PASSPHRASE);
+    await popup.getByRole("button", { name: text.connect }).click();
+    // Both logins; no tab is on the portal here, so none is listed a second time for the page
+    await expect(popup.getByRole("listitem")).toHaveCount(2, { timeout: 30_000 });
+  };
+  await connect(first.context).catch(async (error) => {
+    await first.close();
+    throw error;
+  });
+  const before = await storageAreas(first.context);
+  expectOnlySealedStateOnDisk(before.local);
+  await first.quit();
+
+  const second = await launchExtension("de-DE", "light", "e2e", 1, first.userDataDir);
+  try {
+    // The session area is empty: no account, no Secret Key, no key; the popup asks to connect
+    const after = await storageAreas(second.context);
+    expect(after.session).toEqual({});
+    expect(after.local).toEqual(before.local);
+    expect(after.sync).toEqual({});
+    const onDisk = JSON.stringify(after.local);
+    for (const plain of [accountId, secretKey, PASSPHRASE, SERVER])
+      expect(onDisk).not.toContain(plain);
+    // Connecting again opens the account with the kept state merged in, and keeps it again
+    await connect(second.context);
+    expectOnlySealedStateOnDisk((await storageAreas(second.context)).local);
+  } finally {
+    await second.close();
+  }
+});
