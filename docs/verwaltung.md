@@ -98,7 +98,7 @@ Monitoring im selben Container-Netz kann das genauso.
   beantwortet keine Anfrage, die ein Proxy weitergereicht hat (`Forwarded`, `X-Forwarded-*`,
   `X-Real-IP`, `Via`), auch nicht mit Token. `kennwort-server status` folgt keiner Weiterleitung und
   fragt gar nicht erst, wenn für den Container ein Proxy eingestellt ist (`HTTP_PROXY`,
-  `ALL_PROXY`), der `127.0.0.1` nicht über `NO_PROXY` ausnimmt. Das Token verlässt den Server so
-  nicht.
+  `ALL_PROXY`), der `127.0.0.1` nicht über `NO_PROXY` ausnimmt (sind `NO_PROXY` und `no_proxy`
+  beide gesetzt, in beiden). Das Token verlässt den Server so nicht.
 - **Keine Geheimnisse, keine Namen.** Die Antwort enthält nur die Felder oben; das Token steht
   in keinem Log.
