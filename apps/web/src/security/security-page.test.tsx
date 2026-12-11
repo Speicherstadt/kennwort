@@ -176,7 +176,7 @@ describe("SecurityPage", () => {
       ["Schwach", "1"],
       ["Mehrfach verwendet", "2"],
       ["In Datenlecks", "nicht geprüft"],
-      ["Zum Ändern markiert", "0"],
+      ["Nach Austritt zu ändern", "0"],
     ]);
   });
 
