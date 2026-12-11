@@ -283,6 +283,19 @@ describe("the replaced box in the account state", () => {
     expect(unlockWithPassphrase(afterOf(made), NEW, account.secretKey, quick).ok).toBe(true);
   });
 
+  // Review of #185: the whole old answer served to the open device that knows the box as replaced
+  it("is refused as the current passphrase of another change, also with the old state played back", () => {
+    const made = changed();
+    const again = changePassphrase(
+      { accountKey: account.accountKey, accountId: account.accountId, state: made.state },
+      before,
+      { current: OLD, next: "Dritte Passphrase lang genug" },
+      account.secretKey,
+      { derive: quick },
+    );
+    expect(again).toEqual({ ok: false, error: "rolled-back" });
+  });
+
   it("survives the merge with a state that does not know it, from either side", () => {
     const made = changed();
     for (const merged of [
