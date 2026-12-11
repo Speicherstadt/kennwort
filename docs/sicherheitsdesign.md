@@ -771,11 +771,11 @@ Extension kann sich als Passkey-Anbieter vor die Zeremonie stellen (K-406); ein 
 Passkey hat kein PRF und endet in der Meldung ohne PRF.
 
 **Passphrase ändern (#185).** Unter **Einstellungen → Konto → Passphrase ändern** fragt das
-entsperrte Gerät die aktuelle Passphrase und die neue zweimal ab. Die neue muss vier verschiedene
-Wörter mit je drei Zeichen oder 16 Zeichen haben und darf kein häufiges Passwort, keine
-Wiederholung und keine Reihe sein (`apps/web/src/account/passphrase-rule.ts`, mit der Liste
-häufiger Passwörter, gegen die auch „Zum Ändern“ prüft, und wenigen deutschen dazu; dieselbe Regel
-gilt überall, wo eine Passphrase entsteht: P-01, Einladung (P-08), P-12, P-13 und P-25).
+entsperrte Gerät die aktuelle Passphrase und die neue zweimal ab. Für die neue gilt die Regel jeder
+neuen Passphrase ([Konto und Entsperren](konto.md#passphrase-andern);
+`apps/web/src/account/passphrase-rule.ts`, mit der Liste häufiger Passwörter, gegen die auch „Zum
+Ändern“ prüft, und wenigen deutschen dazu), überall, wo eine Passphrase entsteht: P-01, Einladung
+(P-08), P-12, P-13 und P-25.
 
 1. **Das Gerät** (`changePassphrase` in `packages/core/src/account/change-passphrase.ts`) lädt die
    Geheimtexte, öffnet mit der aktuellen Passphrase den verpackten AK des Servers und nimmt ihn nur,
@@ -817,14 +817,14 @@ Passphrase als aktuelle nimmt. Die Namen wachsen nur; zwei Stände werden als Ve
 zusammengeführt. Das Gerät bleibt gesperrt und sagt, dass die Passphrase abgelöst wurde (E-07). Den
 AK aus einem zurückgespielten Geheimtext überschreibt es im Speicher.
 
-Kein Format der Geheimtexte ändert sich: Der verpackte AK ist F-01 mit F-05 wie bisher. Neu sind das
+Kein Format der Geheimtexte ändert sich: Der verpackte AK ist F-01 mit F-05. Neu sind das
 Feld `retiredUnlock` im Kontozustand (fehlt es, ist es leer), der Name eines abgelösten Geheimtexts
 und der Zweck `passphrase-change`; ihre Tests rechnen Hash und Signatur mit `node:crypto` nach
 (`packages/core/src/account/change-passphrase.test.ts`).
 
-**Restrisiko der Passphrase-Änderung:** AK bleibt derselbe. Wer die alte Passphrase und den Secret
-Key kennt und den abgelösten Geheimtext hat – der Server, ein Dieb der Datenbank von vorher, eine
-Offline-Kopie –, öffnet AK ohne jeden Client; davor schützt erst die Erneuerung der Schlüssel
+**Restrisiko der Passphrase-Änderung:** Weil AK derselbe bleibt, öffnet ihn ohne jeden Client, wer
+die alte Passphrase und den Secret Key kennt und den abgelösten Geheimtext hat – der Server, ein
+Dieb der Datenbank von vorher, eine Offline-Kopie; davor schützt erst die Erneuerung der Schlüssel
 (P-12). Ein anderes Gerät, das seit dem Wechsel keine Verbindung hatte, öffnet seine Offline-Kopie
 mit der alten Passphrase, bis es wieder mit dem Server entsperrt hat. Eines, das offen blieb und
 den Wechsel erfahren hat, öffnet sie nur mit der neuen; bricht seine Verbindung ab, bevor es die

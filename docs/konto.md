@@ -189,7 +189,7 @@ Browser, System und wann sie zuletzt aktiv waren; dein aktuelles ist als **Diese
 
 ## Passphrase ändern
 
-Hat dir jemand beim Tippen zugesehen, oder willst du einfach eine neue: **Einstellungen → Konto →
+Hat dir jemand beim Tippen zugesehen, oder willst du eine neue: **Einstellungen → Konto →
 Passphrase ändern**. Gib die aktuelle Passphrase ein und die neue zweimal. Das geht nur mit
 Verbindung zum Server und in deiner eigenen Firma: Ist eine weitere Firma deines Kontos offen,
 wechsle zuerst zurück. Bricht die Verbindung ab, bevor der Server geantwortet hat, sagt Kennwort,
@@ -197,12 +197,12 @@ dass offen ist, welche Passphrase gilt: Probier beim nächsten Entsperren zuerst
 
 Für jede neue Passphrase, auch beim Anlegen des Kontos und nach „Passphrase vergessen“, gilt:
 
-- mindestens vier verschiedene Wörter mit je drei Zeichen oder mindestens 16 Zeichen; „a b c d“
-  reicht nicht,
+- mindestens vier verschiedene Wörter mit je mindestens drei Zeichen oder mindestens 16 Zeichen;
+  „a b c d“ reicht nicht,
 - kein häufiges Passwort, auch nicht wiederholt, aneinandergehängt oder mit Ziffern verlängert
   („passwort passwort …“, „correct horse battery staple“),
-- keine Wiederholung eines Stücks und keine Reihe von der Tastatur, aus dem Alphabet oder aus
-  Ziffern („qwertzuiopasdfgh“, „1234567890123456“).
+- keine Wiederholung eines Stücks, auch nicht aus Zeichen wie „!!!!…“, und keine Reihe von der
+  Tastatur, aus dem Alphabet oder aus Ziffern („qwertzuiopasdfgh“, „1234567890123456“).
 
 Die Prüfung läuft auf deinem Gerät; die Passphrase geht nirgendwohin.
 
