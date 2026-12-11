@@ -160,4 +160,29 @@ describe("KeePass XML (K-502)", () => {
       { type: "login", title: "Leer", fields: [] },
     ]);
   });
+  // Review of #193: a moment the calendar cannot write as YYYY-MM-DD is no expiry day
+  it("leaves out an expiry time beyond the year 9999 or beyond what a date can hold", () => {
+    const max = Buffer.alloc(8, 0xff).toString("base64");
+    // 10000-01-01T00:00:00Z in seconds since 0001-01-01
+    const year10000 = Buffer.alloc(8);
+    year10000.writeBigUInt64LE(BigInt(253_402_300_800 + 62_135_596_800));
+    const entry = (title: string, time: string) =>
+      `<Entry><String><Key>Title</Key><Value>${title}</Value></String><Times><Expires>True</Expires><ExpiryTime>${time}</ExpiryTime></Times></Entry>`;
+    const xml = `<KeePassFile><Root><Group>
+      ${entry("Maximum", max)}
+      ${entry("Jahr 10000", year10000.toString("base64"))}
+      ${entry("ISO", "+010000-01-01T00:00:00Z")}
+      ${entry("Letzter Tag", "9999-12-31T23:59:59Z")}
+    </Group></Root></KeePassFile>`;
+    expect(compact(parseKeePassXml(xml))).toEqual([
+      { type: "login", title: "Maximum", fields: [] },
+      { type: "login", title: "Jahr 10000", fields: [] },
+      { type: "login", title: "ISO", fields: [] },
+      {
+        type: "login",
+        title: "Letzter Tag",
+        fields: [["expires", "Expires on", "9999-12-31", "text"]],
+      },
+    ]);
+  });
 });
