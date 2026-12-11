@@ -7,9 +7,8 @@
 import { Button, m } from "@kennwort/ui";
 import { createSignal, Match, onSettled, Show, Switch } from "solid-js";
 import type { Navigation } from "../navigation.ts";
-import { pairingLink } from "../pairing/link.ts";
 import { LinkStep } from "../pairing/link-step.tsx";
-import { announce, entryCode, type NewDevicePairing } from "../pairing/pairing.ts";
+import { announce, type NewDevicePairing } from "../pairing/pairing.ts";
 import {
   finishRecovery,
   pollRecovery,
@@ -158,13 +157,7 @@ export const RecoverCompanyPage = (props: {
               )}
             </Match>
             <Match when={pairing()}>
-              {(current) => (
-                <LinkStep
-                  text={m.recovery_device_text()}
-                  link={pairingLink(location.origin, current().link)}
-                  entryCode={entryCode(current())}
-                />
-              )}
+              {(current) => <LinkStep text={m.recovery_device_text()} pairing={current()} />}
             </Match>
           </Switch>
         </Card>

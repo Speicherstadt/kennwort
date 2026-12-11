@@ -11,11 +11,9 @@ import type { PairingApi } from "@kennwort/client/session/pairing-api.ts";
 import { Button, m } from "@kennwort/ui";
 import { createSignal, onSettled, Show } from "solid-js";
 import type { Navigation } from "../navigation.ts";
-import { pairingLink } from "../pairing/link.ts";
 import { LinkStep } from "../pairing/link-step.tsx";
 import {
   announce,
-  entryCode,
   joinAccount,
   type NewDevicePairing,
   type PollState,
@@ -89,13 +87,7 @@ export const PairPage = (props: {
         when={code()}
         fallback={
           <Show when={pairing()}>
-            {(current) => (
-              <LinkStep
-                text={m.pair_text()}
-                link={pairingLink(location.origin, current().link)}
-                entryCode={entryCode(current())}
-              />
-            )}
+            {(current) => <LinkStep text={m.pair_text()} pairing={current()} />}
           </Show>
         }
       >
