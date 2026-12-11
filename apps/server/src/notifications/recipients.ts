@@ -33,11 +33,15 @@ export const companyAccounts = (
  * accounts that were: none on a server where no company is set up yet.
  */
 export const notifyOperators = (db: Db, notify: Notify, kind: NotificationKind) => {
-  let told = 0;
-  for (const { id } of db.select({ id: companies.id }).from(companies).all()) {
-    const recipients = companyAccounts(db, id, ["owner", "admin"]);
-    notify({ companyId: id, recipients, kind });
-    told += recipients.length;
-  }
-  return told;
+  const events = db
+    .select({ id: companies.id })
+    .from(companies)
+    .all()
+    .map(({ id }) => ({
+      companyId: id,
+      recipients: companyAccounts(db, id, ["owner", "admin"]),
+      kind,
+    }));
+  for (const event of events) notify(event);
+  return events.reduce((told, event) => told + event.recipients.length, 0);
 };
