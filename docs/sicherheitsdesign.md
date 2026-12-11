@@ -797,7 +797,14 @@ gilt überall, wo eine Passphrase entsteht: P-01, Einladung (P-08), P-12, P-13 u
    und die Sitzungen des Kontos bleiben: AK ist derselbe.
 4. **Die Geräte:** Das ändernde Gerät ersetzt den verpackten AK in seiner Offline-Kopie (P-22). Die
    anderen behalten ihre Sitzung; beim nächsten Entsperren lehnt der Server den alten
-   Anmelde-Schlüssel ab, und sie fragen nach der neuen Passphrase.
+   Anmelde-Schlüssel ab, und sie fragen nach der neuen Passphrase. Ein Gerät, das offen blieb,
+   erfährt den Wechsel mit dem nächsten Kontozustand, den es schreibt, und holt die Geheimtexte
+   für seine Offline-Kopie neu (`followingPassphrase` in `apps/web/src/session/state-changes.ts`):
+   Sonst läge dort der abgelöste verpackte AK neben einem Kontozustand, der ihn ablehnt.
+5. **Ohne Antwort:** Bleibt die Antwort des Servers auf den Tausch aus, fragt das ändernde Gerät,
+   was er hält: Der neue verpackte AK heißt geändert, ein anderer nicht. Antwortet er auch darauf
+   nicht, sagt das Gerät, dass offen ist, welche Passphrase gilt
+   (`packages/client/src/account/passphrase.ts`).
 
 **Rollback-Schutz.** Ein Server, der nach dem Wechsel wieder den abgelösten verpackten AK mit dem
 alten Salt ausliefert und die alte Anmeldung annimmt, ließe die alte Passphrase weiter öffnen. Darum
@@ -816,9 +823,12 @@ und der Zweck `passphrase-change`; ihre Tests rechnen Hash und Signatur mit `nod
 **Restrisiko der Passphrase-Änderung:** AK bleibt derselbe. Wer die alte Passphrase und den Secret
 Key kennt und den abgelösten Geheimtext hat – der Server, ein Dieb der Datenbank von vorher, eine
 Offline-Kopie –, öffnet AK ohne jeden Client; davor schützt erst die Erneuerung der Schlüssel
-(P-12). Ein anderes Gerät öffnet seine Offline-Kopie mit der alten Passphrase, bis es wieder mit
-dem Server entsperrt hat. Ein Gerät ohne behaltenen Kontozustand, oder eines, das seit dem Wechsel
-nicht entsperrt hat, erkennt einen Server nicht, der Geheimtext, Salt und Kontozustand von vor dem
+(P-12). Ein anderes Gerät, das seit dem Wechsel keine Verbindung hatte, öffnet seine Offline-Kopie
+mit der alten Passphrase, bis es wieder mit dem Server entsperrt hat. Eines, das offen blieb und
+den Wechsel erfahren hat, öffnet sie nur mit der neuen; bricht seine Verbindung ab, bevor es die
+Geheimtexte neu geholt hat, öffnet sie mit keiner, bis es wieder mit dem Server entsperrt. Ein
+Gerät ohne behaltenen Kontozustand, oder eines, das seit dem Wechsel weder entsperrt noch den
+Kontozustand geschrieben hat, erkennt einen Server nicht, der Geheimtext, Salt und Kontozustand von vor dem
 Wechsel zusammen zurückspielt. Eine neue Passphrase nach dem Recovery Key (P-12) trägt den
 abgelösten Geheimtext nicht in den Kontozustand ein. Ein Client von vor dieser Version kennt das
 Feld `retiredUnlock` nicht und lässt es weg, wenn er den Kontozustand zurückschreibt; Geräte, die
@@ -2826,7 +2836,7 @@ Server sowieso hat:
 | Schlüssel in der Kopie | Inhalt | Geschrieben |
 | --- | --- | --- |
 | `account` | Konto-ID, zu der die Kopie gehört | beim Öffnen eines Kontos |
-| `keys` | Konto-Salt, AK verpackt unter Passphrase und Recovery Key, Schlüsselblock, Kontozustand (alles F-01 unter AK bzw. den Entsperr-Schlüsseln) | nach jedem Entsperren mit Server, wenn der Kontozustand mit diesem AK aufgeht |
+| `keys` | Konto-Salt, AK verpackt unter Passphrase und Recovery Key, Schlüsselblock, Kontozustand (alles F-01 unter AK bzw. den Entsperr-Schlüsseln) | nach jedem Entsperren mit Server, nach einer neuen Passphrase auf diesem Gerät und sobald ein offenes Gerät von einer auf einem anderen erfährt ([P-03](#p-03-entsperren)); nur, wenn der Kontozustand mit diesem AK aufgeht |
 | `state` | der Kontozustand, wie dieses Gerät ihn zuletzt kannte (F-01 unter AK, Zweck `account-state`, mit Zähler) | nach dem Entsperren und nach jedem Schreiben des Kontozustands |
 | `read:<pfad>` | die Antworten des Servers auf Tresorliste, Log und verpackte Tresor-Schlüssel je Tresor, Firma, Mitglieder (ohne Namen) und Freigaben | bei jeder Antwort 200 auf diese Abrufe |
 | `records:<tresor>` | je Eintrag der Datensatz mit der höchsten Version, die die Prüfung nach P-09 bestanden hat, so verschlüsselt, wie der Server ihn schickt | nach jedem Abruf und Schreiben |
@@ -2849,6 +2859,8 @@ Ablauf:
 2. **Entsperren ohne Server**: Bekommt die Anmeldung gar keine Antwort (nicht: eine Ablehnung), leitet
    das Gerät aus Passphrase und Secret Key wie in F-05 ab, öffnet AK aus `keys`, den Schlüsselblock
    und den Kontozustand aus `state`. Eine falsche Passphrase scheitert wie online an der AAD.
+   Nennt `state` den verpackten AK aus `keys` als abgelöst ([P-03](#p-03-entsperren)), öffnet er
+   ebenfalls nicht, und das Gerät meldet eine falsche Passphrase.
    Aus derselben Ableitung behält es den Anmelde-Schlüssel ([P-02](#p-02-anmelden)) im Speicher, nie
    die Passphrase; beim Sperren überschreibt es ihn wie AK. Ein Token gibt es bis dahin nicht.
 3. **Lesen ohne Server**: Die Tresore lädt die App aus `read:<pfad>` und prüft sie genau wie die

@@ -191,7 +191,9 @@ Browser, System und wann sie zuletzt aktiv waren; dein aktuelles ist als **Diese
 
 Hat dir jemand beim Tippen zugesehen, oder willst du einfach eine neue: **Einstellungen → Konto →
 Passphrase ändern**. Gib die aktuelle Passphrase ein und die neue zweimal. Das geht nur mit
-Verbindung zum Server.
+Verbindung zum Server und in deiner eigenen Firma: Ist eine weitere Firma deines Kontos offen,
+wechsle zuerst zurück. Bricht die Verbindung ab, bevor der Server geantwortet hat, sagt Kennwort,
+dass offen ist, welche Passphrase gilt: Probier beim nächsten Entsperren zuerst die neue.
 
 Für jede neue Passphrase, auch beim Anlegen des Kontos und nach „Passphrase vergessen“, gilt:
 
