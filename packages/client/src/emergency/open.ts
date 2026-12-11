@@ -98,6 +98,9 @@ const openVaults = (
     const idText = encodeBytes(served.id);
     const log = verifyLog(served.id, served.log, trust);
     if (!log.ok) return { idText, name: undefined, entries: [], error: log.error };
+    // A manager's signed deletion ends the vault for every client (issue #177, P-06): a server
+    // that kept its records gets none of them opened here either
+    if (log.value.deleted) return { idText, name: undefined, entries: [], error: "deleted" };
     const rings = ringsOf(served, log.value);
     if (!rings.ok) return { idText, name: undefined, entries: [], error: rings.error };
     return readVault(served, log.value, rings.value, trust);
