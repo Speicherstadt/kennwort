@@ -15,7 +15,7 @@ import { type Auth, CLIENT_HEADER } from "./auth/better-auth.ts";
 import type { ClientAddress, ClientEnv } from "./auth/client-address.ts";
 import { deviceRoutes, touchDevice } from "./auth/devices.ts";
 import { extensionCors } from "./auth/extension-cors.ts";
-import { acceptInvitationRoute, createInvitationRoute } from "./auth/invitations.ts";
+import { acceptInvitationRoute, invitationApiRoutes } from "./auth/invitations.ts";
 import { loginKeyRoutes } from "./auth/login-key.ts";
 import { pairingApiRoutes, pairingPublicRoutes } from "./auth/pairings.ts";
 import { setupRoute } from "./auth/setup.ts";
@@ -101,7 +101,7 @@ const mountSignIn = (
 ) => {
   const deps = { db, ...signIn, notify };
   // Invitations, pairing, one-time links, deleting the account and its data export (K-607)
-  for (const routes of [createInvitationRoute, pairingApiRoutes, linkApiRoutes, deletionRoutes])
+  for (const routes of [invitationApiRoutes, pairingApiRoutes, linkApiRoutes, deletionRoutes])
     api.route("/", routes(deps));
   // Public: sign-in key, accepting an invitation, and Better Auth (passkeys, sessions) for the rest
   app.route("/auth/login-key", loginKeyRoutes(deps));
