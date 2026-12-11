@@ -1,6 +1,9 @@
-import { existsSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { migrate, openDatabase } from "./db/database.ts";
+import { companies } from "./db/schema.ts";
 import { createLog } from "./log.ts";
 import { shutdown } from "./shutdown.ts";
 import { startServer } from "./testing/start-server.ts";
@@ -21,6 +24,21 @@ describe("shutdown", () => {
     shutdown({ server, db, log })();
     expect(steps).toEqual(["stop(true)", "stopped"]);
     expect(() => db.$client.query("SELECT 1").get()).toThrow();
+  });
+
+  it("leaves nothing in the write-ahead log, with the statements requests left prepared", () => {
+    const database = join(mkdtempSync(join(tmpdir(), "kennwort-shutdown-")), "kennwort.db");
+    const db = openDatabase(database);
+    migrate(db);
+    // As after any request: the routes and drizzle keep their prepared statements, and with
+    // them open close() alone writes nothing back
+    const kept = db.$client.query("SELECT count(*) AS n FROM companies");
+    db.insert(companies).values({ id: "weber", createdAt: 1 }).run();
+    expect(kept.get()).toEqual({ n: 1 });
+    const wal = `${database}-wal`;
+    expect(statSync(wal).size).toBeGreaterThan(0);
+    shutdown({ server: { stop: () => undefined }, db, log: () => undefined })();
+    expect(existsSync(wal) ? statSync(wal).size : 0).toBe(0);
   });
 
   it("still closes the database when stopping the server fails", () => {
