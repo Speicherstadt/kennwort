@@ -292,6 +292,16 @@ describe("the popup's settings", () => {
     expect(area.items.get(SETTINGS_ITEM)).toEqual({ copyCodeAfterFill: false });
   });
 
+  it("show the switch as it was when the browser did not take the choice", async () => {
+    const { root, area, settings } = await show(undefined);
+    area.set = async () => Promise.reject(new Error("no area"));
+    await settings(true);
+    toggle(root).click();
+    await settle();
+    expect(toggle(root).checked).toBe(false);
+    expect(area.items.has(SETTINGS_ITEM)).toBe(false);
+  });
+
   it("show what was chosen before", async () => {
     const { root, area, settings } = await show(undefined);
     area.items.set(SETTINGS_ITEM, { copyCodeAfterFill: true });

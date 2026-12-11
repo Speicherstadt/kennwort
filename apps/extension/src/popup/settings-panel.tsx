@@ -31,9 +31,11 @@ export const SettingsPanel = (props: SettingsDeps) => {
     void readSettings(props.area).then((settings) => setCopyCode(settings.copyCodeAfterFill));
     void props.shortcut().then(setShortcut);
   });
-  const choose = async (on: boolean) => {
-    // Shown as chosen only once the area took it
+  const choose = async (input: HTMLInputElement) => {
+    const on = input.checked;
+    // Shown as chosen only once the area took it; else the switch goes back
     if (await writeSettings(props.area, { copyCodeAfterFill: on })) setCopyCode(on);
+    else input.checked = !on;
   };
   return (
     <section aria-labelledby={`${id}-title`} class="grid content-start gap-4 overflow-y-auto p-4">
@@ -53,7 +55,7 @@ export const SettingsPanel = (props: SettingsDeps) => {
           id={`${id}-copy`}
           aria-describedby={`${id}-copy-hint`}
           checked={copyCode()}
-          onChange={(event) => void choose(event.currentTarget.checked)}
+          onChange={(event) => void choose(event.currentTarget)}
         />
       </div>
       <div class="grid gap-1 border-t border-border pt-4">
