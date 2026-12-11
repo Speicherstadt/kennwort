@@ -93,6 +93,8 @@ describe("the menu frame", () => {
     const root = attach.mock.results[0]?.value as ShadowRoot;
     const iframe = root.querySelector("iframe");
     expect(iframe?.src).toBe(`${MENU_URL}#${NONCE}`);
+    // #183: the menu may write to the clipboard (a copied one-time code) and is given nothing else
+    expect(iframe?.getAttribute("allow")).toBe("clipboard-write *");
     expect(host.getAttribute("popover")).toBe("manual");
     expect(host.style.getPropertyPriority("opacity")).toBe("important");
   });
