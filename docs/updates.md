@@ -101,9 +101,11 @@ eine Bedingung für Version 1.0
 ([Bauliste](https://github.com/Speicherstadt/kennwort/blob/main/BAULISTE.md), „Schritte für
 Menschen“).
 
-Was im Workflow läuft, ist festgenagelt: Jede Action und jeder wiederverwendete Workflow steht mit
-dem vollen Commit da, jedes Basis-Image mit seinem Digest, und `bun run lint` scheitert an einem
-Tag. Renovate schlägt neue Stände vor; an den Workflows mergt es nichts selbst.
+Was die Workflows dieses Repositorys aufrufen, ist festgenagelt: Jede Action und jeder
+wiederverwendete Workflow steht mit dem vollen Commit da, jedes Image mit seinem Digest (die
+Basis-Images und BuildKit, das die Images baut), und `bun run lint` scheitert an einem Tag. Renovate
+schlägt neue Stände vor; an den Workflows mergt es nichts selbst. Innerhalb der wiederverwendeten
+Workflows (Werkbank, `firsttris/workflows`) stehen die Actions noch per Tag.
 
 ## Ein Release prüfen { #ein-release-pruefen }
 
