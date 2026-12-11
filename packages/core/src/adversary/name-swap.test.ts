@@ -5,10 +5,10 @@
  */
 import { ed25519KeyPair, xwingKeyPair } from "@kennwort/crypto";
 import { describe, expect, it } from "vitest";
+import type { z } from "zod";
 import { type Certificate, certify } from "../membership/certificate.ts";
 import { checkMembers, type MembersWire, nameMember } from "../membership/members.ts";
 import { encodeBytes } from "../sync/bytes.ts";
-import type { z } from "zod";
 
 type Row = z.infer<typeof MembersWire>["members"][number];
 
@@ -113,7 +113,13 @@ describe("a server that swaps the names of two members (#190)", () => {
     const before = cert(anna, undefined, 5);
     const seen = { [encodeBytes(anna.id)]: annaCert.issuedAt };
     expect(shown([row(anna, "Max Kaya", before)], seen)).toEqual([
-      { account: encodeBytes(anna.id), key: null, name: null, unconfirmed: null, status: "invalid" },
+      {
+        account: encodeBytes(anna.id),
+        key: null,
+        name: null,
+        unconfirmed: null,
+        status: "invalid",
+      },
     ]);
   });
 

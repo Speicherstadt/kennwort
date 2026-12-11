@@ -14,6 +14,7 @@ export {
   type Certificate,
   type CompanyRole,
   certificateFingerprint,
+  certificateMessage,
   certify,
   isCertified,
 } from "./certificate.ts";
@@ -86,13 +87,21 @@ export {
   type VaultRole,
 } from "./log-entry.ts";
 export {
+  cleanMemberName,
+  isMemberName,
+  MEMBER_NAME_LENGTH,
+  sameMemberName,
+} from "./member-name.ts";
+export {
   CompanyWire,
   certifyEnrolled,
   certifyRenewed,
   checkMembers,
+  isNameTaken,
   type MemberStatus,
   MembersWire,
   type MemberView,
+  nameMember,
   newerCertificates,
   type RenewedBundle,
   trustedRoot,

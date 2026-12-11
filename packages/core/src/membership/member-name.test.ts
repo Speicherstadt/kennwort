@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { cleanMemberName, isMemberName, MEMBER_NAME_LENGTH, sameMemberName } from "./member-name.ts";
+import {
+  cleanMemberName,
+  isMemberName,
+  MEMBER_NAME_LENGTH,
+  sameMemberName,
+} from "./member-name.ts";
 
 // #190: the name a certificate signs is one exact text, so nothing invisible can make two of them
 describe("cleanMemberName", () => {

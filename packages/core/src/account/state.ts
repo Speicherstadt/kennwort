@@ -37,6 +37,11 @@ export const AccountState = z.object({
    */
   invitations: z.record(z.string(), z.string()).default({}),
   /**
+   * The name this account typed for each invitation it made, by invitation ID (#190): the
+   * certificate of whoever accepts signs this name, not the label the server keeps
+   */
+  invitationNames: z.record(z.string(), z.string()).default({}),
+  /**
    * The newest certificate seen per account, as its issue time: an older one is a role the server
    * plays back after an owner changed it (review of K-304)
    */
@@ -251,6 +256,7 @@ export const mergeStates = (
       ]),
     ),
     invitations: { ...theirs.invitations, ...mine.invitations },
+    invitationNames: { ...theirs.invitationNames, ...mine.invitationNames },
     certificates: newest(mine.certificates, theirs.certificates),
     ...newerPolicy(mine, theirs),
     neverSave: [...new Set([...mine.neverSave, ...theirs.neverSave])].sort(),
@@ -278,6 +284,7 @@ export const emptyState = (
   logs: {},
   versions: {},
   invitations: {},
+  invitationNames: {},
   certificates: {},
   policy: 0,
   policyLock: 10,
