@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import texts from "../../apps/extension/src/popup/popup.test-data.json" with { type: "json" };
 import { newDevice, PASSPHRASE, setUpCompany } from "../account.ts";
 import { addEntry } from "../entries.ts";
+import { expectOnlySealedStateOnDisk } from "../extension.ts";
 import { type ApiRecord, installBrowserApi } from "./browser-api.ts";
 import { apiOf, buildOf } from "./engine.ts";
 import { EXTENSION_PORT } from "./serve.ts";
@@ -71,14 +72,20 @@ test("the popup of this browser's build connects, unlocks, finds the page's logi
   });
   await expect(popup.getByText(PASSWORD)).toHaveCount(0);
 
-  // Keys only in the session area, closed to content scripts where the browser lets it be asked
+  // Keys only in the session area, closed to content scripts where the browser lets it be asked;
+  // on the disk only the account state, sealed under AK (#189)
   await expect
     .poll(async () => Object.keys((await record(popup)).session).sort())
-    .toEqual(["kennwort-alert", "kennwort-device", "kennwort-keys", "kennwort-state"]);
+    .toEqual(["kennwort-alert", "kennwort-device", "kennwort-keys"]);
   const unlocked = await record(popup);
-  expect(unlocked.accessLevel).toBe(apiOf(build).accessLevel ? "TRUSTED_CONTEXTS" : undefined);
-  expect(JSON.stringify(unlocked.session)).not.toContain(PASSPHRASE);
-  expect(JSON.stringify(unlocked.session)).not.toContain(PASSWORD);
+  const level = apiOf(build).accessLevel ? "TRUSTED_CONTEXTS" : undefined;
+  expect(unlocked.accessLevel).toBe(level);
+  expect(unlocked.localAccessLevel).toBe(level);
+  expectOnlySealedStateOnDisk(unlocked.local);
+  for (const area of [unlocked.session, unlocked.local]) {
+    expect(JSON.stringify(area)).not.toContain(PASSPHRASE);
+    expect(JSON.stringify(area)).not.toContain(PASSWORD);
+  }
   // The lock alarm, ten minutes ahead (the company's default)
   const ringsIn = (unlocked.alarms["kennwort-lock"] ?? 0) - Date.now();
   expect(ringsIn).toBeGreaterThan(9 * 60_000);
@@ -94,10 +101,8 @@ test("the popup of this browser's build connects, unlocks, finds the page's logi
   // Locking clears the keys and the alert list and keeps the device
   await popup.getByRole("button", { name: text.lock, exact: true }).click();
   await expect(popup.getByRole("heading", { level: 1 })).toHaveText(text.lockedTitle);
-  expect(Object.keys((await record(popup)).session).sort()).toEqual([
-    "kennwort-device",
-    "kennwort-state",
-  ]);
+  expect(Object.keys((await record(popup)).session)).toEqual(["kennwort-device"]);
+  expectOnlySealedStateOnDisk((await record(popup)).local);
   expect(errors).toEqual([]);
   await context.close();
 });

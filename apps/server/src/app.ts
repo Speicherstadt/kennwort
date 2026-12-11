@@ -30,6 +30,7 @@ import { notificationRoutes } from "./notifications/routes.ts";
 import { oidcApiRoutes } from "./oidc/api-routes.ts";
 import type { Provider } from "./oidc/provider.ts";
 import { oidcPublicRoutes } from "./oidc/routes.ts";
+import { type OperatorDeps, operatorRoutes } from "./operator/status.ts";
 import { type PwnedDeps, pwnedRoutes } from "./pwned/routes.ts";
 import { createHub, type Hub } from "./sync/hub.ts";
 import { logRoutes } from "./sync/log-routes.ts";
@@ -78,6 +79,8 @@ export type Deps = {
   pwned?: PwnedDeps | undefined;
   /** What a company and an account may store (#181, KENNWORT_LIMIT_*) */
   limits?: Limits;
+  /** The operator's status (#197); without a token the route does not exist */
+  operator?: OperatorDeps | undefined;
 };
 
 const hasLeft = (db: Db, accountId: string) =>
@@ -144,6 +147,7 @@ export const createApp = ({
   secure = false,
   pwned,
   limits = DEFAULT_LIMITS,
+  operator,
 }: Deps) => {
   const app = new Hono();
   // Notifications (K-602) from events the routes handle anyway, IDs only
@@ -183,6 +187,8 @@ export const createApp = ({
       ok ? 200 : 503,
     );
   });
+
+  if (operator) app.route("/operator", operatorRoutes(db, operator));
 
   // Everything under /api needs a session; routes see only the session's company
   const api = new Hono<TenantEnv>();

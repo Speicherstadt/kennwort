@@ -219,4 +219,18 @@ describe("readConfig", () => {
         error: [name],
       });
   });
+
+  it("takes a token for the operator's status of at least 32 characters, never the session secret (#197)", () => {
+    expect(readConfig(base)).toMatchObject({ ok: true, value: { operatorToken: undefined } });
+    const token = "operator-token-of-weber-haustechnik-2026";
+    expect(readConfig({ ...base, KENNWORT_OPERATOR_TOKEN: token })).toMatchObject({
+      ok: true,
+      value: { operatorToken: token },
+    });
+    for (const bad of ["", "short", "x".repeat(31), SECRET])
+      expect(readConfig({ ...base, KENNWORT_OPERATOR_TOKEN: bad })).toEqual({
+        ok: false,
+        error: ["KENNWORT_OPERATOR_TOKEN"],
+      });
+  });
 });

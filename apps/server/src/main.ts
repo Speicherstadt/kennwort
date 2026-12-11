@@ -7,7 +7,8 @@ import { startSignInSweep } from "./auth/cleanup.ts";
 import { clientAddress } from "./auth/client-address.ts";
 import { rateLimiter } from "./auth/limits.ts";
 import { readConfig } from "./config.ts";
-import { migrate, openDatabase } from "./db/database.ts";
+import { openDatabase } from "./db/database.ts";
+import { upgradeDatabase } from "./db/upgrade.ts";
 import { MAX_BODY_BYTES } from "./limits/limits.ts";
 import { createLog } from "./log.ts";
 import { PUSH_HOSTS, pushHostAllowed } from "./notifications/push.ts";
@@ -16,6 +17,7 @@ import { createProvider } from "./oidc/provider.ts";
 import { parseCommand, runCommand } from "./operations/command.ts";
 import { PWNED_LIMIT } from "./pwned/routes.ts";
 import { upstreamRanges } from "./pwned/upstream.ts";
+import { shutdown } from "./shutdown.ts";
 import { latestRelease } from "./updates/releases.ts";
 import { startUpdateCheck } from "./updates/update-check.ts";
 import { SERVER_VERSION } from "./version.ts";
@@ -24,8 +26,9 @@ import { SERVER_VERSION } from "./version.ts";
 const exitCode = await runCommand(parseCommand(process.argv.slice(2)), {
   env: process.env,
   log: createLog("info", (line) => console.log(line)),
-  fetch: (url) => fetch(url),
+  fetch: (url, init) => fetch(url, init),
   now: Date.now,
+  print: (text) => console.log(text),
 });
 if (exitCode !== undefined) process.exit(exitCode);
 
@@ -50,12 +53,26 @@ const {
   oidc,
   updateCheck,
   limits,
+  operatorToken,
 } = config.value;
 const log = createLog(logLevel, (line) => console.log(line));
 
 if (database !== ":memory:") mkdirSync(dirname(database), { recursive: true });
 const db = openDatabase(database);
-migrate(db);
+// Never on a newer schema, never a migration without a copy of the state before it (#187)
+const upgraded = upgradeDatabase(db, database, { now: Date.now, version: SERVER_VERSION });
+if (!upgraded.ok) {
+  const newer = upgraded.error === "newer-schema";
+  log(
+    "error",
+    newer
+      ? "the database was migrated by a newer Kennwort: start that version or a newer one"
+      : "no copy of the database could be written before migrating: nothing was changed",
+    { migratedBy: newer ? upgraded.migratedBy : undefined, serverVersion: SERVER_VERSION },
+  );
+  process.exit(1);
+}
+if (upgraded.value.copy) log("info", "database copied before migrating", upgraded.value);
 const origin = new URL(publicUrl).origin;
 const auth = createAuth(db, {
   secret: authSecret,
@@ -104,6 +121,9 @@ const app = createApp({
   webRoot,
   secure,
   limits,
+  operator: operatorToken
+    ? { token: operatorToken, database, version: SERVER_VERSION, startedAt: Date.now() }
+    : undefined,
 });
 // The peer address goes to the app as its environment; the rate limits count it
 const server = Bun.serve({
@@ -117,6 +137,13 @@ const server = Bun.serve({
 log("info", "listening", { port: server.port });
 // Expired challenges and failed sign-ins that no longer count go, now and every hour (#181)
 startSignInSweep({ db, now: Date.now });
+// `docker stop` and Ctrl-C end the server at once and cleanly (#197)
+const stop = shutdown({ server, db, log });
+for (const signal of ["SIGTERM", "SIGINT"] as const)
+  process.once(signal, () => {
+    stop();
+    process.exit(0);
+  });
 // The update notice (K-703), unless the operator turned it off
 if (updateCheck)
   startUpdateCheck({

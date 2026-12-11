@@ -60,6 +60,9 @@ const Config = z.object({
   KENNWORT_LIMIT_VAULTS_PER_ACCOUNT: limit(200),
   KENNWORT_LIMIT_VERSIONS: limit(1000),
   KENNWORT_LIMIT_STORAGE_MB: limit(1024),
+  // Opens the operator's status (#197, GET /operator/status) as a bearer token; at least 32
+  // characters, never written to a log. Without it the route does not exist.
+  KENNWORT_OPERATOR_TOKEN: z.string().min(32).optional(),
 });
 
 export type Config = {
@@ -79,6 +82,8 @@ export type Config = {
   pwnedUrl: string | undefined;
   /** Asks GitHub once a day for the newest release and tells owners and admins (K-703) */
   updateCheck: boolean;
+  /** The token for the operator's status (#197), undefined when the route is off */
+  operatorToken: string | undefined;
   /** Sign-in with OpenID Connect (K-604), undefined without an issuer */
   oidc: OidcSettings | undefined;
   /** What a company and an account may store (#181) */
@@ -86,7 +91,11 @@ export type Config = {
 };
 
 export const readConfig = (env: Record<string, string | undefined>) => {
-  const parsed = Config.safeParse(env);
+  // One secret, one job: the token that only reads a status never doubles as the one that signs sessions
+  const parsed = Config.refine(
+    (data) => data.KENNWORT_OPERATOR_TOKEN !== data.KENNWORT_AUTH_SECRET,
+    { path: ["KENNWORT_OPERATOR_TOKEN"] },
+  ).safeParse(env);
   const oidc = readOidcSettings(env);
   if (!parsed.success || !oidc.ok)
     // Each setting once, though a union reports one issue per branch
@@ -119,6 +128,7 @@ export const readConfig = (env: Record<string, string | undefined>) => {
         : undefined,
     pwnedUrl: data.KENNWORT_PWNED_URL === "off" ? undefined : data.KENNWORT_PWNED_URL,
     updateCheck: data.KENNWORT_UPDATE_CHECK === "true",
+    operatorToken: data.KENNWORT_OPERATOR_TOKEN,
     oidc: oidc.value,
     limits: {
       companyVaults: data.KENNWORT_LIMIT_VAULTS,

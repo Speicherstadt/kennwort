@@ -94,7 +94,8 @@ test.describe("entry care", { tag: "@phone" }, () => {
     await expect(option(page, "Sparkasse")).toHaveCount(0);
     await search(page, "Geheim-Kessel");
     await expect(page.getByText("Keine Einträge")).toBeVisible();
-    await expect(page.getByRole("option")).toHaveCount(0);
+    // The entries' options: a phone's choice of a vault beside the chips has options of its own
+    await expect(page.getByRole("listbox").getByRole("option")).toHaveCount(0);
   });
 
   test("two entries with one password and a weak one are under Zum Ändern, with why", async ({
@@ -110,7 +111,7 @@ test.describe("entry care", { tag: "@phone" }, () => {
     const list = visible(page, "link", /^Zum Ändern/);
     await expect(list).toContainText("3");
     await list.click();
-    await expect(page.getByRole("option")).toHaveCount(3);
+    await expect(page.getByRole("listbox").getByRole("option")).toHaveCount(3);
     await expect(option(page, "Sparkasse")).toHaveCount(0);
 
     await option(page, "NAS").click();

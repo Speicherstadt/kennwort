@@ -52,6 +52,10 @@ Jonas öffnet `https://kennwort.weber-haustechnik.de`, gibt den Einrichtungs-Cod
 Weber Haustechnik an ([Konto und Entsperren](konto.md)). Wer weitere Firmen anlegen will, behält den
 Code; sonst löschst du die Zeile aus `.env` und startest neu (`docker compose up -d`).
 
+Die Logs beider Container begrenzt `compose.yaml` auf fünf Dateien zu je 10 MB (`logging:`); ohne
+das behielte Docker jede Zeile, und der Server schreibt eine je Anfrage. Bei Quadlet landen sie im
+Journal, das systemd selbst begrenzt.
+
 ## Mit Podman Quadlet
 
 `docker/quadlet/` enthält dieselben zwei Container als systemd-Units: `kennwort.container`,
@@ -69,21 +73,29 @@ systemctl start kennwort-caddy      # startet kennwort mit
 ```
 
 Bei Quadlet setzt du `KENNWORT_PUBLIC_URL=https://<domain>` selbst; Compose leitet ihn aus
-`KENNWORT_DOMAIN` ab. `podman auto-update` würde ein neues `:latest` selbst holen
-(`AutoUpdate=registry`); lies vorher [Updates](updates.md).
+`KENNWORT_DOMAIN` ab.
+
+Beide Beispiele nennen eine feste Version des Images, nie `latest`: Compose über
+`KENNWORT_VERSION` in `.env`, Quadlet im `Image=` von `kennwort.container`. Ein Update geschieht
+so erst, wenn du die Version anhebst ([Updates](updates.md)).
 
 ## Caddy und die Sicherheits-Kopfzeilen
 
 Der Server liefert die Web-App selbst aus (`KENNWORT_WEB_ROOT=/app/web` im Image) und setzt jede
 Sicherheits-Kopfzeile selbst: die Content Security Policy, HSTS und die übrigen aus der Tabelle im
 [Sicherheitsdesign](sicherheitsdesign.md#p-16-ausgelieferter-code). `docker/Caddyfile` reicht
-deshalb nur durch:
+deshalb nur durch, bis auf die [Betreiber-Auskunft](verwaltung.md#betreiber-auskunft), die von außen
+nicht erreichbar sein soll:
 
 ```text
 {$KENNWORT_DOMAIN} {
 	request_body {
 		max_size 2MiB
 	}
+
+	@operator path /operator /operator/*
+	respond @operator 404
+
 	reverse_proxy kennwort:8100
 }
 ```
@@ -120,6 +132,7 @@ Der Server liest nur Umgebungsvariablen; das Image setzt `KENNWORT_PORT=8100`,
 | `KENNWORT_OIDC_*` | – | Anmeldedienst, siehe [Anmeldedienst und Deep Links](anmeldedienst.md) |
 | `KENNWORT_UPDATE_CHECK` | `true` | Update-Hinweis an Inhaber und Admins, `false` schaltet ihn ab ([Updates](updates.md)) |
 | `KENNWORT_LIMIT_VAULTS`, `KENNWORT_LIMIT_VAULTS_PER_ACCOUNT`, `KENNWORT_LIMIT_VERSIONS`, `KENNWORT_LIMIT_STORAGE_MB` | siehe [Grenzen](verwaltung.md#grenzen) | Obergrenzen je Firma und Konto: Tresore, Versionen je Eintrag und Speicher |
+| `KENNWORT_OPERATOR_TOKEN` | – | öffnet die [Betreiber-Auskunft](verwaltung.md#betreiber-auskunft), mindestens 32 Zeichen, steht nie im Log; ohne gibt es sie nicht |
 
 ## Das Image
 
@@ -134,7 +147,9 @@ Der Server liest nur Umgebungsvariablen; das Image setzt `KENNWORT_PORT=8100`,
   kein curl). `/health` antwortet erst, wenn die Datenbank antwortet.
 - **Nachprüfbar**: Die Web-App im Image ist Byte für Byte die des Releases; der Release-Workflow
   vergleicht `release.json` und `release.sig`, und jeder kann den Build nachbauen
-  ([Nachbauen und vergleichen](sicherheitsdesign.md#nachbauen-und-vergleichen-k-408)).
+  ([Nachbauen und vergleichen](sicherheitsdesign.md#nachbauen-und-vergleichen-k-408)). Dazu tragen
+  Release-Images nach 0.2.0-rc.1 eine signierte Build-Provenance und eine Stückliste (SBOM):
+  [Ein Release prüfen](updates.md#ein-release-pruefen).
 
 Selbst bauen, im Repository:
 

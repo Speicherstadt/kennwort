@@ -247,7 +247,10 @@ export const EntryEditor = (props: {
                 <h1 id={titleId} class="truncate text-[22px] font-semibold md:text-lg">
                   {props.title}
                 </h1>
-                <p class="truncate text-xs text-muted-foreground">{m.entry_editor_keys()}</p>
+                {/* Only where there is a keyboard, like the search's shortcut: from md */}
+                <p class="hidden truncate text-xs text-muted-foreground md:block">
+                  {m.entry_editor_keys()}
+                </p>
               </div>
             </div>
             <section class="grid gap-1" aria-label={m.entry_editor_basics()}>
