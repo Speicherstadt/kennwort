@@ -89,7 +89,8 @@ verwerfen?“ mit „Weiter bearbeiten“ (Fokus) und „Verwerfen“ in `--dang
 **Erster Start** (in der Liste): Solange der Inhaber keinen Eintrag sieht, steht bei ihm statt
 „Keine Einträge“ „Erste Schritte“: Titel, ein Satz, darunter eine Karte aus drei Zeilen wie in
 den Einstellungen (`LinkRow`: Icon, Name, ein Satz, Chevron; die ganze Zeile ist anklickbar) – ersten Eintrag
-anlegen, importieren, Team einladen. Wer eine Einladung angenommen hat und noch nicht bestätigt ist,
+anlegen (nur, wenn das Konto gerade einen anlegen kann, also nicht ohne Verbindung), importieren,
+Team einladen. Wer eine Einladung angenommen hat und noch nicht bestätigt ist,
 liest über der Liste einen Hinweis in `--info-surface` mit Uhr-Icon (`role="status"`): wer noch
 bestätigen muss, und dass Einträge bis dahin warten. Der Name ist der aus der Mitgliederliste, ohne
 Zusatz wie „geprüft“; ohne Namen heißt es „Wer dich eingeladen hat“.
