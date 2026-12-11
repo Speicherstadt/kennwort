@@ -132,7 +132,7 @@ nicht existiert.
 | E-04 | `packages/core/src/adversary/emergency.test.ts`, `packages/client/src/emergency/emergency.test.ts` | Wartezeit läuft, widersprochen, nicht die eigene Anfrage, wiederholt |
 | E-05 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/root-check.test.ts`, `packages/core/src/adversary/emergency.test.ts`, `apps/server/src/account/emergency.test.ts` | nicht zertifizierter Autor, nicht für mich |
 | E-06 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/account-deletion.test.ts`, `packages/core/src/adversary/handover.test.ts` | kein Verwalter, falsche Signatur |
-| E-07 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/exit.test.ts`, `packages/core/src/adversary/account-deletion.test.ts`, `packages/core/src/adversary/handover.test.ts`, `apps/web/src/session/offline-unlock.test.ts` | Lücke, Rückfall, neuere oder unbekannte Epoche |
+| E-07 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/exit.test.ts`, `packages/core/src/adversary/account-deletion.test.ts`, `packages/core/src/adversary/handover.test.ts`, `apps/web/src/session/offline-unlock.test.ts`, `apps/server/src/adversary/passphrase-attacks.test.ts`, `apps/web/src/session/session-passphrase.test.ts` | Lücke, Rückfall, neuere oder unbekannte Epoche; ein abgelöster verpackter AK nach einer neuen Passphrase: abgelöst, bleibt gesperrt |
 | E-08 | `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/epoch-order.test.ts`, `packages/core/src/adversary/handover.test.ts`, `packages/core/src/account/merge-fork.test.ts` | Gabelung, ältere Epoche, kein Bearbeiter |
 | E-09 | `packages/core/src/adversary/catalog.test.ts`, `apps/web/src/pairing/pairing.test.ts`, `apps/server/src/auth/pairing.test.ts` | ein Gerät des Servers bekommt kein AK: Fingerabdruck aus dem QR-Code passt nicht, Paket öffnet nicht ohne das Kopplungs-Geheimnis. Kennwort hat keine Geräteschlüssel, an die geteilt würde; geteilt wird nur an zertifizierte Kontoschlüssel (E-05) |
 | E-10 | `packages/core/src/adversary/eth.test.ts`, `apps/server/src/adversary/root-attacks.test.ts`, `packages/core/src/membership/root-change.test.ts`, `packages/core/src/membership/verify-log.root.test.ts`, `apps/server/src/account/root.test.ts` | nicht zertifizierter Unterzeichner, Gabelung, ersetzter Wurzelschlüssel |
@@ -535,7 +535,8 @@ Firmen-Wurzelschlüssels, bekannte Schlüsselbündel, der letzte Stand jedes Mit
 die höchste Version jedes Eintrags, die Einladungen, die das Konto zertifiziert hat, mit dem Konto
 dazu, je Konto das Ausstellungsdatum des neuesten Zertifikats, das es gesehen hat, und die
 höchste Version der Firmen-Richtlinie mit ihrer Sperrzeit und die bestätigten Wechsel des
-Wurzelschlüssels (`retiredRoots`, P-07); dazu die Zugänge zu den weiteren Firmen des Kontos
+Wurzelschlüssels (`retiredRoots`, P-07), dazu jeder verpackte AK, den eine neue Passphrase abgelöst
+hat (`retiredUnlock`, [P-03](#p-03-entsperren)); dazu die Zugänge zu den weiteren Firmen des Kontos
 (`linked`, [P-27](#p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten)); dazu, keine Prüfung, sondern eine
 Einstellung, die auf keinem Gerät auf die Festplatte soll: die Hosts, für die die Extension nie das
 Speichern anbietet (K-404, P-17). Er ist ein F-01-Geheimtext unter AK (Zweck `account-state`,
@@ -602,7 +603,9 @@ Geheimtexten.
   Sitzung.
 - **Notweg Passphrase**: Aus `anmelden` (F-05) wird ein Ed25519-Schlüssel; der Server kennt nur
   dessen öffentlichen Teil und schickt eine Herausforderung. Die Passphrase und `p₁` verlassen nie
-  das Gerät; was der Server speichert, lässt sich ohne den Secret Key nicht raten.
+  das Gerät; was der Server speichert, lässt sich ohne den Secret Key nicht raten. Eine neue
+  Passphrase ([P-03](#p-03-entsperren)) tauscht Salt und öffentlichen Teil; der alte Schlüssel
+  meldet danach nicht mehr an.
 - **Notweg Recovery Key** ([P-12](#p-12-recovery-kit)): Wer die Passphrase vergessen hat, hat auch
   den Schlüssel aus `anmelden` nicht. Darum gibt der Recovery Key einen eigenen Ed25519-Schlüssel:
   `kdf(recoveryKey, salt = leer, "kennwort/login-recovery/v1", konto-ID)`. Der Server kennt seinen
@@ -691,8 +694,8 @@ gesperrt und vergisst den Passkey (E-01, E-03, E-07). Passphrase und Secret Key 
 - **Entfernen:** zuerst aus dem Kontozustand, dann auf dem Server mit dem versiegelten AK
   (`DELETE /api/account/unlock-passkeys/:credentialId`, löscht den Passkey bei Better Auth und über
   `ON DELETE CASCADE` den versiegelten AK).
-- **Passphrase und AK:** AK bleibt bei einer neuen Passphrase nach dem Recovery Key (P-12) derselbe,
-  der Passkey entsperrt weiter. Neue Schlüssel (P-12, `PUT /api/account/rekey`) löschen alle Passkeys
+- **Passphrase und AK:** AK bleibt bei einer neuen Passphrase, ob in den Einstellungen geändert
+  (unten) oder nach dem Recovery Key (P-12), derselbe, der Passkey entsperrt weiter. Neue Schlüssel (P-12, `PUT /api/account/rekey`) löschen alle Passkeys
   des Kontos und damit jeden versiegelten AK; das erneuernde Gerät vergisst seinen Passkey, die
   anderen spätestens beim nächsten Versuch.
 - **Herkunft:** Die Web-App erlaubt WebAuthn nur sich selbst (`Permissions-Policy`), und Better Auth
@@ -709,6 +712,57 @@ kennt, das Konto mit diesem Passkey – mit dem echten AK, nicht mit einem unter
 das nach neuen Schlüsseln nicht neu gekoppelt wurde, sieht wie bei der Passphrase alte Stände. Die
 Extension kann sich als Passkey-Anbieter vor die Zeremonie stellen (K-406); ein dort gespeicherter
 Passkey hat kein PRF und endet in der Meldung ohne PRF.
+
+**Passphrase ändern (#185).** Unter **Einstellungen → Konto → Passphrase ändern** fragt das
+entsperrte Gerät die aktuelle Passphrase und die neue zweimal ab. Die neue muss vier verschiedene
+Wörter mit je drei Zeichen oder 16 Zeichen haben und darf kein häufiges Passwort, keine
+Wiederholung und keine Reihe sein (`apps/web/src/account/passphrase-rule.ts`, mit einer kleinen
+eigenen Liste; dieselbe Regel gilt in P-01, P-12 und P-13).
+
+1. **Das Gerät** (`changePassphrase` in `packages/core/src/account/change-passphrase.ts`) lädt die
+   Geheimtexte, öffnet mit der aktuellen Passphrase den verpackten AK des Servers und nimmt ihn nur,
+   wenn es der AK des offenen Kontos ist. Es erzeugt ein neues Konto-Salt, leitet aus der neuen
+   Passphrase und dem bisherigen Secret Key `entsperren` und `anmelden` ab (F-05), verpackt AK neu
+   (F-01, Weg `passphrase`) und schreibt in den Kontozustand, zusammengeführt mit dem des Servers
+   und mit dem nächsten Zähler, den Namen des abgelösten Geheimtexts:
+   `SHA-512/256(enc("kennwort/retired-unlock/v1", verpackter AK))`.
+2. **Der Beweis:** Der Ed25519-Schlüssel aus `anmelden` der *aktuellen* Passphrase signiert
+   `sign("passphrase-change", konto-ID, salt, anmelde-pk, verpackter AK, kontozustand, zähler)`
+   (F-03). Eine Sitzung allein, etwa ein gestohlenes Token, tauscht nichts; der Zweck trennt die
+   Signatur von jeder Anmeldung, und nach dem Tausch gilt sie nicht noch einmal, weil der Server
+   dann den neuen Anmelde-Schlüssel hält.
+3. **Der Server** (`PUT /api/account/passphrase`, `apps/server/src/account/passphrase.ts`) prüft den
+   Beweis gegen den Anmelde-Schlüssel, den er hält, und ersetzt in einer Transaktion verpackten AK,
+   Salt, Anmelde-Schlüssel und Kontozustand, nur auf dem Zähler, den er hält (sonst `409`, das
+   Gerät führt zusammen und beginnt neu), und schreibt in derselben Transaktion `passphrase-changed`
+   ins Audit-Log (P-20). Der Geheimtext unter dem Recovery Key, der Schlüsselblock, die Passkeys
+   und die Sitzungen des Kontos bleiben: AK ist derselbe.
+4. **Die Geräte:** Das ändernde Gerät ersetzt den verpackten AK in seiner Offline-Kopie (P-22). Die
+   anderen behalten ihre Sitzung; beim nächsten Entsperren lehnt der Server den alten
+   Anmelde-Schlüssel ab, und sie fragen nach der neuen Passphrase.
+
+**Rollback-Schutz.** Ein Server, der nach dem Wechsel wieder den abgelösten verpackten AK mit dem
+alten Salt ausliefert und die alte Anmeldung annimmt, ließe die alte Passphrase weiter öffnen. Darum
+öffnet `unlockWithPassphrase` nichts, wenn der Kontozustand den Geheimtext, aus dem AK kam, als
+abgelöst nennt (`rolled-back`), und jeder Client fragt nach dem Zusammenführen mit dem Kontozustand,
+den das Gerät behalten hat, noch einmal (`playedBack` in `packages/client/src/session/unlock.ts`;
+Web-App, Extension und Kommandozeile): Spielt der Server auch den alten Kontozustand zurück, nennt
+der behaltene den Geheimtext weiter. Die Namen wachsen nur; zwei Stände werden als Vereinigung
+zusammengeführt. Das Gerät bleibt gesperrt und sagt, dass die Passphrase abgelöst wurde (E-07, E-13).
+
+Kein Format der Geheimtexte ändert sich: Der verpackte AK ist F-01 mit F-05 wie bisher. Neu sind das
+Feld `retiredUnlock` im Kontozustand (fehlt es, ist es leer), der Name eines abgelösten Geheimtexts
+und der Zweck `passphrase-change`; ihre Tests rechnen Hash und Signatur mit `node:crypto` nach
+(`packages/core/src/account/change-passphrase.test.ts`).
+
+**Restrisiko der Passphrase-Änderung:** AK bleibt derselbe. Wer die alte Passphrase und den Secret
+Key kennt und den abgelösten Geheimtext hat – der Server, ein Dieb der Datenbank von vorher, eine
+Offline-Kopie –, öffnet AK ohne jeden Client; davor schützt erst die Erneuerung der Schlüssel
+(P-12). Ein anderes Gerät öffnet seine Offline-Kopie mit der alten Passphrase, bis es wieder mit
+dem Server entsperrt hat. Ein Gerät ohne behaltenen Kontozustand, oder eines, das seit dem Wechsel
+nicht entsperrt hat, erkennt einen Server nicht, der Geheimtext, Salt und Kontozustand von vor dem
+Wechsel zusammen zurückspielt. Eine neue Passphrase nach dem Recovery Key (P-12) trägt den
+abgelösten Geheimtext nicht in den Kontozustand ein.
 
 Die Mobile-App entsperrt wie die Web-App; auch für das Ausfüllen unter Android (K-802) legt sie
 keinen Schlüssel hinter Biometrie im Keystore ab ([P-17](#p-17-ausfullen)).
@@ -2609,8 +2663,9 @@ eingeschobene Zeile.
 
 Ein Ereignis ist `enc("kennwort/audit-event/v1", firma, nr, zeit, wer, was, worum, signatur)`; die
 Kette beginnt bei 32 Null-Bytes und hat je Firma eigene Nummern ab 0. Der Server schreibt selbst:
-Anmeldung (jede neue Sitzung), Einladung erstellt und angenommen, Tresor angelegt und die Schritte
-des Notfallzugriffs (P-14). Ein Client signiert `sign("audit", firma, wer, was, worum)` mit seinem
+Anmeldung (jede neue Sitzung), Einladung erstellt und angenommen, Tresor angelegt, eine geänderte
+Passphrase (`passphrase-changed`, [P-03](#p-03-entsperren)) und die Schritte des Notfallzugriffs
+(P-14). Ein Client signiert `sign("audit", firma, wer, was, worum)` mit seinem
 Ed25519-Schlüssel (Handlungen: `export`, `recovery`, `key-rotation`, `emergency-access` und seit
 K-307 Teil e `account-rekey`); nach einer Erneuerung der Schlüssel (P-12) prüft `verifyAudit` eine
 Handlung gegen jeden Schlüssel, den das Konto hatte; `worum` ist eine ID, die er einmal wählt, dieselbe Handlung mit derselben ID

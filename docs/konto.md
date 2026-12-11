@@ -18,8 +18,8 @@ Wer einen Kennwort-Server betreibt, setzt in seinen Einstellungen einen Einricht
 (`KENNWORT_SETUP_CODE`, mindestens 16 Zeichen). Mit ihm legt der erste Inhaber eine Firma an:
 
 1. **Firma anlegen** wählen, den Einrichtungs-Code eingeben.
-2. Eine Passphrase wählen: mindestens vier Wörter oder 16 Zeichen. Niemand kann sie zurücksetzen,
-   auch der Betreiber nicht.
+2. Eine Passphrase wählen ([Regel](#passphrase-andern)). Niemand kann sie zurücksetzen, auch der
+   Betreiber nicht.
 3. Das Recovery-Kit sichern (unten) und bestätigen.
 
 Ein IT-Dienstleister legt mit demselben Code weitere Firmen auf seinem Server an. Eine bestehende
@@ -186,6 +186,42 @@ Browser, System und wann sie zuletzt aktiv waren; dein aktuelles ist als **Diese
 - **Dieses Gerät abmelden** sperrt Kennwort und lässt das Gerät Konto-ID und Secret Key vergessen.
   Danach zeigt es wieder die Begrüßung; zum Entsperren brauchst du das Recovery-Kit oder ein anderes
   Gerät.
+
+## Passphrase ändern
+
+Hat dir jemand beim Tippen zugesehen, oder willst du einfach eine neue: **Einstellungen → Konto →
+Passphrase ändern**. Gib die aktuelle Passphrase ein und die neue zweimal. Das geht nur mit
+Verbindung zum Server.
+
+Für jede neue Passphrase, auch beim Anlegen des Kontos und nach „Passphrase vergessen“, gilt:
+
+- mindestens vier verschiedene Wörter mit je drei Zeichen oder mindestens 16 Zeichen; „a b c d“
+  reicht nicht,
+- kein häufiges Passwort, auch nicht wiederholt, aneinandergehängt oder mit Ziffern verlängert
+  („passwort passwort …“, „correct horse battery staple“),
+- keine Wiederholung eines Stücks und keine Reihe von der Tastatur, aus dem Alphabet oder aus
+  Ziffern („qwertzuiopasdfgh“, „1234567890123456“).
+
+Die Prüfung läuft auf deinem Gerät; die Passphrase geht nirgendwohin.
+
+Was bleibt und was sich ändert:
+
+- **Secret Key, Recovery-Kit und Passkeys bleiben**, wie sie sind. Du brauchst kein neues Kit.
+- **Die alte Passphrase meldet sich nicht mehr an.** Deine anderen Geräte bleiben verbunden und
+  fragen beim nächsten Entsperren nach der neuen Passphrase.
+- Die Änderung steht mit deinem Konto und der Zeit im Audit-Log der Firma.
+
+!!! warning "Was die neue Passphrase nicht kann"
+    Ein anderes Gerät, das gerade keine Verbindung hat, öffnet seine
+    [Offline-Kopie](#ohne-verbindung) noch mit der alten Passphrase, bis es wieder mit Verbindung
+    entsperrt. Wer die alte Passphrase kennt und ein solches Gerät in die Hand bekommt, liest den
+    Stand von damals: Melde das Gerät unter **Angemeldete Geräte** ab, wenn du es nicht mehr hast,
+    und [erneuere die Schlüssel](#schlussel-erneuern), wenn auch dein Recovery-Kit betroffen ist.
+
+Liefert der Server später wieder den abgelösten Stand aus, damit die alte Passphrase noch einmal
+öffnet, merkt Kennwort das und bleibt gesperrt: Die Meldung sagt, dass die Passphrase abgelöst
+wurde. Entsperre mit der neuen und sag dem Betreiber Bescheid. Wie das geschützt ist, steht im
+[Sicherheitsdesign](sicherheitsdesign.md#p-03-entsperren).
 
 ## Passphrase vergessen
 
