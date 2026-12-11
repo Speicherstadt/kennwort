@@ -7,7 +7,8 @@
  */
 import { z } from "zod";
 import type { Certificate } from "../membership/certificate.ts";
-import { entryHash, GENESIS_HASH, type LogEntry } from "../membership/log-entry.ts";
+import { entryHash, GENESIS_HASH, isLifeAction, type LogEntry } from "../membership/log-entry.ts";
+import { nameCommitment } from "../membership/vault-life.ts";
 import { idKey, type LogError, verifyLog } from "../membership/verify-log.ts";
 import { bytes, encodeBytes } from "../sync/bytes.ts";
 import { EntryRecord, parseJson, recordToWire } from "../sync/record.ts";
@@ -43,6 +44,10 @@ const VaultRequest = z.object({ id: bytes(16) });
 const WRAPPED_KEY_LENGTH = 1194;
 const Append = z.object({
   entry: LogEntryWire,
+  /** A rename's sealed name (P-05); the stand-in lists no vaults, so it only checks it */
+  name: bytes()
+    .refine((b) => b.length >= 42 && b.length <= 441)
+    .optional(),
   wrappedKey: bytes(WRAPPED_KEY_LENGTH).optional(),
   /** A rotation's new vault key, wrapped to each member (P-11) */
   wrappedKeys: z
@@ -50,11 +55,16 @@ const Append = z.object({
     .optional(),
 });
 
-/** The role of a current member by the vault's log, as the server reads its stored entries */
+/**
+ * The role of a current member by the vault's log, as the server reads its stored entries; none
+ * in a vault a manager deleted
+ */
 const roleOf = (vault: Vault, accountId: string, now: number) => {
   let member: { role: string; validUntil: number } | undefined;
   for (const e of vault.log)
-    if (encodeBytes(e.accountId) !== accountId || e.action === "rotate") continue;
+    if (e.action === "delete") return undefined;
+    else if (encodeBytes(e.accountId) !== accountId) continue;
+    else if (e.action === "rotate" || isLifeAction(e.action)) continue;
     else if (e.action === "remove") member = undefined;
     else member = { role: e.role, validUntil: e.validUntil };
   if (!member) return undefined;
@@ -125,9 +135,16 @@ const appendLog = (
 ) => {
   const parsed = parsedBody(Append, body);
   if (!parsed.success) return json({ error: "invalid" }, 400);
-  const { entry, wrappedKey, wrappedKeys } = parsed.data.value;
+  const { entry, wrappedKey, wrappedKeys, name } = parsed.data.value;
   const takesKey = entry.action === "create" || entry.action === "add";
+  // A rename comes with exactly the sealed name its entry commits to, nothing else with a name
+  const named =
+    entry.action === "rename"
+      ? name !== undefined &&
+        encodeBytes(nameCommitment(name)) === encodeBytes(entry.nameCommitment ?? new Uint8Array())
+      : name === undefined;
   const wellFormed =
+    named &&
     takesKey === (wrappedKey !== undefined) &&
     (entry.action === "rotate") === (wrappedKeys !== undefined) &&
     encodeBytes(entry.vaultId) === vaultId;
@@ -156,6 +173,8 @@ const appendLog = (
   if (wrappedKeys && !keysFitMembers(checked.value.members, wrappedKeys))
     return json({ error: "invalid" }, 400);
   vault.log.push(entry);
+  // A deleted vault keeps its log only, as on the server
+  if (entry.action === "delete") vault.entries.clear();
   return json({ seq: entry.seq }, 201);
 };
 

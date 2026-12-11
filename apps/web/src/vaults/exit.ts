@@ -21,9 +21,9 @@ import {
   type LogEntry,
   pastExposures,
   removeMember,
+  renameVault,
   reshare,
   rotateVaultKey,
-  sealVaultName,
   type Trust,
   type VaultRole,
   verifyLog,
@@ -145,6 +145,28 @@ const rewrite = async (deps: ExitDeps, stores: ExitStores, loaded: Loaded, idTex
 };
 
 /**
+ * The name sealed anew under the new key and bound by its own entry (issue #177), also for a name
+ * from before names were signed; if that fails, the older key still reads the name
+ */
+const nameAgain = async (
+  deps: ExitDeps,
+  me: { token: string; signer: Signer },
+  vault: Vault,
+  trust: Trust,
+  exit: Exit,
+) => {
+  if (vault.name === undefined) return;
+  // Checked at the time the exit's entries were signed with (timeFor), as exitEntries does
+  const now = exit.entries.at(-1)?.time ?? timeFor(vault);
+  // The log as this vault's state knows it, then the exit's entries
+  const entries = [...vault.entries.slice(0, vault.log.seq + 1), ...exit.entries];
+  const log = verifyLog(vault.ring.vaultId, entries, { ...trust, now });
+  if (!log.ok) return;
+  const named = renameVault(me.signer, log.value, exit.ring, vault.name, log.value.time);
+  await deps.api.appendLog(me.token, named.entry, undefined, undefined, named.name);
+};
+
+/**
  * Takes these people out of the vault and rotates its key (P-11); with nobody to remove, only the
  * rotation a removal still owes. Each entry goes to the server in turn: a refused one leaves the
  * rest unsent, and a removal without its rotation is caught up later.
@@ -165,11 +187,7 @@ export const exitVault = async (
     const appended = await deps.api.appendLog(me.token, entry, undefined, keys);
     if (appended !== "ok") return { ok: false, error: appended };
   }
-  // The name sealed anew under the new key; if that fails the older key still reads it
-  if (vault.name !== undefined) {
-    const { ring } = exit.value;
-    await deps.api.renameVault(me.token, ring.vaultId, ring.epoch, sealVaultName(ring, vault.name));
-  }
+  await nameAgain(deps, me, vault, trust, exit.value);
   const loaded = await stores.reload();
   if (!loaded) return { ok: false, error: "unreachable" };
   return rewrite(deps, stores, loaded, vault.idText);

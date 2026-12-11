@@ -24,7 +24,12 @@ const pause = (ms: number, signal: AbortSignal) =>
     });
   });
 
-export const NotificationsLive = (props: { deps: NotificationsDeps; send: typeof fetch }) => {
+export const NotificationsLive = (props: {
+  deps: NotificationsDeps;
+  send: typeof fetch;
+  /** Something new came in over the stream (not its "ready"): what it may be about loads anew */
+  onNews?: () => void;
+}) => {
   const client = useQueryClient();
   onSettled(() => {
     const stop = new AbortController();
@@ -32,6 +37,7 @@ export const NotificationsLive = (props: { deps: NotificationsDeps; send: typeof
     let readyAt: number | undefined;
     const onEvent = (event: string) => {
       if (event === "ready") readyAt = Date.now();
+      else props.onNews?.();
       void client.invalidateQueries({ queryKey: queryKeys.notifications });
     };
     void (async () => {

@@ -693,10 +693,6 @@ const cases: Record<string, () => Promise<void>> = {
   "GET /api/vaults/:vaultId/keys": async () => {
     expect((await asJonas(`/api/vaults/${muellerVault}/keys`)).status).toBe(404);
   },
-  "PUT /api/vaults/:vaultId/name": async () => {
-    const body = { epoch: 0, name: encodeBytes(new Uint8Array(42)) };
-    expect((await jonasSends("PUT", `/api/vaults/${muellerVault}/name`, body)).status).toBe(404);
-  },
   "POST /api/vaults/:vaultId/requests": async () => {
     expect((await jonasSends("POST", `/api/vaults/${muellerVault}/requests`, {})).status).toBe(404);
   },

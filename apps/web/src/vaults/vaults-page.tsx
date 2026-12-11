@@ -4,6 +4,7 @@
  * level list/detail navigation (< 600px). Every change is signed by a manager's device.
  */
 import type { ShownEntry } from "@kennwort/client/entries/entries.ts";
+import type { LifeError } from "@kennwort/client/vaults/vault-life.ts";
 import { type Loaded, personalVaultId, type Vault } from "@kennwort/client/vaults/vaults.ts";
 import { encodeBytes } from "@kennwort/core";
 import { cn, Icon, m } from "@kennwort/ui";
@@ -16,6 +17,7 @@ import type { ExitError, Exits } from "./exit.ts";
 import { createVaultActions, type VaultActions } from "./vault-actions.ts";
 import { PersonalVaultDetail, VaultDetail } from "./vault-detail.tsx";
 import { CreateVaultDialog, RemoveMemberDialog, UntilMemberDialog } from "./vault-dialogs.tsx";
+import { DeleteVaultDialog, RenameVaultDialog } from "./vault-life-dialogs.tsx";
 import { VaultList } from "./vault-list.tsx";
 import type { Request, VaultMember } from "./vault-members.ts";
 import type { VaultStore } from "./vault-store.ts";
@@ -83,6 +85,81 @@ const createFeedback = () => {
   };
 };
 
+/** Which of the vault's own dialogs is open (rename, delete), and how its change went */
+const createVaultLife = () => {
+  const [asked, setAsked] = createSignal<"rename" | "delete">();
+  const [busy, setBusy] = createSignal(false);
+  const [error, setError] = createSignal<LifeError>();
+  return {
+    asked,
+    busy,
+    error,
+    ask: (what: "rename" | "delete" | undefined) => {
+      setError(undefined);
+      setAsked(what);
+    },
+    run: async (change: () => Promise<LifeError | undefined>) => {
+      setBusy(true);
+      setError(await change());
+      setBusy(false);
+    },
+  };
+};
+type VaultLife = ReturnType<typeof createVaultLife>;
+
+/** The dialogs of the vault on screen: a member's removal and time limit, the vault's rename and deletion */
+const VaultDialogs = (props: {
+  vault: Vault;
+  entryCount: number;
+  busy: boolean;
+  actions: VaultActions;
+  removing: VaultMember | undefined;
+  limiting: VaultMember | undefined;
+  life: VaultLife;
+  onClose: () => void;
+}) => {
+  const shownName = () => props.vault.name ?? m.vaults_unnamed();
+  return (
+    <>
+      <RemoveMemberDialog
+        member={props.removing}
+        vaultName={shownName()}
+        entryCount={props.entryCount}
+        busy={props.busy}
+        onClose={props.onClose}
+        onConfirm={(member) => void props.actions.remove(props.vault, member)}
+      />
+      <UntilMemberDialog
+        member={props.limiting}
+        vaultName={shownName()}
+        busy={props.busy}
+        onClose={props.onClose}
+        onSave={(member, until) => void props.actions.until(props.vault, member, until)}
+      />
+      <RenameVaultDialog
+        open={props.life.asked() === "rename"}
+        name={props.vault.name ?? ""}
+        busy={props.life.busy()}
+        error={props.life.error()}
+        onClose={props.onClose}
+        onRename={(name) => props.life.run(() => props.actions.rename(props.vault, name))}
+      />
+      <DeleteVaultDialog
+        open={props.life.asked() === "delete"}
+        name={shownName()}
+        entryCount={props.entryCount}
+        peopleCount={props.vault.log.members.size}
+        busy={props.life.busy()}
+        error={props.life.error()}
+        onClose={props.onClose}
+        onDelete={(typed) =>
+          props.life.run(() => props.actions.delete(props.vault, typed, shownName()))
+        }
+      />
+    </>
+  );
+};
+
 const VaultsReady = (props: {
   ready: Loaded;
   personalId: string | undefined;
@@ -101,6 +178,7 @@ const VaultsReady = (props: {
   onHandOver?: ((vault: Vault) => void) | undefined;
   removing: VaultMember | undefined;
   limiting: VaultMember | undefined;
+  life: VaultLife;
   onCloseDialogs: () => void;
 }) => {
   const [selectedId, setSelectedId] = createSignal<string>();
@@ -168,6 +246,8 @@ const VaultsReady = (props: {
                   onGrant={(request) => void props.actions.grant(vault(), request)}
                   onDecline={(request) => void props.actions.decline(vault(), request)}
                   onHandOver={props.onHandOver ? () => props.onHandOver?.(vault()) : undefined}
+                  onRename={() => props.life.ask("rename")}
+                  onDelete={() => props.life.ask("delete")}
                 />
               </Show>
             )}
@@ -176,23 +256,16 @@ const VaultsReady = (props: {
       </div>
       <Show when={activeVault()}>
         {(vault) => (
-          <>
-            <RemoveMemberDialog
-              member={props.removing}
-              vaultName={vault().name ?? m.vaults_unnamed()}
-              entryCount={props.entryCountOf(vault().idText)}
-              busy={props.busy}
-              onClose={props.onCloseDialogs}
-              onConfirm={(member) => void props.actions.remove(vault(), member)}
-            />
-            <UntilMemberDialog
-              member={props.limiting}
-              vaultName={vault().name ?? m.vaults_unnamed()}
-              busy={props.busy}
-              onClose={props.onCloseDialogs}
-              onSave={(member, until) => void props.actions.until(vault(), member, until)}
-            />
-          </>
+          <VaultDialogs
+            vault={vault()}
+            entryCount={props.entryCountOf(vault().idText)}
+            busy={props.busy}
+            actions={props.actions}
+            removing={props.removing}
+            limiting={props.limiting}
+            life={props.life}
+            onClose={props.onCloseDialogs}
+          />
         )}
       </Show>
     </>
@@ -212,9 +285,11 @@ export const VaultsPage = (props: {
   const [removing, setRemoving] = createSignal<VaultMember>();
   const [limiting, setLimiting] = createSignal<VaultMember>();
   const fb = createFeedback();
+  const life = createVaultLife();
   const closeDialogs = () => {
     setRemoving(undefined);
     setLimiting(undefined);
+    life.ask(undefined);
   };
   onSettled(() => void props.store.reload());
 
@@ -238,6 +313,7 @@ export const VaultsPage = (props: {
     flashKeys: fb.flashKeys,
     showToast: fb.showToast,
     closeDialogs,
+    change: props.store.change,
   });
   const personalId = () => {
     const opened = props.session.opened();
@@ -288,6 +364,7 @@ export const VaultsPage = (props: {
               onHandOver={props.onHandOver}
               removing={removing()}
               limiting={limiting()}
+              life={life}
               onCloseDialogs={closeDialogs}
             />
           )}

@@ -21,8 +21,22 @@ const sha512_256 = (data: Uint8Array) =>
 
 const cases = [
   { name: "Jonas renames Büro", action: "rename", start: 0x10, seq: 3, epoch: 0, named: true },
-  { name: "a rename after a key rotation", action: "rename", start: 0x50, seq: 9, epoch: 2, named: true },
-  { name: "Jonas deletes the vault", action: "delete", start: 0x90, seq: 4, epoch: 0, named: false },
+  {
+    name: "a rename after a key rotation",
+    action: "rename",
+    start: 0x50,
+    seq: 9,
+    epoch: 2,
+    named: true,
+  },
+  {
+    name: "Jonas deletes the vault",
+    action: "delete",
+    start: 0x90,
+    seq: 4,
+    epoch: 0,
+    named: false,
+  },
 ];
 
 const vectors = cases.map(({ name, action, start, seq, epoch, named }) => {

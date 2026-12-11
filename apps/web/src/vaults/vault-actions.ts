@@ -2,6 +2,11 @@
  * Actions for Team → Vaults (K-608): adding people, changing roles with undo toast, setting or
  * clearing an expiry date, removing with key rotation, and granting/declining access requests.
  */
+import {
+  deleteVaultFor,
+  type LifeError,
+  renameVaultTo,
+} from "@kennwort/client/vaults/vault-life.ts";
 import type { Loaded, Vault } from "@kennwort/client/vaults/vaults.ts";
 import { type Certificate, idKey, type VaultRole } from "@kennwort/core";
 import { m } from "@kennwort/ui";
@@ -28,9 +33,37 @@ export type VaultActionsDeps = {
   flashKeys: (keys: string[], markAdded?: boolean) => void;
   showToast: (text: string, undo?: () => void) => void;
   closeDialogs: () => void;
+  /** A rename or a deletion and then the vaults anew; what failed stays in its dialog */
+  change: (
+    run: () => Promise<{ ok: true } | { ok: false; error: LifeError }>,
+  ) => Promise<LifeError | undefined>;
 };
 
+/** Renaming and deleting the vault itself (issue #177); each gives what failed, for its dialog */
+const lifeActions = (deps: VaultActionsDeps) => ({
+  /** Another name, signed into the vault's log (issue #177); gives what failed */
+  rename: async (vault: Vault, name: string) => {
+    const failed = await deps.change(() => renameVaultTo(deps.api, deps.session, vault, name));
+    if (failed) return failed;
+    deps.closeDialogs();
+    const now = deps.ready()?.vaults.find((v) => v.idText === vault.idText)?.name ?? name.trim();
+    deps.showToast(m.vault_rename_toast({ name: now }));
+    return undefined;
+  },
+  /** Deletes the vault for everyone, with its name typed as shown (issue #177) */
+  delete: async (vault: Vault, typed: string, shown: string) => {
+    const failed = await deps.change(() =>
+      deleteVaultFor(deps.api, deps.session, vault, typed, shown),
+    );
+    if (failed) return failed;
+    deps.closeDialogs();
+    deps.showToast(m.vault_delete_toast({ name: shown }));
+    return undefined;
+  },
+});
+
 export const createVaultActions = (deps: VaultActionsDeps) => ({
+  ...lifeActions(deps),
   add: async (
     vault: Vault,
     chosen: (AddCandidate & { certificate: Certificate })[],

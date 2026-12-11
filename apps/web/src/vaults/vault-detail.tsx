@@ -11,7 +11,9 @@ import {
   Ellipsis,
   Handshake,
   Lock,
+  Pencil,
   ShieldCheck,
+  Trash2,
   Vault as VaultIcon,
 } from "@kennwort/ui/icons";
 import { For, Show } from "solid-js";
@@ -150,7 +152,7 @@ export const PersonalVaultDetail = (props: { name: string; onBack: () => void })
       </div>
     </div>
     <p class="rounded-xl border border-dashed border-border px-3.5 py-3 text-[12.5px] text-muted-foreground">
-      {m.vault_access_personal_hint()}
+      {m.vault_access_personal_hint()} {m.vault_delete_personal_hint()}
     </p>
   </div>
 );
@@ -177,6 +179,8 @@ export const VaultDetail = (props: {
   onGrant: (request: Request) => void;
   onDecline: (request: Request) => void;
   onHandOver?: (() => void) | undefined;
+  onRename: () => void;
+  onDelete: () => void;
 }) => {
   const vaultName = () => props.vault.name ?? m.vaults_unnamed();
   const canManage = () => mayManage(props.vault);
@@ -228,23 +232,26 @@ export const VaultDetail = (props: {
               </Show>
             </div>
           </div>
-          <Show when={canManage() && props.onHandOver}>
-            {(handOver) => (
-              <div class="@max-[600px]:absolute @max-[600px]:top-0 @max-[600px]:right-0">
-                <Menu
-                  label={m.vault_access_vault_menu({ vault: vaultName() })}
-                  trigger={<Icon icon={Ellipsis} size={18} />}
-                  triggerClass="grid size-[34px] cursor-pointer place-items-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground @max-[600px]:size-11"
-                  items={[
-                    {
-                      label: m.handover_button(),
-                      icon: Handshake,
-                      onSelect: () => handOver()(),
-                    },
-                  ]}
-                />
-              </div>
-            )}
+          <Show when={canManage()}>
+            <div class="@max-[600px]:absolute @max-[600px]:top-0 @max-[600px]:right-0">
+              <Menu
+                label={m.vault_access_vault_menu({ vault: vaultName() })}
+                trigger={<Icon icon={Ellipsis} size={18} />}
+                triggerClass="grid size-[34px] cursor-pointer place-items-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground @max-[600px]:size-11"
+                items={[
+                  { label: m.vault_rename_action(), icon: Pencil, onSelect: props.onRename },
+                  ...(props.onHandOver
+                    ? [{ label: m.handover_button(), icon: Handshake, onSelect: props.onHandOver }]
+                    : []),
+                  {
+                    label: m.vault_delete_action(),
+                    icon: Trash2,
+                    danger: true,
+                    onSelect: props.onDelete,
+                  },
+                ]}
+              />
+            </div>
           </Show>
         </div>
 

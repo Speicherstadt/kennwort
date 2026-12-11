@@ -22,6 +22,21 @@ const readyThenEnd = () =>
   });
 
 describe("NotificationsLive", () => {
+  it("says when something new came in, not when the stream is only ready (issue #177)", async () => {
+    vi.useFakeTimers();
+    const send = vi.fn(async () => readyThenEnd()) as unknown as typeof fetch;
+    const onNews = vi.fn();
+    const root = document.createElement("div");
+    dispose = render(
+      () => withQueries(() => <NotificationsLive deps={deps} send={send} onNews={onNews} />),
+      root,
+    );
+    await vi.advanceTimersByTimeAsync(1_000);
+    // One stream so far: its "ready" and one "notification"
+    expect(vi.mocked(send).mock.calls).toHaveLength(1);
+    expect(onNews).toHaveBeenCalledTimes(1);
+  });
+
   it("backs off from a server that ends every stream right after ready", async () => {
     vi.useFakeTimers();
     const send = vi.fn(async () => readyThenEnd()) as unknown as typeof fetch;

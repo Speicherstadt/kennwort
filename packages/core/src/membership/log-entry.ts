@@ -46,7 +46,7 @@ export type LogFields = {
    * SHA-512/256 of the sealed name a rename gives the vault (vault-life.ts); only entries of
    * version 2 sign it, so any other action carries none
    */
-  nameCommitment?: Uint8Array;
+  nameCommitment?: Uint8Array | undefined;
 };
 
 export type LogEntry = LogFields & { signature: Uint8Array };

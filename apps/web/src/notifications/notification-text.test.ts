@@ -32,6 +32,21 @@ describe("notificationText", () => {
     });
   });
 
+  it("tells of a vault renamed or deleted, with the name this device read itself", () => {
+    const renamed = note({ kind: "vault-renamed", actor: "jonas" });
+    const deleted = note({ kind: "vault-deleted", actor: "jonas" });
+    expect(notificationText(renamed, names).text).toBe("Jonas hat einen Tresor umbenannt: Büro.");
+    expect(notificationText(deleted, names).text).toBe("Jonas hat den Tresor Büro gelöscht.");
+    // A vault this device never opened has no name, whatever the server calls it
+    const unknown = { subject: "Tresor des Servers" };
+    expect(notificationText({ ...renamed, ...unknown }, names).text).toBe(
+      "Jonas hat einen Tresor umbenannt.",
+    );
+    expect(notificationText({ ...deleted, ...unknown }, names).text).toBe(
+      "Jonas hat einen Tresor gelöscht.",
+    );
+  });
+
   it("names no one it does not know, whatever ID the server sends", () => {
     const shown = notificationText(note({ actor: "max", subject: "Tresor des Servers" }), names);
     expect(shown.text).toBe("Jemand bittet um Zugriff auf einen Tresor.");
@@ -47,6 +62,8 @@ describe("notificationText", () => {
     expect(hrefs).toEqual({
       "access-requested": "/vaults",
       "vault-added": "/vaults/buero",
+      "vault-renamed": "/vaults/buero",
+      "vault-deleted": "/vaults",
       "share-received": "/shared",
       "invitation-accepted": "/members",
       "member-renewed": "/members",

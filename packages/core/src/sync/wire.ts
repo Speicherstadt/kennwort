@@ -34,10 +34,18 @@ export const CertificateWire = z.object({
   signature: bytes(65),
 });
 
-/** GET /api/vaults: the vaults this account is a member of, with their sealed names (K-305) */
+/**
+ * GET /api/vaults: the vaults this account is a member of, with their sealed names (K-305), and
+ * those a manager deleted while it was one (`deleted`): only their log is left, to prove it
+ */
 export const VaultListWire = z.object({
   vaults: z.array(
-    z.object({ id: bytes(16), name: bytes().nullable(), nameEpoch: z.number().int().nullable() }),
+    z.object({
+      id: bytes(16),
+      name: bytes().nullable(),
+      nameEpoch: z.number().int().nullable(),
+      deleted: z.literal(true).optional(),
+    }),
   ),
 });
 export const VaultLogWire = z.object({ entries: z.array(LogEntryWire) });

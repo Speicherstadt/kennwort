@@ -14,13 +14,7 @@ import {
   vaultId,
   vaultKey,
 } from "../sync/test/fixtures.ts";
-import {
-  entryBytes,
-  entryHash,
-  type LogEntry,
-  type LogFields,
-  signEntry,
-} from "./log-entry.ts";
+import { entryBytes, entryHash, type LogEntry, type LogFields, signEntry } from "./log-entry.ts";
 import { boundName, deleteVault, nameCommitment, renameVault } from "./vault-life.ts";
 import { openVaultName, sealVaultName } from "./vault-name.ts";
 import { nextLink } from "./vault-ops.ts";
@@ -298,7 +292,10 @@ describe("boundName: the name a client shows", () => {
   const served = (name: Uint8Array | null, nameEpoch: number | null = 0) => ({ name, nameEpoch });
 
   it("opens the name the log binds", () => {
-    expect(boundName(state, [ring], served(renamed.name))).toEqual({ ok: true, value: "Werkstatt" });
+    expect(boundName(state, [ring], served(renamed.name))).toEqual({
+      ok: true,
+      value: "Werkstatt",
+    });
   });
 
   it("refuses an earlier name the server plays back", () => {

@@ -3,10 +3,12 @@
  * check it with verifyLog under the pinned root and the certificates it confirms, open the vault
  * key only as the log binds it, read the name sealed with it, and remember how far each log
  * reached in the account state, so a shorter or rewritten log later is an attack (E-07). The keys
- * of earlier epochs open only to read what a rotation has not re-encrypted yet (P-11).
+ * of earlier epochs open only to read what a rotation has not re-encrypted yet (P-11). The name is
+ * the one the log binds (issue #177); a vault counts as deleted only by a manager's signed entry.
  */
 import {
   type AccountState,
+  boundName,
   bytes,
   type Certificate,
   certificateOf,
@@ -21,9 +23,8 @@ import {
   type LogState,
   type MemberView,
   openRings,
-  openVaultName,
   remember,
-  sealVaultName,
+  renameVault,
   type Trust,
   trustedRoot,
   type VaultRole,
@@ -51,10 +52,14 @@ export type Vault = {
 };
 /** A vault this client does not trust: shown as such, never opened */
 export type Refused = { idText: string; error: string };
+/** A vault a manager deleted, by the checked log that ends with the deletion: forgotten, not opened */
+export type Gone = { idText: string; log: LogState; entries: LogEntry[] };
 /** People of the company as the pinned root confirms them, for names and to add to a vault */
 export type Loaded = {
   vaults: Vault[];
   refused: Refused[];
+  /** Deleted while this account was a member: the server serves only their log any more */
+  deleted: Gone[];
   people: MemberView[];
   /** The pinned root and the certificates it confirmed: what entries are checked against (P-09) */
   trust: Trust;
@@ -98,16 +103,20 @@ const openOne = async (
   opened: Opened,
   trust: Trust,
   listed: ListedVault,
-): Promise<Vault | Refused> => {
+): Promise<Vault | Refused | Gone> => {
   const idText = encodeBytes(listed.id);
   const [entries, keys] = await Promise.all([
     api.vaultLog(opened.token, listed.id),
-    api.vaultKeys(opened.token, listed.id),
+    listed.deleted ? undefined : api.vaultKeys(opened.token, listed.id),
   ]);
-  if (!entries || !keys) return { idText, error: "unreachable" };
+  if (!entries) return { idText, error: "unreachable" };
   const checked = verifyLog(listed.id, entries, trust, opened.state.logs[idText]);
   if (!checked.ok) return { idText, error: checked.error };
   const log = checked.value;
+  // Deleted only by a manager's signed entry, never by the server's word (issue #177)
+  if (log.deleted) return { idText, log, entries };
+  if (listed.deleted) return { idText, error: "not-deleted" };
+  if (!keys) return { idText, error: "unreachable" };
   const wrapped = keys.find((key) => key.epoch === log.epoch)?.wrapped;
   const member = log.members.get(idKey(opened.accountId));
   if (!wrapped || !member) return { idText, error: "no-key" };
@@ -116,13 +125,14 @@ const openOne = async (
   const rings = openRings(opened.keyBlock, opened.accountId, log, listed.id, keys);
   if (!rings.ok) return { idText, error: rings.error };
   const ring = rings.value.current;
-  // The name under the key of its own epoch: a rotation seals it anew, and until then the older
-  // key, which every member left holds, still reads it
-  const nameRing = [ring, ...rings.value.older].find((r) => r.epoch === listed.nameEpoch);
-  const name = listed.name && nameRing ? openVaultName(nameRing, listed.name) : null;
+  // The name the log binds, under the key of its own epoch: a rotation seals it anew, and until
+  // then the older key, which every member left holds, still reads it. Another name than the
+  // bound one is an earlier one played back
+  const name = boundName(log, [ring, ...rings.value.older], listed);
+  if (!name.ok) return { idText, error: name.error };
   return {
     idText,
-    name: name?.ok ? name.value : undefined,
+    name: name.value,
     role: member.role,
     ring,
     older: rings.value.older,
@@ -132,7 +142,7 @@ const openOne = async (
 };
 
 /** The logs that reached further than the account state remembers, written back in one go */
-const rememberLogs = (vaults: Vault[]) => (state: AccountState) => {
+const rememberLogs = (vaults: (Vault | Gone)[]) => (state: AccountState) => {
   const logs = { ...state.logs };
   let changed = false;
   for (const vault of vaults) {
@@ -156,9 +166,11 @@ export const loadVaults = async (
   const { trust, people } = checked;
   const results = await Promise.all(listed.map((one) => openOne(api, opened, trust, one)));
   const vaults = results.filter((r): r is Vault => "ring" in r);
-  const refused = results.filter((r): r is Refused => !("ring" in r));
-  if (vaults.some((v) => (opened.state.logs[v.idText]?.seq ?? -1) < v.log.seq))
-    await session.updateState(api, rememberLogs(vaults));
+  const refused = results.filter((r): r is Refused => "error" in r);
+  const deleted = results.filter((r): r is Gone => !("ring" in r) && !("error" in r));
+  const seen = [...vaults, ...deleted];
+  if (seen.some((v) => (opened.state.logs[v.idText]?.seq ?? -1) < v.log.seq))
+    await session.updateState(api, rememberLogs(seen));
   // Never this account itself: a server that calls it gone would have it sign its own removal
   const me = idKey(opened.accountId);
   const left = new Set(
@@ -167,7 +179,7 @@ export const loadVaults = async (
       .map((p) => idKey(p.accountId))
       .filter((key) => key !== me),
   );
-  return { ok: true, value: { vaults, refused, people, trust, left } };
+  return { ok: true, value: { vaults, refused, deleted, people, trust, left } };
 };
 
 export type CreateError = "uncertified" | "unreachable" | "refused" | "exists";
@@ -186,9 +198,9 @@ const appendedError = (appended: Exclude<Appended, "ok">): CreateError =>
   appended === "unreachable" ? "unreachable" : appended === "stale" ? "exists" : "refused";
 
 /**
- * A new vault with this account as its manager, named under its key (P-05). The personal vault
- * may be taken already by another device of the account: then its genesis decides, and only the
- * first one counts ("exists" for the other).
+ * A new vault with this account as its manager, named under its key by a second signed entry
+ * (P-05, issue #177). The personal vault may be taken already by another device of the account:
+ * then its genesis decides, and only the first one counts ("exists" for the other).
  */
 export const newVault = async (
   api: VaultDeps,
@@ -210,8 +222,10 @@ export const newVault = async (
     return { ok: false, error: created === "taken" ? "refused" : "unreachable" };
   const appended = await api.appendLog(token, made.genesis, made.wrappedKey);
   if (appended !== "ok") return { ok: false, error: appendedError(appended) };
-  const sealed = sealVaultName(made.ring, name);
-  if (!(await api.renameVault(token, made.ring.vaultId, 0, sealed)))
-    return { ok: false, error: "unreachable" };
+  const log = verifyLog(made.ring.vaultId, [made.genesis], checked.trust);
+  if (!log.ok) return { ok: false, error: "refused" };
+  const named = renameVault(signer, log.value, made.ring, name, log.value.time);
+  const bound = await api.appendLog(token, named.entry, undefined, undefined, named.name);
+  if (bound !== "ok") return { ok: false, error: "unreachable" };
   return { ok: true, value: encodeBytes(made.ring.vaultId) };
 };

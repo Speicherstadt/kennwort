@@ -23,10 +23,12 @@ const row = (over: Record<string, unknown> = {}) => ({
 });
 
 describe("kinds", () => {
-  it("are the fourteen kinds, frozen, with the K-604 one and then K-703's last", () => {
+  it("are the sixteen kinds, frozen, with the K-604 one and then K-703's last", () => {
     expect(NOTIFICATION_KINDS).toEqual([
       "access-requested",
       "vault-added",
+      "vault-renamed",
+      "vault-deleted",
       "share-received",
       "invitation-accepted",
       "member-renewed",
