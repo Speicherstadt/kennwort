@@ -10,7 +10,13 @@ import type { Certificate } from "../membership/certificate.ts";
 import { entryHash, GENESIS_HASH, type LogEntry } from "../membership/log-entry.ts";
 import { idKey, type LogError, verifyLog } from "../membership/verify-log.ts";
 import { bytes, encodeBytes } from "../sync/bytes.ts";
-import { EntryRecord, isTombstone, parseJson, recordToWire } from "../sync/record.ts";
+import {
+  EntryRecord,
+  isSignedBy,
+  isTombstone,
+  parseJson,
+  recordToWire,
+} from "../sync/record.ts";
 import { LogEntryWire } from "../sync/wire.ts";
 import { json, notFound } from "./answers.ts";
 import { standInShares } from "./stand-in-shares.ts";
@@ -165,6 +171,13 @@ const refused = (error: LogError) =>
     ? json({ error: "forbidden" }, 403)
     : json({ error: "invalid" }, 400);
 
+/** Whether the record carries its author's signature, by the certificate the company holds */
+const signedByAuthor = (company: StandInCompany, record: EntryRecord) =>
+  [...company.certificates.values()].some(
+    (certificate) =>
+      idKey(certificate.accountId) === idKey(record.author) && isSignedBy(certificate, record),
+  );
+
 const pushRecord = (
   company: StandInCompany,
   session: StandInSession,
@@ -180,6 +193,9 @@ const pushRecord = (
     return json({ error: "invalid" }, 400);
   const record = parsed.data.value;
   if (encodeBytes(record.author) !== session.accountId) return json({ error: "forbidden" }, 403);
+  // A tombstone makes the stand-in delete, as the server: only with its author's signature
+  const gone = isTombstone(record);
+  if (gone && !signedByAuthor(company, record)) return json({ error: "forbidden" }, 403);
   const entryId = encodeBytes(record.entryId);
   const versions = vault.entries.get(entryId) ?? [];
   const current = versions.at(-1);
@@ -190,7 +206,6 @@ const pushRecord = (
     return json({ current: current ? recordToWire(current) : null }, 409);
   // A tombstone ends the entry (P-09): only another tombstone follows, the versions before it and
   // the entry's shares go
-  const gone = isTombstone(record);
   if (current && isTombstone(current) && !gone)
     return json({ error: "deleted", current: recordToWire(current) }, 409);
   if (gone) dropShares(entryId);

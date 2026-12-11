@@ -111,11 +111,20 @@ export const sessionAloneDeletesNothing = async (t: Target) => {
     expect(await call(t, "t-anna", "PUT", records, made)).toEqual([403, { error: "forbidden" }]);
   expect(((await call(t, "t-jonas", "GET", versions))[1] as unknown[]).length).toBe(2);
   expect(await call(t, "t-jonas", "GET", shares)).toEqual([200, { shares: [shareToWire(share)] }]);
-  // the one she signed is taken (the control)
-  expect(await call(t, "t-anna", "PUT", records, tombstoneBy(anna, 3))).toEqual([
-    200,
-    { stored: true },
-  ]);
+  // An entry deletes nothing: its signature stays the clients' to check, who refuse this one
+  const entry = sealRecord(
+    { id: anna.id, edSecretKey: max.ed.secretKey },
+    contextFor(anna).ring,
+    e1,
+    3,
+    bank,
+    contextFor(anna).lastSeen,
+  );
+  const stored = [200, { stored: true }];
+  expect(await call(t, "t-anna", "PUT", records, recordToWire(entry))).toEqual(stored);
+  // and the tombstone she signed is taken (the control)
+  expect(await call(t, "t-anna", "PUT", records, tombstoneBy(anna, 4))).toEqual(stored);
+  expect(await call(t, "t-jonas", "GET", versions)).toEqual([200, [tombstoneBy(anna, 4)]]);
 };
 
 export const tombstoneEndsAnEntry = async (t: Target) => {

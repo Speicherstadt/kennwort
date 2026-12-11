@@ -243,6 +243,7 @@ export {
   type EntryKey,
   EntryRecord,
   entryKeyFor,
+  isSignedBy,
   isTombstone,
   type Opened,
   openRecord,
