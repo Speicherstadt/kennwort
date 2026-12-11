@@ -111,7 +111,7 @@ Liste und Detail nacheinander, mit Zurück-Knopf und einem Bottom Sheet für „
 **Im Fluss bleiben**: Sicherheit behält die Seitenleiste, der Punkt dort ist
 markiert, und in der Rail bleibt „Einträge“ aktiv; „Sicherheit“ ist am Handy ein Filter-Chip neben
 „Zum Ändern“. Die Seiten unter den Einstellungen (Import, Export, Notfallzugriff,
-Einmal-Links, Firmen, Datenschutz, Schlüssel erneuern) markieren „Einstellungen“ in Rail und Tab-Leiste
+Einmal-Links, Firmen, Datenschutz, Passphrase ändern, Schlüssel erneuern) markieren „Einstellungen“ in Rail und Tab-Leiste
 und haben oben den Link „← Einstellungen“.
 
 **Einstellungen**: Gruppen mit Titel und einem Satz – Allgemein, Firma, Daten, Konto, Geräte und
