@@ -8,6 +8,11 @@ name: Release
 # build cache in the registry. The GitHub release itself comes from firsttris/workflows'
 # github-release.yml. The image goes to ghcr.io and, as in docker-release.yml, to Docker Hub (tristanteu/kennwort).
 #
+# Issue 198: the image carries an SBOM (BuildKit, per platform) and a signed build provenance
+# (actions/attest, Sigstore keyless) for the digest of the multi-arch manifest; docs/updates.md,
+# "Ein Release prüfen", has the commands. Every action and workflow is pinned by commit
+# (scripts/pins.ts), and only the job merge, which runs no code of the repository, may sign.
+#
 # Signed with the loop's TEST release key (apps/web/scripts/release-build.ts): the real key is a
 # step for people (BAULISTE.md, "Schritte für Menschen"); until then a release says so.
 #
@@ -37,11 +42,11 @@ jobs:
       image: ${{ steps.version.outputs.image }}
     steps:
       # The whole history: the release's sequence number follows the commits (K-408, P-16)
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
@@ -69,11 +74,11 @@ jobs:
       SOURCE_DATE_EPOCH: ${{ needs.prepare.outputs.sequence }}
       VERSION: ${{ needs.prepare.outputs.version }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
@@ -107,7 +112,7 @@ jobs:
               zip -X -q -r "$GITHUB_WORKSPACE/release/kennwort-extension-$VERSION-$browser.zip" .)
           done
       - run: (cd release && sha256sum -- * > SHA256SUMS)
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: kennwort-release
           path: release/*
@@ -131,22 +136,26 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: docker/setup-buildx-action@v4
-      - uses: docker/login-action@v4
+      # BuildKit runs as a privileged container: by digest like every image (scripts/pins.ts), at the
+      # stand of the tag buildx-stable-1 the action would follow by itself (v0.35.2)
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: image=moby/buildkit:buildx-stable-1@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - id: meta
-        uses: docker/metadata-action@v6
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ needs.prepare.outputs.image }}
       # The web build in the image must be the published one, byte for byte
       - name: Web build of the image
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: docker/Dockerfile
@@ -155,7 +164,7 @@ jobs:
           build-args: SOURCE_DATE_EPOCH=${{ needs.prepare.outputs.sequence }}
           outputs: type=local,dest=image-web
           cache-from: type=registry,ref=${{ needs.prepare.outputs.image }}-buildcache:${{ matrix.pair }}
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: kennwort-release
           path: release
@@ -168,18 +177,21 @@ jobs:
           diff <(jq -S . release/release.json) <(jq -S . image-web/release.json) || true
           exit 1
       - if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: image-web-${{ matrix.pair }}
           path: image-web/
       - id: build
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: docker/Dockerfile
           platforms: ${{ matrix.platform }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: SOURCE_DATE_EPOCH=${{ needs.prepare.outputs.sequence }}
+          # The SBOM as an attestation next to the image, like the provenance BuildKit adds by itself:
+          # both are in the manifest the digest names, so the signed provenance of merge covers them
+          sbom: true
           outputs: type=image,"name=${{ needs.prepare.outputs.image }}",push-by-digest=true,name-canonical=true,push=true
           cache-from: type=registry,ref=${{ needs.prepare.outputs.image }}-buildcache:${{ matrix.pair }}
           cache-to: type=registry,ref=${{ needs.prepare.outputs.image }}-buildcache:${{ matrix.pair }},mode=max,ignore-error=true
@@ -188,7 +200,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/digests"
           touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: digest-${{ matrix.pair }}
           path: ${{ runner.temp }}/digests/*
@@ -198,29 +210,38 @@ jobs:
   merge:
     needs: [prepare, image]
     runs-on: ubuntu-latest
+    # id-token for the Sigstore certificate that signs the provenance, attestations to store it
+    # (github.com/actions/attest, "Usage"). This job checks nothing out and runs no code of the
+    # repository: the token reaches only the actions below, pinned by commit, and the BuildKit
+    # container docker/setup-buildx-action starts, pinned by digest
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: ${{ runner.temp }}/digests
           pattern: digest-*
           merge-multiple: true
-      - uses: docker/setup-buildx-action@v4
-      - uses: docker/login-action@v4
+      # BuildKit by digest, as in the job image
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: image=moby/buildkit:buildx-stable-1@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       # Docker Hub as in every project (firsttris/workflows docker-release.yml, Haben: tristanteu/haben):
       # the same manifest under a second name, copied from ghcr.io by imagetools
-      - uses: docker/login-action@v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           username: tristanteu
           password: ${{ secrets.DOCKER_PAT }}
       - id: meta
-        uses: docker/metadata-action@v6
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: |
             ${{ needs.prepare.outputs.image }}
@@ -237,22 +258,46 @@ jobs:
           # shellcheck disable=SC2046,SC2059 # one -t per tag, one source per digest
           docker buildx imagetools create $(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON") \
             $(printf "$IMAGE@sha256:%s " *)
-      - env:
+      # The digest of the multi-arch manifest every tag points to; Docker Hub must hold the same one,
+      # or its copy would be an image without provenance. `{{json .Manifest}}` has the field digest
+      # (docker/buildx, docs/reference/buildx_imagetools_inspect.md, "JSON output")
+      - id: digest
+        env:
           IMAGE: ${{ needs.prepare.outputs.image }}
           TAG: ${{ steps.meta.outputs.version }}
-        run: docker buildx imagetools inspect "$IMAGE:$TAG"
+        run: |
+          set -euo pipefail
+          docker buildx imagetools inspect "$IMAGE:$TAG"
+          digest="$(docker buildx imagetools inspect "$IMAGE:$TAG" --format '{{json .Manifest}}' | jq -r .digest)"
+          hub="$(docker buildx imagetools inspect "docker.io/tristanteu/kennwort:$TAG" --format '{{json .Manifest}}' | jq -r .digest)"
+          if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ || "$hub" != "$digest" ]]; then
+            echo "::error::ghcr.io has $digest, Docker Hub has $hub"
+            exit 1
+          fi
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      # Signed build provenance (SLSA) for that digest: stored at GitHub and next to the image on
+      # ghcr.io, checked with `gh attestation verify` (docs/updates.md). No storage record: it would
+      # need the permission artifact-metadata and adds nothing to the check
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ needs.prepare.outputs.image }}
+          subject-digest: ${{ steps.digest.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false
 
   release:
     needs: [prepare, files, merge]
     permissions:
       contents: write
-    uses: firsttris/workflows/.github/workflows/github-release.yml@v1
+    uses: firsttris/workflows/.github/workflows/github-release.yml@020f3335e801ed2e1c05d70e7a46ebf723caba3f # v1
     with:
       release-artifact: kennwort-release
       notes: >-
         Image: `${{ needs.prepare.outputs.image }}:${{ needs.prepare.outputs.version }}` and
         `tristanteu/kennwort:${{ needs.prepare.outputs.version }}` on Docker Hub. Browser extension:
         the ZIP for Chrome/Edge or Firefox, loaded by hand until it is in the stores.
+        Check where the image was built with
+        `gh attestation verify oci://${{ needs.prepare.outputs.image }}:${{ needs.prepare.outputs.version }} --repo ${{ github.repository }}`.
         The web build is signed with the TEST release key until the release key is made
         (BAULISTE.md, "Schritte für Menschen"); rebuild and compare it with
         `bun run reproducible --release release.json` (docs/sicherheitsdesign.md, K-408).
@@ -261,10 +306,12 @@ jobs:
   # release, from the Werkbank (docs/mitwirken.md, „Vom Issue zum Release“)
   issues-schliessen:
     needs: release
-    uses: Speicherstadt/werkbank/.github/workflows/issues-schliessen.yml@main
+    uses: Speicherstadt/werkbank/.github/workflows/issues-schliessen.yml@56fcc32759452cb7ce3f5a0d4e106ec58b774836 # main
     permissions:
       contents: read
       issues: write
       pull-requests: read
     with:
       tag: ${{ github.ref_name }}
+      # The tools the workflow checks out come from the same commit as the workflow itself
+      werkbank-ref: 56fcc32759452cb7ce3f5a0d4e106ec58b774836 # main
