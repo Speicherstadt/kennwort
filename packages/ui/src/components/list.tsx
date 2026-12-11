@@ -15,7 +15,8 @@ import { nextIndex } from "../lib/keys.ts";
 export type ListItem = {
   id: string;
   label: string;
-  description?: string;
+  /** A function where the line is more than a text, such as a part only a phone shows */
+  description?: string | (() => JSX.Element);
   leading?: () => JSX.Element;
   trailing?: (() => JSX.Element) | undefined;
 };
@@ -82,7 +83,7 @@ export const List = (props: ListProps) => {
                     item.id === props.selected ? "text-foreground" : "text-muted-foreground",
                   )}
                 >
-                  {item.description}
+                  {typeof item.description === "function" ? item.description() : item.description}
                 </span>
               )}
             </div>

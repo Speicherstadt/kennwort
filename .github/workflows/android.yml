@@ -52,6 +52,15 @@ jobs:
       # tauri.conf.json's beforeBuildCommand builds the web app in mode "mobile" into apps/mobile/dist.
       # aarch64 for phones, x86_64 for the emulator of K-802; debug-signed by Gradle with its test key
       - run: bun run --cwd apps/mobile android:debug
+      # #200: backup.test.ts once more, now on the manifest Gradle merged from the app's and its
+      # libraries' and packed into the APK: no backup, no device transfer
+      - name: Backup rules in the merged manifest
+        run: |
+          merged=$(find apps/mobile/src-tauri/gen/android/app/build/intermediates -path '*merged_manifest*' -name AndroidManifest.xml)
+          test -n "$merged"
+          for manifest in $merged; do
+            KENNWORT_ANDROID_MANIFEST="$PWD/$manifest" bunx vitest run apps/mobile/src/backup.test.ts
+          done
       # K-802: the JVM unit tests of the Kotlin autofill logic (field detection, target, nothing
       # filled without an answer for exactly the pending request); after the APK build, which
       # writes the tauri.build.gradle.kts the app module applies. The emulator test is nightly only

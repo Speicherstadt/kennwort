@@ -54,6 +54,58 @@ Betrieb. Erscheint ein neues Release, bekommen Inhaber und Admins eine Mitteilun
 Wer Daten zu einer Person herausgeben oder löschen muss, findet das unter
 [Datenschutz](datenschutz.md).
 
+Der Server läuft als **ein Prozess mit einer Datenbank**: Die Live-Verbindungen der Geräte und die
+Zähler der Anmelde-Limits liegen in seinem Speicher. Zwei Server auf derselben Datenbank oder
+mehrere Instanzen hinter einem Lastverteiler sind nicht vorgesehen. Auf `docker stop`, `systemctl
+stop` und Strg+C (SIGTERM, SIGINT) beendet er sich sofort und sauber: Er schließt die offenen
+Verbindungen und schreibt alles in die Datenbank-Datei zurück.
+
+### Die Betreiber-Auskunft { #betreiber-auskunft }
+
+`/health` sagt nur, ob der Server antwortet. Mehr erfährt, wer ihn betreibt: Version, Stand des
+Schemas, Größe der Datenbank, freien Platz daneben, Zeitpunkt des letzten
+[Backups](backup.md) und die Zahl der Firmen. Dafür setzt du ein eigenes Token aus mindestens
+32 zufälligen Zeichen (nicht das Sitzungsgeheimnis), etwa mit `openssl rand -base64 48`, und
+startest neu:
+
+```sh
+KENNWORT_OPERATOR_TOKEN=…
+```
+
+Dann auf dem Server:
+
+```sh
+docker compose exec kennwort /app/kennwort-server status    # Podman: podman exec kennwort …
+```
+
+```json
+{
+  "version": "1.2.3",
+  "startedAt": "2026-12-11T08:00:00.000Z",
+  "schema": { "applied": 29, "known": 29 },
+  "database": { "bytes": 1437696, "freeBytes": 62741278720 },
+  "lastBackupAt": "2026-12-10T03:00:00.000Z",
+  "companies": 2
+}
+```
+
+Weicht `schema.applied` von `known` ab, passt die Datenbank nicht zur Version des Servers
+([Updates](updates.md)); `lastBackupAt` ist `null`, solange nie ein `backup` lief. Der Befehl fragt
+`GET /operator/status` auf dem Server selbst mit dem Token als `Authorization: Bearer …`; ein
+Monitoring im selben Container-Netz kann das genauso.
+
+- **Ohne Token keine Auskunft.** Ohne die Einstellung gibt es den Pfad nicht (404), mit falschem
+  oder fehlendem Token antwortet er 401. Woher eine Anfrage zu kommen behauptet, zählt nicht: weder
+  die Adresse der Gegenstelle noch `Host` oder ein `Forwarded`-Header.
+- **Nicht von außen.** Das mitgelieferte Caddyfile reicht `/operator` nicht durch, und der Server
+  beantwortet keine Anfrage, die ein Proxy weitergereicht hat (`Forwarded`, `X-Forwarded-*`,
+  `X-Real-IP`, `Via`), auch nicht mit Token. `kennwort-server status` folgt keiner Weiterleitung und
+  fragt gar nicht erst, wenn für den Container ein Proxy eingestellt ist (`HTTP_PROXY`,
+  `ALL_PROXY`), der `127.0.0.1` nicht über `NO_PROXY` ausnimmt (sind `NO_PROXY` und `no_proxy`
+  beide gesetzt, in beiden). Das Token verlässt den Server so nicht.
+- **Keine Geheimnisse, keine Namen.** Die Antwort enthält nur die Felder oben; das Token steht
+  in keinem Log.
+
 ### Angriffe erkennen: Sicherheits-Log und fail2ban { #sicherheits-log }
 
 Der Server schreibt für jeden Angriffsversuch auf eine Anmeldung eine eigene Log-Zeile (JSON, Stufe
