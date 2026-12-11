@@ -1,8 +1,8 @@
 /**
  * Company recovery on the member's new device (K-307 part c, P-13): shows the pairing QR code and
- * the entry code for an owner, polls, shows the comparison code, and once the owner confirmed and the account checks out
- * (recover-device.ts), lets the member choose a new passphrase and shows the new recovery kit. A
- * package it cannot open or whose code is not the one agreed ends the recovery.
+ * the entry code for an owner, polls, shows the comparison code, and once the owner confirmed and
+ * the account checks out (recover-device.ts), lets the member choose a new passphrase and shows the
+ * new recovery kit. A package it cannot open or whose code is not the one agreed ends the recovery.
  */
 import { Button, m } from "@kennwort/ui";
 import { createSignal, Match, onSettled, Show, Switch } from "solid-js";

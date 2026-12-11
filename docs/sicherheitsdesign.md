@@ -790,10 +790,10 @@ Schlüsselblock. Die Abwehr, in der Reihenfolge, in der sie greift:
   zeigt. Ein Server, der das Paket trotzdem früher herausgibt, kann es nicht öffnen (kein `r`).
 
 Der Weg von außen bleibt: Der QR-Code ist ein Link, den die Kamera-App des entsperrten Geräts
-öffnet, und einen Scanner in der App gibt es nicht (er bräuchte die Kamera-Berechtigung in jeder
-Hülle und für Firefox und Safari eine eigene Bibliothek, da ihnen `BarcodeDetector` fehlt). Ohne
-`/link#…` bliebe nur, den Link abzutippen oder zu kopieren. Er bleibt deshalb mit Passphrase-Pflicht;
-Einfügen in der entsperrten App verlangt nur den Gerätecode.
+öffnet, und einen Scanner in der App gibt es nicht (er bräuchte die Kamera-Berechtigung und einen
+QR-Leser in Web-App, PWA und Tauri-App). Ohne `/link#…` bliebe nur, den Link von Gerät zu Gerät zu
+kopieren. Er bleibt deshalb mit Passphrase-Pflicht; Einfügen in der entsperrten App verlangt nur
+den Gerätecode.
 
 Restrisiko: Wer einem Mitglied den Link schickt und es dazu bringt, Gerätecode und Passphrase
 selbst einzugeben und danach den Vergleichscode zu bestätigen, bekommt das Konto – wie jemand, dem

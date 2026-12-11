@@ -2,10 +2,10 @@
  * The owner's side of company recovery (K-307 part c, P-13). The member's new device shows the
  * pairing link (P-04); the owner's client checks the device's key against the link's fingerprint
  * and the person's consent (the entry code typed, the passphrase for a dialog a link opened;
- * issue 175) before it opens its own grant of the recovery key (only with the fingerprint of the policy in force), checks
- * the member's deposit (signature, commitment, key block, root) and wraps the member's AK to the new
- * device. Both show the comparison code; confirming signs a "recovery" event into the audit log
- * (P-20) and only then gives the device a session for the member.
+ * issue 175) before it opens its own grant of the recovery key (only with the fingerprint of the
+ * policy in force), checks the member's deposit (signature, commitment, key block, root) and wraps
+ * the member's AK to the new device. Both show the comparison code; confirming signs a "recovery"
+ * event into the audit log (P-20) and only then gives the device a session for the member.
  */
 import { ownRecoveryKey, type RecoveryDeps } from "@kennwort/client/policy/recovery.ts";
 import type { AccountApi } from "@kennwort/client/session/api.ts";
