@@ -21,7 +21,7 @@ import {
 import { err, ok, type Result } from "../result.ts";
 import { encodeBytes } from "../sync/bytes.ts";
 import { toWire } from "../sync/wire.ts";
-import { retireBox } from "./retired-unlock.ts";
+import { isRetiredBox, retireBox } from "./retired-unlock.ts";
 import { type AccountState, mergeStates, sealState } from "./state.ts";
 import { type Stored, type UnlockError, unlockWithPassphrase } from "./unlock.ts";
 
@@ -104,8 +104,9 @@ const swapOf = (
 /**
  * `stored` is the account as the server holds it now. "wrong-key": the current passphrase does not
  * open it, or it opens another AK than the open account's; "damaged": its state does not open or
- * does not merge with this device's; "rolled-back": the server served a replaced box. Every key
- * derived from either passphrase is overwritten before this returns.
+ * does not merge with this device's; "rolled-back": the server served a box that its state or
+ * this device's names as replaced. Every key derived from either passphrase is overwritten before
+ * this returns.
  */
 export const changePassphrase = (
   opened: ChangingAccount,
@@ -122,6 +123,9 @@ export const changePassphrase = (
     if (!constantTimeEqual(served.value.accountKey, opened.accountKey)) return err("wrong-key");
     const merged = mergeStates(opened.state, served.value.state);
     if (!merged.ok) return err("damaged");
+    // Asked again with what this device knows: a server that plays the old state back with the
+    // replaced box does not get the replaced passphrase taken for the current one
+    if (isRetiredBox(merged.value, stored.unlock.passphrase)) return err("rolled-back");
     const accountSalt = (deps.random ?? randomBytes)(ACCOUNT_SALT_LENGTH);
     const next = derive(passphrases.next, accountSalt, secretKey, opened.accountId);
     const signer = ed25519KeyPair(current.login).secretKey;
