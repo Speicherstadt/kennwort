@@ -1,60 +1,20 @@
 import { retiredBoxId } from "@kennwort/core";
 import { flush } from "solid-js";
 import { describe, expect, it, vi } from "vitest";
-import {
-  ALERT_ITEM,
-  DEVICE_ITEM,
-  KEYS_ITEM,
-  type SessionArea,
-  STATE_ITEM,
-} from "../session-keys.ts";
+import { STATE_ITEM } from "../disk-state.ts";
+import { ALERT_ITEM, DEVICE_ITEM, KEYS_ITEM, type SessionArea } from "../session-keys.ts";
 import { LOCK_ALARM } from "./auto-lock.ts";
-import { accountServer, derive, fakeAlarms, memoryArea, PASSPHRASE } from "./popup.test-kit.ts";
-import { createPopupAccount, type PopupAccountDeps } from "./popup-account.ts";
-import type { DeviceRecord } from "./records.ts";
+import {
+  accountServer,
+  memoryArea,
+  PASSPHRASE,
+  SERVER,
+  popupSetup as setup,
+  stored,
+} from "./popup.test-kit.ts";
+import { createPopupAccount } from "./popup-account.ts";
 
 // K-402: unlocking in the popup with the web app's flow; keys only in chrome.storage.session
-const SERVER = "https://kennwort.weber-haustechnik.test";
-
-const setup = (overrides: Partial<PopupAccountDeps> = {}) => {
-  const server = accountServer();
-  const area = memoryArea();
-  const alarms = fakeAlarms();
-  let clock = 1_000_000;
-  const apiFor = vi.fn((_device: DeviceRecord) => server.api);
-  const deps: PopupAccountDeps = {
-    area,
-    alarms: alarms.api,
-    apiFor,
-    derive,
-    now: () => clock,
-    schedule: () => 0,
-    cancel: () => {},
-    ...overrides,
-  };
-  const input = {
-    server: SERVER,
-    accountId: server.accountId,
-    secretKey: server.secretKey,
-    passphrase: PASSPHRASE,
-  };
-  return {
-    server,
-    area,
-    alarms,
-    deps,
-    input,
-    apiFor,
-    account: createPopupAccount(deps),
-    /** The popup closes and opens again: a new account object over the same session area */
-    reopen: () => createPopupAccount(deps),
-    advance: (ms: number) => {
-      clock += ms;
-    },
-  };
-};
-
-const stored = (area: { items: Map<string, unknown> }) => JSON.stringify([...area.items]);
 
 describe("connecting and unlocking", () => {
   it("connects with server, account ID, Secret Key and passphrase and opens the account", async () => {
@@ -70,12 +30,14 @@ describe("connecting and unlocking", () => {
   });
 
   it("puts AK, token and device into the session area only, never the passphrase", async () => {
-    const { account, input, area } = setup();
+    const { account, input, area, disk } = setup();
     await account.connect(input);
-    // The account state only sealed under AK (unlocked-store.ts)
-    expect([...area.items.keys()].sort()).toEqual([DEVICE_ITEM, KEYS_ITEM, STATE_ITEM]);
-    expect(Object.keys(area.items.get(STATE_ITEM) as object).sort()).toEqual(["counter", "sealed"]);
+    expect([...area.items.keys()].sort()).toEqual([DEVICE_ITEM, KEYS_ITEM]);
+    // On the disk: the account state only, sealed under AK (unlocked-store.ts, #189)
+    expect([...disk.items.keys()]).toEqual([STATE_ITEM]);
+    expect(Object.keys(disk.items.get(STATE_ITEM) as object).sort()).toEqual(["counter", "sealed"]);
     expect(stored(area)).not.toContain(PASSPHRASE);
+    expect(stored(disk)).not.toContain(PASSPHRASE);
     const keys = area.items.get(KEYS_ITEM) as Record<string, number[]>;
     expect(Object.keys(keys).sort()).toEqual(["account-key", "token"]);
     expect(keys["account-key"]).toHaveLength(32);
@@ -97,18 +59,42 @@ describe("connecting and unlocking", () => {
     expect(order[0]).toBe("restrict");
   });
 
+  it("closes the disk area to content scripts as well, and keeps the state where it cannot", async () => {
+    const order: string[] = [];
+    const base = memoryArea();
+    const disk: SessionArea = {
+      ...base,
+      set: async (values) => {
+        order.push("set");
+        await base.set(values);
+      },
+      setAccessLevel: async () => void order.push("restrict"),
+    };
+    const first = setup({ disk });
+    await first.account.connect(first.input);
+    expect(order).toEqual(["restrict", "set"]);
+    // Firefox has no such call, and one that fails changes nothing: it is a ciphertext
+    const failing = memoryArea();
+    const made = setup({
+      disk: { ...failing, setAccessLevel: async () => Promise.reject(new Error()) },
+    });
+    expect(await made.account.connect(made.input)).toEqual({ ok: true });
+    expect([...failing.items.keys()]).toEqual([STATE_ITEM]);
+  });
+
   it("stores nothing and stays locked when the area cannot be closed to content scripts", async () => {
     const base = memoryArea();
     const area: SessionArea = { ...base, setAccessLevel: async () => Promise.reject(new Error()) };
-    const { account, input } = setup({ area });
+    const { account, input, disk } = setup({ area });
     expect(await account.connect(input)).toEqual({ ok: false, error: "storage-failed" });
     flush();
     expect(account.phase()).not.toBe("open");
     expect(base.items.size).toBe(0);
+    expect(disk.items.size).toBe(0);
   });
 
   it("refuses a wrong passphrase, server or account and stores nothing", async () => {
-    const { account, input, area } = setup();
+    const { account, input, area, disk } = setup();
     expect(await account.connect({ ...input, passphrase: "falsch" })).toEqual({
       ok: false,
       error: "wrong-passphrase",
@@ -126,6 +112,7 @@ describe("connecting and unlocking", () => {
       error: "invalid-account",
     });
     expect(area.items.size).toBe(0);
+    expect(disk.items.size).toBe(0);
   });
 
   it("says the server cannot be reached, with no offline copy to fall back on", async () => {
@@ -150,7 +137,7 @@ describe("connecting and unlocking", () => {
 
 describe("locking", () => {
   it("clears AK, the token and the alert list from the area and the memory, and keeps the device", async () => {
-    const { account, input, area, alarms } = setup();
+    const { account, input, area, disk, alarms } = setup();
     await account.connect(input);
     // K-405: the tags of the saved passwords go with the keys
     await area.set({ [ALERT_ITEM]: { salt: "00".repeat(16), records: [] } });
@@ -159,7 +146,8 @@ describe("locking", () => {
     flush();
     expect(account.phase()).toBe("locked");
     expect(account.opened()).toBeUndefined();
-    expect([...area.items.keys()].sort()).toEqual([DEVICE_ITEM, STATE_ITEM]);
+    expect([...area.items.keys()]).toEqual([DEVICE_ITEM]);
+    expect([...disk.items.keys()]).toEqual([STATE_ITEM]);
     expect(accountKey.every((byte) => byte === 0)).toBe(true);
     expect(alarms.alarms.has(LOCK_ALARM)).toBe(false);
   });
@@ -199,12 +187,13 @@ describe("locking", () => {
   });
 
   it("forgets the device for another account", async () => {
-    const { account, input, area } = setup();
+    const { account, input, area, disk } = setup();
     await account.connect(input);
     await account.forget();
     flush();
     expect(account.phase()).toBe("connect");
     expect(area.items.size).toBe(0);
+    expect(disk.items.size).toBe(0);
   });
 });
 
