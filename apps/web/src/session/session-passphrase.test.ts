@@ -1,0 +1,183 @@
+import { type Stored, unlockWithPassphrase } from "@kennwort/core";
+import { flush } from "solid-js";
+import { describe, expect, it } from "vitest";
+import { changeOwnPassphrase } from "../account/passphrase-change.ts";
+import { memoryKeyValue } from "../offline/key-value.ts";
+import { createLocalCopy } from "../offline/local-copy.ts";
+import { derive, fakeApi, memory, PASSPHRASE } from "./session.test-kit.ts";
+import { createSession } from "./session.ts";
+
+// Issue #185: after the passphrase changed, only the new one unlocks, online and from the offline
+// copy, on every device; a server that plays the replaced box back is noticed and nothing opens
+
+const NEW = "Rohr Zange Ventil Kessel";
+const unreachable = { ok: false as const, error: "unreachable" as const };
+
+/** Every write the session started on the copy done: the memory store answers in microtasks */
+const idle = async (copy: ReturnType<typeof createLocalCopy>) => {
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await copy.settled();
+};
+
+/** Jonas set up, unlocked once online, and a second device of his that did the same */
+const jonas = async () => {
+  const server = fakeApi();
+  const net = { online: true, lie: undefined as Stored | undefined };
+  /** A device's calls: offline they do not answer; a lying server accepts any sign-in */
+  const api = {
+    ...server,
+    signIn: async (...args: Parameters<typeof server.signIn>) => {
+      if (!net.online) return unreachable;
+      const honest = await server.signIn(...args);
+      return net.lie ? { ok: true as const, token: "signed-in-0" } : honest;
+    },
+    signInWithLoginKey: async (...args: Parameters<typeof server.signInWithLoginKey>) =>
+      net.online ? server.signInWithLoginKey(...args) : unreachable,
+    keys: async (token: string) => (net.online ? (net.lie ?? server.keys(token)) : undefined),
+  };
+  const device = (storage = memory()) => {
+    const copy = createLocalCopy(memoryKeyValue());
+    return { storage, copy, session: createSession({ api, storage, derive, copy }) };
+  };
+  const laptop = device();
+  const made = await laptop.session.setUp("richtiger-code", PASSPHRASE);
+  if (!made.ok) throw new Error(made.error);
+  await idle(laptop.copy);
+  // The phone knows the account and its Secret Key (as after pairing) and unlocked once
+  const phone = device();
+  const first = await phone.session.unlock(
+    PASSPHRASE,
+    made.value.secretKey,
+    laptop.session.accountIdText(),
+  );
+  expect(first).toEqual({ ok: true, value: true });
+  await idle(phone.copy);
+  const before = await server.keys("signed-in-0");
+  if (!before) throw new Error("no keys");
+  const change = (current = PASSPHRASE, next = NEW) =>
+    changeOwnPassphrase(api, laptop.session, { current, next }, derive);
+  return { server, net, api, laptop, phone, made: made.value, before, change, idle };
+};
+
+describe("after the passphrase changed", () => {
+  it("the account stays open with the same AK, and only the new passphrase unlocks", async () => {
+    const { laptop, change, made, server } = await jonas();
+    // Setup leaves the account open without a session of the passphrase: unlock for one
+    laptop.session.lock();
+    expect(await laptop.session.unlock(PASSPHRASE)).toEqual({ ok: true, value: true });
+    const accountKey = laptop.session.opened()?.accountKey;
+    expect(await change()).toEqual({ ok: true });
+    expect(laptop.session.opened()?.accountKey).toBe(accountKey);
+    expect(accountKey?.some((byte) => byte !== 0)).toBe(true);
+    expect(laptop.session.opened()?.state.retiredUnlock).toHaveLength(1);
+    laptop.session.lock();
+    expect(await laptop.session.unlock(PASSPHRASE)).toEqual({
+      ok: false,
+      error: "wrong-passphrase",
+    });
+    expect(laptop.session.opened()).toBeUndefined();
+    expect(await laptop.session.unlock(NEW)).toEqual({ ok: true, value: true });
+    // The Secret Key stays: the device still remembers the one of the kit
+    expect(laptop.session.device()?.secretKey).toEqual(made.secretKey);
+    const stored = await server.keys("signed-in-0");
+    expect(stored && unlockWithPassphrase(stored, NEW, made.secretKey, derive).ok).toBe(true);
+  });
+
+  it("names a wrong current passphrase and changes nothing", async () => {
+    const { laptop, change, server, before } = await jonas();
+    laptop.session.lock();
+    await laptop.session.unlock(PASSPHRASE);
+    expect(await change("Vertippt Wasser Licht Kupfer")).toEqual({
+      ok: false,
+      error: "wrong-passphrase",
+    });
+    expect(await server.keys("signed-in-0")).toBe(before);
+  });
+
+  it("refuses when nothing is unlocked", async () => {
+    const { laptop, change } = await jonas();
+    laptop.session.lock();
+    // A setter shows in what a read gives only once the batch ran (Solid 2.0)
+    flush();
+    expect(await change()).toEqual({ ok: false, error: "locked" });
+  });
+
+  it("the device that changed it opens its offline copy with the new passphrase only", async () => {
+    const { laptop, change, net, idle } = await jonas();
+    laptop.session.lock();
+    await laptop.session.unlock(PASSPHRASE);
+    expect(await change()).toEqual({ ok: true });
+    await idle(laptop.copy);
+    laptop.session.lock();
+    net.online = false;
+    expect(await laptop.session.unlock(PASSPHRASE)).toEqual({
+      ok: false,
+      error: "wrong-passphrase",
+    });
+    expect(await laptop.session.unlock(NEW)).toEqual({ ok: true, value: true });
+  });
+
+  it("another device is asked for the new passphrase at its next unlock", async () => {
+    const { laptop, phone, change, idle } = await jonas();
+    laptop.session.lock();
+    await laptop.session.unlock(PASSPHRASE);
+    expect(await change()).toEqual({ ok: true });
+    phone.session.lock();
+    expect(await phone.session.unlock(PASSPHRASE)).toEqual({
+      ok: false,
+      error: "wrong-passphrase",
+    });
+    expect(await phone.session.unlock(NEW)).toEqual({ ok: true, value: true });
+    expect(phone.session.opened()?.state.retiredUnlock).toHaveLength(1);
+    // ... and from then on its offline copy holds the new box too
+    await idle(phone.copy);
+    phone.session.lock();
+    expect(await phone.session.unlock(NEW)).toEqual({ ok: true, value: true });
+  });
+});
+
+describe("a server that plays the replaced box back", () => {
+  /** Changed on the laptop; the phone unlocked with the new passphrase once since */
+  const changed = async () => {
+    const j = await jonas();
+    j.laptop.session.lock();
+    await j.laptop.session.unlock(PASSPHRASE);
+    expect(await j.change()).toEqual({ ok: true });
+    await j.idle(j.laptop.copy);
+    j.laptop.session.lock();
+    j.phone.session.lock();
+    expect(await j.phone.session.unlock(NEW)).toEqual({ ok: true, value: true });
+    await j.idle(j.phone.copy);
+    j.phone.session.lock();
+    return j;
+  };
+
+  it("with the whole old answer: both devices stay locked and say why", async () => {
+    const { laptop, phone, net, before } = await changed();
+    net.lie = before;
+    for (const device of [laptop, phone]) {
+      expect(await device.session.unlock(PASSPHRASE)).toEqual({
+        ok: false,
+        error: "rolled-back",
+      });
+      expect(device.session.opened()).toBeUndefined();
+    }
+  });
+
+  it("with the old box under the current state: locked as well", async () => {
+    const { laptop, net, before, server } = await changed();
+    const now = await server.keys("signed-in-0");
+    if (!now) throw new Error("no keys");
+    net.lie = { ...now, accountSalt: before.accountSalt, unlock: before.unlock };
+    expect(await laptop.session.unlock(PASSPHRASE)).toEqual({ ok: false, error: "rolled-back" });
+    expect(laptop.session.opened()).toBeUndefined();
+  });
+
+  it("does not lock out the new passphrase once the server is honest again", async () => {
+    const { laptop, net, before } = await changed();
+    net.lie = before;
+    await laptop.session.unlock(PASSPHRASE);
+    net.lie = undefined;
+    expect(await laptop.session.unlock(NEW)).toEqual({ ok: true, value: true });
+  });
+});

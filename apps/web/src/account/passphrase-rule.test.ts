@@ -1,0 +1,93 @@
+// Issue #185: the rule for a new passphrase, at setup, after recovery and when changing it
+import { describe, expect, it } from "vitest";
+import { passphraseProblem } from "./form.tsx";
+import { passphraseWeakness } from "./passphrase-rule.ts";
+
+describe("passphraseWeakness", () => {
+  it("takes four different words of three characters or more, or 16 characters", () => {
+    for (const good of [
+      "Pumpe Kessel Rohr Ventil",
+      "Heizung-Wasser-Licht-Kupfer",
+      "Tor Rad Hut Bus",
+      "x9$Lq2!vBn7#Tz4k",
+      "Ölwanne Maß Tür Größe",
+      "63920175846203917452",
+    ])
+      expect([good, passphraseWeakness(good)]).toEqual([good, undefined]);
+  });
+
+  it("refuses „a b c d“: letters are not words", () => {
+    expect(passphraseWeakness("a b c d")).toBe("passphrase-short");
+    expect(passphraseWeakness("ab cd ef gh")).toBe("passphrase-short");
+    expect(passphraseWeakness("a b c d e f g")).toBe("passphrase-short");
+  });
+
+  it("refuses what is neither four words nor 16 characters", () => {
+    for (const short of [
+      "",
+      "kurz",
+      "drei kurze Wort",
+      "fünfzehnZeichen",
+      "Tor Tor Tor Rad",
+      "der Bus kam an",
+    ])
+      expect([short, passphraseWeakness(short)]).toEqual([short, "passphrase-short"]);
+    // Spaces around it do not make it longer, and three words stay three
+    expect(passphraseWeakness("   Rohr Zange Tür   ")).toBe("passphrase-short");
+    expect(passphraseWeakness("fünfzehnZeichen1")).toBeUndefined();
+  });
+
+  it("refuses common passwords, alone, repeated, put together or with digits", () => {
+    for (const common of [
+      "correct horse battery staple",
+      "Correct-Horse-Battery-Staple",
+      "passwordpassword",
+      "Passwort Passwort Passwort Passwort",
+      "password qwerty letmein dragon",
+      "hallo schatz sommer geheim",
+      "password1234567890",
+      "ichliebedich123456",
+      "ＰＡＳＳＷＯＲＤ password 123",
+    ])
+      expect([common, passphraseWeakness(common)]).toEqual([common, "passphrase-common"]);
+  });
+
+  it("refuses one piece repeated and rows of the keyboard, the alphabet and the digits", () => {
+    for (const pattern of [
+      "aaaaaaaaaaaaaaaa",
+      "abcabcabcabcabcabc",
+      "eins eins eins eins",
+      "Rohr Zange Rohr Zange Rohr Zange",
+      "1234567890123456",
+      "abcdefghijklmnop",
+      "qwertzuiopasdfghjkl",
+      "QWERTYUIOPASDFGH",
+      "zyxwvutsrqponmlk",
+      "9876543210987654",
+    ])
+      expect([pattern, passphraseWeakness(pattern)]).toEqual([pattern, "passphrase-common"]);
+  });
+
+  it("does not take a real passphrase for a pattern because it holds a common word", () => {
+    for (const good of [
+      "mein passwort ist ziemlich lang",
+      "Sommer Kessel Rohr Ventil",
+      "hello-Kupfer-Zange-Licht",
+      "abcdefgh-Kupfer-Zange",
+    ])
+      expect([good, passphraseWeakness(good)]).toEqual([good, undefined]);
+  });
+});
+
+describe("passphraseProblem", () => {
+  it("names the weakness first, then a repetition that differs", () => {
+    expect(passphraseProblem("a b c d", "a b c d")).toBe("passphrase-short");
+    expect(passphraseProblem("passwordpassword", "passwordpassword")).toBe("passphrase-common");
+    expect(passphraseProblem("Pumpe Kessel Rohr Ventil", "Pumpe Kessel Rohr Ventile")).toBe(
+      "passphrase-mismatch",
+    );
+    expect(
+      passphraseProblem("Pumpe Kessel Rohr Ventil", "Pumpe Kessel Rohr Ventil"),
+    ).toBeUndefined();
+  });
+});
