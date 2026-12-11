@@ -6,7 +6,8 @@ import { authenticateWith, createAuth } from "./auth/better-auth.ts";
 import { clientAddress } from "./auth/client-address.ts";
 import { rateLimiter } from "./auth/limits.ts";
 import { readConfig } from "./config.ts";
-import { migrate, openDatabase } from "./db/database.ts";
+import { openDatabase } from "./db/database.ts";
+import { upgradeDatabase } from "./db/upgrade.ts";
 import { createLog } from "./log.ts";
 import { PUSH_HOSTS, pushHostAllowed } from "./notifications/push.ts";
 import { loadVapid } from "./notifications/vapid.ts";
@@ -52,7 +53,20 @@ const log = createLog(logLevel, (line) => console.log(line));
 
 if (database !== ":memory:") mkdirSync(dirname(database), { recursive: true });
 const db = openDatabase(database);
-migrate(db);
+// Never on a newer schema, never a migration without a copy of the state before it (#187)
+const upgraded = upgradeDatabase(db, database, { now: Date.now, version: SERVER_VERSION });
+if (!upgraded.ok) {
+  const newer = upgraded.error === "newer-schema";
+  log(
+    "error",
+    newer
+      ? "the database was migrated by a newer Kennwort: start that version or a newer one"
+      : "no copy of the database could be written before migrating: nothing was changed",
+    { migratedBy: newer ? upgraded.migratedBy : undefined, serverVersion: SERVER_VERSION },
+  );
+  process.exit(1);
+}
+if (upgraded.value.copy) log("info", "database copied before migrating", upgraded.value);
 const origin = new URL(publicUrl).origin;
 const auth = createAuth(db, {
   secret: authSecret,

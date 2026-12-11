@@ -69,8 +69,11 @@ systemctl start kennwort-caddy      # startet kennwort mit
 ```
 
 Bei Quadlet setzt du `KENNWORT_PUBLIC_URL=https://<domain>` selbst; Compose leitet ihn aus
-`KENNWORT_DOMAIN` ab. `podman auto-update` würde ein neues `:latest` selbst holen
-(`AutoUpdate=registry`); lies vorher [Updates](updates.md).
+`KENNWORT_DOMAIN` ab.
+
+Beide Beispiele nennen eine feste Version des Images, nie `latest`: Compose über
+`KENNWORT_VERSION` in `.env`, Quadlet im `Image=` von `kennwort.container`. Ein Update geschieht
+so erst, wenn du die Version anhebst ([Updates](updates.md)).
 
 ## Caddy und die Sicherheits-Kopfzeilen
 
