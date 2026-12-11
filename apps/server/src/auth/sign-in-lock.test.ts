@@ -98,6 +98,32 @@ describe("sign-in lock per account and origin (#180)", () => {
     expect(await outcome(o, { ip: STRANGER })).toBe("ok");
   });
 
+  it("attack: a steady pace gets no more than five answers checked in any 15 minutes", async () => {
+    const o = await weber();
+    const checkedAt: number[] = [];
+    // One attempt a minute for an hour; the sliding window lets a guess through as one leaves it
+    for (let minute = 0; minute < 60; minute++) {
+      if ((await fails(o, { ip: STRANGER }, 1))[0] === "denied") checkedAt.push(minute);
+      o.setup.clock.advance(60_000);
+    }
+    expect(checkedAt).toEqual([
+      0, 1, 2, 3, 4, 15, 16, 17, 18, 19, 30, 31, 32, 33, 34, 45, 46, 47, 48, 49,
+    ]);
+    // One every three minutes is the same rate: the sixth waits as well
+    const slow = await weber();
+    const paced: string[] = [];
+    for (let attempt = 0; attempt < 5; attempt++) {
+      paced.push(...(await fails(slow, { ip: STRANGER }, 1)));
+      slow.setup.clock.advance(3 * 60_000);
+    }
+    slow.setup.clock.advance(-60_000);
+    expect([...paced, await outcome(slow, { ip: STRANGER })]).toEqual([
+      ...Array(LOCKOUT.failures).fill("denied"),
+      "locked",
+    ]);
+    expect(notes(slow)).toHaveLength(1);
+  });
+
   it("attack: a signed-in owner elsewhere does not reset the stranger's count", async () => {
     const o = await weber();
     await fails(o, { ip: STRANGER }, LOCKOUT.failures - 1);

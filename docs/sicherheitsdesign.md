@@ -639,15 +639,17 @@ Geheimtexten.
   Gerät oder ihre Sitzung. Die Tabelle der Fehlversuche bleibt begrenzt: Zeilen, die älter als 15
   Minuten sind, gehen beim nächsten Fehlversuch, und über 50 000 Zeilen hinaus die ältesten.
 
-  **Restrisiko:** Die Sperre bremst je Herkunft, nicht je Konto. Wer viele Adressen hat, bekommt je
-  Adresse fünf Versuche in 15 Minuten; das Raten scheitert am Schlüssel aus `anmelden`, der ohne den
-  Secret Key (128 Bit) nicht zu raten ist. Eine Obergrenze je Konto gibt es bewusst nicht: Sie wäre
-  wieder eine Sperre, die Dritte auslösen. Ein neues Gerät ohne Sitzung kann weiter aussperren, wer
-  seine Adresse teilt, für 15 Minuten; hinter einem Proxy, den `KENNWORT_BEHIND_PROXY` nicht nennt,
-  teilen alle eine Adresse. Wer eine Geräte-ID erfährt (vom Gerät selbst, aus der Datenbank oder aus
-  einem Datenexport des Kontos), bekommt deren fünf Versuche dazu und kann dieses Gerät für 15
-  Minuten aussperren. Und wer über 50 000 Fehlversuche in 15 Minuten aufbringt, verdrängt die
-  ältesten Zähler; die Rate-Limits je Adresse halten das teuer.
+  **Restrisiko:** Die Sperre bremst je Herkunft, nicht je Konto, und das Fenster gleitet: Mehr als
+  fünf Antworten in 15 Minuten prüft der Server für eine Herkunft nie, aber wer darunter bleibt
+  (vier in 15 Minuten), wird nie gesperrt und löst keine Mitteilung aus. Wer viele Adressen hat,
+  bekommt je Adresse fünf Versuche in 15 Minuten; das Raten scheitert am Schlüssel aus `anmelden`,
+  der ohne den Secret Key (128 Bit) nicht zu raten ist. Eine Obergrenze je Konto gibt es bewusst
+  nicht: Sie wäre wieder eine Sperre, die Dritte auslösen. Ein neues Gerät ohne Sitzung kann weiter
+  aussperren, wer seine Adresse teilt, für 15 Minuten; hinter einem Proxy, den
+  `KENNWORT_BEHIND_PROXY` nicht nennt, teilen alle eine Adresse. Wer eine Geräte-ID erfährt (vom
+  Gerät selbst, aus der Datenbank oder aus einem Datenexport des Kontos), bekommt deren fünf
+  Versuche dazu und kann dieses Gerät für 15 Minuten aussperren. Und wer über 50 000 Fehlversuche in
+  15 Minuten aufbringt, verdrängt die ältesten Zähler; die Rate-Limits je Adresse halten das teuer.
 - Ein unbekanntes Konto bekommt eine Herausforderung mit einem gleichbleibenden
   Schein-Salt, sodass sich Konten nicht erfragen lassen. Auch eine Einladung verrät nichts über
   Konten: Erst das gültige Token, dann die Frage, ob die Konto-ID schon vergeben ist.
