@@ -98,6 +98,8 @@ const typed = (d: ReturnType<typeof device>) => ({
   code: deviceEntryCode(d.keys.publicKey, d.link.secret),
   passphrase: "Jonas Kessel Rohr",
   secretKey: jonas.secretKey,
+  // Weber Haustechnik is his home: the account on screen is the one he unlocks
+  home: jonasOpened,
   derive: quick,
 });
 
@@ -222,19 +224,27 @@ describe("the owner approves (approveMember)", () => {
         throw new Error("the recovery key was asked for");
       },
     });
-    const mine = { secretKey: jonas.secretKey, derive: quick };
-    const approve = (code: string, passphrase: string, more: object = mine) =>
-      approveMember(s.api, jonasOpened, annaView, eve.link, { code, passphrase, ...more });
+    const mine = { secretKey: jonas.secretKey, home: jonasOpened };
+    const approve = (code: string, passphrase: string, more: Partial<typeof mine> = mine) =>
+      approveMember(s.api, jonasOpened, annaView, eve.link, {
+        code,
+        passphrase,
+        derive: quick,
+        secretKey: more.secretKey,
+        home: more.home,
+      });
     expect(await approve("", "")).toEqual({ ok: false, error: "wrong-code" });
     const code = deviceEntryCode(eve.keys.publicKey, eve.link.secret);
     // The attacker sent the code along: Jonas's passphrase is still missing
     for (const passphrase of ["", "Anna Heizung Bad"])
       expect(await approve(code, passphrase)).toEqual({ ok: false, error: "wrong-passphrase" });
-    // Without this device's Secret Key the passphrase cannot be checked: nothing either
-    expect(await approve(code, "Jonas Kessel Rohr", {})).toEqual({
-      ok: false,
-      error: "unexpected",
-    });
+    // Without this device's Secret Key or the home account the passphrase cannot be checked:
+    // nothing either
+    for (const missing of [{ home: jonasOpened }, { secretKey: jonas.secretKey }, {}])
+      expect(await approve(code, "Jonas Kessel Rohr", missing)).toEqual({
+        ok: false,
+        error: "unexpected",
+      });
     expect(s.answered).toEqual([]);
     expect(s.log).toEqual([]);
   });

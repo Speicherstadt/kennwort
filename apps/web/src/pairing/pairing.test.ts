@@ -1,4 +1,10 @@
-import { type Stored, stateHash } from "@kennwort/core";
+import {
+  createAccount,
+  emptyState,
+  type Stored,
+  stateHash,
+  unlockWithPassphrase,
+} from "@kennwort/core";
 import {
   deviceCode,
   deviceEntryCode,
@@ -209,6 +215,29 @@ describe("a pairing link someone else sent", () => {
     // Code and passphrase are the person's own decision: only then the package is made
     expect((await answer({ code, passphrase: PASSPHRASE })).ok).toBe(true);
     expect(server.state.pkg).toBeDefined();
+  });
+
+  // The passphrase counts only against the account that is open: keys it opens to another AK,
+  // whoever serves them, are no consent to hand out this one
+  it("hands out nothing when the passphrase opens other keys than the open account's", async () => {
+    const { api, opened, secretKey } = await unlockedOwner();
+    const own = await api.keys("signed-in-0");
+    if (!own) throw new Error("keys");
+    // The same account ID, salt, Secret Key and passphrase around an AK of its own
+    const parts = [own.accountId, own.accountSalt, secretKey];
+    const twin = createAccount(PASSPHRASE, emptyState(opened.state.rootFingerprint), {
+      derive,
+      random: () => parts.shift() as Uint8Array,
+    });
+    expect(unlockWithPassphrase(twin.upload, PASSPHRASE, secretKey, derive).ok).toBe(true);
+    const server = pairingServer(async () => twin.upload);
+    const eve = await announce(server);
+    if (!eve) throw new Error("announce");
+    expect(await answerPairing(server, opened, secretKey, eve.link, typed(eve), derive)).toEqual({
+      ok: false,
+      error: "wrong-passphrase",
+    });
+    expect(server.state.pkg).toBeUndefined();
   });
 
   it("takes only the code of this pairing, with or without the space shown", async () => {

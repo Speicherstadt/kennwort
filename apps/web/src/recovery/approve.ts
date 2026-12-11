@@ -1,10 +1,12 @@
 /**
  * The owner's side of company recovery (K-307 part c, P-13). The member's new device shows the
  * pairing link (P-04); the owner's client checks the device's key against the link's fingerprint
- * and the person's consent (the entry code and the owner's own passphrase typed; issue 175) before it opens its own grant of the recovery key (only with the fingerprint of the
- * policy in force), checks the member's deposit (signature, commitment, key block, root) and wraps
- * the member's AK to the new device. Both show the comparison code; confirming signs a "recovery"
- * event into the audit log (P-20) and only then gives the device a session for the member.
+ * and the person's consent (the entry code and the owner's own passphrase typed, the one of the
+ * home account; issue 175) before it opens its own grant of the recovery key (only with the
+ * fingerprint of the policy in force), checks the member's deposit (signature, commitment, key
+ * block, root) and wraps the member's AK to the new device. Both show the comparison code;
+ * confirming signs a "recovery" event into the audit log (P-20) and only then gives the device a
+ * session for the member.
  */
 import { ownRecoveryKey, type RecoveryDeps } from "@kennwort/client/policy/recovery.ts";
 import type { AccountApi } from "@kennwort/client/session/api.ts";
@@ -48,21 +50,27 @@ export type ApproveError =
   | "unexpected"
   | ConsentError;
 
-/** What the owner typed, and the Secret Key of this device to check a passphrase against */
-export type OwnerConsent = Consent & { secretKey?: Uint8Array | undefined; derive?: Derive };
+/**
+ * What the owner typed, and what a passphrase is checked against: the Secret Key of this device and
+ * the home account, the one the person unlocks with the passphrase. The company on screen may be a
+ * further one of that account (K-605, P-27), whose own passphrase the device made up and never
+ * shows.
+ */
+export type OwnerConsent = Consent & {
+  secretKey: Uint8Array | undefined;
+  home: Pick<Opened, "token" | "accountKey"> | undefined;
+  derive?: Derive;
+};
 
-/** The passphrase of the owner's own account, checked against its sealed AK on this device */
+/** The owner's passphrase, checked against the sealed AK of the home account on this device */
 const passphraseRefusal = async (
   api: Pick<AccountApi, "keys">,
-  opened: Opened,
-  consent: OwnerConsent,
+  { home, secretKey, passphrase, derive }: OwnerConsent,
 ): Promise<"unexpected" | "wrong-passphrase" | undefined> => {
-  const stored = await api.keys(opened.token);
-  if (!stored || !consent.secretKey) return "unexpected";
-  const account = { accountKey: opened.accountKey, secretKey: consent.secretKey };
-  return passphraseOpens(stored, account, consent.passphrase, consent.derive)
-    ? undefined
-    : "wrong-passphrase";
+  const stored = home && (await api.keys(home.token));
+  if (!home || !stored || !secretKey) return "unexpected";
+  const account = { accountKey: home.accountKey, secretKey };
+  return passphraseOpens(stored, account, passphrase, derive) ? undefined : "wrong-passphrase";
 };
 
 export const approveMember = async (
@@ -79,7 +87,7 @@ export const approveMember = async (
   // Before the recovery key is opened: the member's AK is not even unwrapped without consent
   if (!entryCodeMatches(publicKey, link.secret, consent.code))
     return { ok: false, error: "wrong-code" };
-  const refused = await passphraseRefusal(api, opened, consent);
+  const refused = await passphraseRefusal(api, consent);
   if (refused) return { ok: false, error: refused };
   const recoveryKey = await ownRecoveryKey(api, opened);
   if (!recoveryKey.ok) return { ok: false, error: "no-key" };

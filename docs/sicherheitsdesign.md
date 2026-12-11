@@ -1781,7 +1781,9 @@ Fingerabdruck des Einmal-Schlüssels und dem Kopplungs-Geheimnis `r`. Der Inhabe
 1. nimmt den Einmal-Schlüssel nur mit dem Fingerabdruck aus dem QR-Code und verlangt wie in P-04
    die Zustimmung des Inhabers, bevor er den Recovery-Schlüssel auch nur lädt: den Gerätecode vom
    Gerät des Mitglieds und die Passphrase des Inhabers; der Satz im Dialog nennt, dass das andere Gerät das ganze Konto des Mitglieds bekommt
-   und bei ihm liegen muss,
+   und bei ihm liegen muss. Geprüft wird die Passphrase gegen das Stammkonto: Ist die Firma eine
+   weitere des Kontos ([P-27](#p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten)), hat
+   ihr Konto eine Passphrase, die das Gerät erzeugt hat und die der Inhaber nie sieht,
 2. öffnet seinen Recovery-Schlüssel (nur mit dem Fingerabdruck der gültigen Richtlinie),
 3. lädt Hinterlegung, versiegelten Schlüsselblock und Kontozustand des Mitglieds
    (`GET /api/members/:id/recovery`, nur für Inhaber) und prüft: Die Signatur stammt vom

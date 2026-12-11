@@ -40,8 +40,8 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-/** Jonas at home, owner of a further company that is on screen, and Anna, a member with a deposit */
-const jonasAtMueller = async () => {
+/** Jonas unlocked at home, then owner of a further company, which is on screen */
+const jonasOwnsMueller = async () => {
   const uploads: AccountUpload[] = [];
   const companies: { id: Uint8Array; rootPublicKey: Uint8Array }[] = [];
   const certificates: Certificate[] = [];
@@ -79,10 +79,19 @@ const jonasAtMueller = async () => {
   const ownerCert = certificates[1];
   const rootSecretKey = owner?.state.rootSecretKey;
   if (!owner || !company || !ownerCert || !rootSecretKey) throw new Error("owner");
+  // The server keeps the two accounts apart: each session reads its own account's keys
+  const keys = (token: string) => base.keys(token === home.token ? "signed-in-0" : "signed-in-1");
+  return { session, home, owner, company, ownerCert, rootSecretKey, keys };
+};
 
-  const anna = createAccount("Anna Heizung Bad", emptyState(owner.state.rootFingerprint), {
-    derive,
-  });
+/** The company with Anna, a member with a deposit, and Bernd; the device that asks for recovery */
+const jonasAtMueller = async () => {
+  const { session, home, owner, company, ownerCert, rootSecretKey, keys } =
+    await jonasOwnsMueller();
+  const member = (passphrase: string) =>
+    createAccount(passphrase, emptyState(owner.state.rootFingerprint), { derive });
+  const anna = member("Anna Heizung Bad");
+  const bernd = member("Bernd Kabel Dose");
   const annaCert = certify(rootSecretKey, {
     accountId: anna.accountId,
     xwingPublicKey: anna.keyBlock.xwing.publicKey,
@@ -95,33 +104,30 @@ const jonasAtMueller = async () => {
   const policy = recoveryPolicy(rootSecretKey, standardPolicy(company.id), key.fingerprint);
   const deposited = depositFor(policy, key.publicKey, undefined, anna);
   if (deposited.kind !== "deposit") throw new Error("deposit");
+  const certified = { status: "certified" as const };
   const me: MemberView = {
+    ...certified,
     accountId: owner.accountId,
     name: "Jonas",
     role: "owner",
-    status: "certified",
     certificate: ownerCert,
   };
   const annaView: MemberView = {
+    ...certified,
     accountId: anna.accountId,
     name: "Anna",
     role: "member",
-    status: "certified",
     certificate: annaCert,
   };
-  const bernd = createAccount("Bernd Kabel Dose", emptyState(owner.state.rootFingerprint), {
-    derive,
-  });
   // Shown and offered like Anna; nobody recovers him here
   const berndView: MemberView = { ...annaView, accountId: bernd.accountId, name: "Bernd" };
   members.loaded = { ok: true, value: { views: [me, annaView, berndView], me } };
 
-  const keys = xwingKeyPair();
+  const device = xwingKeyPair();
   const answered: Uint8Array[] = [];
   const api = {
-    // The server keeps the two accounts apart: each session reads its own account's keys
-    keys: (token: string) => base.keys(token === home.token ? "signed-in-0" : "signed-in-1"),
-    pairingKey: async () => keys.publicKey,
+    keys,
+    pairingKey: async () => device.publicKey,
     company: async () => ({
       id: encodeBytes(company.id),
       rootPublicKey: company.rootPublicKey,
@@ -140,7 +146,7 @@ const jonasAtMueller = async () => {
       return true;
     },
   } as unknown as AddDeviceDeps;
-  return { session, api, answered, keys, anna, bernd, home, owner };
+  return { session, api, answered, keys: device, anna, bernd, home, owner };
 };
 
 const field = (root: ParentNode, label: string) => {

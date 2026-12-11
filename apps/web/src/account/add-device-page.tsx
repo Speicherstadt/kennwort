@@ -62,9 +62,7 @@ const Stakes = (props: { member: MemberView | undefined }) => (
       <Icon icon={TriangleExclamationPoint} />
     </span>
     <span>
-      <Show when={props.member} fallback={m.add_stakes()}>
-        {(member) => m.add_recovery_stakes({ name: memberName(member()) })}
-      </Show>
+      {props.member ? m.add_recovery_stakes({ name: memberName(props.member) }) : m.add_stakes()}
     </span>
   </p>
 );
@@ -188,6 +186,8 @@ export const AddDevicePage = (props: {
       ? await approveMember(props.api, opened, member, link, {
           ...consent,
           secretKey,
+          // The passphrase is the home's, whichever company is on screen (K-605)
+          home: props.session.companies.home(),
           ...(props.derive ? { derive: props.derive } : {}),
         })
       : await answerPairing(props.api, opened, secretKey, link, consent, props.derive);
