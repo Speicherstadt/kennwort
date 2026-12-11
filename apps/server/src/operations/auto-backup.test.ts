@@ -192,6 +192,40 @@ describe("the notice about backups (#188)", () => {
     expect(told()).toHaveLength(2);
   });
 
+  it("tells the first owner of a trouble that began before any company was set up", () => {
+    // A fresh server: the directory is wrong from the first start, the owner joins minutes later
+    const failing = setup();
+    failing.db.$client.exec("DELETE FROM accounts; DELETE FROM companies");
+    writeFileSync(failing.settings.dir ?? "", "a file where the directory should be");
+    runBackupCycle(failing.deps);
+    expect(failing.told()).toEqual([]);
+    failing.db.$client.exec(
+      `INSERT INTO companies (id, created_at) VALUES ('weber', 1);
+       INSERT INTO accounts (id, company_id, role, created_at, left_at) VALUES
+         ('jonas', 'weber', 'owner', 1, NULL), ('max', 'weber', 'member', 1, NULL)`,
+    );
+    for (const hours of [1, 2, 3]) {
+      failing.clock.now = START + hours * HOUR;
+      runBackupCycle(failing.deps);
+    }
+    expect(failing.told()).toEqual(["backup-failed:weber:jonas"]);
+
+    const old = setup({ dir: undefined });
+    old.db.$client.exec("DELETE FROM accounts; DELETE FROM companies");
+    old.clock.now = START + 73 * HOUR;
+    runBackupCycle(old.deps);
+    old.db.$client.exec(
+      `INSERT INTO companies (id, created_at) VALUES ('schmidt', 1);
+       INSERT INTO accounts (id, company_id, role, created_at, left_at) VALUES
+         ('sandra', 'schmidt', 'owner', 1, NULL)`,
+    );
+    for (const minutes of [1, 2, 3]) {
+      old.clock.now += minutes * TICK_MS;
+      runBackupCycle(old.deps);
+    }
+    expect(old.told()).toEqual(["backup-old:schmidt:sandra"]);
+  });
+
   it("tells again only after a backup worked in between", () => {
     const { deps, settings, told, clock, root, files } = setup();
     const dir = settings.dir ?? "";
