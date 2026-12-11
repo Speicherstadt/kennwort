@@ -49,7 +49,10 @@ const inputsAround = (field: HTMLInputElement): HTMLInputElement[] => {
 /** The kinds of login field, each only where the page shows it */
 const kinds = (shown: Shown) => ({
   isPassword: (input: HTMLInputElement) =>
-    input.type === "password" && usable(input) && shown(input),
+    input.type === "password" &&
+    !saysAutocomplete(input, "one-time-code") &&
+    usable(input) &&
+    shown(input),
   isUserLike: (input: HTMLInputElement) =>
     USER_TYPES.has(input.type) &&
     !saysAutocomplete(input, "one-time-code") &&
