@@ -2987,6 +2987,8 @@ ohnehin bearbeitet, und nur mit dem, was er ohnehin weiß:
 | `link-opened` | wer den Einmal-Link erstellt hat | Link-ID (nicht die Abruf-ID) | – |
 | `security-report` | (reserviert für den Monatsbericht aus [P-23](#p-23-sicherheits-ubersicht-und-datenleck-prufung); den rechnet das Gerät selbst aus, der Server schreibt die Art noch nicht) | – | – |
 | `member-enrolled` | Inhaber und Admins (sie vergleichen den Code, [P-25](#p-25-anmeldung-uber-openid-connect)) | Konto-ID | das neue Konto |
+| `update-available` | Inhaber und Admins jeder Firma auf dem Server, einmal je Release | – | – |
+| `backup-failed`, `backup-old` | Inhaber und Admins jeder Firma auf dem Server, einmal je Störung: das automatische Backup ist gescheitert oder das letzte älter als die Frist | – | – |
 
 Eine Mitteilung ist eine Zeile mit Art, Betreff-ID, Auslöser-ID, Zeit und „gelesen“. Namen von
 Tresoren und Einträgen kennt der Server nicht (sie sind verschlüsselt, P-15), und auch Namen, die er
