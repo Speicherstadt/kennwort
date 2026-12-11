@@ -147,4 +147,30 @@ describe("SecretPage", () => {
     // The ciphertext was fetched once; the passphrase tries need no second fetch
     expect(calls).toEqual([fetchId]);
   }, 30_000);
+
+  // Issue 199: the secret leaves the address when the page opens, so a reload finds none. That is
+  // not an incomplete link: this tab opened it, and the fetch counted
+  it("says after a reload that the link was opened here, not that it is incomplete", async () => {
+    sessionStorage.clear();
+    const made = await link();
+    const first = show(made.hash, made.fetchLink);
+    button(first, "Anzeigen").click();
+    await until(() => first.textContent?.includes("Kessel-4711") === true);
+    dispose();
+    document.body.innerHTML = "";
+    const again = show("", made.fetchLink);
+    expect(again.querySelector('[role="alert"]')?.textContent).toBe(
+      "Diesen Link hast du hier schon geöffnet, und das hat gezählt. Nach dem Neuladen ist der Inhalt weg: Öffne den Link noch einmal aus der Nachricht, falls er mehrfach gilt, oder bitte um einen neuen.",
+    );
+    expect(again.textContent).not.toContain("unvollständig");
+    expect(made.calls).toHaveLength(1);
+    // The mark holds the fetch ID only, never the secret
+    expect(JSON.stringify({ ...sessionStorage })).not.toContain(made.hash.replace(/^#/, ""));
+  });
+
+  it("still calls a link without its secret incomplete where it was never opened", () => {
+    sessionStorage.clear();
+    const root = show("", async () => ({ ok: false, error: "gone" }));
+    expect(root.querySelector('[role="alert"]')?.textContent).toContain("unvollständig");
+  });
 });

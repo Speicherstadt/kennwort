@@ -51,3 +51,20 @@ describe("request logs", () => {
     ]);
   });
 });
+
+// Issue 199: the app asks on every load whether there is a provider; without one that is an
+// answer, not an error in the browser's console
+describe("GET /auth/oidc without a provider", () => {
+  it("answers 204, with no body", async () => {
+    const { app } = setup();
+    const response = await app.request("/auth/oidc");
+    expect(response.status).toBe(204);
+    expect(await response.text()).toBe("");
+  });
+
+  it("still knows no other OIDC route", async () => {
+    const { app } = setup();
+    expect((await app.request("/auth/oidc/start")).status).toBe(404);
+    expect((await app.request("/auth/oidc/callback")).status).toBe(404);
+  });
+});

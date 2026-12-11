@@ -1,7 +1,7 @@
 import { type ShownEntry, shown } from "@kennwort/client/entries/entries.ts";
 import type { EntryContent } from "@kennwort/core";
 import { describe, expect, it } from "vitest";
-import { checkedPasswords, markToChange, toChange } from "./to-change.ts";
+import { checkedPasswords, markToChange, sharingPassword, toChange } from "./to-change.ts";
 
 // K-306 part 5: weak and reused passwords, found in memory on the device
 const entry = (id: string, type: EntryContent["type"], fields: EntryContent["fields"]) =>
@@ -67,5 +67,20 @@ describe("Zum Ändern", () => {
     expect(toChange({ ...base, marks: [] })).toBe(false);
     const mark = { account: "bWF4", at: 1_800_000_000, fields: ["Passwort"] };
     expect(toChange({ ...base, marks: [mark] })).toBe(true);
+  });
+
+  // Issue 199: the note names the other entries, so someone can go and change them
+  it("finds the other entries a password stands in, by title, never the entry itself", () => {
+    const strong = "Heizung-Wasser-Licht-42";
+    const bank = entry("bank", "login", [secret("password", strong)]);
+    const all = [
+      entry("wifi", "wifi", [secret("password", strong)]),
+      bank,
+      entry("ssh", "ssh-key", [secret("passphrase", strong)]),
+      entry("own", "login", [secret("c-x", strong)]),
+      entry("mail", "login", [secret("password", "sommer2019")]),
+    ];
+    expect(sharingPassword(bank, all).map((e) => e.id)).toEqual(["ssh", "wifi"]);
+    expect(sharingPassword(all[4] as ShownEntry, all)).toEqual([]);
   });
 });

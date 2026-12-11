@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest";
+import { openableUrl } from "./open-url.ts";
+
+// Issue 199: „Öffnen“ at a website field. A field's value is whatever someone typed or imported, or
+// what another member of the vault wrote: only http and https ever become a link.
+
+describe("openableUrl", () => {
+  it("takes http and https addresses, normalized by the URL parser", () => {
+    expect(openableUrl("https://sparkasse.test/login?next=/konto")).toBe(
+      "https://sparkasse.test/login?next=/konto",
+    );
+    expect(openableUrl("http://router.lan")).toBe("http://router.lan/");
+    expect(openableUrl("  HTTPS://Sparkasse.test  ")).toBe("https://sparkasse.test/");
+  });
+
+  it("reads an address typed without a scheme as https", () => {
+    expect(openableUrl("sparkasse.test")).toBe("https://sparkasse.test/");
+    expect(openableUrl("www.datev.test/login")).toBe("https://www.datev.test/login");
+  });
+
+  it("offers nothing for what is no address", () => {
+    for (const value of ["", "   ", "siehe Notiz", "kein link", "https://", "http:///pfad"])
+      expect(openableUrl(value), value).toBeUndefined();
+  });
+
+  it("never makes a link of a scheme that runs or reads something (attack)", () => {
+    const attacks = [
+      "javascript:alert(document.cookie)",
+      "JaVaScRiPt:alert(1)",
+      "  javascript:alert(1)",
+      "java\tscript:alert(1)",
+      "java\nscript:alert(1)",
+      "\u0001javascript:alert(1)",
+      "javascript://sparkasse.test/%0aalert(1)",
+      "data:text/html,<script>alert(1)</script>",
+      "vbscript:msgbox(1)",
+      "file:///etc/passwd",
+      "blob:https://sparkasse.test/1234",
+      "view-source:https://sparkasse.test",
+      "intent://scan/#Intent;scheme=zxing;end",
+      "ftp://sparkasse.test",
+      "ws://sparkasse.test",
+      "about:blank",
+      "mailto:jonas@weber-haustechnik.test",
+      "tel:+4940123",
+    ];
+    for (const value of attacks) expect(openableUrl(value), value).toBeUndefined();
+  });
+
+  it("gives a link that is http or https whatever came in (property)", () => {
+    const schemes = ["javascript", "data", "vbscript", "file", "blob", "x", "https", "http", ""];
+    const rests = [":alert(1)", "://a.test", ":", "//a.test", "a.test", " a.test", ":\\\\a.test"];
+    for (const scheme of schemes)
+      for (const rest of rests) {
+        const made = openableUrl(`${scheme}${rest}`);
+        if (made !== undefined) expect(new URL(made).protocol).toMatch(/^https?:$/);
+      }
+  });
+});
