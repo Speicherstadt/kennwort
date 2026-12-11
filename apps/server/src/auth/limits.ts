@@ -1,12 +1,20 @@
 /**
  * Brakes on guessing (docs/plan.md, Bedrohungsmodell: "Anmeldung durchprobieren"): a rate limit per
- * client address in memory, and a lockout per account after failed sign-ins, kept in the database.
+ * client address in memory, and a lock after failed sign-ins, kept in the database. The lock counts
+ * per account and origin (#180), never per account alone: someone who only knows an account ID
+ * uses up their own origin and locks nobody else out (docs/sicherheitsdesign.md, P-02).
  */
-import { and, count, eq, gt } from "drizzle-orm";
+import { createHmac } from "node:crypto";
+import { rateLimitKey } from "@speicherstadt/auth-security/ip";
+import { and, count, eq, gt, isNull, lte, sql } from "drizzle-orm";
 import type { Db } from "../db/database.ts";
-import { loginFailures } from "../db/schema.ts";
+import { accounts, deviceSessions, loginFailures, notifications } from "../db/schema.ts";
+import type { Notify } from "../notifications/notify.ts";
+import { deviceOf } from "./devices.ts";
 
 export const LOCKOUT = { failures: 5, windowMs: 15 * 60 * 1000 };
+/** The table's cap: a few megabytes; beyond it the oldest rows go, whoever wrote them */
+export const MAX_FAILURE_ROWS = 50_000;
 
 /** At most `max` calls per key in `windowMs`; returns whether this call may go on */
 export const rateLimiter = (max: number, windowMs: number, now: () => number = Date.now) => {
@@ -21,20 +29,111 @@ export const rateLimiter = (max: number, windowMs: number, now: () => number = D
   };
 };
 
-export const recentFailures = (db: Db, accountId: string, now: number) =>
+/**
+ * What limits count an address as: IPv4 as it is, IPv6 by its /64, since every IPv6 subscriber has
+ * at least that many addresses to pick a fresh one from per request
+ */
+export const addressKey = (address: string) => rateLimitKey(address) ?? address;
+
+/**
+ * The origin of a sign-in from an address no device or session vouches for. The table keeps a
+ * keyed hash, not the address: it only has to tell two origins apart, and a stranger's address is
+ * nothing the account's data export or a copy of the database should hold.
+ */
+export const addressOrigin = (secret: string, address: string) =>
+  `address:${createHmac("sha256", secret)
+    .update(`sign-in-origin:${addressKey(address)}`)
+    .digest("base64url")
+    .slice(0, 22)}`;
+/** The origin of a request that carries a session of the account itself */
+export const sessionOrigin = (sessionId: string) => `session:${sessionId}`;
+
+/**
+ * The origin of a device the account knows: one that names itself (devices.ts) and signed in to
+ * this account before without being signed out since. Its count is its own, so nobody at the same
+ * address (NAT, an IPv6 /64, one proxy for all) locks it out. Only the device and the server know
+ * the ID; who else learns it gets one more count, never a way around counting.
+ */
+export const knownDeviceOrigin = (db: Db, accountId: string, request: Request) => {
+  const device = deviceOf(request);
+  if (!device) return undefined;
+  const known = db
+    .select({ id: deviceSessions.sessionId })
+    .from(deviceSessions)
+    .where(and(eq(deviceSessions.accountId, accountId), eq(deviceSessions.deviceId, device.id)))
+    .limit(1)
+    .get();
+  return known ? `device:${device.id}` : undefined;
+};
+
+const from = (accountId: string, origin: string) =>
+  and(eq(loginFailures.accountId, accountId), eq(loginFailures.origin, origin));
+
+export const recentFailures = (db: Db, accountId: string, origin: string, now: number) =>
   db
     .select({ n: count() })
     .from(loginFailures)
-    .where(
-      and(eq(loginFailures.accountId, accountId), gt(loginFailures.at, now - LOCKOUT.windowMs)),
-    )
+    .where(and(from(accountId, origin), gt(loginFailures.at, now - LOCKOUT.windowMs)))
     .get()?.n ?? 0;
 
-export const isLocked = (db: Db, accountId: string, now: number) =>
-  recentFailures(db, accountId, now) >= LOCKOUT.failures;
+export const isLocked = (db: Db, accountId: string, origin: string, now: number) =>
+  recentFailures(db, accountId, origin, now) >= LOCKOUT.failures;
 
-export const recordFailure = (db: Db, accountId: string, now: number) =>
-  db.insert(loginFailures).values({ accountId, at: now }).run();
+/**
+ * Counts one failure and tells whether the origin reached the limit with it. The table stays
+ * bounded: rows past the window go, and beyond `maxRows` the oldest (IDs only grow), so a flood
+ * of failures costs the flooder's own oldest counts first and never the disk.
+ */
+export const recordFailure = (
+  db: Db,
+  accountId: string,
+  origin: string,
+  now: number,
+  maxRows = MAX_FAILURE_ROWS,
+) => {
+  db.delete(loginFailures)
+    .where(lte(loginFailures.at, now - LOCKOUT.windowMs))
+    .run();
+  db.insert(loginFailures).values({ accountId, origin, at: now }).run();
+  db.delete(loginFailures)
+    .where(lte(loginFailures.id, sql`(select max(id) from login_failures) - ${maxRows}`))
+    .run();
+  return recentFailures(db, accountId, origin, now) === LOCKOUT.failures;
+};
 
-export const clearFailures = (db: Db, accountId: string) =>
-  db.delete(loginFailures).where(eq(loginFailures.accountId, accountId)).run();
+export const clearFailures = (db: Db, accountId: string, origin: string) =>
+  db.delete(loginFailures).where(from(accountId, origin)).run();
+
+/**
+ * A failed sign-in: counted, and once the origin reached the limit the account hears of it
+ * (P-24, `sign-in-failed`). At most one unread notice at a time, so failures from many addresses
+ * cannot push a person's other notifications out of the list.
+ */
+export const failedSignIn = (
+  { db, notify }: { db: Db; notify: Notify },
+  accountId: string,
+  origin: string,
+  now: number,
+) => {
+  if (!recordFailure(db, accountId, origin, now)) return;
+  const account = db
+    .select({ companyId: accounts.companyId })
+    .from(accounts)
+    .where(eq(accounts.id, accountId))
+    .get();
+  if (!account) return;
+  const unread = db
+    .select({ id: notifications.id })
+    .from(notifications)
+    .where(
+      and(
+        eq(notifications.accountId, accountId),
+        eq(notifications.kind, "sign-in-failed"),
+        isNull(notifications.readAt),
+      ),
+    )
+    .limit(1)
+    .get();
+  if (!unread)
+    notify({ companyId: account.companyId, recipients: [accountId], kind: "sign-in-failed" });
+};

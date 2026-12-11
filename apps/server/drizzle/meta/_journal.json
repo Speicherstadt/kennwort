@@ -204,6 +204,13 @@
       "when": 1795808904895,
       "tag": "0028_closed_mathemanic",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "6",
+      "when": 1797002486080,
+      "tag": "0029_chilly_gamma_corps",
+      "breakpoints": true
     }
   ]
 }

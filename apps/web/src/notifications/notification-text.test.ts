@@ -59,6 +59,7 @@ describe("notificationText", () => {
       "security-report": "/security",
       "member-enrolled": "/members",
       "update-available": "/notifications",
+      "sign-in-failed": "/settings",
     });
     expect(notificationText(note({ kind: "vault-added", subject: null }), names).href).toBe(
       "/vaults",

@@ -35,6 +35,7 @@ löscht eine Mitteilung. Kennwort hebt für jedes Konto die neuesten 200 auf.
 | „Jonas hat auf deine Bitte um Notfallzugriff geantwortet.“ / „… hat dir Notfallzugriff gegeben.“ | du Vertrauensperson bist |
 | „Jonas hat dein Konto auf einem neuen Gerät wiederhergestellt.“ | ein Inhaber dein Konto über die Firmen-Recovery wiederherstellt |
 | „Einer deiner Einmal-Links wurde abgerufen.“ | jemand einen deiner Einmal-Links öffnet |
+| „Mehrere Anmeldungen an deinem Konto … sind fehlgeschlagen.“ | sich jemand fünfmal in 15 Minuten vergeblich mit Passphrase oder Recovery Key an deinem Konto anmelden wollte – warst du das nicht, sieh unter **Einstellungen** nach, ob du alle Geräte kennst; dein Konto bleibt für dich offen |
 | „Sandra hat sich über den Anmeldedienst angemeldet und wartet auf den Code-Vergleich.“ | du Inhaber oder Admin bist und jemand über den [Anmeldedienst](anmeldedienst.md) beigetreten ist |
 | „Eine neuere Version von Kennwort ist erschienen. …“ | du Inhaber oder Admin bist und ein neues Release erschienen ist; einmal je Release, abschaltbar für den ganzen Server ([Updates](updates.md)) |
 

@@ -23,7 +23,7 @@ const row = (over: Record<string, unknown> = {}) => ({
 });
 
 describe("kinds", () => {
-  it("are the fourteen kinds, frozen, with the K-604 one and then K-703's last", () => {
+  it("are the fifteen kinds, frozen, with the K-604 one, K-703's and then the failed sign-ins (#180) last", () => {
     expect(NOTIFICATION_KINDS).toEqual([
       "access-requested",
       "vault-added",
@@ -39,6 +39,7 @@ describe("kinds", () => {
       "security-report",
       "member-enrolled",
       "update-available",
+      "sign-in-failed",
     ]);
     expect(Object.isFrozen(NOTIFICATION_KINDS)).toBe(true);
   });

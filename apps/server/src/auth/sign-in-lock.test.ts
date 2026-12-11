@@ -133,9 +133,9 @@ describe("sign-in lock per account and origin (#180)", () => {
     expect(await outcome(o, { ip: OFFICE, token: o.token })).toBe("ok");
   });
 
-  it("attack: a made-up device ID or another account's session opens no new count", async () => {
+  it("attack: a made-up device ID or a colleague's session opens no new count", async () => {
     const o = await weber();
-    const other = await o.setup.member("mueller", "owner");
+    const other = await o.setup.member(encodeBytes(o.company.companyId), "member");
     for (let attempt = 0; attempt < LOCKOUT.failures; attempt++)
       await fails(
         o,
@@ -214,6 +214,19 @@ describe("failure counters stay bounded (#180)", () => {
     const o = await weber();
     await fails(o, { ip: STRANGER }, LOCKOUT.failures + 5);
     expect(rows(o)).toBe(LOCKOUT.failures);
+  });
+
+  it("keeps no address: a stranger's origin is a keyed hash", async () => {
+    const o = await weber();
+    await fails(o, { ip: STRANGER }, 2);
+    const origins = o.setup.db
+      .select({ origin: loginFailures.origin })
+      .from(loginFailures)
+      .all()
+      .map((row) => row.origin);
+    expect(origins).toHaveLength(2);
+    expect(new Set(origins).size).toBe(1);
+    expect(origins[0]).toMatch(/^address:[A-Za-z0-9_-]{22}$/);
   });
 
   it("drops rows older than the window when the next failure is written", async () => {

@@ -16,6 +16,7 @@ import type { ClientAddress, ClientEnv } from "./auth/client-address.ts";
 import { deviceRoutes, touchDevice } from "./auth/devices.ts";
 import { extensionCors } from "./auth/extension-cors.ts";
 import { acceptInvitationRoute, createInvitationRoute } from "./auth/invitations.ts";
+import { addressKey } from "./auth/limits.ts";
 import { loginKeyRoutes } from "./auth/login-key.ts";
 import { pairingApiRoutes, pairingPublicRoutes } from "./auth/pairings.ts";
 import { setupRoute } from "./auth/setup.ts";
@@ -97,9 +98,18 @@ const mountSignIn = (
     log,
     notify,
     signIn,
-  }: { db: Db; log: Log; notify: ReturnType<typeof createNotifier>; signIn: SignIn },
+    authenticate,
+  }: {
+    db: Db;
+    log: Log;
+    notify: ReturnType<typeof createNotifier>;
+    signIn: SignIn;
+    authenticate: Authenticate;
+  },
 ) => {
-  const deps = { db, ...signIn, notify };
+  // Every limit of these routes counts IPv6 by its /64 (#180); Better Auth below groups itself
+  const address: ClientAddress = (request, env) => addressKey(signIn.address(request, env));
+  const deps = { db, ...signIn, address, notify, authenticate };
   // Invitations, pairing, one-time links, deleting the account and its data export (K-607)
   for (const routes of [createInvitationRoute, pairingApiRoutes, linkApiRoutes, deletionRoutes])
     api.route("/", routes(deps));
@@ -218,7 +228,7 @@ export const createApp = ({
       ...(keepAliveMs ? { keepAliveMs } : {}),
     }),
   );
-  if (signIn) mountSignIn(app, api, { db, log, notify, signIn });
+  if (signIn) mountSignIn(app, api, { db, log, notify, signIn, authenticate });
   app.route("/api", api);
   if (webRoot) app.on(["GET", "HEAD"], "*", webFiles(webRoot, secure));
 
