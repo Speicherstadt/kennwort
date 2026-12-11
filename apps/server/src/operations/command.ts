@@ -30,6 +30,20 @@ export const parseCommand = (args: readonly string[]): Command => {
 };
 
 // The same defaults as config.ts, without the settings serving needs
+/** The proxy settings of the environment that Bun's fetch follows, for a request to this machine too */
+const PROXY_VARIABLES = ["HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy"] as const;
+
+/** True when a request to 127.0.0.1 would go to a proxy: one is set and NO_PROXY does not exempt it */
+const throughProxy = (env: Record<string, string | undefined>) => {
+  const exempt = `${env.NO_PROXY ?? ""},${env.no_proxy ?? ""}`
+    .split(",")
+    .map((host) => host.trim());
+  return (
+    PROXY_VARIABLES.some((name) => env[name]) &&
+    !exempt.some((host) => host === "127.0.0.1" || host === "*")
+  );
+};
+
 const Settings = z.object({
   KENNWORT_PORT: z
     .string()
@@ -61,8 +75,15 @@ const ask = (port: string, path: string, deps: OperationDeps, init?: RequestInit
 const health = async (port: string, deps: OperationDeps) =>
   (await ask(port, "/health", deps))?.ok ? 0 : 1;
 
-/** Prints the operator's status (operator/status.ts); the token goes to this machine only */
+/**
+ * Prints the operator's status (operator/status.ts). The token goes to this machine only: it
+ * follows no redirect, and with a proxy set that would get the request it is not sent at all.
+ */
 const status = async (port: string, token: string | undefined, deps: OperationDeps) => {
+  if (throughProxy(deps.env)) {
+    deps.log("error", "no status: a proxy is set for this machine, add 127.0.0.1 to NO_PROXY");
+    return 1;
+  }
   const answer = token
     ? await ask(port, "/operator/status", deps, {
         headers: { authorization: `Bearer ${token}` },

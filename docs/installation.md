@@ -81,10 +81,14 @@ Bei Quadlet setzt du `KENNWORT_PUBLIC_URL=https://<domain>` selbst; Compose leit
 Der Server liefert die Web-App selbst aus (`KENNWORT_WEB_ROOT=/app/web` im Image) und setzt jede
 Sicherheits-Kopfzeile selbst: die Content Security Policy, HSTS und die übrigen aus der Tabelle im
 [Sicherheitsdesign](sicherheitsdesign.md#p-16-ausgelieferter-code). `docker/Caddyfile` reicht
-deshalb nur durch:
+deshalb nur durch, bis auf die [Betreiber-Auskunft](verwaltung.md#betreiber-auskunft), die von außen
+nicht erreichbar sein soll:
 
 ```text
 {$KENNWORT_DOMAIN} {
+	@operator path /operator /operator/*
+	respond @operator 404
+
 	reverse_proxy kennwort:8100
 }
 ```

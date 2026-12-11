@@ -87,14 +87,18 @@ docker compose exec kennwort /app/kennwort-server status    # Podman: podman exe
 ```
 
 Weicht `schema.applied` von `known` ab, passt die Datenbank nicht zur Version des Servers
-([Updates](updates.md)); `lastBackupAt` ist `null`, solange nie ein `backup` lief. Der Befehl fragt `GET /operator/status` auf dem Server selbst mit dem Token
-als `Authorization: Bearer …`; ein Monitoring im selben Container-Netz kann das genauso.
+([Updates](updates.md)); `lastBackupAt` ist `null`, solange nie ein `backup` lief. Der Befehl fragt
+`GET /operator/status` auf dem Server selbst mit dem Token als `Authorization: Bearer …`; ein
+Monitoring im selben Container-Netz kann das genauso.
 
 - **Ohne Token keine Auskunft.** Ohne die Einstellung gibt es den Pfad nicht (404), mit falschem
   oder fehlendem Token antwortet er 401. Woher eine Anfrage zu kommen behauptet, zählt nicht: weder
   die Adresse der Gegenstelle noch `Host` oder ein `Forwarded`-Header.
 - **Nicht von außen.** Das mitgelieferte Caddyfile reicht `/operator` nicht durch, und der Server
   beantwortet keine Anfrage, die ein Proxy weitergereicht hat (`Forwarded`, `X-Forwarded-*`,
-  `X-Real-IP`, `Via`), auch nicht mit Token. Das Token reist so nie über das Internet.
+  `X-Real-IP`, `Via`), auch nicht mit Token. `kennwort-server status` folgt keiner Weiterleitung und
+  fragt gar nicht erst, wenn für den Container ein Proxy eingestellt ist (`HTTP_PROXY`,
+  `ALL_PROXY`), der `127.0.0.1` nicht über `NO_PROXY` ausnimmt. Das Token verlässt den Server so
+  nicht.
 - **Keine Geheimnisse, keine Namen.** Die Antwort enthält nur die Felder oben; das Token steht
   in keinem Log.
