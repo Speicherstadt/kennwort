@@ -12,9 +12,8 @@ import { z } from "zod";
 import type { Db } from "../db/database.ts";
 import { authPasskey, unlockPasskeys } from "../db/schema.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
+import { SEALED_ACCOUNT_KEY } from "./sealed.ts";
 
-// A sealed AK: version, nonce, 32 bytes and the tag (F-01)
-const SEALED_ACCOUNT_KEY = 1 + 24 + 32 + 16;
 // WebAuthn credential IDs are at most 1023 bytes (WebAuthn Level 3, 5.1)
 const CredentialId = z.string().regex(/^[A-Za-z0-9_-]{1,1364}$/);
 

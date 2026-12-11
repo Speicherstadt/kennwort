@@ -37,7 +37,7 @@ export type AppApi = PairDeps &
   OidcApi &
   PrivacyApi &
   Pick<AccountApi, "replaceUnlock" | "signIn" | "keys"> &
-  Pick<Api, "rekey"> & { syncFetch: typeof fetch };
+  Pick<Api, "rekey" | "changePassphrase"> & { syncFetch: typeof fetch };
 
 /**
  * The stores of an open account: the vaults, their entries, the shares, the exits and the export.

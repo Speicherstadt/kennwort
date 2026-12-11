@@ -40,6 +40,8 @@ type FrameProps = {
   emergencyPage?: ((toasts: Toasts) => JSX.Element) | undefined;
   /** Konto → Schlüssel erneuern (K-307 part e); the app passes it with session, API and vaults */
   renewPage?: (() => JSX.Element) | undefined;
+  /** Konto → Passphrase ändern (issue #185); the app passes it with session and API */
+  passphrasePage?: (() => JSX.Element) | undefined;
   /** The entries from the vaults (K-306) and what list and detail do with them */
   entries?: (() => ShownEntry[] | undefined) | undefined;
   vaultName?: ((id: string) => string) | undefined;
@@ -80,6 +82,7 @@ const settingsLinks = (props: FrameProps): Omit<SettingsProps, "devices"> => ({
   onImport: props.importPage ? () => props.nav.go("/import") : undefined,
   onExport: props.exportPage && props.canExport ? () => props.nav.go("/export") : undefined,
   onEmergency: props.emergencyPage ? () => props.nav.go("/emergency") : undefined,
+  onPassphrase: props.passphrasePage ? () => props.nav.go("/passphrase") : undefined,
   onRenew: props.renewPage ? () => props.nav.go("/renew") : undefined,
   onCompanies: props.companiesPage ? () => props.nav.go("/companies") : undefined,
   onPrivacy: props.privacyPage ? () => props.nav.go("/privacy") : undefined,
@@ -247,6 +250,9 @@ export const Frame = (props: FrameProps) => {
         </Match>
         <Match when={route().page === "renew" && props.renewPage}>
           <SettingsChild nav={props.nav}>{props.renewPage?.()}</SettingsChild>
+        </Match>
+        <Match when={route().page === "passphrase" && props.passphrasePage}>
+          <SettingsChild nav={props.nav}>{props.passphrasePage?.()}</SettingsChild>
         </Match>
         <Match when={route().page === "not-found"}>
           <main id="main-content" tabindex={-1} class="flex min-h-0 flex-1">

@@ -1,0 +1,101 @@
+/**
+ * Konto → Passphrase ändern (issue #185, P-03): the current passphrase, the new one twice under the
+ * rule of every new passphrase (passphrase-rule.ts), then what stays and what the other devices do.
+ */
+import type { Derive } from "@kennwort/core";
+import { Button, Input, m, pageClass } from "@kennwort/ui";
+import { createSignal, Show } from "solid-js";
+import type { Navigation } from "../navigation.ts";
+import type { Session } from "../session/session.ts";
+import { errorText, passphraseProblem } from "./form.tsx";
+import { type ChangeError, changeOwnPassphrase, type PassphraseApi } from "./passphrase-change.ts";
+import { PassphraseFields } from "./setup-page.tsx";
+
+const changeErrorText = (error: ChangeError) =>
+  ({
+    "wrong-passphrase": errorText("wrong-passphrase"),
+    "rolled-back": errorText("rolled-back"),
+    unreachable: m.passphrase_change_unreachable(),
+    damaged: m.renew_damaged(),
+    refused: m.passphrase_change_refused(),
+    conflict: m.renew_conflict(),
+    locked: m.error_unexpected(),
+  })[error];
+
+export const PassphrasePage = (props: {
+  nav: Navigation;
+  session: Session;
+  api: PassphraseApi;
+  /** Argon2id as F-05 fixes it; only tests pass a lighter one */
+  derive?: Derive;
+}) => {
+  const [current, setCurrent] = createSignal("");
+  const [next, setNext] = createSignal({ value: "", repeated: "" });
+  const [error, setError] = createSignal<string>();
+  const [busy, setBusy] = createSignal(false);
+  const [done, setDone] = createSignal(false);
+  const submit = async (event: SubmitEvent) => {
+    event.preventDefault();
+    const passphrases = { current: current(), next: next().value };
+    const problem = passphraseProblem(passphrases.next, next().repeated);
+    if (problem) return setError(errorText(problem));
+    if (passphrases.next === passphrases.current) return setError(m.passphrase_change_same());
+    setBusy(true);
+    setError(undefined);
+    const changed = await changeOwnPassphrase(props.api, props.session, passphrases, props.derive);
+    setBusy(false);
+    if (!changed.ok) return setError(changeErrorText(changed.error));
+    setCurrent("");
+    setNext({ value: "", repeated: "" });
+    setDone(true);
+  };
+  return (
+    <section aria-labelledby="page-title" class={pageClass()}>
+      <h1 id="page-title" class="mb-4 text-[28px] font-semibold md:text-lg">
+        {m.settings_passphrase()}
+      </h1>
+      <div class="grid max-w-xl gap-6">
+        <Show
+          when={done()}
+          fallback={
+            <>
+              <p class="text-muted-foreground">{m.passphrase_change_intro()}</p>
+              <Show when={error()}>
+                <p
+                  role="alert"
+                  class="rounded-lg border border-danger px-3 py-2 text-[13px] text-danger"
+                >
+                  {error()}
+                </p>
+              </Show>
+              <form class="grid gap-4" onSubmit={submit}>
+                <Input
+                  label={m.passphrase_current()}
+                  type="password"
+                  autocomplete="current-password"
+                  value={current()}
+                  onInput={(event) => setCurrent(event.currentTarget.value)}
+                />
+                <PassphraseFields
+                  fresh
+                  onInput={(value, repeated) => setNext({ value, repeated })}
+                />
+                <Button type="submit" variant="primary" class="w-fit" disabled={busy()}>
+                  {busy() ? m.working() : m.settings_passphrase()}
+                </Button>
+              </form>
+            </>
+          }
+        >
+          <div role="status" class="grid gap-2 rounded-xl border border-border p-4">
+            <p class="font-medium">{m.passphrase_change_done()}</p>
+            <p class="text-[13px] text-muted-foreground">{m.passphrase_change_done_devices()}</p>
+          </div>
+          <Button class="w-fit" onClick={() => props.nav.go("/settings")}>
+            {m.passphrase_change_back()}
+          </Button>
+        </Show>
+      </div>
+    </section>
+  );
+};

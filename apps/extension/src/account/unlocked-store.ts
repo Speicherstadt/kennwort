@@ -9,6 +9,7 @@ import type { Api } from "@kennwort/client/session/api.ts";
 import { withKeptState } from "@kennwort/client/session/kept-state.ts";
 import type { Opened } from "@kennwort/client/session/open-account.ts";
 import type { KeptState } from "@kennwort/client/session/state-sync.ts";
+import { playedBack } from "@kennwort/client/session/unlock.ts";
 import { type Stored, unlockWithAccountKey } from "@kennwort/core";
 import {
   clearUnlocked,
@@ -56,16 +57,18 @@ export const createUnlockedStore = (
   return {
     /**
      * Device and keys after an unlock, and the open account with the kept state merged in;
-     * undefined when they could not be kept safely
+     * undefined when they could not be kept safely, "rolled-back" when the box of AK it was opened
+     * from is one the merged state saw replaced by a new passphrase (issue #185): nothing is kept
      */
     keep: async (
       record: DeviceRecord,
       opened: Opened,
       served: Stored,
       now: number,
-    ): Promise<Opened | undefined> => {
+    ): Promise<Opened | "rolled-back" | undefined> => {
       if (!(await restrictToTrustedContexts(area)).ok) return undefined;
       const value = await withKept(opened, served);
+      if (playedBack(value.state, served)) return "rolled-back";
       // Set before the keys go in: without it the next popup would refuse them
       await scheduleLock(alarms, value.state.policyLock * MINUTE, now);
       const unlocked = { accountKey: value.accountKey, token: value.token };

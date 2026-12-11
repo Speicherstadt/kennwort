@@ -31,9 +31,8 @@ import {
 import { type Notify, noNotify } from "../notifications/notify.ts";
 import { companyAccounts } from "../notifications/recipients.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
+import { SEALED_ACCOUNT_KEY } from "./sealed.ts";
 
-// A sealed AK: version, nonce, 32 bytes and the tag (F-01)
-const SEALED_ACCOUNT_KEY = 1 + 24 + 32 + 16;
 // A wrapped vault key: version, X-Wing ciphertext and the box around 32 bytes (F-02)
 const WRAPPED_KEY_LENGTH = 1 + 1120 + 1 + 24 + 32 + 16;
 

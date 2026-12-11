@@ -1,11 +1,13 @@
 /**
  * Unlocking (P-03): the passphrase with the Secret Key or the Recovery Key opens AK, AK opens the
  * key block and the account state. The AAD names account and way, so a ciphertext of another
- * account or way does not open.
+ * account or way does not open. A box of AK that the account state saw replaced by a new
+ * passphrase (issue #185) is one the server plays back: it opens nothing.
  */
 import { type KeyBlock, openAccountKey, openKeyBlock, passphraseKeys } from "@kennwort/crypto";
 import { followRoot } from "../membership/root-change.ts";
 import { err, ok, type Result } from "../result.ts";
+import { isRetiredBox } from "./retired-unlock.ts";
 import { type AccountState, openState } from "./state.ts";
 
 export type Stored = {
@@ -23,7 +25,7 @@ export type Stored = {
 };
 
 export type Unlocked = { accountKey: Uint8Array; keyBlock: KeyBlock; state: AccountState };
-export type UnlockError = "wrong-key" | "damaged";
+export type UnlockError = "wrong-key" | "damaged" | "rolled-back";
 
 /** AK already in hand (a new device got it in its package, P-04): open key block and state */
 export const unlockWithAccountKey = (
@@ -48,7 +50,11 @@ export const unlockWithPassphrase = (
   const accountKey = openAccountKey(unlock, stored.unlock.passphrase, stored.accountId, {
     kind: "passphrase",
   });
-  return accountKey.ok ? unlockWithAccountKey(accountKey.value, stored) : err("wrong-key");
+  if (!accountKey.ok) return err("wrong-key");
+  const unlocked = unlockWithAccountKey(accountKey.value, stored);
+  return unlocked.ok && isRetiredBox(unlocked.value.state, stored.unlock.passphrase)
+    ? err("rolled-back")
+    : unlocked;
 };
 
 export const unlockWithRecoveryKey = (
