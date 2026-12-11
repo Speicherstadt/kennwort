@@ -42,7 +42,13 @@ export const signInSetup = async (
   let time = 1_800_000_000_000;
   const clock = { now: () => time, advance: (ms: number) => (time += ms) };
   const origin = "http://localhost:28100";
-  const auth = createAuth(db, { secret: SECRET, baseURL: origin, rpID: "localhost", origin });
+  const auth = createAuth(db, {
+    secret: SECRET,
+    baseURL: origin,
+    rpID: "localhost",
+    origin,
+    log: options.log,
+  });
   const signIn = {
     auth,
     secret: SECRET,

@@ -20,6 +20,7 @@ import {
   authUser,
   authVerification,
 } from "../db/schema.ts";
+import type { Log } from "../log.ts";
 
 /** Set by app.ts from the socket (or proxy) address before a request reaches Better Auth */
 export const CLIENT_HEADER = "x-kennwort-client";
@@ -30,7 +31,25 @@ export type AuthOptions = {
   rpID: string;
   origin: string;
   now?: () => number;
+  /** Where Better Auth's own error lines go: the server's log, so they are JSON like every line */
+  log?: Log | undefined;
 };
+
+/**
+ * Better Auth's error lines as values of the server's JSON log. Some carry what a request sent
+ * ("Invalid origin: …", "Invalid callbackURL: …": better-auth 1.7.29,
+ * dist/api/middlewares/origin-check.mjs). As plain text such a line can spell out a security line
+ * with any address, and fail2ban bans it (issue #196); as a value its quotes are escaped. Only the
+ * start of the first line, as the baseline's own logger keeps it: arguments and further lines may
+ * hold SQL parameters and tokens. No `level` on purpose: with one Better Auth writes each API
+ * error a second time through its default logger, as plain text (dist/api/index.mjs, onError).
+ */
+const loggerInto = (log: Log) => ({
+  log: (level: string, message: unknown) => {
+    if (level === "error")
+      log("error", "better-auth", { text: String(message).split("\n")[0]?.slice(0, 200) });
+  },
+});
 
 /**
  * What the server uses of Better Auth. The full inferred type drags in SimpleWebAuthn's types,
@@ -86,6 +105,7 @@ export const createAuth = (db: Db, options: AuthOptions): Auth => {
     // so Better Auth keeps their inferred types
     ...withBaseline(
       {
+        ...(options.log ? { logger: loggerInto(options.log) } : {}),
         secret: options.secret,
         baseURL: options.baseURL,
         basePath: "/auth",

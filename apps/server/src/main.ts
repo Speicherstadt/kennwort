@@ -60,6 +60,7 @@ const auth = createAuth(db, {
   baseURL: origin,
   rpID: new URL(publicUrl).hostname,
   origin,
+  log,
 });
 const signIn = {
   auth,
