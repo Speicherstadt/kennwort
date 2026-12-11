@@ -1,15 +1,14 @@
 /**
- * Company recovery on the member's new device (K-307 part c, P-13): shows the pairing QR code for an
- * owner, polls, shows the comparison code, and once the owner confirmed and the account checks out
- * (recover-device.ts), lets the member choose a new passphrase and shows the new recovery kit. A
- * package it cannot open or whose code is not the one agreed ends the recovery.
+ * Company recovery on the member's new device (K-307 part c, P-13): shows the pairing QR code and
+ * the entry code for an owner, polls, shows the comparison code, and once the owner confirmed and
+ * the account checks out (recover-device.ts), lets the member choose a new passphrase and shows the
+ * new recovery kit. A package it cannot open or whose code is not the one agreed ends the recovery.
  */
 import { Button, m } from "@kennwort/ui";
 import { createSignal, Match, onSettled, Show, Switch } from "solid-js";
 import type { Navigation } from "../navigation.ts";
-import { pairingLink } from "../pairing/link.ts";
+import { LinkStep } from "../pairing/link-step.tsx";
 import { announce, type NewDevicePairing } from "../pairing/pairing.ts";
-import { QrCode } from "../pairing/qr-code.tsx";
 import {
   finishRecovery,
   pollRecovery,
@@ -23,19 +22,6 @@ import { type PairDeps, POLL_MS } from "./pair-page.tsx";
 import { PassphraseFields } from "./setup-page.tsx";
 
 type Confirmed = Extract<RecoveryPoll, { state: "confirmed" }>;
-
-/** The QR code with the pairing link for the owner's device */
-const LinkStep = (props: { link: string }) => (
-  <>
-    <p class="text-[13px] text-muted-foreground">{m.recovery_device_text()}</p>
-    <div class="grid place-items-center">
-      <QrCode text={props.link} label={m.pair_qr_label()} />
-    </div>
-    <p class="font-mono text-xs break-all text-muted-foreground" data-testid="pairing-link">
-      {props.link}
-    </p>
-  </>
-);
 
 /** The comparison code, to agree to before the owner's confirmation counts */
 const CodeStep = (props: {
@@ -116,11 +102,7 @@ export const RecoverCompanyPage = (props: {
   });
   const code = () => {
     const now = state();
-    return now.state === "package" || now.state === "confirmed" ? now.code : undefined;
-  };
-  const link = () => {
-    const current = pairing();
-    return current ? pairingLink(location.origin, current.link) : undefined;
+    return now.state === "answered" || now.state === "confirmed" ? now.code : undefined;
   };
   const submit = async (event: SubmitEvent, now: Confirmed) => {
     event.preventDefault();
@@ -174,7 +156,9 @@ export const RecoverCompanyPage = (props: {
                 />
               )}
             </Match>
-            <Match when={link()}>{(text) => <LinkStep link={text()} />}</Match>
+            <Match when={pairing()}>
+              {(current) => <LinkStep text={m.recovery_device_text()} pairing={current()} />}
+            </Match>
           </Switch>
         </Card>
       }
