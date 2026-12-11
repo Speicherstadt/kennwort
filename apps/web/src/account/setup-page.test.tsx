@@ -41,7 +41,7 @@ const page = () => {
 describe("SetupPage", () => {
   it("asks for the code, then for a passphrase, before it calls one too short", async () => {
     const p = page();
-    expect(await p.submit()).toBe("Gib den Einrichtungscode ein.");
+    expect(await p.submit()).toBe("Gib den Einrichtungs-Code ein.");
     p.type(0, "weber-setup");
     expect(await p.submit()).toBe("Gib eine Passphrase ein.");
     p.type(1, "Pumpe");

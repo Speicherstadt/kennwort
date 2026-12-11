@@ -110,7 +110,7 @@
   "error_passphrase_mismatch": "Die beiden Passphrasen sind nicht gleich.",
   "error_passphrase_short": "Die Passphrase ist zu kurz.",
   "error_passphrase_missing": "Gib eine Passphrase ein.",
-  "error_code_missing": "Gib den Einrichtungscode ein.",
+  "error_code_missing": "Gib den Einrichtungs-Code ein.",
   "kit_download": "Als PDF speichern",
   "kit_pdf_title": "Kennwort – Recovery-Kit",
   "kit_server": "Server",

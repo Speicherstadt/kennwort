@@ -19,6 +19,6 @@ describe("passphraseProblem", () => {
   it("has a text for each", () => {
     setLocale("de", { reload: false });
     expect(errorText("passphrase-missing")).toBe("Gib eine Passphrase ein.");
-    expect(errorText("code-missing")).toBe("Gib den Einrichtungscode ein.");
+    expect(errorText("code-missing")).toBe("Gib den Einrichtungs-Code ein.");
   });
 });
