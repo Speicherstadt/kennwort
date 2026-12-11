@@ -5,11 +5,11 @@
  * runtime (build/paraglide.ts), and every build checks its output (build/check-bundle.ts).
  */
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { filesIn, forbiddenInBundle, usesIn } from "./storage-rules.ts";
+import { filesIn, forbiddenInBuild, forbiddenInBundle, usesIn } from "./storage-rules.ts";
 
 const extension = join(import.meta.dirname, "..");
 const root = join(extension, "..", "..");
@@ -31,6 +31,37 @@ describe("the bundle check", () => {
       expect(forbiddenInBundle(code)).toEqual([]);
     },
   );
+
+  // #189: the built disk-state.ts is the one place that names the local area, next to its item
+  describe("the exception for the kept account state", () => {
+    const DISK = 'const n="kennwort-state",r=()=>t(globalThis.chrome?.storage?.local);';
+
+    it("lets the one use pass, in the chunk that names the item", () => {
+      expect(forbiddenInBundle(DISK)).toEqual([]);
+    });
+
+    it.each([
+      ["a second use in the same chunk", `${DISK}chrome?.storage?.local.set({k})`],
+      ["a use under another spelling next to it", `${DISK}e.storage.local.set({k})`],
+      ["the sync area next to it", `${DISK}chrome?.storage?.sync.get()`],
+      ["the use without the item's name", "r=()=>t(globalThis.chrome?.storage?.local)"],
+      ["the use with another item", 'n="kennwort-keys",r=()=>t(chrome?.storage?.local)'],
+    ])("catches %s", (_name, code) => {
+      expect(forbiddenInBundle(code)).not.toEqual([]);
+    });
+
+    it("catches a build with the use in two of its files", () => {
+      const out = mkdtempSync(join(tmpdir(), "kennwort-bundle-"));
+      try {
+        writeFileSync(join(out, "a.js"), DISK);
+        expect(forbiddenInBuild([join(out, "a.js")], out)).toEqual([]);
+        writeFileSync(join(out, "b.js"), DISK);
+        expect(forbiddenInBuild([join(out, "a.js"), join(out, "b.js")], out)).not.toEqual([]);
+      } finally {
+        rmSync(out, { recursive: true, force: true });
+      }
+    });
+  });
 
   it("catches the localStorage code of the web app's Paraglide runtime", () => {
     const runtime = readFileSync(join(root, "packages/ui/src/paraglide/runtime.js"), "utf8");
@@ -61,7 +92,7 @@ describe("the built extension", () => {
     expect(runtime).toContain("const TREE_SHAKE_LOCAL_STORAGE_STRATEGY_USED = false;");
   });
 
-  it("ships no store besides chrome.storage.session, bundled packages included", () => {
+  it("ships no store besides chrome.storage.session and the one disk module, bundled packages included", () => {
     const out = mkdtempSync(join(tmpdir(), "kennwort-extension-build-"));
     try {
       execFileSync("bunx", ["vite", "build", "--outDir", out, "--emptyOutDir"], {
@@ -70,7 +101,9 @@ describe("the built extension", () => {
       });
       const scripts = filesIn(out, (name) => /\.(js|html)$/.test(name));
       expect(scripts.some((file) => file.includes("popup"))).toBe(true);
-      expect(usesIn(scripts, forbiddenInBundle, out)).toEqual([]);
+      expect(forbiddenInBuild(scripts, out)).toEqual([]);
+      // The exception is in use: the built extension does keep the sealed state on the disk
+      expect(usesIn(scripts, (code) => code.match(/\bstorage\?\.local\b/g) ?? [], out)).toHaveLength(1);
     } finally {
       rmSync(out, { recursive: true, force: true });
     }

@@ -1,12 +1,7 @@
 import { flush } from "solid-js";
 import { describe, expect, it, vi } from "vitest";
-import {
-  ALERT_ITEM,
-  DEVICE_ITEM,
-  KEYS_ITEM,
-  type SessionArea,
-  STATE_ITEM,
-} from "../session-keys.ts";
+import { STATE_ITEM } from "../disk-state.ts";
+import { ALERT_ITEM, DEVICE_ITEM, KEYS_ITEM, type SessionArea } from "../session-keys.ts";
 import { LOCK_ALARM } from "./auto-lock.ts";
 import { accountServer, derive, fakeAlarms, memoryArea, PASSPHRASE } from "./popup.test-kit.ts";
 import { createPopupAccount, type PopupAccountDeps } from "./popup-account.ts";
@@ -18,11 +13,13 @@ const SERVER = "https://kennwort.weber-haustechnik.test";
 const setup = (overrides: Partial<PopupAccountDeps> = {}) => {
   const server = accountServer();
   const area = memoryArea();
+  const disk = memoryArea();
   const alarms = fakeAlarms();
   let clock = 1_000_000;
   const apiFor = vi.fn((_device: DeviceRecord) => server.api);
   const deps: PopupAccountDeps = {
     area,
+    disk,
     alarms: alarms.api,
     apiFor,
     derive,
@@ -40,6 +37,7 @@ const setup = (overrides: Partial<PopupAccountDeps> = {}) => {
   return {
     server,
     area,
+    disk,
     alarms,
     deps,
     input,
@@ -47,6 +45,12 @@ const setup = (overrides: Partial<PopupAccountDeps> = {}) => {
     account: createPopupAccount(deps),
     /** The popup closes and opens again: a new account object over the same session area */
     reopen: () => createPopupAccount(deps),
+    /** The browser closes and starts again: the session area is empty, the disk is as it was */
+    restart: (kept: SessionArea = disk) => {
+      const session = memoryArea();
+      const account = createPopupAccount({ ...deps, area: session, disk: kept });
+      return { account, session };
+    },
     advance: (ms: number) => {
       clock += ms;
     },
@@ -69,12 +73,14 @@ describe("connecting and unlocking", () => {
   });
 
   it("puts AK, token and device into the session area only, never the passphrase", async () => {
-    const { account, input, area } = setup();
+    const { account, input, area, disk } = setup();
     await account.connect(input);
-    // The account state only sealed under AK (unlocked-store.ts)
-    expect([...area.items.keys()].sort()).toEqual([DEVICE_ITEM, KEYS_ITEM, STATE_ITEM]);
-    expect(Object.keys(area.items.get(STATE_ITEM) as object).sort()).toEqual(["counter", "sealed"]);
+    expect([...area.items.keys()].sort()).toEqual([DEVICE_ITEM, KEYS_ITEM]);
+    // On the disk: the account state only, sealed under AK (unlocked-store.ts, #189)
+    expect([...disk.items.keys()]).toEqual([STATE_ITEM]);
+    expect(Object.keys(disk.items.get(STATE_ITEM) as object).sort()).toEqual(["counter", "sealed"]);
     expect(stored(area)).not.toContain(PASSPHRASE);
+    expect(stored(disk)).not.toContain(PASSPHRASE);
     const keys = area.items.get(KEYS_ITEM) as Record<string, number[]>;
     expect(Object.keys(keys).sort()).toEqual(["account-key", "token"]);
     expect(keys["account-key"]).toHaveLength(32);
@@ -96,18 +102,42 @@ describe("connecting and unlocking", () => {
     expect(order[0]).toBe("restrict");
   });
 
+  it("closes the disk area to content scripts as well, and keeps the state where it cannot", async () => {
+    const order: string[] = [];
+    const base = memoryArea();
+    const disk: SessionArea = {
+      ...base,
+      set: async (values) => {
+        order.push("set");
+        await base.set(values);
+      },
+      setAccessLevel: async () => void order.push("restrict"),
+    };
+    const first = setup({ disk });
+    await first.account.connect(first.input);
+    expect(order).toEqual(["restrict", "set"]);
+    // Firefox has no such call, and one that fails changes nothing: it is a ciphertext
+    const failing = memoryArea();
+    const made = setup({
+      disk: { ...failing, setAccessLevel: async () => Promise.reject(new Error()) },
+    });
+    expect(await made.account.connect(made.input)).toEqual({ ok: true });
+    expect([...failing.items.keys()]).toEqual([STATE_ITEM]);
+  });
+
   it("stores nothing and stays locked when the area cannot be closed to content scripts", async () => {
     const base = memoryArea();
     const area: SessionArea = { ...base, setAccessLevel: async () => Promise.reject(new Error()) };
-    const { account, input } = setup({ area });
+    const { account, input, disk } = setup({ area });
     expect(await account.connect(input)).toEqual({ ok: false, error: "storage-failed" });
     flush();
     expect(account.phase()).not.toBe("open");
     expect(base.items.size).toBe(0);
+    expect(disk.items.size).toBe(0);
   });
 
   it("refuses a wrong passphrase, server or account and stores nothing", async () => {
-    const { account, input, area } = setup();
+    const { account, input, area, disk } = setup();
     expect(await account.connect({ ...input, passphrase: "falsch" })).toEqual({
       ok: false,
       error: "wrong-passphrase",
@@ -125,6 +155,7 @@ describe("connecting and unlocking", () => {
       error: "invalid-account",
     });
     expect(area.items.size).toBe(0);
+    expect(disk.items.size).toBe(0);
   });
 
   it("says the server cannot be reached, with no offline copy to fall back on", async () => {
@@ -149,7 +180,7 @@ describe("connecting and unlocking", () => {
 
 describe("locking", () => {
   it("clears AK, the token and the alert list from the area and the memory, and keeps the device", async () => {
-    const { account, input, area, alarms } = setup();
+    const { account, input, area, disk, alarms } = setup();
     await account.connect(input);
     // K-405: the tags of the saved passwords go with the keys
     await area.set({ [ALERT_ITEM]: { salt: "00".repeat(16), records: [] } });
@@ -158,7 +189,8 @@ describe("locking", () => {
     flush();
     expect(account.phase()).toBe("locked");
     expect(account.opened()).toBeUndefined();
-    expect([...area.items.keys()].sort()).toEqual([DEVICE_ITEM, STATE_ITEM]);
+    expect([...area.items.keys()]).toEqual([DEVICE_ITEM]);
+    expect([...disk.items.keys()]).toEqual([STATE_ITEM]);
     expect(accountKey.every((byte) => byte === 0)).toBe(true);
     expect(alarms.alarms.has(LOCK_ALARM)).toBe(false);
   });
@@ -198,12 +230,13 @@ describe("locking", () => {
   });
 
   it("forgets the device for another account", async () => {
-    const { account, input, area } = setup();
+    const { account, input, area, disk } = setup();
     await account.connect(input);
     await account.forget();
     flush();
     expect(account.phase()).toBe("connect");
     expect(area.items.size).toBe(0);
+    expect(disk.items.size).toBe(0);
   });
 });
 
@@ -296,6 +329,113 @@ describe("opening the popup again", () => {
     await again.restore();
     flush();
     expect(again.phase()).toBe("connect");
+  });
+});
+
+// #189: the session area is empty after a restart of the browser; what the device checked must not
+// be, or the server could serve it an older account state then (E-07, E-13)
+describe("after the browser was closed and started again", () => {
+  /** Connected, with a policy version the server took, then the server rolled back and a restart */
+  const restarted = async () => {
+    const made = setup();
+    await made.account.connect(made.input);
+    const written = await made.account.updateState(made.server.api, (state) => ({
+      ...state,
+      policy: 7,
+      policyLock: 3,
+    }));
+    expect(written.ok).toBe(true);
+    const accountKey = Uint8Array.from(made.account.opened()?.accountKey ?? []);
+    await made.account.lock();
+    made.server.rollBack();
+    return { ...made, accountKey };
+  };
+
+  it("asks for the account again: neither the device nor a key outlived the session area", async () => {
+    const { restart } = await restarted();
+    const { account } = restart();
+    await account.restore();
+    flush();
+    expect(account.phase()).toBe("connect");
+  });
+
+  it("refuses the older account state of a malicious server", async () => {
+    const { restart, input, disk } = await restarted();
+    const { account } = restart();
+    await account.restore();
+    expect(await account.connect(input)).toEqual({ ok: true });
+    flush();
+    // The server serves counter 0 again, without the policy this device checked
+    expect(account.opened()?.state.policy).toBe(7);
+    expect(account.opened()?.state.policyLock).toBe(3);
+    expect(account.lockMinutes()).toBe(3);
+    const kept = disk.items.get(STATE_ITEM) as { counter: number[] };
+    expect(new TextDecoder().decode(Uint8Array.from(kept.counter))).toBe("1");
+  });
+
+  it("keeps on the disk only the sealed state: no key, token, account ID or Secret Key", async () => {
+    const { restart, input, disk, server, accountKey } = await restarted();
+    const { account, session } = restart();
+    await account.connect(input);
+    const opened = account.opened();
+    if (!opened) throw new Error("not open");
+    expect([...disk.items.keys()]).toEqual([STATE_ITEM]);
+    expect(Object.keys(disk.items.get(STATE_ITEM) as object).sort()).toEqual(["counter", "sealed"]);
+    const onDisk = stored(disk);
+    const bytesOf = (secret: Uint8Array) => JSON.stringify(Array.from(secret)).slice(1, -1);
+    for (const secret of [
+      accountKey,
+      opened.accountId,
+      server.secretKeyBytes,
+      opened.keyBlock.ed.secretKey,
+      opened.keyBlock.xwing.secretKey,
+      new TextEncoder().encode(opened.token),
+    ])
+      expect(onDisk).not.toContain(bytesOf(secret));
+    for (const text of [PASSPHRASE, opened.token, server.accountId, server.secretKey, SERVER])
+      expect(onDisk).not.toContain(text);
+    // The unlocked keys and the device are where they were: in the session area only
+    expect([...session.items.keys()].sort()).toEqual([DEVICE_ITEM, KEYS_ITEM]);
+  });
+
+  // What the kept state cannot do, written down as tests so the limit is not forgotten
+  // (docs/sicherheitsdesign.md, P-03): with the disk emptied or set back as well, the extension is
+  // a new device, and loses what is younger than the state the server serves
+  it("is thrown back when the kept state was deleted as well", async () => {
+    const { restart, input } = await restarted();
+    const { account } = restart(memoryArea());
+    expect(await account.connect(input)).toEqual({ ok: true });
+    flush();
+    expect(account.opened()?.state.policy).toBe(0);
+  });
+
+  it("is thrown back when the disk was set back to an older kept state as well", async () => {
+    const made = setup();
+    await made.account.connect(made.input);
+    const older = memoryArea();
+    older.items.set(STATE_ITEM, structuredClone(made.disk.items.get(STATE_ITEM)));
+    await made.account.updateState(made.server.api, (state) => ({ ...state, policy: 7 }));
+    made.server.rollBack();
+    const { account } = made.restart(older);
+    expect(await account.connect(made.input)).toEqual({ ok: true });
+    flush();
+    expect(account.opened()?.state.policy).toBe(0);
+  });
+
+  it("replaces a kept state that does not open, as one of another account does not", async () => {
+    const { restart, input } = await restarted();
+    const damaged = memoryArea();
+    damaged.items.set(STATE_ITEM, { counter: [49], sealed: [1, 2, 3] });
+    const { account } = restart(damaged);
+    expect(await account.connect(input)).toEqual({ ok: true });
+    const kept = damaged.items.get(STATE_ITEM) as { sealed: number[] };
+    expect(kept.sealed.length).toBeGreaterThan(3);
+  });
+
+  it("opens without a disk, with nothing kept", async () => {
+    const { deps, input } = setup();
+    const account = createPopupAccount({ ...deps, area: memoryArea(), disk: undefined });
+    expect(await account.connect(input)).toEqual({ ok: true });
   });
 });
 
