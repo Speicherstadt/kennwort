@@ -302,6 +302,37 @@ describe("runCommand", () => {
     expect(asked).toHaveLength(6);
   });
 
+  it("sends the token through no proxy when NO_PROXY and no_proxy disagree (#197)", async () => {
+    const asked: string[] = [];
+    const server = async (url: string) => {
+      asked.push(url);
+      return Response.json({ version: "1.2.3" });
+    };
+    const proxied = {
+      KENNWORT_OPERATOR_TOKEN: "operator-token-of-weber-haustechnik-2026",
+      HTTP_PROXY: "http://proxy.example:3128",
+    };
+    // Bun's fetch reads no_proxy and, only without it, NO_PROXY: with both set, one exempting
+    // 127.0.0.1 is not enough, the request with the token would go to the proxy
+    for (const [upper, lower] of [
+      ["127.0.0.1", "example.de"],
+      ["example.de", "127.0.0.1"],
+      ["*", "localhost"],
+      ["127.0.0.1", ""],
+    ])
+      expect(
+        await runCommand(
+          { kind: "status" },
+          deps({ ...proxied, NO_PROXY: upper as string, no_proxy: lower as string }, server),
+        ),
+        JSON.stringify({ upper, lower }),
+      ).toBe(1);
+    expect(asked).toEqual([]);
+    const both = { ...proxied, NO_PROXY: "127.0.0.1", no_proxy: "localhost,127.0.0.1" };
+    expect(await runCommand({ kind: "status" }, deps(both, server))).toBe(0);
+    expect(asked).toHaveLength(1);
+  });
+
   it("notes the time of a backup in the database it copied, not in the copy (#197)", async () => {
     const dir = scratch();
     const { path, db } = liveDatabase(dir);
