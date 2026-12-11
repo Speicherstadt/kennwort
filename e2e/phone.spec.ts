@@ -74,10 +74,15 @@ test.describe("the phone", { tag: "@phone" }, () => {
     await expect(narrowed).toHaveCount(1);
     await expect(narrowed).toContainText(shared);
     await expect(narrowed).toContainText(office);
-    await expect((await boxOf(filters.getByLabel("Tresor"))).height).toBeGreaterThanOrEqual(44);
+    expect((await boxOf(filters.getByLabel("Tresor"))).height).toBeGreaterThanOrEqual(44);
+    // Chosen, the selection is on like a chip: another surface than with all vaults
+    const surface = () =>
+      filters.getByLabel("Tresor").evaluate((el) => getComputedStyle(el).backgroundColor);
+    const chosenSurface = await surface();
 
     await filters.getByLabel("Tresor").selectOption({ label: "Alle Tresore" });
     await expect(page).toHaveURL(/\/entries$/);
+    expect(await surface()).not.toBe(chosenSurface);
     await expect(options.filter({ hasText: own })).toBeVisible();
     await expect(options.filter({ hasText: shared })).toBeVisible();
   });

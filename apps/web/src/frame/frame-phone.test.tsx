@@ -70,10 +70,12 @@ describe("the entry list on a phone", () => {
       "Baustellen-Tablets",
     ]);
     expect(vaultSelect(root).value).toBe("");
+    expect(vaultSelect(root).dataset.state).toBe("off");
     choose(vaultSelect(root), "office");
     expect(window.location.pathname).toBe("/vaults/office");
     expect(root.querySelector("h1")?.textContent).toBe("Büro");
     expect(vaultSelect(root).value).toBe("office");
+    expect(vaultSelect(root).dataset.state).toBe("on");
     expect(rows(root).length).toBeGreaterThan(0);
     expect(rows(root).length).toBeLessThan(all);
     for (const row of rows(root)) expect(row).toContain("Büro");

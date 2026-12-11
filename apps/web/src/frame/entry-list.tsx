@@ -117,7 +117,9 @@ const VaultChoice = (props: {
   return (
     <select
       aria-label={m.list_vault()}
-      class={cn(selectClass, "max-w-full", chosen() && "bg-accent")}
+      // Chosen like a chip that is on, by the attribute and not by a second background class
+      class={cn(selectClass, "max-w-full data-[state=on]:bg-accent")}
+      data-state={chosen() ? "on" : "off"}
       value={chosen()}
       onChange={(event) => {
         const id = event.currentTarget.value;
