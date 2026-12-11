@@ -61,7 +61,7 @@ Der Server schreibt für jeden Angriffsversuch auf eine Anmeldung eine eigene Lo
 
 | `event` | Wann |
 | --- | --- |
-| `sign-in-failed` | eine Anmeldung mit falscher Passphrase oder falschem Recovery Key |
+| `sign-in-failed` | eine Anmeldung mit falscher Passphrase oder falschem Recovery Key, auch die falsche Passphrase beim Löschen des Kontos |
 | `sign-in-locked` | der Fehlversuch, der das Konto sperrt (fünf in 15 Minuten); dazu ein Eintrag im Audit-Log, höchstens einer je Konto in 15 Minuten |
 | `sign-in-while-locked` | ein weiterer Versuch auf ein gesperrtes Konto |
 | `rate-limited` | eine Adresse hat das Limit einer Anmelde-Route erreicht (Antwort 429), mit `path` |
