@@ -9,7 +9,9 @@ import {
   encodeBytes,
   type LogState,
   nameCommitment,
+  recordToWire,
   renameVault,
+  sealRecord,
   signEntry,
   toWire,
 } from "@kennwort/core";
@@ -310,6 +312,50 @@ describe("deleting a vault (issue #177)", () => {
       body: { id: b.vaultId },
     });
     expect(taken.status).toBe(409);
+  });
+
+  it("keeps no record a member was still sending when the vault was deleted", async () => {
+    // Review of #177: the role is checked before the body is read. A slow upload that began
+    // before the deletion must not leave a ciphertext in a vault that has none any more
+    const b = await filled("edit");
+    const record = sealRecord(
+      { id: b.w.annaId, edSecretKey: b.w.annaEd.secretKey },
+      b.vault.ring,
+      new Uint8Array(16).fill(0xe2),
+      1,
+      { type: "note", title: "Heizungsraum", fields: [], tags: [], favorite: false, history: [] },
+      new Uint8Array(),
+    );
+    const text = new TextEncoder().encode(JSON.stringify(recordToWire(record)));
+    let finish = () => {};
+    const body = new ReadableStream<Uint8Array>({
+      start: (controller) => {
+        controller.enqueue(text.slice(0, 10));
+        finish = () => {
+          controller.enqueue(text.slice(10));
+          controller.close();
+        };
+      },
+    });
+    const upload = b.w.o.setup.app.fetch(
+      new Request(`http://localhost/api/vaults/${b.vaultId}/records`, {
+        method: "PUT",
+        headers: {
+          "content-type": "application/json",
+          "content-length": String(text.length),
+          authorization: `Bearer ${b.w.annaToken}`,
+        },
+        body,
+        duplex: "half",
+      } as RequestInit),
+      { address: "192.0.2.1" },
+    );
+    // The upload is under way: Anna was a member when it began
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect((await remove(b)).status).toBe(201);
+    finish();
+    expect((await upload).status).toBe(404);
+    expect(b.rowsOf()).toEqual([0, 0, 0, 0, 4]);
   });
 
   it("takes no deletion from an editor or a reader: the server checks the rights", async () => {
