@@ -1,3 +1,4 @@
+import { openState } from "@kennwort/core";
 import { flush } from "solid-js";
 import { describe, expect, it } from "vitest";
 import { STATE_ITEM } from "../disk-state.ts";
@@ -69,6 +70,43 @@ describe("after the browser was closed and started again", () => {
       expect(onDisk).not.toContain(text);
     // The unlocked keys and the device are where they were: in the session area only
     expect([...session.items.keys()].sort()).toEqual([DEVICE_ITEM, KEYS_ITEM]);
+  });
+
+  // Decision on #189: the whole sealed account state may be on the disk (an owner's root key and
+  // the ways into further companies are in it), so nothing there may open without AK
+  it("opens the kept state only with AK, for this account and under its counter", async () => {
+    const { restart, input, disk } = await restarted();
+    const { account } = restart();
+    await account.connect(input);
+    const opened = account.opened();
+    if (!opened) throw new Error("not open");
+    const kept = disk.items.get(STATE_ITEM) as { counter: number[]; sealed: number[] };
+    const counter = Number(new TextDecoder().decode(Uint8Array.from(kept.counter)));
+    const sealed = Uint8Array.from(kept.sealed);
+    const { accountKey, accountId } = opened;
+    expect(counter).toBe(1);
+    const mine = openState(accountKey, accountId, counter, sealed);
+    expect(mine.ok && mine.value.policy).toBe(7);
+    const otherKey = accountKey.map((byte) => byte ^ 1);
+    const otherAccount = accountId.map((byte) => byte ^ 1);
+    expect(openState(otherKey, accountId, counter, sealed).ok).toBe(false);
+    expect(openState(accountKey, otherAccount, counter, sealed).ok).toBe(false);
+    expect(openState(accountKey, accountId, counter + 1, sealed).ok).toBe(false);
+    expect(openState(accountKey, accountId, 0, sealed).ok).toBe(false);
+    // Nothing of the state stands next to the ciphertext in plain text
+    const plain = new TextDecoder().decode(sealed);
+    for (const field of ["rootFingerprint", "policy", "linked", "neverSave"])
+      expect(plain).not.toContain(field);
+  });
+
+  it('removes the kept state from the disk with the account ("Anderes Konto")', async () => {
+    const { restart, input, disk } = await restarted();
+    const { account, session } = restart();
+    await account.connect(input);
+    expect(disk.items.has(STATE_ITEM)).toBe(true);
+    await account.forget();
+    expect(disk.items.size).toBe(0);
+    expect(session.items.size).toBe(0);
   });
 
   // What the kept state cannot do, written down as tests so the limit is not forgotten
