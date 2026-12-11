@@ -160,6 +160,48 @@ describe("changeAccountPassphrase", () => {
     expect(server.stored).toBe(first);
   });
 
+  // Review of #185: the server swapped everything, but its answer never arrived
+  it("counts a change the server stored although its answer got lost", async () => {
+    const { server, api, opened, account, first } = setting();
+    const lost: PassphraseApi = {
+      ...api,
+      changePassphrase: async (token, upload) => {
+        expect(await api.changePassphrase(token, upload)).toBe("ok");
+        return "unreachable";
+      },
+    };
+    const done = await changeAccountPassphrase(lost, opened, {
+      current: OLD,
+      next: NEW,
+      secretKey: account.secretKey,
+      derive,
+    });
+    if (!done.ok) throw new Error(done.error);
+    expect(done.value.stored).toEqual(server.stored);
+    expect(isRetiredBox(done.value.opened.state, first.unlock.passphrase)).toBe(true);
+    expect(unlockWithPassphrase(server.stored, NEW, account.secretKey, derive).ok).toBe(true);
+  });
+
+  it("does not say nothing changed when it cannot tell whether the server stored it", async () => {
+    const { server, api, opened, account } = setting();
+    const cut: PassphraseApi = {
+      ...api,
+      changePassphrase: async (token, upload) => {
+        await api.changePassphrase(token, upload);
+        server.reachable = false;
+        return "unreachable";
+      },
+    };
+    expect(
+      await changeAccountPassphrase(cut, opened, {
+        current: OLD,
+        next: NEW,
+        secretKey: account.secretKey,
+        derive,
+      }),
+    ).toEqual({ ok: false, error: "unconfirmed" });
+  });
+
   it("refuses a state of the server that does not fit this device's", async () => {
     const { api, opened, account } = setting();
     const other = { ...opened, state: { ...opened.state, rootFingerprint: new Uint8Array(32) } };
