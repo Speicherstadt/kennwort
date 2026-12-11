@@ -187,6 +187,21 @@ describe("upgradeDatabase", () => {
     ]);
   });
 
+  it("keeps the copy it just wrote whatever way the path of the database is spelled", () => {
+    const plain = scratch();
+    // The same file, as a setting like ./data/kennwort.db names it
+    const path = `${dirname(plain)}/./${basename(plain)}`;
+    expect(start(path, "1.2.0", older).ok).toBe(true);
+    for (const time of [5000, 6000, 7000])
+      expect(backupDatabase(plain, `${plain}.before-migration-${time}`).ok).toBe(true);
+    expect(start(path, "1.3.0", migrations, 2000).ok).toBe(true);
+    expect(copies(plain)).toEqual([
+      `${basename(plain)}.before-migration-2000`,
+      `${basename(plain)}.before-migration-6000`,
+      `${basename(plain)}.before-migration-7000`,
+    ]);
+  });
+
   it("removes what a copy that was cut off left behind, and nothing named otherwise", () => {
     const path = scratch();
     expect(start(path, "1.2.0", older).ok).toBe(true);
