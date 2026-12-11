@@ -110,6 +110,11 @@ export const createAuth = (db: Db, options: AuthOptions): Auth => {
     ...withBaseline(
       {
         ...(options.log ? { logger: loggerInto(options.log) } : {}),
+        // An error of a route that is no APIError goes on to the server's own handler (app.ts,
+        // onError: one JSON line, answer "internal"); otherwise better-call 1.4.6 prints it with
+        // its stack as plain text (dist/router.mjs, "# SERVER_ERROR"). An APIError still becomes
+        // its answer (dist/api/index.mjs, onError; better-call's router)
+        onAPIError: { throw: true },
         secret: options.secret,
         baseURL: options.baseURL,
         basePath: "/auth",
