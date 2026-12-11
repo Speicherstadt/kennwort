@@ -35,7 +35,7 @@ describe("invitation calls", () => {
 
   it("read the open invitations as the server lists them, and nothing it does not answer with 200", async () => {
     const id = new Uint8Array(16).fill(7);
-    const listed = { id: encodeBytes(id), label: "Max", createdAt: 10, expiresAt: 20, mine: true };
+    const listed = { id: encodeBytes(id), label: "Max", createdAt: 10, expiresAt: 20 };
     const { sent, api } = recording({ status: 200, json: { invitations: [listed] } });
     expect(await api.openInvitations("t")).toEqual([{ ...listed, id }]);
     expect(sent).toEqual([

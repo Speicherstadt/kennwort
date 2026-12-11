@@ -127,7 +127,7 @@ export const server = (c: Awaited<ReturnType<typeof jonasCompany>>, rows: Row[])
     members: async () => rows,
     invite: async (_token, invitation, label) => {
       const expiresAt = invitedAt + 7 * 24 * 60 * 60 * 1000;
-      open.push({ id: invitation.id, label, createdAt: invitedAt, expiresAt, mine: true });
+      open.push({ id: invitation.id, label, createdAt: invitedAt, expiresAt });
       return { token: "einmal", expiresAt };
     },
     openInvitations: async () => [...open],

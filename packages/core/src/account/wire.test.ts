@@ -4,6 +4,7 @@ import {
   AnnouncedWire,
   DevicesWire,
   InvitedWire,
+  OpenInvitationsWire,
   PairingKeyWire,
   PollWire,
   RootGrantWire,
@@ -122,6 +123,31 @@ describe("invitations and the account state", () => {
     expect(StaleWire.safeParse({ error: "not-found", stateCounter: 3 }).success).toBe(false);
     expect(StaleWire.safeParse({ error: "stale", stateCounter: 1.5 }).success).toBe(false);
     expect(StaleWire.safeParse({ error: "stale" }).success).toBe(false);
+  });
+});
+
+describe("the open invitations", () => {
+  const id = new Uint8Array(16).fill(7);
+  const listed = { id: encodeBytes(id), label: "Max", createdAt: 10, expiresAt: 20 };
+
+  it("reads who each is for and until when, the ID as 16 bytes", () => {
+    expect(OpenInvitationsWire.parse({ invitations: [listed] })).toEqual({
+      invitations: [{ id, label: "Max", createdAt: 10, expiresAt: 20 }],
+    });
+    expect(OpenInvitationsWire.parse({ invitations: [] })).toEqual({ invitations: [] });
+  });
+
+  it("refuses a list with an ID that is none, or without a name or a time", () => {
+    const bad = [
+      { ...listed, id: "../members" },
+      { ...listed, id: encodeBytes(new Uint8Array(15)) },
+      { ...listed, label: 5 },
+      { ...listed, createdAt: "10" },
+      { ...listed, expiresAt: undefined },
+    ];
+    for (const invitation of bad)
+      expect(OpenInvitationsWire.safeParse({ invitations: [invitation] }).success).toBe(false);
+    expect(OpenInvitationsWire.safeParse({}).success).toBe(false);
   });
 });
 

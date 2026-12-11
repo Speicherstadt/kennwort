@@ -158,7 +158,7 @@
   "members_invitation_revoke_failed": "Die Einladung ließ sich nicht zurücknehmen.",
   "members_invitations_hint": "Den Link kennt nur das Gerät, das eingeladen hat, und nur bis es sperrt. Fehlt er, nimm die Einladung zurück und lade neu ein.",
   "members_owner_title": "{name} zum Inhaber machen?",
-  "members_owner_text": "Inhaber dürfen alles, was du darfst: Rollen vergeben und Mitglieder entfernen, auch dich. {name} bekommt dazu den Firmenschlüssel.",
+  "members_owner_text": "Inhaber dürfen alles, was du darfst: Rollen vergeben und Mitglieder entfernen, auch dich.",
   "members_owner_confirm": "Zum Inhaber machen",
   "members_invite_title": "Jemanden einladen",
   "members_invite_name": "Name",

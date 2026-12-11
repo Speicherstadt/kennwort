@@ -176,7 +176,7 @@ const OwnerDialog = (props: { name: string; onConfirm: () => void; onClose: () =
     open
     onClose={props.onClose}
     title={m.members_owner_title({ name: props.name })}
-    description={m.members_owner_text({ name: props.name })}
+    description={m.members_owner_text()}
     size="sm"
     footer={
       <>

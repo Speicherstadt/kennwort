@@ -103,6 +103,20 @@ describe("open invitations on the members page", () => {
     labelled(again, "Link für Max kopieren")?.click();
     await settle();
     expect(copied).toEqual([made]);
+    expect(labelled(again, "Link für Max kopieren")?.textContent).toContain("Kopiert");
+    // Says „Kopiert“ only when the clipboard took it
+    vi.stubGlobal("navigator", {
+      clipboard: { writeText: () => Promise.reject(new Error("denied")) },
+    });
+    dispose();
+    document.body.innerHTML = "";
+    const refused = await show(c, s.api, links);
+    labelled(refused, "Link für Max kopieren")?.click();
+    await settle();
+    expect(labelled(refused, "Link für Max kopieren")?.textContent).toContain("Link kopieren");
+    vi.stubGlobal("navigator", {
+      clipboard: { writeText: async (text: string) => void copied.push(text) },
+    });
     dispose();
     document.body.innerHTML = "";
     // After a reload or on another device the memory is empty: the invitation shows, no link
@@ -161,7 +175,6 @@ describe("open invitations on the members page", () => {
       label: "Max",
       createdAt: 1,
       expiresAt: 2,
-      mine: false,
     });
     const openInvitations = vi.fn(s.api.openInvitations);
     const asMember = {

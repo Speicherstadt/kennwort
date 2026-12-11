@@ -98,7 +98,6 @@ const openInvitationRoutes = ({ db, now }: InvitationDeps) =>
           // Every invitation lives INVITATION_MS from its creation, which is not stored by itself
           createdAt: row.expiresAt - INVITATION_MS,
           expiresAt: row.expiresAt,
-          mine: row.createdBy === me.id,
         })),
       });
     })

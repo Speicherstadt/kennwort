@@ -158,7 +158,7 @@
   "members_invitation_revoke_failed": "The invitation could not be taken back.",
   "members_invitations_hint": "Only the device that invited knows the link, and only until it locks. If it is gone, take the invitation back and invite again.",
   "members_owner_title": "Make {name} an owner?",
-  "members_owner_text": "Owners may do everything you may: give roles and remove members, you included. {name} also gets the company key.",
+  "members_owner_text": "Owners may do everything you may: give roles and remove members, you included.",
   "members_owner_confirm": "Make owner",
   "members_invite_title": "Invite someone",
   "members_invite_name": "Name",

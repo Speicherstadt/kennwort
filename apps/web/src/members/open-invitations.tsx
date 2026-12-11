@@ -17,7 +17,15 @@ import type { MembersDeps } from "./members.ts";
 const day = (time: number) =>
   new Intl.DateTimeFormat(getLocale(), { dateStyle: "medium" }).format(time);
 
-const copy = (text: string) => navigator.clipboard?.writeText(text).catch(() => undefined);
+/** Whether the text is on the clipboard now; false where the browser has none or refuses */
+const copy = async (text: string) => {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 const InvitationRow = (props: {
   invitation: OpenInvitation;
@@ -43,10 +51,7 @@ const InvitationRow = (props: {
             size="sm"
             class="h-11 md:h-7"
             aria-label={m.members_invitation_copy_of({ name: props.invitation.label })}
-            onClick={async () => {
-              await copy(link());
-              setCopied(true);
-            }}
+            onClick={async () => setCopied(await copy(link()))}
           >
             <Icon icon={Copy} /> {copied() ? m.copied() : m.members_invitation_copy()}
           </Button>

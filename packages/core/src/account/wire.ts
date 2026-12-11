@@ -56,8 +56,6 @@ export const OpenInvitationsWire = z.object({
       label: z.string(),
       createdAt: z.number(),
       expiresAt: z.number(),
-      /** Made by the account that asks */
-      mine: z.boolean(),
     }),
   ),
 });

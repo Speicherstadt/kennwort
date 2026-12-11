@@ -8,7 +8,7 @@ import { invitationBody, signInSetup } from "../testing/sign-in-setup.ts";
 
 type Setup = Awaited<ReturnType<typeof signInSetup>>;
 type Invited = { id: string; token: string; expiresAt: number };
-type Open = { id: string; label: string; createdAt: number; expiresAt: number; mine: boolean };
+type Open = { id: string; label: string; createdAt: number; expiresAt: number };
 
 const invite = async (setup: Setup, token: string, label: string) =>
   (await (
@@ -47,21 +47,14 @@ describe("open invitations", () => {
     setup.clock.advance(60_000);
     const lea = await invite(setup, sandra.token, "Lea");
 
-    const seenByJonas = await open(setup, jonas.token);
-    expect(seenByJonas).toEqual([
-      { id: max.id, label: "Max", createdAt: made, expiresAt: made + INVITATION_MS, mine: true },
-      {
-        id: lea.id,
-        label: "Lea",
-        createdAt: made + 60_000,
-        expiresAt: made + 60_000 + INVITATION_MS,
-        mine: false,
-      },
-    ]);
-    expect((await open(setup, sandra.token)).map((i) => [i.label, i.mine])).toEqual([
-      ["Max", false],
-      ["Lea", true],
-    ]);
+    // Seven days from the moment each was made
+    const week = 7 * 24 * 60 * 60 * 1000;
+    const both = [
+      { id: max.id, label: "Max", createdAt: made, expiresAt: made + week },
+      { id: lea.id, label: "Lea", createdAt: made + 60_000, expiresAt: made + 60_000 + week },
+    ];
+    expect(await open(setup, jonas.token)).toEqual(both);
+    expect(await open(setup, sandra.token)).toEqual(both);
     // Neither the token, its hash nor the sealed secret: the list is for reading and revoking
     const raw = await (await list(setup, jonas.token)).text();
     expect(raw).not.toContain(max.token);
