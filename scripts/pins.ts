@@ -190,11 +190,15 @@ export const unpinnedPackages = (path: string, text: string): PinProblem[] =>
   );
 
 const FROM = /^\s*FROM\s+(?:--\S+\s+)*(\S+)(?:\s+AS\s+(\S+))?/i;
-const SYNTAX = /^#\s*syntax\s*=\s*(\S+)/;
-const COPY_FROM = /^\s*COPY\s[^\n]*?--from=(\S+)/i;
+// The key of a parser directive is not case-sensitive (docs.docker.com/reference/dockerfile,
+// "Parser directives")
+const SYNTAX = /^#\s*syntax\s*=\s*(\S+)/i;
+// Of a COPY, on whichever of its lines the flag stands
+const COPY_FROM = /(?:^|\s)--from=(\S+)/;
 const MOUNT_FROM = /--mount=[^\s]*?\bfrom=([^,\s]+)/g;
-// `image:` of a Compose file and `Image=` of a Quadlet unit
-const RUN_IMAGE = /^\s*(?:image:\s*|Image=)(["']?)([^"'\s#]+)\1/;
+// `Image=` of a Quadlet unit; whitespace around the equals sign belongs to neither side
+// (containers/podman, pkg/systemd/parser/unitfile.go)
+const UNIT_IMAGE = /^\s*Image\s*=\s*(\S+)/;
 
 /** The images one line of a Dockerfile takes from a registry; `stages` are the stages named so far */
 const dockerfileImages = (line: string, stages: Set<string>): string[] => {
@@ -205,29 +209,36 @@ const dockerfileImages = (line: string, stages: Set<string>): string[] => {
     if (from[2]) stages.add(from[2].toLowerCase());
     return known ? [] : [image];
   }
-  const sources = [
-    SYNTAX.exec(line)?.[1],
-    COPY_FROM.exec(line)?.[1],
-    ...[...line.matchAll(MOUNT_FROM)].map((match) => match[1]),
-  ].filter((image) => image !== undefined);
+  const sources = (
+    /^\s*#/.test(line)
+      ? [SYNTAX.exec(line)?.[1]]
+      : [COPY_FROM.exec(line)?.[1], ...[...line.matchAll(MOUNT_FROM)].map((match) => match[1])]
+  ).filter((image) => image !== undefined);
   // A number is a stage by its index
   return sources.filter((image) => !stages.has(image.toLowerCase()) && !/^\d+$/.test(image));
+};
+
+/** What is wrong with the image a Compose file (`image:`) or a Quadlet unit runs on a line */
+const runProblem = (path: string, line: string): string | undefined => {
+  const unit = UNIT_IMAGE.exec(line)?.[1];
+  const image = path.endsWith(".container") ? unit && { value: unit } : read(IMAGE, line);
+  if (image === undefined) return undefined;
+  if (!image || image.value === "") return unreadable(IMAGE);
+  return DIGEST.test(image.value) || OWN_IMAGE.test(image.value)
+    ? undefined
+    : untagged(image.value);
 };
 
 /** Every image of a Dockerfile, a Compose file or a Quadlet unit that is not pinned by digest */
 export const unpinnedImages = (path: string, text: string): PinProblem[] => {
   const runs = /\.(?:ya?ml|container)$/.test(path);
   const stages = new Set<string>();
-  return text.split("\n").flatMap((line, index) => {
-    const images = runs
-      ? [RUN_IMAGE.exec(line)?.[2]].filter((image) => image !== undefined)
-      : dockerfileImages(line, stages);
-    return images
-      .filter((image) => !DIGEST.test(image) && !(runs && OWN_IMAGE.test(image)))
-      .map((image) => ({
-        path,
-        line: index + 1,
-        message: untagged(image),
-      }));
+  return text.split(/\r?\n/).flatMap((line, index) => {
+    const messages = runs
+      ? [runProblem(path, line)].filter((message) => message !== undefined)
+      : dockerfileImages(line, stages)
+          .filter((image) => !DIGEST.test(image))
+          .map(untagged);
+    return messages.map((message) => ({ path, line: index + 1, message }));
   });
 };
