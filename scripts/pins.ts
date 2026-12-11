@@ -43,6 +43,11 @@ const key = (name: string): Key => {
 };
 
 const USES = key("uses");
+const IMAGE = key("image");
+// A job's container and services (jobs.<id>.container, .services), and `runs` of an action file
+const CONTAINER = key("container");
+const SERVICES = key("services");
+const RUNS = key("runs");
 
 /**
  * What a line says for a key: its scalar ("" when nothing follows the colon), `false` when the key
@@ -61,8 +66,14 @@ const read = ({ plain, any }: Key, line: string): Scalar | false | undefined => 
 const unreadable = ({ name }: Key): string =>
   `${name}: write it as \`${name}: value\` on one line, or neither this lint nor Renovate reads it`;
 
+const untagged = (image: string): string => `${image}: pin the image by digest (name:tag@sha256:…)`;
+
 const usesProblem = (reference: string, comment: string | undefined): string | undefined => {
-  if (reference.startsWith("./")) return undefined;
+  // check-pins.ts reads the workflows and the actions under .github, nothing else
+  if (reference.startsWith("./"))
+    return /^\.\/\.github\/(?:workflows|actions)\//.test(reference) && !reference.includes("..")
+      ? undefined
+      : `${reference}: keep a local action under .github/actions, where this lint reads it`;
   if (reference.startsWith("docker://"))
     return DIGEST.test(reference) ? undefined : `${reference}: pin the image by digest (@sha256:…)`;
   const ref = reference.split("@")[1] ?? "";
@@ -100,11 +111,60 @@ const usesOf = (lines: string[], index: number): string | undefined => {
   );
 };
 
-/** Every `uses:` of a workflow or action file that is not pinned by commit (an image: by digest) */
+/** The plain keys a line of block-style YAML sits under by its indentation, the nearest first */
+const ancestors = (lines: string[], index: number): string[] =>
+  lines.slice(0, index).reduceRight(
+    (above, line) => {
+      const indent = line.search(/\S/);
+      if (indent < 0 || indent >= above.indent || line[indent] === "#") return above;
+      const name = /^\s*(?:-\s+)*([\w-]+):/.exec(line)?.[1];
+      return { indent, keys: name ? [...above.keys, name] : above.keys };
+    },
+    { indent: (lines[index] ?? "").search(/\S/), keys: [] as string[] },
+  ).keys;
+
+/**
+ * What is wrong with the image of a job (container, services) or of a container action (runs.image)
+ * on a line. `container`, `services` and `runs` have to stand plainly, their images below them in
+ * block style; an alias there would bring an image from elsewhere in the file. A job that is itself
+ * called `container` or `services` is read as one.
+ */
+const imageOf = (path: string, lines: string[], index: number): string | undefined => {
+  const line = lines[index] ?? "";
+  const container = read(CONTAINER, line);
+  if (container === false) return unreadable(CONTAINER);
+  if (container?.value) return DIGEST.test(container.value) ? undefined : untagged(container.value);
+  const block = [SERVICES, RUNS].find((name) => {
+    const found = read(name, line);
+    return found === false || (found !== undefined && found.value !== "");
+  });
+  if (block) return unreadable(block);
+
+  const above = ancestors(lines, index);
+  const image = read(IMAGE, line);
+  if (/(?:^|\/)action\.ya?ml$/.test(path)) {
+    if (image === undefined || above[0] !== "runs") return undefined;
+    // Renovate reads docker:// there; a Dockerfile it leaves alone, and so does this lint
+    const value = image ? image.value : "";
+    return value.startsWith("docker://") && DIGEST.test(value)
+      ? undefined
+      : "image: pin the image of a container action by digest (docker://name:tag@sha256:…)";
+  }
+  if (!above.includes("container") && !above.includes("services")) return undefined;
+  if (/(?::|-)\s+\*\S/.test(line)) return `${line.trim()}: write the image here, not as an alias`;
+  if (image === undefined) return undefined;
+  if (!image || image.value === "") return unreadable(IMAGE);
+  return DIGEST.test(image.value) ? undefined : untagged(image.value);
+};
+
+/**
+ * Everything a workflow or an action file takes from elsewhere that is not pinned: every `uses:`
+ * by commit, every image of a job or a container action by digest
+ */
 export const unpinnedUses = (path: string, text: string): PinProblem[] => {
   const lines = text.split(/\r?\n/);
   return lines.flatMap((_, index) => {
-    const message = usesOf(lines, index);
+    const message = usesOf(lines, index) ?? imageOf(path, lines, index);
     return message ? [{ path, line: index + 1, message }] : [];
   });
 };
@@ -161,7 +221,7 @@ export const unpinnedImages = (path: string, text: string): PinProblem[] => {
       .map((image) => ({
         path,
         line: index + 1,
-        message: `${image}: pin the image by digest (name:tag@sha256:…)`,
+        message: untagged(image),
       }));
   });
 };
