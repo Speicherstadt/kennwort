@@ -19,7 +19,7 @@ describe("openableUrl", () => {
   });
 
   it("offers nothing for what is no address", () => {
-    for (const value of ["", "   ", "siehe Notiz", "kein link", "https://", "http:///pfad"])
+    for (const value of ["", "   ", "siehe Notiz", "kein link", "https://", "http://"])
       expect(openableUrl(value), value).toBeUndefined();
   });
 

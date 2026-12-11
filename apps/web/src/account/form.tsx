@@ -6,7 +6,12 @@ import { Show } from "solid-js";
 import type { SessionError } from "../session/session.ts";
 
 export const errorText = (
-  error: SessionError | "passphrase-mismatch" | "passphrase-short",
+  error:
+    | SessionError
+    | "passphrase-mismatch"
+    | "passphrase-short"
+    | "passphrase-missing"
+    | "code-missing",
 ): string =>
   ({
     "wrong-code": m.error_wrong_code(),
@@ -18,15 +23,19 @@ export const errorText = (
     unexpected: m.error_unexpected(),
     "passphrase-mismatch": m.error_passphrase_mismatch(),
     "passphrase-short": m.error_passphrase_short(),
+    "passphrase-missing": m.error_passphrase_missing(),
+    "code-missing": m.error_code_missing(),
   })[error];
 
 /** At least four words or 16 characters (DESIGN.md, Texte: a hint, not a strength meter yet) */
 export const passphraseProblem = (passphrase: string, repeated: string) =>
-  passphrase.trim().split(/\s+/).length < 4 && passphrase.length < 16
-    ? ("passphrase-short" as const)
-    : passphrase !== repeated
-      ? ("passphrase-mismatch" as const)
-      : undefined;
+  passphrase.trim() === ""
+    ? ("passphrase-missing" as const)
+    : passphrase.trim().split(/\s+/).length < 4 && passphrase.length < 16
+      ? ("passphrase-short" as const)
+      : passphrase !== repeated
+        ? ("passphrase-mismatch" as const)
+        : undefined;
 
 /** The brand mark above every account card: the lock that Kennwort stands for */
 const Mark = () => (

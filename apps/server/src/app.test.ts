@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createApp } from "./app.ts";
 import { migrate, openDatabase } from "./db/database.ts";
 import { createLog } from "./log.ts";
+import { signInSetup } from "./testing/sign-in-setup.ts";
 
 const setup = () => {
   const lines: string[] = [];
@@ -56,14 +57,14 @@ describe("request logs", () => {
 // answer, not an error in the browser's console
 describe("GET /auth/oidc without a provider", () => {
   it("answers 204, with no body", async () => {
-    const { app } = setup();
+    const { app } = await signInSetup();
     const response = await app.request("/auth/oidc");
     expect(response.status).toBe(204);
     expect(await response.text()).toBe("");
   });
 
   it("still knows no other OIDC route", async () => {
-    const { app } = setup();
+    const { app } = await signInSetup();
     expect((await app.request("/auth/oidc/start")).status).toBe(404);
     expect((await app.request("/auth/oidc/callback")).status).toBe(404);
   });

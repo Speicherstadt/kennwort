@@ -11,6 +11,8 @@ let dispose = () => {};
 afterEach(() => {
   dispose();
   document.body.innerHTML = "";
+  // What a tab remembers of an opened link ends with the tab
+  sessionStorage.clear();
 });
 
 const until = async (done: () => boolean) => {

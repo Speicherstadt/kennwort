@@ -11,6 +11,7 @@ import { ArrowLeft, Ellipsis, KeyRound, Link2, Pencil, QrCode, Share2 } from "@k
 import type { JSX } from "@solidjs/web";
 import { For, Show } from "solid-js";
 import { entries as demoEntries, vaultName as demoVaultName } from "../demo.ts";
+import { sharingPassword } from "../entries/to-change.ts";
 import type { Navigation } from "../navigation.ts";
 import { type ListFilter, routePath } from "../routes.ts";
 import {
@@ -22,6 +23,7 @@ import {
   ToChangeNote,
 } from "./entry-detail-parts.tsx";
 import { Link } from "./link.tsx";
+import { openableUrl } from "./open-url.ts";
 import { paneGridClass, paneGridSideClass, paneMainClass } from "./pane-layout.ts";
 import { Field } from "./secret-field.tsx";
 import { TotpField } from "./totp-field.tsx";
@@ -64,6 +66,9 @@ const MoreActions = (props: {
 
 const Detail = (props: {
   entry: ShownEntry;
+  /** The other entries the entry's password stands in, linked from „Zum Ändern“ */
+  others: ShownEntry[];
+  nav: Navigation;
   toasts: Toasts;
   vaultName: (id: string) => string;
   onEdit?: (() => void) | undefined;
@@ -114,7 +119,7 @@ const Detail = (props: {
         </div>
       </div>
       <TagList tags={props.entry.tags} />
-      <ToChangeNote entry={props.entry} />
+      <ToChangeNote entry={props.entry} others={props.others} nav={props.nav} />
       <Card title={m.detail_fields()}>
         <For each={props.entry.fields.filter((f) => f.value !== "")}>
           {(f) =>
@@ -126,6 +131,7 @@ const Detail = (props: {
                 value={f.value}
                 secret={f.kind === "secret"}
                 mono={f.kind === "url"}
+                href={f.kind === "url" ? openableUrl(f.value) : undefined}
                 multiline={f.kind === "note"}
                 toasts={props.toasts}
               />
@@ -170,8 +176,12 @@ export const EntryDetail = (props: {
   /** The inline editor, shown in this pane instead of the entry while it is open */
   editor?: (() => JSX.Element) | undefined;
 }) => {
-  const entry = () =>
-    (props.entries ?? demoEntries).find((candidate) => candidate.id === props.selected);
+  const all = () => props.entries ?? demoEntries;
+  const entry = () => all().find((candidate) => candidate.id === props.selected);
+  const others = () => {
+    const found = entry();
+    return found && found.reused > 1 ? sharingPassword(found, all()) : [];
+  };
   return (
     <section
       class={cn(
@@ -179,7 +189,7 @@ export const EntryDetail = (props: {
         !props.selected && !props.editor && "hidden md:block",
       )}
     >
-      <Show when={props.editor} fallback={<Shown {...props} entry={entry()} />}>
+      <Show when={props.editor} fallback={<Shown {...props} entry={entry()} others={others()} />}>
         {(editor) => editor()()}
       </Show>
     </section>
@@ -190,6 +200,7 @@ export const EntryDetail = (props: {
 const Shown = (
   props: Omit<Parameters<typeof EntryDetail>[0], "entries" | "editor"> & {
     entry: ShownEntry | undefined;
+    others: ShownEntry[];
   },
 ) => {
   const entry = () => props.entry;
@@ -220,6 +231,8 @@ const Shown = (
         {(found) => (
           <Detail
             entry={found}
+            others={props.others}
+            nav={props.nav}
             toasts={props.toasts}
             vaultName={props.vaultName ?? demoVaultName}
             onEdit={

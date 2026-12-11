@@ -44,7 +44,11 @@ export const SetupPage = (props: { nav: Navigation; session: Session }) => {
   const [keys, setKeys] = createSignal<NewKeys>();
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
-    const problem = passphraseProblem(passphrase().value, passphrase().repeated);
+    // What is missing first, top to bottom: an empty form is not „too short“ (issue 199)
+    const problem =
+      code().trim() === ""
+        ? ("code-missing" as const)
+        : passphraseProblem(passphrase().value, passphrase().repeated);
     if (problem) return setError(errorText(problem));
     setBusy(true);
     const result = await props.session.setUp(code(), passphrase().value);

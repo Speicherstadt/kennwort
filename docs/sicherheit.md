@@ -23,7 +23,7 @@ Oben stehen vier Zahlen, darunter je eine Liste:
   eingeschaltet hast; sonst steht dort „nicht geprüft“.
 - **Schwach**: nach derselben Regel wie unter [Zum Ändern](eintraege.md#zum-andern).
 - **Mehrfach verwendet**: dasselbe Passwort in mehr als einem Eintrag, mit der Zahl der Einträge.
-- **Zum Ändern markiert**: Einträge, deren geheime Felder jemand lesen konnte, der gegangen ist
+- **Nach Austritt zu ändern**: Einträge, deren geheime Felder jemand lesen konnte, der gegangen ist
   ([Wenn jemand geht](tresore.md#wenn-jemand-geht)).
 
 Jede Zeile nennt den Titel und darunter, warum der Eintrag dort steht; ein Tipp auf den Titel öffnet
