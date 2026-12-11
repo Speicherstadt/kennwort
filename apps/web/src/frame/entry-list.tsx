@@ -224,7 +224,9 @@ export const EntryList = (props: {
         props.selected || props.covered ? "hidden md:flex" : "flex",
       )}
     >
-      <div class="grid gap-3 p-4 pb-2 md:p-3">
+      {/* One column that never grows with its content: a long vault name in the title or in the
+          choice of a vault would else push the search and the filters out of a phone's screen */}
+      <div class="grid grid-cols-1 gap-3 p-4 pb-2 md:p-3">
         <div class="flex items-center gap-2">
           <h1
             id="list-title"
