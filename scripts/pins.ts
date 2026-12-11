@@ -4,6 +4,12 @@
  * by its full commit, an image by its digest. Renovate raises both (.github/renovate.json5); for a
  * commit it needs the tag or branch in a comment behind it (Renovate, manager github-actions,
  * readme "Digest pinning and updating": a bare commit is left alone).
+ *
+ * The files are read line by line, not parsed. A key this lint looks for counts as `key: value` on
+ * one line, which is also all Renovate's github-actions manager reads (parse.ts, usesLineRegex).
+ * Every other spelling YAML allows and GitHub reads the same way (a quoted key, a flow mapping, an
+ * anchor, the value on the next line; checked with @actions/workflow-parser) fails instead of
+ * passing unread.
  */
 export type PinProblem = { path: string; line: number; message: string };
 
@@ -15,7 +21,45 @@ const OWN_IMAGE = /^ghcr\.io\/speicherstadt\/kennwort:(?:\$\{KENNWORT_VERSION:-l
 // These check out their own tools at the input werkbank-ref, main unless the caller names a commit
 const WERKBANK = /^Speicherstadt\/werkbank\/\.github\/workflows\//i;
 
-const USES = /^\s*(?:-\s+)?uses:\s*(["']?)([^"'\s#]+)\1\s*(?:#\s*(\S.*))?$/;
+type Scalar = { value: string; comment?: string };
+type Key = { name: string; plain: RegExp; any: RegExp };
+
+// A scalar and the comment behind it
+const SCALAR = /^(["']?)([^"'\s#]+)\1\s*(?:#\s*(\S.*))?$/;
+
+/** A key written plainly, and anywhere else YAML lets it stand */
+const key = (name: string): Key => {
+  // Quoted (with an escape it could be any key), behind an anchor or a tag
+  const spelled = String.raw`(?:[&!]\S*\s+)*(?:${name}|'${name}'|"${name}"|"[^"]*\\[^"]*")`;
+  return {
+    name,
+    plain: new RegExp(String.raw`^\s*(?:-\s+)?${name}:(?:\s+(.*?))?\s*$`),
+    // At the start of a line or in a flow collection, also with a space before the colon; or as
+    // an explicit key (`? key`)
+    any: new RegExp(
+      String.raw`(?:^\s*(?:[-?]\s+)*|[{,[]\s*)${spelled}\s*:(?:\s|$)|^\s*(?:-\s+)*\?\s+${spelled}\s*(?:#.*)?$`,
+    ),
+  };
+};
+
+const USES = key("uses");
+
+/**
+ * What a line says for a key: its scalar ("" when nothing follows the colon), `false` when the key
+ * stands there in a spelling this lint cannot read, nothing when the line has no such key
+ */
+const read = ({ plain, any }: Key, line: string): Scalar | false | undefined => {
+  if (/^\s*#/.test(line)) return undefined;
+  const found = plain.exec(line);
+  if (!found) return any.test(line) ? false : undefined;
+  const rest = found[1] ?? "";
+  if (rest === "" || rest.startsWith("#")) return { value: "" };
+  const scalar = SCALAR.exec(rest);
+  return scalar?.[2] ? { value: scalar[2], comment: scalar[3] } : false;
+};
+
+const unreadable = ({ name }: Key): string =>
+  `${name}: write it as \`${name}: value\` on one line, or neither this lint nor Renovate reads it`;
 
 const usesProblem = (reference: string, comment: string | undefined): string | undefined => {
   if (reference.startsWith("./")) return undefined;
@@ -45,16 +89,22 @@ const werkbankProblem = (reference: string, job: string[]): string | undefined =
     : `${reference}: pass werkbank-ref: ${commit}, or its tools come from ${given ?? "main"}`;
 };
 
+/** What is wrong with the `uses:` of a line, if it has one */
+const usesOf = (lines: string[], index: number): string | undefined => {
+  const uses = read(USES, lines[index] ?? "");
+  if (uses === undefined) return undefined;
+  if (!uses || uses.value === "") return unreadable(USES);
+  return (
+    usesProblem(uses.value, uses.comment) ??
+    (WERKBANK.test(uses.value) ? werkbankProblem(uses.value, restOfJob(lines, index)) : undefined)
+  );
+};
+
 /** Every `uses:` of a workflow or action file that is not pinned by commit (an image: by digest) */
 export const unpinnedUses = (path: string, text: string): PinProblem[] => {
-  const lines = text.split("\n");
-  return lines.flatMap((line, index) => {
-    const match = USES.exec(line);
-    const reference = match?.[2];
-    if (!reference) return [];
-    const message =
-      usesProblem(reference, match[3]) ??
-      (WERKBANK.test(reference) ? werkbankProblem(reference, restOfJob(lines, index)) : undefined);
+  const lines = text.split(/\r?\n/);
+  return lines.flatMap((_, index) => {
+    const message = usesOf(lines, index);
     return message ? [{ path, line: index + 1, message }] : [];
   });
 };
