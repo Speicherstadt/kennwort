@@ -72,14 +72,14 @@ const OpenedFrame = (props: {
   autofill: AutofillHost | undefined;
 }) => {
   const queries = createAccountQueries();
-  const { entries, sharing, exits, store, exporting, links } = createStores(props);
+  const { entries, sharing, exits, store, exporting, links, entriesLoaded } = createStores(props);
   // Loaded once the frame is on screen: an effect's compute would load anew on every change of the
   // account state, and the frame lives only as long as the account is open
   onSettled(() => void store.reload());
   const reload = () => store.reload().then(() => undefined);
   const { offline, online } = createOfflineView(() => props.copy, props.session, reload);
   const { canWrite, vaultName, shownVaults } = vaultViews(store);
-  const own = createOwnStatus(store, () => props.session.opened()?.accountId);
+  const own = createOwnStatus(store, () => props.session.opened()?.accountId, entriesLoaded);
   /** Every entry this account sees, marked „Zum Ändern“ against all of them (K-306 part 5) */
   const allEntries = createMemo(() =>
     markToChange(namedMarks([...entries.entries(), ...sharing.entries()], peopleOf(store))),
@@ -118,7 +118,7 @@ const OpenedFrame = (props: {
         entries={allEntries}
         vaultName={vaultName}
         onNewEntry={canWrite() ? online(entries.startNew) : undefined}
-        firstSteps={own.owner()}
+        firstSteps={own.firstSteps()}
         waiting={own.waiting()}
         onEditEntry={online(entries.startChange)}
         editing={entries.editing}

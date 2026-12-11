@@ -43,10 +43,13 @@ export const isOwner = (people: readonly MemberView[], accountId: Uint8Array) =>
  * The account's own status from every load of the vaults. While it waits, the vaults load anew
  * every few seconds: the load that finds the certificate makes the personal vault, and the notice
  * goes without a reload of the page. A load that failed says nothing, so the last answer stays.
+ * The first steps are for an owner, and only once the entries loaded: an empty list before that
+ * says nothing about the company.
  */
 export const createOwnStatus = (
   store: { shown: VaultStore["shown"]; reload: () => unknown },
   accountId: () => Uint8Array | undefined,
+  entriesLoaded: () => boolean,
 ) => {
   const people = () => {
     const shown = store.shown();
@@ -56,9 +59,9 @@ export const createOwnStatus = (
     const [loaded, id] = [people(), accountId()];
     return loaded && id ? waitingOf(loaded, id) : previous;
   });
-  const owner = () => {
+  const firstSteps = () => {
     const id = accountId();
-    return id !== undefined && isOwner(people() ?? [], id);
+    return entriesLoaded() && id !== undefined && isOwner(people() ?? [], id);
   };
   createEffect(
     () => waiting() !== undefined,
@@ -68,5 +71,5 @@ export const createOwnStatus = (
       return () => clearInterval(timer);
     },
   );
-  return { waiting, owner };
+  return { waiting, firstSteps };
 };

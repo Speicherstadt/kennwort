@@ -76,7 +76,11 @@ describe("createOwnStatus", () => {
     let dispose = () => {};
     const status = createRoot((d) => {
       dispose = d;
-      return createOwnStatus({ shown, reload }, () => id(3));
+      return createOwnStatus(
+        { shown, reload },
+        () => id(3),
+        () => true,
+      );
     });
     flush();
     vi.advanceTimersByTime(CONFIRM_POLL_MS);
@@ -86,7 +90,7 @@ describe("createOwnStatus", () => {
     setShown(ready([jonas, anna, max]));
     flush();
     expect(status.waiting()).toEqual({ name: "Anna" });
-    expect(status.owner()).toBe(false);
+    expect(status.firstSteps()).toBe(false);
     vi.advanceTimersByTime(CONFIRM_POLL_MS);
     expect(reload).toHaveBeenCalledTimes(1);
 
@@ -110,7 +114,11 @@ describe("createOwnStatus", () => {
     const [shown] = createSignal<VaultsShown>(ready([jonas, anna, max]));
     const reload = vi.fn();
     const dispose = createRoot((d) => {
-      createOwnStatus({ shown, reload }, () => id(3));
+      createOwnStatus(
+        { shown, reload },
+        () => id(3),
+        () => true,
+      );
       return d;
     });
     flush();
@@ -119,13 +127,21 @@ describe("createOwnStatus", () => {
     expect(reload).not.toHaveBeenCalled();
   });
 
-  it("says an owner is one", () => {
+  it("offers an owner the first steps only once the entries loaded: empty until then says nothing", () => {
     const [shown] = createSignal<VaultsShown>(ready([jonas, anna]));
-    createRoot((dispose) => {
-      const status = createOwnStatus({ shown, reload: () => {} }, () => id(1));
-      expect(status.owner()).toBe(true);
-      expect(status.waiting()).toBeUndefined();
-      dispose();
+    const [loaded, setLoaded] = createSignal(false);
+    const store = { shown, reload: () => {} };
+    let dispose = () => {};
+    const [owner, admin] = createRoot((d) => {
+      dispose = d;
+      return [id(1), id(2)].map((account) => createOwnStatus(store, () => account, loaded));
     });
+    expect(owner?.firstSteps()).toBe(false);
+    setLoaded(true);
+    flush();
+    expect(owner?.firstSteps()).toBe(true);
+    expect(owner?.waiting()).toBeUndefined();
+    expect(admin?.firstSteps()).toBe(false);
+    dispose();
   });
 });
