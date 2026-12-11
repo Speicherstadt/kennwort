@@ -92,8 +92,9 @@ test.describe("members", { tag: "@phone" }, () => {
     await setUpCompany(page);
     const anna = await annaJoins(page, browser);
     const members = await openMembers(page);
-    const row = (list: typeof members, role: string) =>
-      list.getByRole("listitem").filter({ hasText: role });
+    // Jonas is listed first; the role's text does not tell the rows apart (Anna's has a select)
+    const row = (list: typeof members, role: "Inhaber" | "Mitarbeiter") =>
+      list.getByRole("listitem").nth(role === "Inhaber" ? 0 : 1);
     // Anna's name was signed when Jonas confirmed her; nothing signs his own yet
     await expect(row(members, "Mitarbeiter")).toContainText("Anna");
     await expect(row(members, "Mitarbeiter")).not.toContainText("Name unbestätigt");
