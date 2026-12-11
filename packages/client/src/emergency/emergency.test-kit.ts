@@ -1,6 +1,7 @@
 import {
   type AccountState,
   certificateFingerprint,
+  certify,
   type EmergencyGrant,
   type EmergencyPackages,
   emptyState,
@@ -60,6 +61,10 @@ const record = sealRecord(
   bank,
   entryHash(logEntries[2] as (typeof logEntries)[number]),
 );
+const unsigned = (p: Person) => {
+  const { signature: _, ...fields } = certificate(p);
+  return fields;
+};
 const names = new Map(
   [jonas, anna, max, sandra].map((p, i) => [p, ["Jonas", "Anna", "Max", "Sandra"][i]]),
 );
@@ -69,7 +74,8 @@ const people = [...names.keys()].map((p) => ({
   name: names.get(p) ?? null,
   xwingPublicKey: p.xwing.publicKey,
   edPublicKey: p.ed.publicKey,
-  certificate: certificate(p),
+  // Each name signed with the keys (F-06 v2, #190), as the members page does it
+  certificate: certify(root.secretKey, { ...unsigned(p), name: names.get(p) ?? "" }),
   invitation: null,
 }));
 

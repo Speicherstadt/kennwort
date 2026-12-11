@@ -136,6 +136,8 @@ describe("MembersPage roles", () => {
       companyId: c.certificate.companyId,
       role: "member",
       issuedAt: 1,
+      // Her name signed with her keys, as Jonas's confirmation does it (#190)
+      name: "Anna",
     });
     const s = server(c, [ownerRow(c), { ...row, certificate, invitation: null }]);
     const page = await show(c, s.api);

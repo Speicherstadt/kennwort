@@ -4,6 +4,7 @@
  */
 import type { NotificationApi } from "@kennwort/client/session/notifications-api.ts";
 import { encodeBytes } from "@kennwort/core";
+import { personLabel } from "../members/person-name.ts";
 import type { Navigation } from "../navigation.ts";
 import type { Session } from "../session/session.ts";
 import type { VaultStore } from "../vaults/vault-store.ts";
@@ -19,7 +20,7 @@ const namesOf = (store: VaultStore): Names => {
     return shown.state === "ready" ? shown : undefined;
   };
   return {
-    person: (id) => ready()?.people.find((p) => encodeBytes(p.accountId) === id)?.name ?? undefined,
+    person: (id) => personLabel(ready()?.people.find((p) => encodeBytes(p.accountId) === id)),
     vault: (id) => ready()?.vaults.find((v) => v.idText === id)?.name ?? undefined,
   };
 };

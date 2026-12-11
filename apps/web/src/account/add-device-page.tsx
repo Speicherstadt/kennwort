@@ -10,6 +10,7 @@ import { Button, Input, m } from "@kennwort/ui";
 import { createSignal, Match, onSettled, Show, Switch } from "solid-js";
 import { Choice } from "../entries/choice.tsx";
 import { loadMembers, type MembersDeps } from "../members/members.ts";
+import { personLabel } from "../members/person-name.ts";
 import type { Navigation } from "../navigation.ts";
 import { type PairingLink, readPairingLink } from "../pairing/link.ts";
 import { type AnswerError, answerPairing } from "../pairing/pairing.ts";
@@ -141,7 +142,7 @@ export const AddDevicePage = (props: {
                   { value: "", label: m.add_for_me() },
                   ...members().map((v) => ({
                     value: encodeBytes(v.accountId),
-                    label: m.add_for_member({ name: v.name ?? encodeBytes(v.accountId) }),
+                    label: m.add_for_member({ name: personLabel(v) ?? encodeBytes(v.accountId) }),
                   })),
                 ]}
                 onChange={setTarget}

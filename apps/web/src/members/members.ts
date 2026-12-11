@@ -20,6 +20,7 @@ import {
   certifyInvited,
   changeRole,
   checkMembers,
+  cleanMemberName,
   encodeBytes,
   grantRecoveryKey,
   type MemberView,
@@ -227,9 +228,20 @@ export const invitationLink = (
   `${origin}/invite/${encodeBytes(id)}#token=${encodeURIComponent(token)}` +
   `&s=${encodeBytes(secret)}&root=${encodeBytes(rootFingerprint)}`;
 
-export const invite = async (api: MembersDeps, opened: Opened, label: string, origin: string) => {
+/**
+ * The name typed for the person is remembered in the account state before the invitation exists
+ * on the server (#190): the certificate of whoever accepts signs this name, not the server's label
+ */
+export const invite = async (api: MembersDeps, session: Session, label: string, origin: string) => {
+  const opened = session.opened();
+  const name = cleanMemberName(label);
+  if (!opened || name === undefined) return undefined;
   const invitation = newInvitation(opened.accountKey, opened.accountId);
-  const made = await api.invite(opened.token, invitation, label);
+  const remembered = await session.updateState(api, (state) => ({
+    ...state,
+    invitationNames: { ...state.invitationNames, [encodeBytes(invitation.id)]: name },
+  }));
+  const made = remembered.ok ? await api.invite(opened.token, invitation, name) : undefined;
   return made
     ? invitationLink(
         origin,
@@ -272,6 +284,7 @@ const certifyAgainst = (
       companyId: company,
       rootSecretKey: state.rootSecretKey,
       certified: state.invitations,
+      names: state.invitationNames,
     },
     pending,
   );

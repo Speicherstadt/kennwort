@@ -12,6 +12,7 @@ import { confirmEnrolled } from "./enrolled.ts";
 import { EnrolledDialog } from "./enrolled-dialog.tsx";
 import type { MemberExits } from "./member-exit.tsx";
 import type { MembersDeps } from "./members.ts";
+import { personLabel } from "./person-name.ts";
 
 export const RenewedDialog = (props: {
   view: MemberView;
@@ -54,13 +55,13 @@ export const createRenewedCheck = (
 ) => {
   const [checking, ask] = createSignal<MemberView>();
   const [busy, setBusy] = createSignal(false);
-  const confirm = (view: MemberView, me: MemberView | undefined) =>
+  const confirm = (view: MemberView, me: MemberView | undefined, name?: string) =>
     act(async () => {
       setBusy(true);
       const company = me?.certificate?.companyId;
       const enrolled = view.status === "enrolled";
       const done = enrolled
-        ? await confirmEnrolled(deps.api, deps.session, view, company)
+        ? await confirmEnrolled(deps.api, deps.session, view, company, name)
         : await confirmRenewed(deps.api, deps.session, view, company);
       setBusy(false);
       ask(undefined);
@@ -83,7 +84,7 @@ export const RenewedCheck = (props: {
         fallback={
           <RenewedDialog
             view={view()}
-            name={view().name ?? m.members_unnamed()}
+            name={personLabel(view()) ?? m.members_unnamed()}
             busy={props.check.busy()}
             onConfirm={() => void props.check.confirm(view(), props.me)}
             onClose={() => props.check.ask(undefined)}
@@ -92,13 +93,13 @@ export const RenewedCheck = (props: {
       >
         <EnrolledDialog
           view={view()}
-          name={view().name ?? m.members_unnamed()}
+          name={personLabel(view()) ?? m.members_unnamed()}
           mine={
             encodeBytes(view().accountId) === encodeBytes(props.me?.accountId ?? new Uint8Array())
           }
           session={props.session}
           busy={props.check.busy()}
-          onConfirm={() => void props.check.confirm(view(), props.me)}
+          onConfirm={(name) => void props.check.confirm(view(), props.me, name)}
           onClose={() => props.check.ask(undefined)}
         />
       </Show>

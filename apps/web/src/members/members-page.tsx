@@ -2,28 +2,20 @@
  * Members (K-304): everyone in the company with role and what the client could check. Owners and
  * admins invite here and confirm whom they invited. "Bestätigt" shows only for a certificate the
  * pinned root key confirms (DESIGN.md: show trust, don't claim it). Owners and admins remove
- * someone from the company here, and read the exit report of someone who left (K-307).
+ * someone from the company here, and read the exit report of someone who left (K-307). They also
+ * sign each member's name (#190); the rows are in member-row.tsx.
  */
 import type { MemberView } from "@kennwort/core";
 import { encodeBytes } from "@kennwort/core";
-import {
-  Badge,
-  Button,
-  cn,
-  Icon,
-  introClass,
-  m,
-  pageClass,
-  selectClass,
-  TooltipIconButton,
-} from "@kennwort/ui";
-import { ShieldCheck, UserMinus, Users } from "@kennwort/ui/icons";
+import { Badge, cn, Icon, introClass, m, pageClass } from "@kennwort/ui";
+import { Users } from "@kennwort/ui/icons";
 import { useQuery, useQueryClient } from "@tanstack/solid-query";
-import { createSignal, For, Loading, Match, onSettled, resolve, Show, Switch } from "solid-js";
+import { createSignal, For, Loading, onSettled, resolve, Show } from "solid-js";
 import { queryKeys } from "../queries.ts";
 import type { Opened, Session } from "../session/session.ts";
 import { InviteForm } from "./invite-form.tsx";
 import { createLeaving, ExitDialogs, type MemberExits } from "./member-exit.tsx";
+import { MemberRow } from "./member-row.tsx";
 import {
   adoptRoot,
   type ConfirmError,
@@ -40,10 +32,9 @@ import {
   setRole,
 } from "./members.ts";
 import { CompanySections, type Load, LoadProblem, refreshAfterRoot } from "./members-load.tsx";
+import { createNaming, Naming } from "./name-dialog.tsx";
+import { mayName } from "./naming.ts";
 import { createRenewedCheck, RenewedCheck } from "./renewed-dialog.tsx";
-
-const roleText = (role: MemberView["role"]) =>
-  ({ owner: m.role_owner(), admin: m.role_admin(), member: m.role_member() })[role];
 
 const confirmText = (error: ConfirmError) =>
   error === "mac-mismatch"
@@ -56,165 +47,10 @@ const confirmText = (error: ConfirmError) =>
 
 const alertClass = "rounded-lg border border-danger px-3 py-2 text-[13px] text-danger";
 
-const Status = (props: {
-  view: MemberView;
-  isMe: boolean;
-  canConfirm: boolean;
-  busy: boolean;
-  onConfirm: () => void;
-  onCheck: () => void;
-}) => (
-  <Switch>
-    <Match when={props.view.status === "certified"}>
-      <Badge tone="success">
-        <Icon icon={ShieldCheck} /> {m.members_certified()}
-      </Badge>
-    </Match>
-    <Match when={props.view.status === "pending" && props.canConfirm}>
-      <Button size="sm" class="h-11 md:h-7" disabled={props.busy} onClick={() => props.onConfirm()}>
-        {m.members_confirm()}
-      </Button>
-    </Match>
-    <Match when={props.view.status === "renewed" && props.canConfirm}>
-      <Button size="sm" class="h-11 md:h-7" disabled={props.busy} onClick={() => props.onCheck()}>
-        {m.members_renewed_check()}
-      </Button>
-    </Match>
-    <Match when={props.view.status === "renewed"}>
-      <Badge>{m.members_renewed()}</Badge>
-    </Match>
-    <Match when={props.view.status === "enrolled" && (props.canConfirm || props.isMe)}>
-      <Button size="sm" class="h-11 md:h-7" disabled={props.busy} onClick={() => props.onCheck()}>
-        {props.isMe ? m.oidc_waiting_own() : m.members_enrolled_check()}
-      </Button>
-    </Match>
-    <Match when={props.view.status === "enrolled"}>
-      <Badge>{m.members_enrolled()}</Badge>
-    </Match>
-    <Match when={props.view.status === "former"}>
-      <Badge>{m.members_former()}</Badge>
-    </Match>
-    <Match when={props.view.status === "invalid"}>
-      <Badge tone="danger">{m.members_invalid()}</Badge>
-    </Match>
-    <Match when={true}>
-      <Badge>{m.members_waiting()}</Badge>
-    </Match>
-  </Switch>
-);
-
-const ROLES = ["owner", "admin", "member"] as const;
-
-/** An owner picks another confirmed member's role; everyone else reads it */
-const Role = (props: {
-  view: MemberView;
-  name: string;
-  editable: boolean;
-  busy: boolean;
-  onRole: (role: MemberView["role"]) => void;
-}) => (
-  <Show
-    when={props.editable}
-    fallback={<p class="px-3 text-[13px] text-muted-foreground">{roleText(props.view.role)}</p>}
-  >
-    <select
-      aria-label={m.members_role_of({ name: props.name })}
-      class={cn(selectClass, "w-full")}
-      disabled={props.busy}
-      value={props.view.role}
-      onChange={(event) => props.onRole(event.currentTarget.value as MemberView["role"])}
-    >
-      <For each={ROLES}>
-        {(role) => (
-          <option value={role} selected={role === props.view.role}>
-            {roleText(role)}
-          </option>
-        )}
-      </For>
-    </select>
-  </Show>
-);
-
-const MemberRow = (props: {
-  view: MemberView;
-  isMe: boolean;
-  canConfirm: boolean;
-  canChangeRole: boolean;
-  canRemove: boolean;
-  /** Whether this device can show an exit report (it has the vaults) */
-  reportable: boolean;
-  busy: boolean;
-  onConfirm: () => void;
-  onCheck: () => void;
-  onRole: (role: MemberView["role"]) => void;
-  onRemove: () => void;
-  onReport: () => void;
-}) => {
-  const name = () => props.view.name ?? (props.isMe ? m.members_you() : m.members_unnamed());
-  return (
-    <li class="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
-      <span
-        aria-hidden="true"
-        class="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-[13px] font-medium"
-      >
-        {name().slice(0, 1).toUpperCase()}
-      </span>
-      <div class="grid min-w-0 flex-1 gap-1">
-        <p class="truncate font-medium">
-          {name()}
-          <Show when={props.isMe && props.view.name}>
-            <span class="ml-2 text-xs font-normal text-muted-foreground">{m.members_you()}</span>
-          </Show>
-        </p>
-        <div class="flex flex-wrap items-center gap-2 empty:hidden">
-          <Show when={props.view.leftAt != null} fallback={<Status {...props} />}>
-            <Badge>{m.members_left()}</Badge>
-            <Show when={props.reportable}>
-              <Button
-                size="sm"
-                class="h-11 md:h-7"
-                aria-label={m.members_report_of({ name: name() })}
-                onClick={() => props.onReport()}
-              >
-                {m.members_report()}
-              </Button>
-            </Show>
-          </Show>
-        </div>
-      </div>
-      {/* One column for the role, so every row lines up whether it is editable or not */}
-      <div class="w-36 shrink-0">
-        <Role
-          view={props.view}
-          name={name()}
-          editable={props.canChangeRole && !props.isMe && props.view.status === "certified"}
-          busy={props.busy}
-          onRole={props.onRole}
-        />
-      </div>
-      <Show
-        when={props.canRemove}
-        fallback={<span aria-hidden="true" class="size-11 shrink-0 md:size-8" />}
-      >
-        <TooltipIconButton
-          label={m.members_leave_of({ name: name() })}
-          class="size-11 shrink-0 text-muted-foreground hover:bg-danger-surface hover:text-danger md:size-8"
-          disabled={props.busy}
-          onClick={() => props.onRemove()}
-        >
-          <Icon icon={UserMinus} />
-        </TooltipIconButton>
-      </Show>
-    </li>
-  );
-};
-
 /** An invitation link from the open account, none while it is locked */
 const inviting =
-  (props: { session: Session; api: MembersDeps; origin: string }) => (label: string) => {
-    const current = props.session.opened();
-    return current ? invite(props.api, current, label, props.origin) : Promise.resolve(undefined);
-  };
+  (props: { session: Session; api: MembersDeps; origin: string }) => (label: string) =>
+    invite(props.api, props.session, label, props.origin);
 
 /** After the first load, an owner or admin without the root key takes one an owner wrapped to it */
 const adoptAfter = async (
@@ -231,6 +67,36 @@ const adoptAfter = async (
     adopted.error === "failed" ? m.members_root_adopt_failed() : m.members_root_grant_invalid(),
   );
 };
+
+/** Whether the row is the open account's own */
+const isAccount = (view: MemberView, opened: Opened | undefined) =>
+  encodeBytes(view.accountId) === encodeBytes(opened?.accountId ?? new Uint8Array());
+
+/** The title with the number of people in the company, once the list is there */
+const Header = (props: { count: number | undefined }) => (
+  <div class="mb-5 flex items-start gap-3.5">
+    <span class="hidden size-12 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground md:grid">
+      <Icon icon={Users} size={22} />
+    </span>
+    <div class="grid min-w-0 flex-1 gap-1">
+      <div class="flex flex-wrap items-center gap-2">
+        <h1 id="page-title" class="text-[28px] leading-tight font-semibold md:text-[22px]">
+          {m.members_title()}
+        </h1>
+        <Loading fallback={null}>
+          <Show when={props.count !== undefined}>
+            <Badge variant="secondary">
+              {props.count === 1
+                ? m.vault_access_people_one()
+                : m.vault_access_people_many({ count: String(props.count) })}
+            </Badge>
+          </Show>
+        </Loading>
+      </div>
+      <p class={cn(introClass, "mb-0")}>{m.members_intro()}</p>
+    </div>
+  </div>
+);
 
 export const MembersPage = (props: {
   session: Session;
@@ -290,6 +156,7 @@ export const MembersPage = (props: {
       return done.ok ? undefined : confirmText(done.error);
     });
   const renewal = createRenewedCheck(props, act);
+  const naming = createNaming(props, refresh);
   const doRole = (view: MemberView, role: MemberView["role"]) =>
     act(async () =>
       (await setRole(props.api, props.session, view, role)) ? undefined : m.members_role_failed(),
@@ -297,28 +164,7 @@ export const MembersPage = (props: {
   const activeCount = () => ready()?.views.filter((v) => v.leftAt == null).length ?? 0;
   return (
     <section aria-labelledby="page-title" class={pageClass("wide")}>
-      <div class="mb-5 flex items-start gap-3.5">
-        <span class="hidden size-12 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground md:grid">
-          <Icon icon={Users} size={22} />
-        </span>
-        <div class="grid min-w-0 flex-1 gap-1">
-          <div class="flex flex-wrap items-center gap-2">
-            <h1 id="page-title" class="text-[28px] leading-tight font-semibold md:text-[22px]">
-              {m.members_title()}
-            </h1>
-            <Loading fallback={null}>
-              <Show when={ready()}>
-                <Badge variant="secondary">
-                  {activeCount() === 1
-                    ? m.vault_access_people_one()
-                    : m.vault_access_people_many({ count: String(activeCount()) })}
-                </Badge>
-              </Show>
-            </Loading>
-          </div>
-          <p class={cn(introClass, "mb-0")}>{m.members_intro()}</p>
-        </div>
-      </div>
+      <Header count={ready() ? activeCount() : undefined} />
       <div class="grid gap-6">
         <Loading>
           <LoadProblem
@@ -347,13 +193,11 @@ export const MembersPage = (props: {
                       {(view) => (
                         <MemberRow
                           view={view}
-                          isMe={
-                            encodeBytes(view.accountId) ===
-                            encodeBytes(opened()?.accountId ?? new Uint8Array())
-                          }
+                          isMe={isAccount(view, opened())}
                           canConfirm={may(mayConfirm, list().me)}
                           canChangeRole={may(mayChangeRoles, list().me)}
                           canRemove={mayRemove(list().me, view)}
+                          canName={may((o, me) => mayName(o, me, view), list().me)}
                           reportable={props.exits !== undefined}
                           busy={busy()}
                           onConfirm={() => doConfirm(view, list().me)}
@@ -361,6 +205,7 @@ export const MembersPage = (props: {
                           onRole={(role) => doRole(view, role)}
                           onRemove={() => leaving.ask(view)}
                           onReport={() => leaving.show(view)}
+                          onName={() => naming.ask(view)}
                         />
                       )}
                     </For>
@@ -368,6 +213,7 @@ export const MembersPage = (props: {
                 </div>
                 <ExitDialogs leaving={leaving} />
                 <RenewedCheck check={renewal} me={list().me} session={props.session} />
+                <Naming naming={naming} views={list().views} />
                 <div class="grid content-start gap-4">
                   <CompanySections
                     session={props.session}

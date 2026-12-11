@@ -47,6 +47,16 @@ export const memberCalls = (call: Call) => ({
         token,
       )
     ).status === 200,
+  /** A member's name signed into its certificate by an owner or admin (#190, F-06 v2) */
+  nameMember: async (token: string, certificate: Certificate) =>
+    (
+      await call(
+        "PUT",
+        `/api/members/${encodeBytes(certificate.accountId)}/name`,
+        toWire(certificate),
+        token,
+      )
+    ).status === 200,
   /** The root key wrapped to this account, once an owner made it owner or admin */
   rootGrant: async (token: string) => {
     const answer = await call("GET", "/api/account/root-grant", undefined, token);

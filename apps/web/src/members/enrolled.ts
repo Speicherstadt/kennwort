@@ -62,11 +62,13 @@ export const confirmEnrolled = async (
   session: Session,
   view: MemberView,
   company: Uint8Array | undefined,
+  /** The name the owner or admin gives the person; the certificate signs it (#190) */
+  name?: string,
 ) => {
   const opened = session.opened();
   const root = opened?.state.rootSecretKey;
   if (!opened || !root || !company) return false;
-  const certificate = certifyEnrolled(root, view, company, seconds());
+  const certificate = certifyEnrolled(root, view, company, seconds(), name);
   if (!certificate) return false;
   let refused = false;
   const remembered = await session.updateState(api, (state) => {
