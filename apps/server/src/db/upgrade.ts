@@ -84,7 +84,7 @@ const clearCutOffCopies = (database: string) => {
 const pruneCopies = (database: string, written: string) => {
   const time = (file: string) => Number(file.slice(file.lastIndexOf("-") + 1));
   const earlier = besideDatabase(database, /^\d+$/)
-    .filter((file) => file !== written)
+    .filter((file) => basename(file) !== basename(written))
     .sort((a, b) => time(b) - time(a));
   for (const file of earlier.slice(KEPT_COPIES - 1)) rmSync(file, { force: true });
 };
