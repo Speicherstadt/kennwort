@@ -10,7 +10,7 @@ import { createHmac } from "node:crypto";
 import { bytes, encodeBytes } from "@kennwort/core";
 import { verify } from "@kennwort/crypto";
 import { and, eq, gt } from "drizzle-orm";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { z } from "zod";
 import type { Db } from "../db/database.ts";
 import { loginChallenges, loginKeys } from "../db/schema.ts";
@@ -34,6 +34,18 @@ export const LOGIN_PURPOSE: Record<Way, string> = {
   recovery: "login-recovery",
 };
 const VerifyRequest = z.object({ challengeId: z.string().min(1).max(64), signature: bytes(65) });
+
+/**
+ * The body of a request that says it is JSON. A page of another site can make a person's browser
+ * post text or a form here, but JSON only after a preflight, which this server grants to the
+ * extension's origin alone (extension-cors.ts; Fetch, "CORS-safelisted request-header"). So no
+ * stranger's page can answer a challenge from the person's address and have the failure logged
+ * against it, where fail2ban counts it (review of #196).
+ */
+const jsonBody = (c: Context): Promise<unknown> =>
+  /^application\/json\s*(;|$)/i.test(c.req.header("content-type") ?? "")
+    ? c.req.json().catch(() => undefined)
+    : Promise.resolve(undefined);
 
 export type LoginKeyDeps = {
   db: Db;
@@ -59,7 +71,7 @@ export const loginKeyRoutes = (deps: LoginKeyDeps) => {
     .post("/challenge", async (c) => {
       if (!allow(`challenge:${address(c.req.raw, c.env as ClientEnv)}`))
         return c.json({ error: "too-many-requests" }, 429);
-      const parsed = ChallengeRequest.safeParse(await c.req.json().catch(() => undefined));
+      const parsed = ChallengeRequest.safeParse(await jsonBody(c));
       if (!parsed.success) return c.json({ error: "invalid" }, 400);
       const key = db
         .select()
@@ -85,7 +97,7 @@ export const loginKeyRoutes = (deps: LoginKeyDeps) => {
     .post("/verify", async (c) => {
       if (!allow(`verify:${address(c.req.raw, c.env as ClientEnv)}`))
         return c.json({ error: "too-many-requests" }, 429);
-      const parsed = VerifyRequest.safeParse(await c.req.json().catch(() => undefined));
+      const parsed = VerifyRequest.safeParse(await jsonBody(c));
       if (!parsed.success) return c.json({ error: "invalid" }, 400);
       const at = now();
       const challenge = db
