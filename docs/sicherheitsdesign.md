@@ -1187,6 +1187,18 @@ signatur  = F-03(autor, "entry", tresor-ID, eintrags-ID, version, epoche, SHA-51
   (das ist ein neues Löschen mit eigener Frist). Weil auch ein Grabstein nur zählt, solange
   sein Autor bearbeiten darf, schreibt ein Schlüsselwechsel ([P-11](#p-11-austritt-und-schlusselwechsel))
   und das Herabstufen auf „lesen“ ihn neu wie jeden Eintrag.
+- **Verschieben** in einen anderen Tresor ist ein neuer Eintrag dort und ein Grabstein hier, in
+  dieser Reihenfolge (`packages/client/src/entries/entry-move.ts`): Der Client versiegelt den
+  Inhalt, wie er ist, unter einem neuen EK und dem VKₑ des Ziels, mit einer **neuen Eintrags-ID**
+  (eine ID kommt nach ihrem Grabstein nicht zurück, also könnte ein Eintrag sonst nie
+  zurückwandern), und schreibt erst, wenn der Server des Ziels ihn genommen hat, den Grabstein im
+  alten Tresor. Die Änderungsmarken nach [P-11](#p-11-austritt-und-schlusselwechsel) wandern mit
+  (`moveIn`): Was jemand lesen konnte, der den alten Tresor verlassen hat, bleibt „Zum Ändern“.
+  Freigaben fallen mit dem Grabstein weg. Beide Schritte sind gewöhnliche Schreibvorgänge: Der
+  Server verlangt im Ziel wie in der Quelle die Rolle „bearbeiten“. Scheitert der zweite, wartet
+  der Grabstein auf dem Gerät, und der Eintrag steht bis dahin in beiden Tresoren; scheitert der
+  erste, wird nichts gelöscht. Wer den Eintrag im alten Tresor lesen konnte, kennt seinen Inhalt
+  weiter; der Wechsel in einen kleineren Kreis ändert kein Passwort.
 - **Frist im Papierkorb**: 30 Tage nach `trashedAt` zeigt kein Client den Eintrag mehr; der nächste
   Client eines Mitglieds, das bearbeiten darf, schreibt den Grabstein
   (`packages/client/src/entries/entry-trash.ts`). Der Server kann das nicht: Er sieht die Marke

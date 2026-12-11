@@ -24,7 +24,7 @@ import { type AppApi, createStores } from "./app-stores.ts";
 import { CompaniesPage } from "./companies/companies-page.tsx";
 import { type CompanySwitcher, createCompanySwitch } from "./companies/company-switch.ts";
 import { EmergencyNotice } from "./emergency/emergency-notice.tsx";
-import { createTrash } from "./entries/entry-trash.tsx";
+import { createEntryActions } from "./entries/entry-actions.tsx";
 import { markToChange } from "./entries/to-change.ts";
 import { ExportPage } from "./export/export-page.tsx";
 import { Frame } from "./frame/frame.tsx";
@@ -98,7 +98,7 @@ const OpenedFrame = (props: {
     saveImport: entries.saveImport,
   });
   const labels = createLabels();
-  const trash = createTrash({ ...entries.trash, vaultName }, props.nav);
+  const actions = createEntryActions(entries, store, vaultName, props.nav);
   return (
     <QueryClientProvider client={queries}>
       <Frame
@@ -125,8 +125,10 @@ const OpenedFrame = (props: {
         onShareEntry={online(sharing.start)}
         onLinkEntry={online(links.start)}
         onLabelEntry={labels.start}
-        onDeleteEntry={online(trash.startDelete)}
-        trash={online(trash)}
+        onDeleteEntry={online(actions.startDelete)}
+        trash={online(actions.trash)}
+        onMoveEntry={online(actions.moveOne())}
+        bulk={online(actions.bulk())}
         companies={props.switcher}
         companiesPage={() => (
           <CompaniesPage session={props.session} api={props.api} switcher={props.switcher} />
@@ -159,7 +161,7 @@ const OpenedFrame = (props: {
       {handover.startDialog()}
       {handover.finishDialog()}
       {labels.dialog()}
-      {trash.dialogs()}
+      {actions.dialogs()}
       <OfflineNotice offline={offline()} syncedAt={props.copy?.syncedAt()} />
       <RotationNotice vaults={shownVaults()} />
       <EmergencyNotice api={props.api} session={props.session} nav={props.nav} />

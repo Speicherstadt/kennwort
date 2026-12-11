@@ -1,0 +1,142 @@
+import { type ShownEntry, shown } from "@kennwort/client/entries/entries.ts";
+import { setLocale } from "@kennwort/ui";
+import { render } from "@solidjs/web";
+import { flush } from "solid-js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Navigation } from "../navigation.ts";
+import type { Route } from "../routes.ts";
+import { createMove, type MoveDeps, moveAll, targetsFor } from "./entry-move.tsx";
+
+// Issue 176: „Verschieben …“ asks for a vault this account may write in and moves the entries there
+
+let dispose = () => {};
+afterEach(() => {
+  dispose();
+  document.body.innerHTML = "";
+});
+
+const entry = (id: string, vault: string, title: string): ShownEntry =>
+  shown({
+    idText: id,
+    vaultIdText: vault,
+    role: "edit",
+    version: 1,
+    content: { type: "login", title, fields: [], tags: [], favorite: false, history: [] },
+  });
+const bank = entry("e1", "v1", "Sparkasse");
+const telekom = entry("e2", "v1", "Telekom");
+const datev = entry("e3", "v2", "DATEV");
+const vaults = [
+  { idText: "v1", name: "Büro" },
+  { idText: "v2", name: "Buchhaltung" },
+  { idText: "v3", name: "Kunden-Zugänge" },
+];
+
+const setup = (route: Route = { page: "entries", filter: { kind: "all" }, entry: "e1" }) => {
+  setLocale("de", { reload: false });
+  const moveEntries = vi.fn(async (_from: string, ids: string[], _to: string) => ({
+    ok: true as const,
+    value: { moved: ids.map((id) => ({ from: id, to: `${id}-neu` })), pending: [] as string[] },
+  }));
+  const deps = { targets: () => vaults, moveEntries } satisfies MoveDeps;
+  const went: string[] = [];
+  const nav = {
+    route: () => route,
+    go: (path: string) => went.push(path),
+  } as unknown as Navigation;
+  const root = document.createElement("div");
+  document.body.append(root);
+  const move = createMove(deps, nav);
+  dispose = render(() => move.dialog(), root);
+  const click = async (name: string) => {
+    const found = [...document.querySelectorAll("button")].find(
+      (b) => b.textContent?.trim() === name,
+    );
+    expect(found, name).toBeDefined();
+    found?.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    flush();
+  };
+  const options = () => [...document.querySelectorAll("option")].map((o) => o.textContent);
+  const dialog = () => document.querySelector("dialog")?.textContent ?? "";
+  return { deps, move, went, click, options, dialog };
+};
+
+describe("where entries can move to", () => {
+  it("is every vault to write in but the one all of them are in", () => {
+    expect(targetsFor([bank, telekom], () => vaults).map((v) => v.name)).toEqual([
+      "Buchhaltung",
+      "Kunden-Zugänge",
+    ]);
+    expect(targetsFor([bank, datev], () => vaults).length).toBe(3);
+    expect(targetsFor([bank], () => vaults.slice(0, 1))).toEqual([]);
+  });
+
+  it("moves each vault's entries in one step and leaves what is in the target already", async () => {
+    const s = setup();
+    const done = await moveAll(s.deps, [bank, datev, telekom], "v2");
+    expect(s.deps.moveEntries.mock.calls).toEqual([["v1", ["e1", "e2"], "v2"]]);
+    expect(done).toMatchObject({ ok: true, value: { moved: [{ from: "e1" }, { from: "e2" }] } });
+    s.deps.moveEntries.mockResolvedValueOnce({ ok: false, error: "read-only" } as never);
+    expect(await moveAll(s.deps, [bank, datev], "v3")).toEqual({ ok: false, error: "read-only" });
+    expect(s.deps.moveEntries).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("„Verschieben …“", () => {
+  it("names the entry, says what a move means, offers the other vaults and follows the entry", async () => {
+    const s = setup();
+    expect(s.move.possible([bank])).toBe(true);
+    s.move.start([bank]);
+    flush();
+    expect(s.dialog()).toContain("„Sparkasse“ verschieben");
+    expect(s.dialog()).toContain("im alten Tresor endgültig gelöscht");
+    expect(s.options()).toEqual(["Buchhaltung", "Kunden-Zugänge"]);
+    const select = document.querySelector("select") as HTMLSelectElement;
+    select.value = "v3";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    flush();
+    document.querySelector("form")?.requestSubmit();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    flush();
+    expect(s.deps.moveEntries).toHaveBeenCalledWith("v1", ["e1"], "v3");
+    expect(document.querySelector("dialog")).toBeNull();
+    expect(s.went).toEqual(["/vaults/v3/e1-neu"]);
+  });
+
+  it("moves several entries to the first vault offered and stays where it is", async () => {
+    const s = setup({ page: "entries", filter: { kind: "vault", id: "v1" } });
+    s.move.start([bank, telekom]);
+    flush();
+    expect(s.dialog()).toContain("2 Einträge verschieben");
+    await s.click("Verschieben");
+    expect(s.deps.moveEntries).toHaveBeenCalledWith("v1", ["e1", "e2"], "v2");
+    expect(s.went).toEqual([]);
+  });
+
+  it("stays open and says why when nothing moved, and does nothing on „Abbrechen“", async () => {
+    const s = setup();
+    s.deps.moveEntries.mockResolvedValueOnce({ ok: false, error: "rotation-due" } as never);
+    s.move.start([bank]);
+    flush();
+    await s.click("Verschieben");
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain("Schlüsselwechsel");
+    await s.click("Abbrechen");
+    expect(document.querySelector("dialog")).toBeNull();
+    expect(s.went).toEqual([]);
+  });
+
+  it("says so when the old vault still holds what was moved, then follows the entry", async () => {
+    const s = setup();
+    s.deps.moveEntries.mockResolvedValueOnce({
+      ok: true,
+      value: { moved: [{ from: "e1", to: "neu" }], pending: ["e1"] },
+    });
+    s.move.start([bank]);
+    flush();
+    await s.click("Verschieben");
+    expect(document.querySelector('[role="status"]')?.textContent).toContain("in beiden Tresoren");
+    await s.click("Schließen");
+    expect(s.went).toEqual(["/vaults/v2/neu"]);
+  });
+});

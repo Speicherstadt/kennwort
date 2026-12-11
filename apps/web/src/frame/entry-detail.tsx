@@ -9,6 +9,7 @@ import { typeLabel } from "@kennwort/client/entries/entry-types.ts";
 import { Button, buttonClass, cn, getLocale, Icon, Menu, m, type Toasts } from "@kennwort/ui";
 import {
   ArrowLeft,
+  ArrowLeftRight,
   Ellipsis,
   KeyRound,
   Link2,
@@ -40,14 +41,15 @@ const date = (time: number) =>
 
 /**
  * The ways to pass the entry on, behind „⋯“ beside the star and „Bearbeiten“ (the one primary
- * action); each greyed out where this account may not use it. „Löschen …“ comes last and only where
- * this account may delete the entry: who may only read does not see it at all (issue 176)
+ * action); each greyed out where this account may not use it. „Verschieben …“ and „Löschen …“ come
+ * last and only where this account may do it: who may only read does not see them at all (issue 176)
  */
 const MoreActions = (props: {
   onShare?: (() => void) | undefined;
   onLink?: (() => void) | undefined;
   onLabel?: (() => void) | undefined;
   onDelete?: (() => void) | undefined;
+  onMove?: (() => void) | undefined;
 }) => (
   <Menu
     label={m.detail_more()}
@@ -68,6 +70,9 @@ const MoreActions = (props: {
       },
       ...(props.onLabel
         ? [{ label: m.detail_label(), icon: QrCode, onSelect: () => props.onLabel?.() }]
+        : []),
+      ...(props.onMove
+        ? [{ label: m.detail_move(), icon: ArrowLeftRight, onSelect: () => props.onMove?.() }]
         : []),
       ...(props.onDelete
         ? [
@@ -92,6 +97,7 @@ const Detail = (props: {
   onLink?: (() => void) | undefined;
   onLabel?: (() => void) | undefined;
   onDelete?: (() => void) | undefined;
+  onMove?: (() => void) | undefined;
   onFavorite?: (() => Promise<Saved> | undefined) | undefined;
 }) => (
   <div
@@ -137,6 +143,7 @@ const Detail = (props: {
             onLink={props.onLink}
             onLabel={props.onLabel}
             onDelete={props.onDelete}
+            onMove={props.onMove}
           />
         </div>
       </div>
@@ -194,6 +201,8 @@ export const EntryDetail = (props: {
   onLabel?: ((entry: ShownEntry) => void) | undefined;
   /** Asks before an entry of a vault this account may edit goes to the trash (issue 176) */
   onDelete?: ((entry: ShownEntry) => void) | undefined;
+  /** Moves an entry of a vault this account may edit to another such vault (issue 176) */
+  onMove?: ((entry: ShownEntry) => void) | undefined;
   /** Marks an entry of a vault this account may edit as a favorite, or no longer (K-306 part 5) */
   onFavorite?: ((entry: ShownEntry) => Promise<Saved>) | undefined;
   /** The inline editor, shown in this pane instead of the entry while it is open */
@@ -272,6 +281,11 @@ const Shown = (
             onDelete={
               props.onDelete && found.editable !== false && found.sharedBy === undefined
                 ? () => props.onDelete?.(found)
+                : undefined
+            }
+            onMove={
+              props.onMove && found.editable !== false && found.sharedBy === undefined
+                ? () => props.onMove?.(found)
                 : undefined
             }
             onFavorite={

@@ -2,7 +2,7 @@
 title: Einträge
 description: >-
   Wie Kennwort Zugänge in Tresoren speichert: die Arten von Einträgen und eigene Felder, einen
-  Eintrag anlegen, ändern, löschen und einzeln teilen, frühere Passwörter, Favoriten, Tags, die Suche und
+  Eintrag anlegen, ändern, löschen, verschieben und einzeln teilen, frühere Passwörter, Favoriten, Tags, die Suche und
   „Zum Ändern“, Passwörter und Passphrasen erzeugen, was ein Gerät prüft, bevor es einen Eintrag
   zeigt, und was der Server davon sieht.
 ---
@@ -120,6 +120,31 @@ Löschen, wiederherstellen und endgültig löschen darf, wer im Tresor bearbeite
 Wer nur liest, sieht weder **Löschen …** noch den Papierkorb, und der Server nimmt es von ihm nicht
 an. Wer das Passwort eines gelöschten Eintrags gesehen hat, kennt es weiter: Ändere es beim Dienst,
 wenn das eine Rolle spielt.
+
+## Einen Eintrag verschieben
+
+**⋯ → Verschieben …** legt einen Eintrag in einen anderen Tresor, in dem du bearbeiten darfst. Er
+kommt dort mit allem an, was er hat: Feldern, früheren Passwörtern, Tags, Favorit, dem Hinweis „Zum
+Ändern“ und, bei einem Passkey, seinem Schlüssel. Kennwort verschlüsselt ihn auf deinem Gerät unter
+dem Schlüssel des Ziel-Tresors neu und löscht ihn im alten Tresor endgültig; im Papierkorb dort
+liegt er nicht.
+
+- Freigaben des Eintrags und QR-Etiketten gelten danach nicht mehr: Im neuen Tresor ist er ein neuer
+  Eintrag. Teile ihn dort neu und drucke das Etikett neu.
+- Wer den Eintrag bisher lesen konnte, kennt das Passwort weiter, auch wenn der neue Tresor weniger
+  Mitglieder hat. Ändere es beim Dienst, wenn das eine Rolle spielt.
+- Die früheren Versionen auf dem Server gehen mit dem alten Eintrag; die früheren Passwörter stehen
+  im Eintrag selbst und kommen mit.
+
+Verschieben gibt es, sobald du in mindestens zwei Tresoren bearbeiten darfst. Erreicht dein Gerät
+den alten Tresor nach dem Anlegen im neuen nicht, sagt Kennwort das und löscht dort, sobald der
+Server wieder antwortet; bis dahin steht der Eintrag in beiden.
+
+### Mehrere Einträge auf einmal
+
+**Auswählen** über der Liste macht aus jeder Zeile ein Kästchen. Unter der Liste steht dann, wie
+viele gewählt sind, mit **Verschieben …** und **Löschen …** für alle zusammen, etwa um nach einem
+Import aufzuräumen. Wählen lässt sich nur, was du ändern darfst; **Fertig** beendet die Auswahl.
 
 ## Favoriten und Tags
 

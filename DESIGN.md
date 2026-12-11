@@ -68,7 +68,7 @@ Hinweis zur Verschlüsselung · Liste (340 px) mit Titel (bei einem geteilten Tr
 führt), Suche (`/`) und Einträgen · Detail mit
 Kopfzeile in einer Reihe (Icon, Titel, darunter Art, Tresor und letzte Änderung; rechts Stern,
 „Bearbeiten“ als einzige Hauptaktion und „⋯“ mit Teilen, Einmal-Link, Etikett und, nur für wer
-bearbeiten darf, zuletzt „Löschen …“ in `--danger` als Menü auf der Popover-API), Feldkarte (höchstens `max-w-2xl`, Zeilen mindestens 56 px hoch, Kopieren und Aufdecken
+bearbeiten darf, zuletzt „Verschieben …“ und „Löschen …“ in `--danger` als Menü auf der Popover-API), Feldkarte (höchstens `max-w-2xl`, Zeilen mindestens 56 px hoch, Kopieren und Aufdecken
 als Ghost-Icon-Knöpfe mit Tooltip)
 und – sobald der Bereich mindestens 768 px breit ist (Container-Query, nicht die Fensterbreite) –
 rechts Zugriff und Verlauf.
@@ -79,6 +79,15 @@ unter „Alle Einträge“ steht dann, als Ghost-Knopf in `--muted-foreground` m
 „Papierkorb · N“; er öffnet einen Dialog mit einer Zeile je Eintrag (Titel, darunter Tresor und
 letzter Tag, rechts „Wiederherstellen“ und ein Icon-Knopf in `--danger` für „endgültig löschen“, der
 noch einmal fragt). Wer nur liest, sieht weder den Menüpunkt noch den Papierkorb.
+
+**Eintrag verschieben**: ein Dialog `md` mit dem Titel des Eintrags (oder „N Einträge
+verschieben“), einem Satz dazu, was Verschieben heißt, der Auswahl „Ziel-Tresor“ und „Verschieben“
+als Hauptaktion; nicht `destructive`, der Eintrag bleibt erhalten.
+
+**Mehrere Einträge**: „Auswählen“ (Ghost-Knopf neben „Neu“, mit `aria-pressed`, dann „Fertig“)
+macht aus der Liste eine Liste von Checkboxen; was die Person nicht ändern darf, ist ausgegraut.
+Darunter klebt eine umrandete Leiste mit „N ausgewählt“, „Verschieben …“ und „Löschen …“ (`danger`),
+beide erst mit einer Auswahl benutzbar.
 
 **Eintrag bearbeiten und anlegen**: kein Dialog, sondern ein Formular an Ort und Stelle im Bereich
 des Eintrags, mittig in derselben Spalte wie die Anzeige (nichts springt beim Öffnen; zwei Spalten nur, wenn der Eintrag Zugriff und Verlauf zeigt), mit demselben Kopf

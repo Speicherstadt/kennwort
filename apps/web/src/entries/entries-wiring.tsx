@@ -34,6 +34,24 @@ export const writableVaults = (vaults: VaultStore) => {
     : [];
 };
 
+/** What lies in the trash of the vaults this account may write in, and its writes (issue 176) */
+const trashOf = (store: ReturnType<typeof createEntryStore>) => ({
+  trashed: () =>
+    store
+      .trashed()
+      .filter((entry) => entry.role !== "read" && !entry.rotationDue)
+      .map((entry) => ({
+        id: entry.idText,
+        title: entry.content.title,
+        vault: entry.vaultIdText,
+        trashedAt: entry.content.trashedAt ?? 0,
+      })),
+  trashEntry: store.trashEntry,
+  trashEntries: store.trashEntries,
+  restoreEntry: store.restoreEntry,
+  purgeEntry: store.purgeEntry,
+});
+
 export const createEntries = (serverFor: ServerFor, session: Session, copy?: EntryCopy) => {
   const store = createEntryStore(serverFor, session, copy);
   const [editing, setEditing] = createSignal<Editing>();
@@ -93,22 +111,9 @@ export const createEntries = (serverFor: ServerFor, session: Session, copy?: Ent
     resave: store.resave,
     restore: store.restore,
     restorable: store.restorable,
-    /** What lies in the trash of the vaults this account may write in, and its writes (issue 176) */
-    trash: {
-      trashed: () =>
-        store
-          .trashed()
-          .filter((entry) => entry.role !== "read" && !entry.rotationDue)
-          .map((entry) => ({
-            id: entry.idText,
-            title: entry.content.title,
-            vault: entry.vaultIdText,
-            trashedAt: entry.content.trashedAt ?? 0,
-          })),
-      trashEntry: store.trashEntry,
-      restoreEntry: store.restoreEntry,
-      purgeEntry: store.purgeEntry,
-    },
+    trash: trashOf(store),
+    /** Entries sealed anew in another vault, with a tombstone where they came from */
+    moveEntries: store.moveEntries,
     /** Deletes for good what lay in the trash for longer than it keeps entries */
     purgeExpired: store.purgeExpired,
     /** A vault pulled anew when the live channel names it (P-21) */

@@ -23,6 +23,7 @@ import { toChange } from "../entries/to-change.ts";
 import { shownEntries, toChangeCount } from "../filter.ts";
 import type { Navigation } from "../navigation.ts";
 import { type ListFilter, routePath } from "../routes.ts";
+import { type Bulk, SelectList, selectable } from "./entry-select.tsx";
 import { Link } from "./link.tsx";
 
 /** A vault the app loaded (K-305); the demo vaults stand in where there is none */
@@ -99,8 +100,11 @@ export const EntryList = (props: {
   security?: boolean | undefined;
   /** The trash of this list (issue 176): how many entries it holds and how to open it */
   trash?: { count: number; onOpen: () => void } | undefined;
+  /** What can be done with several entries at once (issue 176); none offline and in the demo */
+  bulk?: Bulk | undefined;
 }) => {
   const [search, setSearch] = createSignal("");
+  const [selecting, setSelecting] = createSignal(false);
   const all = () => props.entries ?? demoEntries;
   const shown = createMemo(() => shownEntries(all(), props.filter, search()));
   const items = createMemo(() =>
@@ -137,6 +141,16 @@ export const EntryList = (props: {
             {listTitle(props.filter, props.vaults)}
           </h1>
           <VaultAccess nav={props.nav} filter={props.filter} vaults={props.vaults} />
+          <Show when={props.bulk && shown().some(selectable)}>
+            <Button
+              variant="ghost"
+              class="h-11 px-2 md:h-8"
+              aria-pressed={selecting() ? "true" : "false"}
+              onClick={() => setSelecting((on) => !on)}
+            >
+              {selecting() ? m.list_select_done() : m.list_select()}
+            </Button>
+          </Show>
           <Show when={props.onNew}>
             {(onNew) => (
               <Button class="h-11 md:h-8" onClick={() => onNew()()}>
@@ -181,14 +195,28 @@ export const EntryList = (props: {
             </p>
           }
         >
-          <List
-            label={listTitle(props.filter, props.vaults)}
-            selected={props.selected}
-            onSelect={(id) =>
-              props.nav.go(routePath({ page: "entries", filter: props.filter, entry: id }))
+          <Show
+            when={selecting() ? props.bulk : undefined}
+            fallback={
+              <List
+                label={listTitle(props.filter, props.vaults)}
+                selected={props.selected}
+                onSelect={(id) =>
+                  props.nav.go(routePath({ page: "entries", filter: props.filter, entry: id }))
+                }
+                items={items()}
+              />
             }
-            items={items()}
-          />
+          >
+            {(bulk) => (
+              <SelectList
+                label={listTitle(props.filter, props.vaults)}
+                entries={shown()}
+                bulk={bulk()}
+                onDone={() => setSelecting(false)}
+              />
+            )}
+          </Show>
         </Show>
         <Show when={props.trash && props.trash.count > 0 ? props.trash : undefined}>
           {(trash) => (

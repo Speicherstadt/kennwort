@@ -13,7 +13,7 @@ import { createSignal, For, Show } from "solid-js";
 import type { Navigation } from "../navigation.ts";
 import { type ListFilter, routePath } from "../routes.ts";
 
-type Done = { ok: true; value: string } | { ok: false; error: SaveError };
+type Done = { ok: true } | { ok: false; error: SaveError };
 type Write = (vaultIdText: string, entryIdText: string) => Promise<Done>;
 
 /** An entry in the trash, as its dialog lists it */
@@ -23,6 +23,8 @@ export type TrashDeps = {
   /** What lies in the trash of the vaults this account may write in now */
   trashed: () => TrashedEntry[];
   trashEntry: Write;
+  /** Several entries of one vault to its trash, in one step */
+  trashEntries: (vaultIdText: string, entryIdTexts: string[]) => Promise<Done>;
   restoreEntry: Write;
   purgeEntry: Write;
   vaultName: (id: string) => string;
@@ -45,7 +47,7 @@ const errorText = (error: SaveError) =>
         ? m.trash_error_not_saved()
         : m.trash_error_unreachable();
 
-const ErrorNote = (props: { error: SaveError | undefined }) => (
+export const ErrorNote = (props: { error: SaveError | undefined }) => (
   <Show when={props.error}>
     {(error) => (
       <p role="alert" class="rounded-lg border border-danger px-3 py-2 text-[13px] text-danger">
@@ -203,8 +205,23 @@ const TrashDialog = (props: { entries: TrashedEntry[]; deps: TrashDeps; onClose:
   );
 };
 
+/** Each vault's entries among these to its trash; the first failure is what the question shows */
+const trashAll = async (deps: TrashDeps, entries: readonly ShownEntry[]): Promise<Done> => {
+  const byVault = Map.groupBy(entries, (entry) => entry.vault);
+  const done = await Promise.all(
+    [...byVault].map(([vault, inVault]) =>
+      deps.trashEntries(
+        vault,
+        inVault.map((entry) => entry.id),
+      ),
+    ),
+  );
+  return done.find((result) => !result.ok) ?? { ok: true };
+};
+
 export const createTrash = (deps: TrashDeps, nav: Navigation) => {
   const [deleting, setDeleting] = createSignal<ShownEntry>();
+  const [deletingMany, setDeletingMany] = createSignal<ShownEntry[]>();
   const [shown, setShown] = createSignal<ListFilter>();
   /** The entry is in no list any more: back to the list it was opened from */
   const leaveEntry = () => {
@@ -214,6 +231,13 @@ export const createTrash = (deps: TrashDeps, nav: Navigation) => {
   };
   return {
     startDelete: (entry: ShownEntry) => setDeleting(entry),
+    /** The same question for several entries chosen in the list */
+    startDeleteMany: (entries: ShownEntry[]) => {
+      const [only] = entries;
+      // One entry is asked about by its name
+      if (entries.length === 1 && only) setDeleting(only);
+      else setDeletingMany(entries);
+    },
     /** How many entries the trash of a list holds; the list links to it only when it holds any */
     count: (filter: ListFilter) => trashOf(deps.trashed(), filter).length,
     open: (filter: ListFilter) => setShown(filter),
@@ -228,6 +252,20 @@ export const createTrash = (deps: TrashDeps, nav: Navigation) => {
               write={() => deps.trashEntry(entry.vault, entry.id)}
               onClose={(done) => {
                 setDeleting(undefined);
+                if (done) leaveEntry();
+              }}
+            />
+          )}
+        </Show>
+        <Show when={deletingMany()} keyed>
+          {(entries) => (
+            <Confirm
+              title={m.trash_delete_many_title({ count: entries.length })}
+              text={m.trash_delete_many_text({ days: TRASH_DAYS })}
+              confirm={m.trash_delete_confirm()}
+              write={() => trashAll(deps, entries)}
+              onClose={(done) => {
+                setDeletingMany(undefined);
                 if (done) leaveEntry();
               }}
             />
