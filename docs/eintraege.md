@@ -214,11 +214,9 @@ erraten, der deine Einstellungen kennt. Unter 60 Bit gilt als schwach, ab 80 Bit
 Passwort mit 20 Zeichen und allen Arten hat 124 Bit, eine Passphrase aus fünf Wörtern 64 Bit.
 **Neu erzeugen** würfelt neu, **Kopieren** legt das Ergebnis in die Zwischenablage.
 
-Was du mit einem Kopierknopf aus einem Eintrag oder dem Generator kopierst, leert Kennwort nach
-30 Sekunden wieder aus der Zwischenablage, in der Web-App aber nur in Chrome, Edge und anderen
-Chromium-Browsern und nur, wenn Kennwort dann im Vordergrund ist. In Firefox und Safari bleibt die
-Kopie liegen. Der Hinweis nach dem Kopieren sagt, ob geleert wird; die Einzelheiten je Browser und
-App stehen unter [Zwischenablage und Bildschirmschutz](handy.md#zwischenablage-und-bildschirmschutz).
+Ob und wann Kennwort wieder aus der Zwischenablage leert, was du mit einem Kopierknopf aus einem
+Eintrag oder dem Generator kopierst, hängt von App und Browser ab:
+[Zwischenablage und Bildschirmschutz](handy.md#zwischenablage-und-bildschirmschutz).
 
 Kennwort merkt sich auf diesem Gerät die Einstellungen, nie ein erzeugtes Passwort. Im Dialog
 eines Eintrags füllt **Passwort erzeugen** (bei SSH-Schlüsseln **Passphrase erzeugen**) das Feld
