@@ -157,6 +157,29 @@ export const PersonalVaultDetail = (props: { name: string; onBack: () => void })
   </div>
 );
 
+/** The vault's own "⋯" menu for its managers: rename, hand over where offered, delete */
+const VaultMenu = (props: {
+  vaultName: string;
+  onRename: () => void;
+  onHandOver?: (() => void) | undefined;
+  onDelete: () => void;
+}) => (
+  <div class="@max-[600px]:absolute @max-[600px]:top-0 @max-[600px]:right-0">
+    <Menu
+      label={m.vault_access_vault_menu({ vault: props.vaultName })}
+      trigger={<Icon icon={Ellipsis} size={18} />}
+      triggerClass="grid size-[34px] cursor-pointer place-items-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground @max-[600px]:size-11"
+      items={[
+        { label: m.vault_rename_action(), icon: Pencil, onSelect: props.onRename },
+        ...(props.onHandOver
+          ? [{ label: m.handover_button(), icon: Handshake, onSelect: props.onHandOver }]
+          : []),
+        { label: m.vault_delete_action(), icon: Trash2, danger: true, onSelect: props.onDelete },
+      ]}
+    />
+  </div>
+);
+
 export const VaultDetail = (props: {
   vault: Vault;
   people: MemberView[];
@@ -233,25 +256,12 @@ export const VaultDetail = (props: {
             </div>
           </div>
           <Show when={canManage()}>
-            <div class="@max-[600px]:absolute @max-[600px]:top-0 @max-[600px]:right-0">
-              <Menu
-                label={m.vault_access_vault_menu({ vault: vaultName() })}
-                trigger={<Icon icon={Ellipsis} size={18} />}
-                triggerClass="grid size-[34px] cursor-pointer place-items-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground @max-[600px]:size-11"
-                items={[
-                  { label: m.vault_rename_action(), icon: Pencil, onSelect: props.onRename },
-                  ...(props.onHandOver
-                    ? [{ label: m.handover_button(), icon: Handshake, onSelect: props.onHandOver }]
-                    : []),
-                  {
-                    label: m.vault_delete_action(),
-                    icon: Trash2,
-                    danger: true,
-                    onSelect: props.onDelete,
-                  },
-                ]}
-              />
-            </div>
+            <VaultMenu
+              vaultName={vaultName()}
+              onRename={props.onRename}
+              onHandOver={props.onHandOver}
+              onDelete={props.onDelete}
+            />
           </Show>
         </div>
 

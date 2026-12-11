@@ -164,7 +164,14 @@ export const loadVaults = async (
   if (!listed) return { ok: false, error: "unreachable" };
   if (!checked) return { ok: false, error: "untrusted" };
   const { trust, people } = checked;
-  const results = await Promise.all(listed.map((one) => openOne(api, opened, trust, one)));
+  const open = (list: ListedVault[]) =>
+    Promise.all(list.map((one) => openOne(api, opened, trust, one)));
+  const first = await open(listed);
+  // The list comes before the logs: a rename in between looks like an earlier name played back.
+  // Asked once more, an honest server serves name and log together; a lying one stays refused
+  const raced = first.some((r) => "error" in r && r.error === "name-rollback");
+  const again = raced ? await api.vaults(opened.token) : undefined;
+  const results = again ? await open(again) : first;
   const vaults = results.filter((r): r is Vault => "ring" in r);
   const refused = results.filter((r): r is Refused => "error" in r);
   const deleted = results.filter((r): r is Gone => !("ring" in r) && !("error" in r));

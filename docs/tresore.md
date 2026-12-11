@@ -38,8 +38,9 @@ Wer einen Tresor verwaltet, findet beides im Menü **⋯** oben rechts am Tresor
 - **Tresor löschen …**: Der Dialog nennt, wie viele Einträge gelöscht werden und wie viele Personen
   den Zugriff verlieren, und verlangt den Namen des Tresors. Erst wenn er genau stimmt, lässt sich
   **Endgültig löschen** wählen. Der Server löscht dann die Einträge, ihre Freigaben und alle
-  Schlüssel des Tresors, die Geräte aller Mitglieder vergessen ihn, und im Audit-Log der Firma
-  steht, wer ihn gelöscht hat.
+  Schlüssel des Tresors, und im Audit-Log der Firma steht, wer ihn gelöscht hat. Bei den anderen
+  Mitgliedern verschwindet der Tresor, sobald ihre App das unterschriebene Löschen geprüft hat,
+  auch aus der Kopie für die Arbeit ohne Verbindung.
 
 Tresore haben **keinen Papierkorb**: Ein gelöschter Tresor lässt sich nicht zurückholen, auch nicht
 vom Betreiber des Servers. Wer nur einzelne Einträge loswerden will, löscht die Einträge. Der
@@ -124,6 +125,7 @@ es den Tresor öffnet, und merkt sich, wie weit es reichte. Fehlt ein Eintrag, i
 oder ist das Protokoll kürzer als beim letzten Mal, zeigt Kennwort den Hinweis, dass das
 Protokoll nicht stimmt, und öffnet den Tresor nicht. Ebenso, wenn der Server einen anderen Namen
 liefert als den, den ein Verwalter zuletzt unterschrieben hat. Als gelöscht gilt ein Tresor nur,
-wenn ein Verwalter das Löschen unterschrieben hat: Behauptet es nur der Server, zeigt Kennwort
-denselben Hinweis, statt den Tresor zu vergessen. Wie das im Einzelnen geschützt ist, steht im
+wenn ein Verwalter das Löschen unterschrieben hat: Nennt der Server einen Tresor gelöscht, ohne
+dass das Protokoll es belegt, zeigt Kennwort denselben Hinweis, statt den Tresor zu vergessen, und
+eine Mitteilung darüber sagt dann nur, dass der Server es meldet. Wie das im Einzelnen geschützt ist, steht im
 [Sicherheitsdesign](sicherheitsdesign.md#p-06-mitgliedschafts-log).

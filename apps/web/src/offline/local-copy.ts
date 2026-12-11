@@ -138,6 +138,16 @@ const recordsPart = (store: KeyValue, scope: ReturnType<typeof createCopyScope>)
       }
       if (changed) await store.set(key, JSON.stringify([...kept.values()].map(recordToWire)));
     }, undefined),
+  /**
+   * A vault a manager deleted (issue #177), by the checked log that ends with the deletion: its
+   * records and the kept answer with its wrapped keys go from this device too. The log stays, as
+   * the server serves it: the proof of the deletion
+   */
+  forgetVault: (vaultIdText: string) =>
+    scope.forCurrent(async () => {
+      await store.set(`records:${vaultIdText}`, "[]");
+      await store.set(`read:/api/vaults/${vaultIdText}/keys`, JSON.stringify({ keys: [] }));
+    }, undefined),
 });
 
 export const createLocalCopy = (store: KeyValue, now: () => number = Date.now) => {

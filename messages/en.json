@@ -897,6 +897,7 @@
   "notifications_vault_renamed_unknown": "{name} renamed a vault.",
   "notifications_vault_deleted": "{name} deleted the vault {vault}.",
   "notifications_vault_deleted_unknown": "{name} deleted a vault.",
+  "notifications_vault_deleted_unproven": "The server reports a deleted vault. Your device has seen no signed proof of it.",
   "notifications_share_received": "{name} shared an entry with you.",
   "notifications_invitation_accepted": "{name} accepted your invitation. Compare the code and confirm the person.",
   "notifications_member_renewed": "{name} has new keys. Compare the code and confirm them.",

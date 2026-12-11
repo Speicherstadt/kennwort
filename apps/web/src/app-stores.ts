@@ -63,6 +63,8 @@ export const createStores = (props: {
     },
   );
   const store: VaultStore = createVaultStore(props.api, props.session, async (loaded) => {
+    // What a manager deleted goes from this device's offline copy as well (issue #177)
+    for (const gone of loaded.deleted) void props.copy?.forgetVault(gone.idText);
     await Promise.all([entries.load(loaded.vaults, loaded.trust), sharing.load(loaded)]);
     // Not awaited: the catch-up reloads itself, and waits for an exit that runs (createExits)
     void exits.catchUp(loaded);

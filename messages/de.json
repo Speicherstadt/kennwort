@@ -897,6 +897,7 @@
   "notifications_vault_renamed_unknown": "{name} hat einen Tresor umbenannt.",
   "notifications_vault_deleted": "{name} hat den Tresor {vault} gelöscht.",
   "notifications_vault_deleted_unknown": "{name} hat einen Tresor gelöscht.",
+  "notifications_vault_deleted_unproven": "Der Server meldet einen gelöschten Tresor. Dein Gerät hat dafür keinen unterschriebenen Beleg gesehen.",
   "notifications_share_received": "{name} hat einen Eintrag mit dir geteilt.",
   "notifications_invitation_accepted": "{name} hat deine Einladung angenommen. Vergleiche den Code und bestätige die Person.",
   "notifications_member_renewed": "{name} hat neue Schlüssel. Vergleiche den Code und bestätige sie.",

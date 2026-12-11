@@ -40,7 +40,7 @@ const listOf = async (w: Weber, token: string) =>
 const annaSigner = (w: Weber) => ({ accountId: w.annaId, edSecretKey: w.annaEd.secretKey });
 
 /** Büro with Jonas (manage) and Anna in the given role; the log's state after her add */
-const buero = async (role: "read" | "edit" | "manage" = "edit") => {
+const buero = async (role: "read" | "edit" | "manage" = "edit", validUntil = 0) => {
   const w = await weber();
   const { vault, vaultId } = await createBuero(w);
   const s0 = stateOf(w, vault.ring.vaultId, [vault.genesis]);
@@ -50,7 +50,7 @@ const buero = async (role: "read" | "edit" | "manage" = "edit") => {
     s0.value,
     vault.ring,
     w.annaCert,
-    { role, validUntil: 0 },
+    { role, validUntil },
     NOW + 1,
   );
   const answer = await post(w, vaultId, {
@@ -99,6 +99,13 @@ describe("renaming a vault (issue #177)", () => {
         actor: encodeBytes(b.w.jonas.signer.accountId),
       },
     ]);
+  });
+
+  it("tells no one whose access to the vault has run out", async () => {
+    const b = await buero("edit", NOW - 60);
+    b.w.o.setup.db.delete(notifications).run();
+    expect((await sendRename(b, rename(b, "Werkstatt"))).status).toBe(201);
+    expect(notesOf(b)).toEqual([]);
   });
 
   it("takes no rename without the name, with another name or with a name on another entry", async () => {
@@ -287,6 +294,16 @@ describe("deleting a vault (issue #177)", () => {
     if (!state.ok) throw new Error(state.error);
     const again = renameVault(annaSigner(b.w), state.value, b.vault.ring, "Zurück", NOW + 4);
     expect((await sendRename(b, again, b.w.annaToken)).status).toBe(403);
+    // Nobody asks for access to it or takes a request back: the vault is gone
+    const ask = (method: string, path: string) =>
+      b.w.o.setup.request(`/api/vaults/${b.vaultId}/${path}`, {
+        method,
+        token: b.w.annaToken,
+        body: {},
+      });
+    expect((await ask("POST", "requests")).status).toBe(404);
+    expect((await ask("DELETE", `requests/${encodeBytes(b.w.annaId)}`)).status).toBe(404);
+    expect(b.rowsOf()).toEqual([0, 0, 0, 0, 4]);
     // Its ID stays taken: nobody makes a new vault in the place of the deleted one
     const taken = await b.w.o.setup.request("/api/vaults", {
       token: b.w.o.token,

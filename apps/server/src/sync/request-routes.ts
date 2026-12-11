@@ -4,7 +4,7 @@
  * request with the add). The server never gives access itself: only a manager's signed entry does.
  */
 import { LogEntryWire } from "@kennwort/core";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import type { Context } from "hono";
 import { Hono } from "hono";
 import type { Db } from "../db/database.ts";
@@ -24,11 +24,18 @@ type Deps = { db: Db; now: () => number; notify?: Notify };
 const access = (deps: Deps) => {
   const { db } = deps;
   const seconds = () => Math.floor(deps.now() / 1000);
+  /** A vault of the session's company that no manager has deleted (issue #177) */
   const inCompany = (c: Context<TenantEnv>, vaultId: string) =>
     db
       .select()
       .from(vaults)
-      .where(and(eq(vaults.companyId, c.var.session.companyId), eq(vaults.id, vaultId)))
+      .where(
+        and(
+          eq(vaults.companyId, c.var.session.companyId),
+          eq(vaults.id, vaultId),
+          isNull(vaults.deletedAt),
+        ),
+      )
       .get() !== undefined;
   /** The session's place in the vault by its stored log: undefined when not a current member */
   const memberOf = (c: Context<TenantEnv>, vaultId: string) => {

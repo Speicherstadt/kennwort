@@ -160,6 +160,19 @@ const VaultDialogs = (props: {
   );
 };
 
+/** Which dialog of the vault on screen is open, and one way to close them all */
+const createDialogs = () => {
+  const [removing, setRemoving] = createSignal<VaultMember>();
+  const [limiting, setLimiting] = createSignal<VaultMember>();
+  const life = createVaultLife();
+  const closeDialogs = () => {
+    setRemoving(undefined);
+    setLimiting(undefined);
+    life.ask(undefined);
+  };
+  return { removing, setRemoving, limiting, setLimiting, life, closeDialogs };
+};
+
 const VaultsReady = (props: {
   ready: Loaded;
   personalId: string | undefined;
@@ -282,15 +295,8 @@ export const VaultsPage = (props: {
   onHandOver?: ((vault: Vault) => void) | undefined;
 }) => {
   const [creating, setCreating] = createSignal(false);
-  const [removing, setRemoving] = createSignal<VaultMember>();
-  const [limiting, setLimiting] = createSignal<VaultMember>();
   const fb = createFeedback();
-  const life = createVaultLife();
-  const closeDialogs = () => {
-    setRemoving(undefined);
-    setLimiting(undefined);
-    life.ask(undefined);
-  };
+  const { removing, setRemoving, limiting, setLimiting, life, closeDialogs } = createDialogs();
   onSettled(() => void props.store.reload());
 
   const readyData = () => {

@@ -956,11 +956,19 @@ Bei `löschen` löscht der Server in derselben Transaktion die Geheimtexte des T
 allen Versionen, Freigaben, verpackte Schlüssel, Anfragen und den Namen. Es bleiben die Zeile des
 Tresors, damit niemand unter derselben ID einen neuen anlegt, und das Log als Beleg: Wer beim
 Löschen Mitglied war, bekommt den Tresor in `GET /api/vaults` mit `deleted` genannt und darf nur
-noch das Log lesen; alle anderen Routen des Tresors antworten mit 404. Eine Frist im Papierkorb
+noch das Log lesen. Schlüssel, Einträge, Freigaben, Anfragen (auch neue) und der Live-Strom des
+Tresors antworten mit 404, ein weiterer Log-Eintrag wird abgelehnt (403, auf einem alten Platz
+409). Tresor-Schlüssel, die in einer Notfall-Freigabe verpackt liegen ([P-14](#p-14-notfallzugriff)),
+liefert der Server für einen gelöschten Tresor nicht mehr aus. Das Gerät entfernt die Einträge und
+die verpackten Schlüssel des Tresors auch aus seiner Offline-Kopie ([P-22](#p-22-offline-kopie)). Eine Frist im Papierkorb
 gibt es für Tresore nicht: Sie hieße, dass der Server Geheimtexte und Schlüssel eines Tresors
 behält, den ein Verwalter gelöscht hat. Restrisiko: Ob ein bösartiger Server wirklich löscht, kann
 kein Client prüfen; und ein Gerät, das das `löschen` noch nie gesehen hat, bekommt von ihm das Log
-davor. Den persönlichen Tresor löscht kein Client: Die Prüfung steht im Client
+davor. Lässt der Server einen Tresor einfach aus der Liste weg, sieht das für das Gerät aus wie
+ein Entfernen aus dem Tresor, denn wer entfernt wurde, bekommt auch kein Log mehr: Der Tresor
+verschwindet ohne Hinweis (wie schon vor #177). Als gelöscht bezeichnet ihn die App dabei nie; die
+Mitteilung `vault-deleted` nennt Tresor und Person nur, wenn das Gerät das signierte `löschen`
+geprüft hat, sonst sagt sie, dass nur der Server es meldet. Den persönlichen Tresor löscht kein Client: Die Prüfung steht im Client
 (`deleteVaultFor` in `packages/client/src/vaults/vault-life.ts`), weil der Server nicht weiß,
 welcher Tresor der persönliche ist.
 
@@ -2961,8 +2969,8 @@ keine Mitteilung.
 
 **Live**: `GET /api/notifications/events` ist ein SSE-Strom je Konto wie der Sync (P-21). Er sagt
 nur `notification`, nie was; die App lädt die Liste dann über ihre Sitzung. Ohne Strom lädt sie alle
-fünf Minuten. Auf ein `notification` hin lädt die Web-App auch die Tresore neu und prüft ihre Logs
-wie bei jedem Laden; so erscheint ein neuer Name oder ein gelöschter Tresor bei allen Mitgliedern
+fünf Minuten. Bringt der Strom eine neue Mitteilung zu einem Tresor (`vault-added`, `vault-renamed`,
+`vault-deleted`), lädt die Web-App auch die Tresore neu und prüft ihre Logs wie bei jedem Laden; so erscheint ein neuer Name oder ein gelöschter Tresor bei allen Mitgliedern
 sofort, ohne dass die Mitteilung selbst etwas entscheidet.
 
 **Web-Push** (RFC 8030, VAPID nach RFC 8292): Ein Gerät schaltet Push nur nach einem Klick ein; erst

@@ -22,7 +22,7 @@ const readyThenEnd = () =>
   });
 
 describe("NotificationsLive", () => {
-  it("says when something new came in, not when the stream is only ready (issue #177)", async () => {
+  it("passes each event of the stream on, for the vaults' news (issue #177)", async () => {
     vi.useFakeTimers();
     const send = vi.fn(async () => readyThenEnd()) as unknown as typeof fetch;
     const onNews = vi.fn();
@@ -34,7 +34,7 @@ describe("NotificationsLive", () => {
     await vi.advanceTimersByTimeAsync(1_000);
     // One stream so far: its "ready" and one "notification"
     expect(vi.mocked(send).mock.calls).toHaveLength(1);
-    expect(onNews).toHaveBeenCalledTimes(1);
+    expect(onNews.mock.calls).toEqual([["ready"], ["notification"]]);
   });
 
   it("backs off from a server that ends every stream right after ready", async () => {

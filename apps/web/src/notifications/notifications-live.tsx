@@ -27,8 +27,8 @@ const pause = (ms: number, signal: AbortSignal) =>
 export const NotificationsLive = (props: {
   deps: NotificationsDeps;
   send: typeof fetch;
-  /** Something new came in over the stream (not its "ready"): what it may be about loads anew */
-  onNews?: () => void;
+  /** Each event of the stream, for what else loads anew on news (vault-news.ts) */
+  onNews?: (event: "ready" | "notification") => void;
 }) => {
   const client = useQueryClient();
   onSettled(() => {
@@ -37,7 +37,7 @@ export const NotificationsLive = (props: {
     let readyAt: number | undefined;
     const onEvent = (event: string) => {
       if (event === "ready") readyAt = Date.now();
-      else props.onNews?.();
+      if (event === "ready" || event === "notification") props.onNews?.(event);
       void client.invalidateQueries({ queryKey: queryKeys.notifications });
     };
     void (async () => {

@@ -241,8 +241,10 @@ const append = (s: Store, deps: Deps) => async (c: Context<TenantEnv>) => {
     const rows = s.rowsOf(vaultId, tx);
     const refused = refusal(s, c, rows, entry, wrappedKeys);
     if (refused) return { refused, seq: rows.length, heard: [] };
-    // Who hears of a rename or a deletion: the members as they were before it
-    const heard = [...membersOf(s.entriesOf(rows)).keys()];
+    // Who hears of a rename or a deletion: the current members as they were before it
+    const heard = [...membersOf(s.entriesOf(rows))]
+      .filter(([, member]) => isCurrent(member, s.seconds()))
+      .map(([id]) => id);
     storeEntry(tx, deps.now(), vaultId, body.data);
     return { refused: undefined, seq: entry.seq, heard };
   });

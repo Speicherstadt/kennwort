@@ -76,6 +76,23 @@ export const RenameVaultDialog = (props: {
   );
 };
 
+/** What goes with the vault: its entries, everyone's access, and where the deletion is recorded */
+const DeletionFacts = (props: { entryCount: number; peopleCount: number }) => (
+  <ul class="flex list-disc flex-col gap-1.5 pl-4.5 text-[13px] text-muted-foreground">
+    <li>
+      {props.entryCount === 1
+        ? m.vault_delete_entries_one()
+        : m.vault_delete_entries_many({ count: String(props.entryCount) })}
+    </li>
+    <li>
+      {props.peopleCount === 1
+        ? m.vault_delete_people_one()
+        : m.vault_delete_people_many({ count: String(props.peopleCount) })}
+    </li>
+    <li>{m.vault_delete_audit()}</li>
+  </ul>
+);
+
 export const DeleteVaultDialog = (props: {
   open: boolean;
   name: string;
@@ -87,12 +104,12 @@ export const DeleteVaultDialog = (props: {
   onDelete: (typed: string) => void;
 }) => {
   const [typed, setTyped] = createSignal("");
-  let cancelBtn: HTMLButtonElement | undefined;
+  const refs: { cancel?: HTMLButtonElement } = {};
   createEffect(
     () => props.open,
     (open) => {
       setTyped("");
-      if (open) queueMicrotask(() => cancelBtn?.focus());
+      if (open) queueMicrotask(() => refs.cancel?.focus());
     },
   );
   const confirmed = () => confirmsName(typed(), props.name);
@@ -111,19 +128,7 @@ export const DeleteVaultDialog = (props: {
       description={m.vault_delete_desc()}
     >
       <form class="grid gap-3" onSubmit={submit}>
-        <ul class="flex list-disc flex-col gap-1.5 pl-4.5 text-[13px] text-muted-foreground">
-          <li>
-            {props.entryCount === 1
-              ? m.vault_delete_entries_one()
-              : m.vault_delete_entries_many({ count: String(props.entryCount) })}
-          </li>
-          <li>
-            {props.peopleCount === 1
-              ? m.vault_delete_people_one()
-              : m.vault_delete_people_many({ count: String(props.peopleCount) })}
-          </li>
-          <li>{m.vault_delete_audit()}</li>
-        </ul>
+        <DeletionFacts entryCount={props.entryCount} peopleCount={props.peopleCount} />
         <Input
           label={m.vault_delete_type_label({ vault: props.name })}
           value={typed()}
@@ -142,7 +147,7 @@ export const DeleteVaultDialog = (props: {
         <DialogFooter>
           <Button
             ref={(el) => {
-              cancelBtn = el;
+              refs.cancel = el;
             }}
             disabled={props.busy}
             onClick={() => props.onClose()}

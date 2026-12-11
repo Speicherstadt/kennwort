@@ -119,6 +119,37 @@ describe("renaming a vault", () => {
     });
   });
 
+  it("asks once more when a rename landed between the list and the log: no false alarm", async () => {
+    const w = await buero();
+    const before = await w.api.vaults("t");
+    await renameVaultTo(w.api, w.c.session, await w.current(), "Werkstatt");
+    // The list as it was before the rename, the log already with it; the second list is current
+    const asked = { times: 0 };
+    const racing = {
+      ...w.api,
+      vaults: async (token: string) => {
+        asked.times += 1;
+        return asked.times === 1 ? before : w.api.vaults(token);
+      },
+    };
+    expect(summary(await w.load(racing))).toEqual({
+      vaults: ["Werkstatt"],
+      refused: [],
+      deleted: [],
+    });
+    expect(asked.times).toBe(2);
+    // A server that keeps serving the earlier name is asked twice, not for ever
+    const lying = {
+      ...racing,
+      vaults: async () => {
+        asked.times += 1;
+        return before;
+      },
+    };
+    expect((await w.load(lying)).refused).toEqual([{ idText: w.id, error: "name-rollback" }]);
+    expect(asked.times).toBe(4);
+  });
+
   it("attack: a name the server holds back is noticed", async () => {
     const w = await buero();
     w.stored().name = null;

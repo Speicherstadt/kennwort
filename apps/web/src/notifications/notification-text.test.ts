@@ -17,6 +17,8 @@ const names = {
   person: (id: string) => ({ anna: "Anna", jonas: "Jonas" })[id],
   vault: (id: string) => ({ buero: "Büro" })[id],
 };
+/** The same device once it has checked the log that ends with the deletion of Büro */
+const afterDeletion = { ...names, deleted: (id: string) => id === "buero" };
 
 beforeEach(() => setLocale("de", { reload: false }));
 
@@ -36,15 +38,27 @@ describe("notificationText", () => {
     const renamed = note({ kind: "vault-renamed", actor: "jonas" });
     const deleted = note({ kind: "vault-deleted", actor: "jonas" });
     expect(notificationText(renamed, names).text).toBe("Jonas hat einen Tresor umbenannt: Büro.");
-    expect(notificationText(deleted, names).text).toBe("Jonas hat den Tresor Büro gelöscht.");
+    expect(notificationText(deleted, afterDeletion).text).toBe(
+      "Jonas hat den Tresor Büro gelöscht.",
+    );
     // A vault this device never opened has no name, whatever the server calls it
     const unknown = { subject: "Tresor des Servers" };
     expect(notificationText({ ...renamed, ...unknown }, names).text).toBe(
       "Jonas hat einen Tresor umbenannt.",
     );
-    expect(notificationText({ ...deleted, ...unknown }, names).text).toBe(
+    const elsewhere = { ...afterDeletion, deleted: () => true };
+    expect(notificationText({ ...deleted, ...unknown }, elsewhere).text).toBe(
       "Jonas hat einen Tresor gelöscht.",
     );
+  });
+
+  it("calls no vault deleted on the server's word alone (issue #177)", () => {
+    const deleted = note({ kind: "vault-deleted", actor: "jonas" });
+    const unproven =
+      "Der Server meldet einen gelöschten Tresor. Dein Gerät hat dafür keinen unterschriebenen Beleg gesehen.";
+    // No checked log that ends with the deletion: neither the name nor who is said to have done it
+    expect(notificationText(deleted, names).text).toBe(unproven);
+    expect(notificationText(deleted, { ...names, deleted: () => false }).text).toBe(unproven);
   });
 
   it("names no one it does not know, whatever ID the server sends", () => {

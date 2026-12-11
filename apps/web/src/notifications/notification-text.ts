@@ -9,6 +9,11 @@ import { m } from "@kennwort/ui";
 export type Names = {
   person: (accountId: string) => string | undefined;
   vault: (vaultId: string) => string | undefined;
+  /**
+   * Whether this device checked a log of the vault that ends with a manager's signed deletion
+   * (issue #177); without it, a deletion is only the server's word
+   */
+  deleted?: (vaultId: string) => boolean;
 };
 
 type Shown = { text: string; href: string };
@@ -75,7 +80,12 @@ export const notificationText = (note: Notification, names: Names): Shown => {
   const name = (note.actor && names.person(note.actor)) || m.notifications_someone();
   const known = (note.subject && names.vault(note.subject)) || undefined;
   const vault = known ?? m.notifications_a_vault();
-  return { text: texts[note.kind](name, vault, known), href: hrefOf(note) };
+  const unproven =
+    note.kind === "vault-deleted" && !(note.subject && names.deleted?.(note.subject));
+  const text = unproven
+    ? m.notifications_vault_deleted_unproven()
+    : texts[note.kind](name, vault, known);
+  return { text, href: hrefOf(note) };
 };
 
 /** The label of each kind in the push settings, in the order of NOTIFICATION_KINDS */

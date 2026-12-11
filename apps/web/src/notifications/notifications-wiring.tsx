@@ -11,6 +11,7 @@ import { NotificationBell } from "./bell.tsx";
 import type { Names } from "./notification-text.ts";
 import { NotificationsLive } from "./notifications-live.tsx";
 import { NotificationsPage } from "./notifications-page.tsx";
+import { createVaultNews } from "./vault-news.ts";
 
 /** The people and vault names as the vaults' load checked them; none before it */
 const namesOf = (store: VaultStore): Names => {
@@ -22,6 +23,7 @@ const namesOf = (store: VaultStore): Names => {
     person: (id) => ready()?.people.find((p) => encodeBytes(p.accountId) === id)?.name ?? undefined,
     // A deleted vault keeps the name this device last read for it, while the account is open
     vault: (id) => ready()?.vaults.find((v) => v.idText === id)?.name ?? store.nameOf(id),
+    deleted: (id) => ready()?.deleted.some((gone) => gone.idText === id) ?? false,
   };
 };
 
@@ -31,6 +33,8 @@ export const createNotifications = (
 ) => {
   const deps = { api: props.api, session: props.session };
   const names = namesOf(store);
+  // News of a vault loads the vaults anew, and this device checks their logs itself (P-24)
+  const vaultNews = createVaultNews(deps, () => void store.reload());
   return {
     bell: (variant: "rail" | "header" | "tab") => (
       <NotificationBell nav={props.nav} deps={deps} variant={variant} />
@@ -43,15 +47,7 @@ export const createNotifications = (
         onOpen={() => void store.reload()}
       />
     ),
-    // A new notification may tell of a vault renamed, deleted or shared: the vaults load anew, and
-    // this device checks their logs itself; the notification is never taken at its word (P-24)
-    live: () => (
-      <NotificationsLive
-        deps={deps}
-        send={props.api.syncFetch}
-        onNews={() => void store.reload()}
-      />
-    ),
+    live: () => <NotificationsLive deps={deps} send={props.api.syncFetch} onNews={vaultNews} />,
   };
 };
 

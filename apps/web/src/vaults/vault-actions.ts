@@ -62,8 +62,8 @@ const lifeActions = (deps: VaultActionsDeps) => ({
   },
 });
 
-export const createVaultActions = (deps: VaultActionsDeps) => ({
-  ...lifeActions(deps),
+/** Adding people and changing a member's role, time limit or membership */
+const memberActions = (deps: VaultActionsDeps) => ({
   add: async (
     vault: Vault,
     chosen: (AddCandidate & { certificate: Certificate })[],
@@ -136,6 +136,10 @@ export const createVaultActions = (deps: VaultActionsDeps) => ({
     if (failed) return;
     deps.showToast(m.vault_access_toast_removed({ name: firstNameOf(member.name) }));
   },
+});
+
+/** Answering the open access requests of a vault */
+const requestActions = (deps: VaultActionsDeps) => ({
   grant: async (vault: Vault, request: Request) => {
     const cert = request.certificate;
     if (!cert) return;
@@ -153,6 +157,12 @@ export const createVaultActions = (deps: VaultActionsDeps) => ({
     if (failed) return;
     deps.showToast(m.vault_access_toast_declined({ name: firstNameOf(request.name) }));
   },
+});
+
+export const createVaultActions = (deps: VaultActionsDeps) => ({
+  ...memberActions(deps),
+  ...requestActions(deps),
+  ...lifeActions(deps),
 });
 
 export type VaultActions = ReturnType<typeof createVaultActions>;
