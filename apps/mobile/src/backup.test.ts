@@ -11,7 +11,9 @@ import { describe, expect, it } from "vitest";
 //   Android 12 on, some manufacturers still transfer device to device
 // - dataExtractionRules (Android 12 and later) with every domain excluded in <cloud-backup> and
 //   <device-transfer>; a missing section would leave that mode "fully enabled"
-// - fullBackupContent (Android 11 and earlier, ignored from 12 on) with every domain excluded
+// - fullBackupContent with every domain excluded: read on Android 11 and earlier; the
+//   documentation calls it ignored from 12 on, AOSP still reads it where the extraction rules
+//   lack a section (see <cross-platform-transfer> below)
 //
 // KENNWORT_ANDROID_MANIFEST points the same checks at the merged manifest of a Gradle build
 // (android.yml), which is what ends up in the APK.
