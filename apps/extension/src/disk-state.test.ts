@@ -70,4 +70,18 @@ describe("the disk area for the kept account state", () => {
     expect([...local.items.keys()]).toEqual([STATE_ITEM]);
     expect(session.items.size).toBe(0);
   });
+
+  // Review of #189: the pages of the extension get the area from here, so it is this function
+  // that must narrow it; handing out the browser's own area would open the disk to every item
+  it("hands out the browser's local area only narrowed to the one item", async () => {
+    const local = memoryArea();
+    local.items.set("kennwort-keys", KEPT);
+    vi.stubGlobal("chrome", { storage: { local } });
+    const disk = browserDiskState();
+    await expect(disk?.set({ "kennwort-device": KEPT })).rejects.toThrow();
+    await expect(disk?.set({ [STATE_ITEM]: { ...KEPT, "account-key": [7] } })).rejects.toThrow();
+    await expect(disk?.get("kennwort-keys")).rejects.toThrow();
+    await expect(disk?.remove("kennwort-keys")).rejects.toThrow();
+    expect([...local.items]).toEqual([["kennwort-keys", KEPT]]);
+  });
 });
