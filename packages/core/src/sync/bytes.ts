@@ -6,12 +6,10 @@ export const MAX_FIELD_BYTES = 1024 * 1024;
 /** btoa takes one string; it is built in pieces, since a call takes only so many arguments */
 const CHUNK = 0x8000;
 
-const binaryOf = (bytes: Uint8Array) => {
-  const pieces: string[] = [];
-  for (let at = 0; at < bytes.length; at += CHUNK)
-    pieces.push(String.fromCharCode(...bytes.subarray(at, at + CHUNK)));
-  return pieces.join("");
-};
+const binaryOf = (bytes: Uint8Array) =>
+  Array.from({ length: Math.ceil(bytes.length / CHUNK) }, (_, piece) =>
+    String.fromCharCode(...bytes.subarray(piece * CHUNK, (piece + 1) * CHUNK)),
+  ).join("");
 
 const toBase64Url = (bytes: Uint8Array) =>
   btoa(binaryOf(bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");

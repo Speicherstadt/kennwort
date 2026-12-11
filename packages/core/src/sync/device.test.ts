@@ -94,7 +94,18 @@ describe("sync", () => {
     const result = await sync(device, full, contextFor(jonas));
     expect(result.limit).toBe("storage");
     expect(result.device.queue).toHaveLength(2);
-    const taken = await sync(edit(emptyDevice(), e1, bank), server, contextFor(jonas));
+    // A change taken before the refused one does not hide the limit
+    const later: SyncServer = {
+      pull: server.pull,
+      push: (r) => (r.entryId[15] === 0xe2 ? { ok: false, refused: "too-large" } : server.push(r)),
+    };
+    const mixed = await sync(
+      edit(edit(emptyDevice(), e1, bank), e2, bank),
+      later,
+      contextFor(jonas),
+    );
+    expect([mixed.limit, mixed.device.queue.length]).toEqual(["too-large", 1]);
+    const taken = await sync(edit(emptyDevice(), id(0xe3), bank), server, contextFor(jonas));
     expect("limit" in taken).toBe(false);
   });
 
