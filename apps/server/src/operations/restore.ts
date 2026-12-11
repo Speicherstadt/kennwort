@@ -63,7 +63,11 @@ const notInUse = (path: string) => {
   }
 };
 
-const checkBackup = (backup: string, list: readonly EmbeddedMigration[]) => {
+/**
+ * Whether a file is a backup this server can restore: there, whole, a Kennwort database and not
+ * from a newer version; gives the number of migrations it went through. `verify` asks the same.
+ */
+export const checkBackup = (backup: string, list: readonly EmbeddedMigration[] = migrations) => {
   if (!existsSync(backup)) return err<RestoreError>("no-backup");
   if (!isIntact(backup)) return err<RestoreError>("damaged-backup");
   const applied = appliedHashes(backup);

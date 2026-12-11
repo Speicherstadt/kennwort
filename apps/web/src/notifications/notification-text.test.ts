@@ -40,6 +40,28 @@ describe("notificationText", () => {
     );
   });
 
+  it("tells of a backup that failed or grew old, in both languages, naming no one (#188)", () => {
+    const text = (kind: Notification["kind"]) =>
+      notificationText(note({ kind, actor: null, subject: null }), names).text;
+    expect(text("backup-failed")).toBe(
+      "Das automatische Backup eures Servers ist gescheitert. Bitte den Betreiber, nachzusehen (kennwort.app/backup.html).",
+    );
+    expect(text("backup-old")).toBe(
+      "Das letzte Backup eures Servers ist zu alt. Bitte den Betreiber, eins zu machen (kennwort.app/backup.html).",
+    );
+    expect(kindLabels["backup-failed"]()).toBe("Backup gescheitert");
+    expect(kindLabels["backup-old"]()).toBe("Backup zu alt");
+    setLocale("en", { reload: false });
+    expect(text("backup-failed")).toBe(
+      "Your server's automatic backup failed. Ask whoever runs your server to have a look (kennwort.app/backup.html).",
+    );
+    expect(text("backup-old")).toBe(
+      "Your server's last backup is too old. Ask whoever runs your server to make one (kennwort.app/backup.html).",
+    );
+    expect(kindLabels["backup-failed"]()).toBe("Backup failed");
+    expect(kindLabels["backup-old"]()).toBe("Backup too old");
+  });
+
   it("leads each kind to the page where the person checks it", () => {
     const hrefs = Object.fromEntries(
       NOTIFICATION_KINDS.map((kind) => [kind, notificationText(note({ kind }), names).href]),
@@ -59,6 +81,8 @@ describe("notificationText", () => {
       "security-report": "/security",
       "member-enrolled": "/members",
       "update-available": "/notifications",
+      "backup-failed": "/notifications",
+      "backup-old": "/notifications",
     });
     expect(notificationText(note({ kind: "vault-added", subject: null }), names).href).toBe(
       "/vaults",
