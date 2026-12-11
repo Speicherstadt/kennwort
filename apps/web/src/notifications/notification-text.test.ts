@@ -61,6 +61,14 @@ describe("notificationText", () => {
     expect(notificationText(deleted, { ...names, deleted: () => false }).text).toBe(unproven);
   });
 
+  it("attack: names who signed the deletion, not whom the server blames for it (issue #177)", () => {
+    // Review of #177: the server's row names Anna, the log this device checked ends with the
+    // deletion Jonas signed. The proof decides who is named, as it decides that it is named
+    const blamed = note({ kind: "vault-deleted", actor: "anna" });
+    const checked = { ...afterDeletion, deletedBy: (id: string) => ({ buero: "jonas" })[id] };
+    expect(notificationText(blamed, checked).text).toBe("Jonas hat den Tresor Büro gelöscht.");
+  });
+
   it("names no one it does not know, whatever ID the server sends", () => {
     const shown = notificationText(note({ actor: "max", subject: "Tresor des Servers" }), names);
     expect(shown.text).toBe("Jemand bittet um Zugriff auf einen Tresor.");
