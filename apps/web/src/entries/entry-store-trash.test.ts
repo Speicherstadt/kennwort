@@ -22,12 +22,17 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** The vault's server; `lie` rewrites what a pull returns */
+/** The vault's server; `lie` rewrites what a pull returns, `holdNextPull` answers one pull late */
 const vaultServer = () => {
   const real = memoryServer();
   let lie: ((records: EntryRecord[]) => EntryRecord[]) | undefined;
+  let held: Promise<EntryRecord[]> | undefined;
   const server: SyncServer = {
-    pull: async () => (lie ? lie(real.pull()) : real.pull()),
+    pull: async () => {
+      const late = held;
+      held = undefined;
+      return late ?? (lie ? lie(real.pull()) : real.pull());
+    },
     push: async (record) => real.push(record),
     versions: async (entryId) => real.versions(entryId),
   };
@@ -37,6 +42,12 @@ const vaultServer = () => {
     serverFor,
     lieWith: (rewrite: typeof lie) => {
       lie = rewrite;
+    },
+    /** The next pull waits for the answer given to the function this returns */
+    holdNextPull: () => {
+      const { promise, resolve } = Promise.withResolvers<EntryRecord[]>();
+      held = promise;
+      return resolve;
     },
   };
 };
@@ -72,6 +83,7 @@ const buero = async () => {
   return {
     ...servers,
     loaded: loaded.value,
+    session: w.c.session,
     vault: made.value,
     phone,
     bank: bank.value,
@@ -199,6 +211,24 @@ describe("the trash of a vault", () => {
   });
 });
 
+/**
+ * What a server holds that kept an editor's device from a deletion: her versions of the entry from
+ * `before` on, up to version `upTo`, each signed by someone who may edit and none of them a tombstone
+ */
+const forkOf = async (
+  w: Awaited<ReturnType<typeof buero>>,
+  before: EntryRecord[],
+  upTo: number,
+) => {
+  const fork = memoryServer();
+  for (const record of before) fork.push(record);
+  const keptAway = createEntryStore(() => fork, w.session);
+  await keptAway.load(w.loaded.vaults, w.loaded.trust);
+  for (let version = 2; version <= upTo; version++)
+    await keptAway.save(w.vault, login(`Sparkasse ${version}`), w.bank);
+  return fork.pull();
+};
+
 describe("a deleted entry and a server that lies, against the offline copy", () => {
   const idle = async (copy: ReturnType<typeof createLocalCopy>) => {
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -240,5 +270,40 @@ describe("a deleted entry and a server that lies, against the offline copy", () 
     const store = await w.open(undefined, w.copy);
     expect(store.refused().map((r) => r.error)).toEqual(["missing"]);
     expect(w.titles(store)).toEqual({ entries: ["Telekom"], trashed: [] });
+  });
+
+  it("keeps the tombstone in the copy against a version an editor signed above it", async () => {
+    const w = await deleted();
+    const fork = await forkOf(w, w.before, 4);
+    w.lieWith(() => fork);
+    const store = await w.open(undefined, w.copy);
+    expect(store.refused().map((r) => [r.error, r.version])).toEqual([["deleted", 4]]);
+    await idle(w.copy);
+    // The copy is what the next start checks the server against: it still holds the tombstone
+    const kept = await w.copy.records(w.vault);
+    expect(kept.map((r) => [r.version, isTombstone(r)]).sort()).toEqual([
+      [1, false],
+      [3, true],
+    ]);
+    const restarted = await w.open(undefined, w.copy);
+    expect(restarted.refused().map((r) => [r.error, r.version])).toEqual([["deleted", 4]]);
+    expect(w.titles(restarted)).toEqual({ entries: ["Telekom"], trashed: [] });
+  });
+});
+
+describe("a deleted entry and a server that answers late", () => {
+  it("keeps the entry gone against a pull that began before this device deleted it", async () => {
+    const w = await buero();
+    const before = w.real.pull();
+    await w.phone.trashEntry(w.vault, w.bank);
+    const laptop = await w.open();
+    const fork = await forkOf(w, before, 4);
+    const answer = w.holdNextPull();
+    const pulling = laptop.pullVault(w.vault);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(await laptop.purgeEntry(w.vault, w.bank)).toEqual({ ok: true, value: w.bank });
+    answer(fork);
+    await pulling;
+    expect(w.titles(laptop)).toEqual({ entries: ["Telekom"], trashed: [] });
   });
 });
