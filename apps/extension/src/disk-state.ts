@@ -1,8 +1,9 @@
 /**
  * The one thing the extension keeps on the disk, so it is still there after the browser was closed:
  * the account state as this device last saw or wrote it, sealed under AK, and its counter (#189).
- * That is a ciphertext the server holds as well, never a key: without AK it opens for nobody, and AK
- * stays in the session area (session-keys.ts). Merged into whatever the server serves at the next
+ * That is a ciphertext as the server holds one, so no key in plain text: what the account state
+ * holds (for an owner the company root's private key, the ways into further companies) is on the
+ * disk sealed, opens for nobody without AK, and AK stays in the session area (session-keys.ts). Merged into whatever the server serves at the next
  * unlock (account/unlocked-store.ts), it keeps a server that plays back an older state from
  * throwing the device back (E-07, E-13; docs/sicherheitsdesign.md, P-03, which also says what this
  * cannot do). This is the only module that may name the browser's disk area, once and for this one

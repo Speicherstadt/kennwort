@@ -16,7 +16,8 @@ export type SessionArea = {
   get(keys: string): Promise<Record<string, unknown>>;
   set(items: Record<string, unknown>): Promise<void>;
   remove(keys: string): Promise<void>;
-  // Chrome, Edge and Safari have it; Firefox does not, and keeps the area from content scripts anyway
+  // Chrome, Edge and Safari have it for the session area; Firefox does not, and keeps that area
+  // from content scripts anyway. Not every browser has it for the disk area (disk-state.ts)
   setAccessLevel?: (options: { accessLevel: "TRUSTED_CONTEXTS" }) => Promise<void>;
   /** The inline menu follows an unlock or a lock in the popup (K-403) */
   onChanged?: { addListener(listener: (changes: Record<string, unknown>) => void): void };

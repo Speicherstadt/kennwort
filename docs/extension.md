@@ -162,7 +162,7 @@ Leiste nach:
 - **Nichts**, wenn Benutzername und Passwort schon so gespeichert sind.
 - **Nie für diese Seite** – die Extension fragt auf diesem Host nie wieder. Die Liste dieser Seiten
   steht verschlüsselt in deinem Kontozustand, gilt also auf allen Geräten deines Kontos und liegt
-  nirgends auf der Festplatte. Herausnehmen kann man eine Seite noch nicht.
+  nirgends im Klartext auf der Festplatte. Herausnehmen kann man eine Seite noch nicht.
 - **Schließen** (×) – diesmal nicht.
 
 Ist Kennwort gesperrt, zeigt die Leiste **Entsperren und speichern** und öffnet das Popup; nach dem
@@ -331,14 +331,17 @@ Genau ein Eintrag, in `chrome.storage.local`:
 | `kennwort-state` | der Kontozustand, wie die Extension ihn zuletzt gesehen oder geschrieben hat, verschlüsselt unter dem Account Key, und sein Zähler | bei „Anderes Konto“, beim Entfernen der Extension und wenn du ein anderes Konto verbindest |
 
 Der Kontozustand ist das Gedächtnis der Extension: was sie am Server schon geprüft hat, etwa den
-Schlüssel deiner Firma und wie weit die Tresore waren. Er ist ein Geheimtext, den der Server ohnehin
-hat, kein Schlüssel; ohne den Account Key, der nie auf die Festplatte kommt, öffnet ihn niemand. Bei
+Schlüssel deiner Firma und wie weit die Tresore waren. Er ist ein Geheimtext, wie ihn der Server
+ohnehin hat; ohne den Account Key, der nie auf die Festplatte kommt, öffnet ihn niemand. Verschlüsselt
+steht darin auch, was sonst zum Kontozustand gehört: die Liste „Nie für diese Seite“, bei
+Inhabern der private Wurzelschlüssel der Firma und, wenn dein Konto mehrere Firmen hat, die Zugänge
+zu den weiteren. Bei
 jedem Entsperren führt die Extension ihn in den Kontozustand ein, den der Server liefert. Spielt der
 Server nach einem Neustart des Browsers einen älteren zurück, vergisst sie so nicht, was sie schon
 geprüft hat.
 
-Das hat Grenzen: Ist der Eintrag weg (Browser-Daten gelöscht, Extension neu installiert, anderes
-Profil) oder hat jemand mit Zugriff auf deine Festplatte ihn auf einen älteren Stand zurückgesetzt, ist
+Das hat Grenzen: Ist der Eintrag weg (Extension neu installiert, anderes Profil; „Browser-Daten
+löschen“ lässt ihn stehen) oder hat jemand mit Zugriff auf deine Festplatte ihn auf einen älteren Stand zurückgesetzt, ist
 die Extension gegenüber einem Server, der dazu passend einen älteren Kontozustand liefert, wie ein
 neues Gerät. Genauer steht das im
 [Sicherheitsdesign](sicherheitsdesign.md#p-03-entsperren).
