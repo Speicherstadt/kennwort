@@ -82,7 +82,7 @@ export const PassphrasePage = (props: {
                   fresh
                   onInput={(value, repeated) => setNext({ value, repeated })}
                 />
-                <Button type="submit" variant="primary" class="w-fit" disabled={busy()}>
+                <Button type="submit" variant="primary" class="h-11 w-fit md:h-8" disabled={busy()}>
                   {busy() ? m.working() : m.settings_passphrase()}
                 </Button>
               </form>
@@ -93,7 +93,7 @@ export const PassphrasePage = (props: {
             <p class="font-medium">{m.passphrase_change_done()}</p>
             <p class="text-[13px] text-muted-foreground">{m.passphrase_change_done_devices()}</p>
           </div>
-          <Button class="w-fit" onClick={() => props.nav.go("/settings")}>
+          <Button class="h-11 w-fit md:h-8" onClick={() => props.nav.go("/settings")}>
             {m.passphrase_change_back()}
           </Button>
         </Show>
