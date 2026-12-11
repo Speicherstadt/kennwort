@@ -13,7 +13,7 @@ import { accountRoutes } from "./account/routes.ts";
 import { auditRoutes } from "./audit/routes.ts";
 import { type Auth, CLIENT_HEADER } from "./auth/better-auth.ts";
 import type { ClientAddress, ClientEnv } from "./auth/client-address.ts";
-import { deviceRoutes, noteDevice, touchDevice } from "./auth/devices.ts";
+import { deviceRoutes, noteEndpointSession, touchDevice } from "./auth/devices.ts";
 import { extensionCors } from "./auth/extension-cors.ts";
 import { acceptInvitationRoute, createInvitationRoute } from "./auth/invitations.ts";
 import { loginKeyRoutes } from "./auth/login-key.ts";
@@ -121,7 +121,9 @@ const mountSignIn = (
       security.rateLimited(c.req.path, signIn.address(c.req.raw, c.env as ClientEnv));
   });
   // A passkey sign-in is Better Auth's own route: its new session tells of a new device as well
-  signIn.auth.onEndpointSession((accountId, headers) => noteDevice(deps, accountId, headers));
+  signIn.auth.onEndpointSession((accountId, headers, sessionId) =>
+    noteEndpointSession(deps, accountId, headers, sessionId),
+  );
   // Invitations, pairing, one-time links, deleting the account and its data export (K-607)
   for (const routes of [createInvitationRoute, pairingApiRoutes, linkApiRoutes, deletionRoutes])
     api.route("/", routes(deps));

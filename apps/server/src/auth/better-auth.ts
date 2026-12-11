@@ -56,7 +56,11 @@ const loggerInto = (log: Log) => ({
  * which TypeScript cannot name in declarations; this narrow one is all the routes need.
  */
 /** Hears of a session Better Auth made in one of its own endpoints, with that request's headers */
-export type EndpointSessionListener = (accountId: string, headers: Headers) => void;
+export type EndpointSessionListener = (
+  accountId: string,
+  headers: Headers,
+  sessionId: string,
+) => void;
 
 export type Auth = {
   /**
@@ -131,13 +135,13 @@ export const createAuth = (db: Db, options: AuthOptions): Auth => {
               // starts (devices.ts) comes without one (better-auth 1.7.29,
               // dist/db/with-hooks.mjs: tryGetCurrentAuthEndpointContext)
               after: async (
-                session: { userId: string },
+                session: { id: string; userId: string },
                 context: { headers?: Headers | undefined } | null,
               ) => {
                 recordSignIn(db, session.userId, (options.now ?? Date.now)());
                 if (context)
                   for (const listener of listeners)
-                    listener(session.userId, context.headers ?? new Headers());
+                    listener(session.userId, context.headers ?? new Headers(), session.id);
               },
             },
           },

@@ -69,6 +69,35 @@ export const noteDevice = (
 };
 
 /**
+ * A session Better Auth made itself (a passkey sign-in): the device is noted like any sign-in's,
+ * and the session is tied to it. So the device list names it, and signing it out from another
+ * device forgets the device as it does after any other sign-in (review of #196). The device's
+ * earlier sessions stay, as before.
+ */
+export const noteEndpointSession = (
+  deps: Omit<SessionDeps, "auth">,
+  accountId: string,
+  headers: Headers,
+  sessionId: string,
+) => {
+  noteDevice(deps, accountId, headers);
+  const device = deviceIn(headers);
+  if (!device) return;
+  deps.db
+    .insert(deviceSessions)
+    .values({
+      sessionId,
+      accountId,
+      deviceId: device.id,
+      name: device.name,
+      createdAt: Date.now(),
+      lastSeenAt: Date.now(),
+    })
+    .onConflictDoNothing()
+    .run();
+};
+
+/**
  * A new session for the account; from a device that says who it is, its earlier sessions of this
  * account end, so each device holds one
  */
@@ -155,23 +184,28 @@ export const deviceRoutes = ({ db, now }: { db: Db; now: () => number }) =>
       const { accountId, sessionId } = c.var.session;
       const id = c.req.param("id");
       const removed = db.transaction((tx) => {
+        const deviceOfSession = (session: string) =>
+          tx
+            .select({ id: deviceSessions.deviceId })
+            .from(deviceSessions)
+            .where(
+              and(eq(deviceSessions.sessionId, session), eq(deviceSessions.accountId, accountId)),
+            )
+            .get()?.id;
         // Read before the session goes: its row here goes with it (on delete cascade)
-        const device = tx
-          .select({ id: deviceSessions.deviceId })
-          .from(deviceSessions)
-          .where(and(eq(deviceSessions.sessionId, id), eq(deviceSessions.accountId, accountId)))
-          .get();
+        const device = deviceOfSession(id);
+        const own = deviceOfSession(sessionId ?? "");
         const session = tx
           .delete(authSession)
           .where(and(eq(authSession.id, id), eq(authSession.userId, accountId)))
           .returning()
           .get();
         // Signed out from another device, it is one the person turned away: the account forgets
-        // it, so its next sign-in tells the person again (issue #196). A device that signs
-        // itself out stays known.
-        if (session && device && id !== sessionId)
+        // it, so its next sign-in tells the person again (issue #196). A device that signs out
+        // itself, or an older session of its own, stays known.
+        if (session && device && device !== own)
           tx.delete(knownDevices)
-            .where(and(eq(knownDevices.accountId, accountId), eq(knownDevices.deviceId, device.id)))
+            .where(and(eq(knownDevices.accountId, accountId), eq(knownDevices.deviceId, device)))
             .run();
         return session;
       });
