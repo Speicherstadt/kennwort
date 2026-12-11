@@ -13,7 +13,7 @@ import { encodeBytes, LinkCreate, LinkIdText } from "@kennwort/core";
 import { and, count, desc, eq, gt, lte, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { recordAudit } from "../audit/store.ts";
-import type { ClientAddress, ClientEnv } from "../auth/client-address.ts";
+import { addressKey, type ClientAddress, type ClientEnv } from "../auth/client-address.ts";
 import type { Db } from "../db/database.ts";
 import { oneTimeLinks } from "../db/schema.ts";
 import { type Notify, noNotify } from "../notifications/notify.ts";
@@ -171,7 +171,7 @@ export const linkPublicRoutes = ({
   notify = noNotify,
 }: Omit<LinkDeps, "random">) =>
   new Hono().post("/:fetchId/open", (c) => {
-    if (!allow(`link-open:${address(c.req.raw, c.env as ClientEnv)}`))
+    if (!allow(`link-open:${addressKey(address(c.req.raw, c.env as ClientEnv))}`))
       return privately(c.json({ error: "too-many-requests" }, 429));
     const fetchId = c.req.param("fetchId");
     const at = now();

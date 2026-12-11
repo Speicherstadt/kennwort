@@ -17,7 +17,7 @@ import { getCookie, setCookie } from "hono/cookie";
 import { z } from "zod";
 import { recordAudit } from "../audit/store.ts";
 import type { Auth } from "../auth/better-auth.ts";
-import type { ClientAddress, ClientEnv } from "../auth/client-address.ts";
+import { addressKey, type ClientAddress, type ClientEnv } from "../auth/client-address.ts";
 import { startSession } from "../auth/devices.ts";
 import { enrol } from "../auth/enrol.ts";
 import type { Db } from "../db/database.ts";
@@ -136,7 +136,7 @@ const finishEnrolment = async (
 export const oidcPublicRoutes = (deps: OidcDeps) => {
   const { db, provider } = deps;
   const limited = (c: { req: { raw: Request }; env: unknown }, what: string) =>
-    !deps.allow(`oidc-${what}:${deps.address(c.req.raw, c.env as ClientEnv)}`);
+    !deps.allow(`oidc-${what}:${addressKey(deps.address(c.req.raw, c.env as ClientEnv))}`);
   return new Hono()
     .get("/oidc", (c) => c.json({ name: provider.settings.name }))
     .get("/oidc/start", async (c) => {

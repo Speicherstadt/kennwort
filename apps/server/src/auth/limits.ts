@@ -5,11 +5,11 @@
  * uses up their own origin and locks nobody else out (docs/sicherheitsdesign.md, P-02).
  */
 import { createHmac } from "node:crypto";
-import { rateLimitKey } from "@speicherstadt/auth-security/ip";
 import { and, count, eq, gt, isNull, lte, sql } from "drizzle-orm";
 import type { Db } from "../db/database.ts";
 import { accounts, deviceSessions, loginFailures, notifications } from "../db/schema.ts";
 import type { Notify } from "../notifications/notify.ts";
+import { addressKey } from "./client-address.ts";
 import { deviceOf } from "./devices.ts";
 
 export const LOCKOUT = { failures: 5, windowMs: 15 * 60 * 1000 };
@@ -28,12 +28,6 @@ export const rateLimiter = (max: number, windowMs: number, now: () => number = D
     return allowed;
   };
 };
-
-/**
- * What limits count an address as: IPv4 as it is, IPv6 by its /64, since every IPv6 subscriber has
- * at least that many addresses to pick a fresh one from per request
- */
-export const addressKey = (address: string) => rateLimitKey(address) ?? address;
 
 /**
  * The origin of a sign-in from an address no device or session vouches for. The table keeps a

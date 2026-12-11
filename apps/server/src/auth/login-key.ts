@@ -17,7 +17,7 @@ import { loginChallenges, loginKeys } from "../db/schema.ts";
 import type { Notify } from "../notifications/notify.ts";
 import type { Authenticate } from "../tenancy/session.ts";
 import type { Auth } from "./better-auth.ts";
-import type { ClientAddress, ClientEnv } from "./client-address.ts";
+import { addressKey, type ClientAddress, type ClientEnv } from "./client-address.ts";
 import { startSession } from "./devices.ts";
 import {
   addressOrigin,
@@ -83,7 +83,7 @@ export const loginKeyRoutes = (deps: LoginKeyDeps) => {
     );
   return new Hono()
     .post("/challenge", async (c) => {
-      if (!allow(`challenge:${address(c.req.raw, c.env as ClientEnv)}`))
+      if (!allow(`challenge:${addressKey(address(c.req.raw, c.env as ClientEnv))}`))
         return c.json({ error: "too-many-requests" }, 429);
       const parsed = ChallengeRequest.safeParse(await c.req.json().catch(() => undefined));
       if (!parsed.success) return c.json({ error: "invalid" }, 400);
@@ -109,7 +109,7 @@ export const loginKeyRoutes = (deps: LoginKeyDeps) => {
       return c.json({ challengeId: id, challenge, accountSalt });
     })
     .post("/verify", async (c) => {
-      if (!allow(`verify:${address(c.req.raw, c.env as ClientEnv)}`))
+      if (!allow(`verify:${addressKey(address(c.req.raw, c.env as ClientEnv))}`))
         return c.json({ error: "too-many-requests" }, 429);
       const parsed = VerifyRequest.safeParse(await c.req.json().catch(() => undefined));
       if (!parsed.success) return c.json({ error: "invalid" }, 400);
