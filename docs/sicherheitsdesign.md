@@ -632,7 +632,11 @@ Geheimtexten.
   Zeile JSON, auch die Fehlermeldungen von Better Auth, die einen `Origin` oder eine `callbackURL`
   aus der Anfrage nennen; Zeilenumbrüche in einem Wert, auch U+0085, U+2028 und U+2029, werden
   maskiert, und Ereignis und Adresse stehen vor allem, was ein Client beeinflusst. So kann niemand
-  eine fremde Adresse ins Log schreiben und sperren lassen.
+  eine fremde Adresse ins Log schreiben und sperren lassen. Die Anmeldung nimmt nur JSON an
+  (`Content-Type: application/json`); das schickt ein Browser nicht ungefragt an eine fremde Seite,
+  sodass keine Webseite den Browser ihrer Besucher einen Fehlversuch unter deren Adresse schreiben
+  lassen kann. Ein erreichtes Limit kann sie so auslösen, deshalb zählt der Filter in
+  [Verwaltung](verwaltung.md#sicherheits-log) nur `sign-in-failed`.
 - **Sichtbar** für Inhaber und Admins: Die Sperre steht als `sign-in-locked` im Audit-Log
   ([P-20](#p-20-audit-log)), höchstens einmal je Konto in 15 Minuten und ohne Adresse, denn die
   Kette lässt sich später nicht kürzen. Das Fenster der Sperre gleitet: Sind vier Fehlversuche
@@ -788,12 +792,18 @@ Passphrase, Recovery Key, Passkey oder über eine Kopplung –, schreibt er der 
 Mitteilung `new-device` ([P-24](#p-24-mitteilungen-und-web-push)). Eine Anmeldung ohne oder mit
 fehlerhafter Geräte-ID gilt jedes Mal als neu, sonst bliebe still, wer die Kopfzeile weglässt. Das
 erste Gerät eines neuen Kontos (Firma anlegen, Einladung, Anmeldedienst) wird nur gemerkt. Meldet
-ein anderes Gerät des Kontos eines ab, vergisst der Server dessen Geräte-ID wieder: Sonst bliebe
-jede weitere Anmeldung still, nachdem die Person ein fremdes Gerät abgewiesen hat. Meldet sich ein
-Gerät selbst ab, bleibt es bekannt. Die Geräte-ID beweist nichts: Wer sie von einem Gerät kopiert,
-hat dieses Gerät schon. Die Mitteilung hilft gegen jemanden, der Passphrase und Secret Key oder
-das Kit hat, aber kein Gerät der Person; ein bösartiger Server kann sie weglassen (Restrisiko von
-P-24).
+ein anderes Gerät des Kontos eines ab, vergisst der Server dessen Geräte-ID wieder, gleich wie es
+sich angemeldet hatte: Sonst bliebe jede weitere Anmeldung still, nachdem die Person ein fremdes
+Gerät abgewiesen hat. Meldet ein Gerät sich selbst oder eine ältere eigene Sitzung ab, bleibt es
+bekannt.
+
+Die Geräte-ID beweist nichts, und sie ist kein Geheimnis: Sie steht auch im Datenexport des Kontos
+([P-28](#p-28-konto-loschen-und-daten-herunterladen)). Die Mitteilung meldet deshalb verlässlich nur die **erste** Anmeldung eines fremden Geräts,
+von jemandem, der Passphrase und Secret Key oder das Kit hat. Wer einmal angemeldet war, kann
+still wiederkommen: unter der ID eines bekannten Geräts aus dem Export, oder unter der eigenen,
+wenn er sich selbst abgemeldet hat, bevor die Person es tut. Ihn schließt erst die
+[Erneuerung der Schlüssel](konto.md#schlussel-erneuern) aus, zu der die Mitteilung rät. Ein
+bösartiger Server kann die Mitteilung weglassen (Restrisiko von P-24).
 Umgesetzt in `apps/server/src/auth/devices.ts` und `apps/web/src/frame/devices-section.tsx`.
 
 Was die Seiten der Web-App vom Server laden (Geräte, Mitglieder, Richtlinie), hält
