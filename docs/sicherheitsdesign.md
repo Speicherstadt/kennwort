@@ -703,7 +703,7 @@ Was das abwehrt und was nicht:
   weiter zusammen.
 - **Nicht abgewehrt, Eintrag weg:** Ist `kennwort-state` gelöscht (Extension entfernt und neu
   installiert, anderes Profil, „Anderes Konto“, ein anderes Konto verbunden; das Löschen der
-  Browser-Daten lässt den Speicher einer Extension stehen) oder beschädigt, ist die Extension ein
+  Browser-Daten lässt den Speicher einer Extension in Chrome, Edge und Firefox stehen) oder beschädigt, ist die Extension ein
   neues Gerät: Liefert der Server dann einen älteren
   Kontozustand, verliert sie die Stände, die jünger sind als dieser.
 - **Nicht abgewehrt, Eintrag zurückgesetzt:** Wer die Platte beschreiben kann, legt eine ältere Kopie

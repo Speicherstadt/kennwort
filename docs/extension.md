@@ -341,7 +341,7 @@ Server nach einem Neustart des Browsers einen älteren zurück, vergisst sie so 
 geprüft hat.
 
 Das hat Grenzen: Ist der Eintrag weg (Extension neu installiert, anderes Profil; „Browser-Daten
-löschen“ lässt ihn stehen) oder hat jemand mit Zugriff auf deine Festplatte ihn auf einen älteren Stand zurückgesetzt, ist
+löschen“ lässt ihn in Chrome, Edge und Firefox stehen) oder hat jemand mit Zugriff auf deine Festplatte ihn auf einen älteren Stand zurückgesetzt, ist
 die Extension gegenüber einem Server, der dazu passend einen älteren Kontozustand liefert, wie ein
 neues Gerät. Genauer steht das im
 [Sicherheitsdesign](sicherheitsdesign.md#p-03-entsperren).
