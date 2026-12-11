@@ -11,7 +11,13 @@ import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { z } from "zod";
 import type { Db } from "../db/database.ts";
-import { type Limits, limitReached, limitRecord, type UsageMeter } from "../limits/limits.ts";
+import {
+  type Limits,
+  limitReached,
+  limitRecord,
+  REWRITE_STORAGE_FACTOR,
+  type UsageMeter,
+} from "../limits/limits.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
 import type { Hub, LiveChange } from "./hub.ts";
 import { currentEpoch, currentMembers } from "./vault-chain.ts";
@@ -90,9 +96,11 @@ export const syncRoutes = ({ db, hub, now, keepAliveMs = 20_000, limits, usage }
       if (encodeBytes(parsed.data.author) !== c.var.session.accountId)
         return c.json({ error: "forbidden" }, 403);
       const { companyId } = c.var.session;
+      const used = usage.bytes(companyId);
       const appended = c.var.scope.append(parsed.data, now(), currentEpoch(db, vaultId), {
         versions: limits.entryVersions,
-        bytes: limits.companyBytes - usage.bytes(companyId),
+        bytes: limits.companyBytes - used,
+        rewriteBytes: REWRITE_STORAGE_FACTOR * limits.companyBytes - used,
       });
       if (!appended) return c.json(notFound, 404);
       if ("limit" in appended) return c.json(limitReached(appended.limit), 403);

@@ -151,14 +151,14 @@ export const syncScope = (db: Db, companyId: string) => {
     /**
      * Stores a record only as the next version of its entry (P-21) and only in the vault's current
      * epoch (P-11); else names the current one. `room` is what the limits leave (#181): the most
-     * versions of an entry, and the bytes the company may still store; the rewrite after a key
-     * change is taken beyond both
+     * versions of an entry, and the bytes the company may still store. The rewrite after a key
+     * change is taken beyond both, up to `rewriteBytes`
      */
     append: (
       record: EntryRecord,
       storedAt: number,
       epoch: number,
-      room: { versions: number; bytes: number },
+      room: { versions: number; bytes: number; rewriteBytes: number },
     ): Appended | undefined => {
       const vaultId = encodeBytes(record.vaultId);
       if (!vault(vaultId)) return undefined;
@@ -167,12 +167,14 @@ export const syncScope = (db: Db, companyId: string) => {
         if (record.epoch !== epoch) return { stored: false, current, epoch: true as const };
         if ((current?.version ?? 0) + 1 !== record.version) return { stored: false, current };
         // An entry's first version in a newer epoch is its rewrite after a key change (P-11):
-        // no limit keeps it out, or the entry stays readable with a key someone who left holds.
-        // Once per entry and epoch, and an epoch takes a signed entry in the vault's log
+        // the limits do not keep it out, or the entry stays readable with a key someone who left
+        // holds. Once per entry and epoch; a manager starts as many epochs as they like, so the
+        // bytes have a ceiling of their own, and with them the versions
         const rewrite = current !== undefined && current.epoch < record.epoch;
         const bytes = bytesOf(record);
         if (!rewrite && record.version > room.versions) return { stored: false, limit: "versions" };
-        if (!rewrite && bytes > room.bytes) return { stored: false, limit: "storage" };
+        if (bytes > (rewrite ? room.rewriteBytes : room.bytes))
+          return { stored: false, limit: "storage" };
         tx.insert(entryRecords).values(toRow(record, storedAt)).run();
         return { stored: true, bytes };
       });

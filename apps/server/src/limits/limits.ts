@@ -29,6 +29,13 @@ export const DEFAULT_LIMITS: Limits = {
   companyBytes: 1024 * 1024 * 1024,
 };
 
+/**
+ * The rewrite after a key change (P-11) is taken beyond the storage limit, until the company holds
+ * this many times the limit: a manager can change a key as often as they like, so without a
+ * ceiling the exception would be a way around the limit
+ */
+export const REWRITE_STORAGE_FACTOR = 2;
+
 /** Audit events one account signs itself within 24 hours; fixed, like the size of a request */
 export const AUDIT_EVENTS_PER_DAY = 1000;
 
