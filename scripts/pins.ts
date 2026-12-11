@@ -57,6 +57,7 @@ const CONTAINER = key("container");
 const SERVICES = key("services");
 const RUNS = key("runs");
 const WERKBANK_REF = key("werkbank-ref");
+const APPEND = key("append");
 
 /**
  * What a line says for a key: its scalar ("" when nothing follows the colon), `false` when the key
@@ -85,9 +86,11 @@ const UNPINNED_ACTION =
   "image: pin the image of a container action by digest (docker://name:tag@sha256:…)";
 
 const usesProblem = (reference: string, comment: string | undefined): string | undefined => {
-  // check-pins.ts reads the workflows and the actions under .github, nothing else
+  // check-pins.ts reads the workflow files of .github/workflows and the actions under
+  // .github/actions, nothing else; GitHub would take any folder with an action.yml
   if (reference.startsWith("./"))
-    return /^\.\/\.github\/(?:workflows|actions)\//.test(reference) && !reference.includes("..")
+    return /^\.\/\.github\/(?:workflows\/[^/]+\.ya?ml$|actions\/)/.test(reference) &&
+      !reference.includes("..")
       ? undefined
       : `${reference}: keep a local action under .github/actions, where this lint reads it`;
   if (reference.startsWith("docker://"))
@@ -135,14 +138,36 @@ const restOfStep = (lines: string[], index: number): string[] => {
   return end === -1 ? rest : rest.slice(0, end);
 };
 
-const buildkitProblem = (reference: string, step: string[]): string | undefined => {
-  const images = step.flatMap(
-    (line) => /^\s*(?:driver-opts:\s+)?image=(\S+)\s*$/.exec(line)?.[1] ?? [],
+// buildx reads each driver-opt as comma-separated `k=v`, and the last `image` wins (docker/buildx,
+// builder/builder.go, csvToMap): every one counts, wherever it stands on its line
+const BUILDKIT_IMAGE = /image=([^,\s]*)/g;
+
+/**
+ * What is wrong with the BuildKit a docker/setup-buildx-action starts: `opts` are the lines that
+ * may name its image, `append` says whether the step appends nodes. Each node starts a BuildKit of
+ * its own, from the moving tag unless its own driver-opts name an image (setup-buildx-action,
+ * src/main.ts); this lint does not read them.
+ */
+const buildkitProblem = (
+  reference: string,
+  opts: string[],
+  append: boolean,
+): string | undefined => {
+  if (append) return `${reference}: start no further nodes with append, their images go unread`;
+  const images = opts.flatMap((line) =>
+    [...line.matchAll(BUILDKIT_IMAGE)].map((match) => match[1]),
   );
-  return images.length > 0 && images.every((image) => DIGEST.test(image))
+  return images.length > 0 && images.every((image) => DIGEST.test(image ?? ""))
     ? undefined
     : `${reference}: pin the BuildKit image it starts (driver-opts: image=moby/buildkit:…@sha256:…)`;
 };
+
+const buildkitOfStep = (reference: string, step: string[]): string | undefined =>
+  buildkitProblem(
+    reference,
+    step,
+    step.some((line) => read(APPEND, line) !== undefined),
+  );
 
 /** What is wrong with the `uses:` of a line, if it has one */
 const usesOf = (lines: string[], index: number): string | undefined => {
@@ -154,7 +179,7 @@ const usesOf = (lines: string[], index: number): string | undefined => {
     (WERKBANK.test(uses.value)
       ? werkbankProblem(uses.value, werkbankRefs(jobOf(lines, index)))
       : undefined) ??
-    (BUILDX.test(uses.value) ? buildkitProblem(uses.value, restOfStep(lines, index)) : undefined)
+    (BUILDX.test(uses.value) ? buildkitOfStep(uses.value, restOfStep(lines, index)) : undefined)
   );
 };
 
@@ -239,7 +264,8 @@ const workflowProblems = (source: string, file: unknown): string[] => {
     ...(container === undefined ? [] : [text(container) || record(container).image]),
     ...Object.values(record(services)).map((service) => record(service).image),
   ]);
-  const setups = jobs
+  // The steps of a job, or of a composite action (runs.steps)
+  const setups = [...jobs, record(record(file).runs)]
     .flatMap((job) => (Array.isArray(job.steps) ? job.steps : []))
     .map(record)
     .filter((step) => BUILDX.test(text(step.uses)));
@@ -251,10 +277,10 @@ const workflowProblems = (source: string, file: unknown): string[] => {
     ...jobs
       .filter((job) => WERKBANK.test(text(job.uses)))
       .flatMap((job) => werkbankProblem(text(job.uses), [record(job.with)["werkbank-ref"]]) ?? []),
-    ...setups.flatMap(
-      (step) =>
-        buildkitProblem(text(step.uses), text(record(step.with)["driver-opts"]).split("\n")) ?? [],
-    ),
+    ...setups.flatMap(({ uses, with: inputs }) => {
+      const { "driver-opts": opts, append } = record(inputs);
+      return buildkitProblem(text(uses), text(opts).split("\n"), append !== undefined) ?? [];
+    }),
   ];
 };
 
