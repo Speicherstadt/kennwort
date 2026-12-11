@@ -1167,10 +1167,9 @@ lügt, nennt nur die falsche Person. Ohne Zertifikat legt der Client keinen Tres
 den persönlichen: Ein Log, dessen Unterzeichner kein Zertifikat hat, nimmt kein Client
 (`newVault` in `packages/client/src/vaults/vaults.ts`, [P-06](#p-06-mitgliedschafts-log)). Weil ihm keine Mitteilung die
 Bestätigung meldet ([P-24](#p-24-mitteilungen-und-web-push)), lädt sein Client die Tresore alle zehn
-Sekunden neu (nicht, solange der Tab verborgen ist), bis sie da ist, und legt dann den persönlichen
-Tresor an
-(`apps/web/src/members/own-status.ts`). Sein Client
-öffnet `s`, prüft den MAC und lädt das Zertifikat mit `PUT /api/members/:id/certificate` hoch. Der
+Sekunden neu (nicht, solange der Tab verborgen ist; `apps/web/src/members/own-status.ts`), bis sie
+da ist; dieses Laden legt dann den persönlichen Tresor an (`apps/web/src/vaults/vault-store.ts`).
+Der Client des Verwalters öffnet `s`, prüft den MAC und lädt das Zertifikat mit `PUT /api/members/:id/certificate` hoch. Der
 Server nimmt es nur von Inhabern und Admins, nur für dieses Konto, diese Firma, die hochgeladenen
 Schlüssel und die Rolle, die das Konto hat, und nur einmal; er schreibt dazu `member-certified` ins
 Audit-Log. Mit den eigenen Schlüsseln (`PUT /api/account/keys`) nimmt er ein Zertifikat nur vom ersten
