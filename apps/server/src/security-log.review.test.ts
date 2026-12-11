@@ -24,6 +24,7 @@ const running = async (env: Record<string, string> = {}) => {
     stream?.on("data", (chunk: Buffer) => {
       written += chunk.toString();
     });
+  const get = (path: string) => fetch(`http://127.0.0.1:${port}${path}`);
   const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
     fetch(`http://127.0.0.1:${port}${path}`, {
       method: "POST",
@@ -43,7 +44,7 @@ const running = async (env: Record<string, string> = {}) => {
     await closed;
     return written.split("\n").filter((line) => line.length > 0);
   };
-  return { post, failedSignIn, stop };
+  return { get, post, failedSignIn, stop };
 };
 
 describe("the log of the server process (#196)", () => {
@@ -66,6 +67,56 @@ describe("the log of the server process (#196)", () => {
     // What the request sent is in the log, but as a value of a JSON line, like every line
     for (const address of THIRD_PARTY) expect(lines.join("\n")).toContain(address);
     for (const line of lines) expect(JSON.parse(line)).toMatchObject({ time: expect.any(String) });
+  }, 30_000);
+
+  it("attack: a stranger's request that makes a Better Auth route throw writes JSON lines only", async () => {
+    const server = await running();
+    let lines: string[] = [];
+    try {
+      // Anyone gets a challenge for a passkey sign-in ...
+      const asked = await server.get("/auth/passkey/generate-authenticate-options");
+      expect(asked.status).toBe(200);
+      const cookie = asked.headers
+        .getSetCookie()
+        .map((line) => line.split(";")[0])
+        .join("; ");
+      // ... and answers it with a credential ID that is no string: the query for the passkey
+      // throws in the database driver, which is no APIError of Better Auth
+      const answer = await server.post(
+        "/auth/passkey/verify-authentication",
+        { response: { id: { not: "a string" } } },
+        { cookie, origin: "http://localhost:8100" },
+      );
+      expect(answer.status).toBeGreaterThanOrEqual(400);
+    } finally {
+      lines = await server.stop();
+    }
+    // docs/sicherheitsdesign.md, P-02: every line of the log is one line of JSON
+    for (const line of lines) expect(JSON.parse(line)).toMatchObject({ time: expect.any(String) });
+    expect(lines.map((line) => JSON.parse(line).message)).toContain("unhandled");
+  }, 30_000);
+
+  it("keeps of a Better Auth error line the start of the first line only", async () => {
+    const server = await running();
+    let lines: string[] = [];
+    try {
+      // Better Auth names a callbackURL it does not trust; here with a second line and a long one
+      const second = { callbackURL: "evil.example/a\nparams: tok_4f1c9a2e7b" };
+      expect((await server.post("/auth/sign-out", second)).status).toBe(403);
+      const long = { callbackURL: `evil.example/${"b".repeat(5000)}` };
+      expect((await server.post("/auth/sign-out", long)).status).toBe(403);
+    } finally {
+      lines = await server.stop();
+    }
+    const texts = lines
+      .map((line) => JSON.parse(line) as { message: string; text?: string })
+      .filter((line) => line.message === "better-auth")
+      .map((line) => line.text ?? "");
+    expect(texts).toEqual([
+      "Invalid callbackURL: evil.example/a",
+      `Invalid callbackURL: evil.example/${"b".repeat(200)}`.slice(0, 200),
+    ]);
+    expect(lines.join("\n")).not.toContain("tok_4f1c9a2e7b");
   }, 30_000);
 
   it("names no address once the operator set KENNWORT_LOG_ADDRESSES=false", async () => {

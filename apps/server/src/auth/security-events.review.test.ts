@@ -65,6 +65,79 @@ describe("whom the fail2ban filter bans (#196)", () => {
   });
 });
 
+describe("whom the fail2ban filter bans when a stranger's page sends the requests (#196)", () => {
+  /** The jail of docs/verwaltung.md: maxretry = 10 in findtime = 10m */
+  const MAXRETRY = 10;
+  const ofJonas = (addresses: string[]) => addresses.filter((address) => address === JONAS_AT_HOME);
+
+  it("attack: the page makes the person's browser answer the stranger's challenges; her address is not counted", async () => {
+    const w = await weber();
+    // The stranger asks for challenges from his own address, each for a name nobody has
+    const challengeIds: string[] = [];
+    for (let i = 0; i < MAXRETRY; i++) {
+      const asked = await w.setup.request("/auth/login-key/challenge", {
+        body: { accountId: `nobody-${i}` },
+        ip: STRANGER,
+      });
+      challengeIds.push(((await asked.json()) as { challengeId: string }).challengeId);
+    }
+    // Jonas opens the stranger's page. Its script sends each challenge back with no signature:
+    // fetch(url, { method: "POST", mode: "no-cors", body }) is a simple request, which a browser
+    // sends across sites without asking the server first (Fetch, CORS-safelisted content type
+    // text/plain), from Jonas's address and with these headers
+    const fromThePage = {
+      "content-type": "text/plain;charset=UTF-8",
+      origin: "https://evil.example",
+      referer: "https://evil.example/",
+      "sec-fetch-site": "cross-site",
+      "sec-fetch-mode": "no-cors",
+      "sec-fetch-dest": "empty",
+    };
+    const signature = encodeBytes(new Uint8Array(65).fill(1));
+    for (const challengeId of challengeIds) {
+      const answer = await w.setup.request("/auth/login-key/verify", {
+        body: { challengeId, signature },
+        ip: JONAS_AT_HOME,
+        headers: fromThePage,
+      });
+      expect(answer.status).toBe(400);
+    }
+    // Jonas typed nothing wrong: fail2ban must not find his address
+    expect(ofJonas(countedInFile(w.lines))).toEqual([]);
+    expect(ofJonas(countedInJournal(w.lines))).toEqual([]);
+    // The challenges are still the stranger's to answer, under his own address
+    const own = await w.setup.request("/auth/login-key/verify", {
+      body: { challengeId: challengeIds[0], signature },
+      ip: STRANGER,
+    });
+    expect(own.status).toBe(401);
+    expect(countedInFile(w.lines)).toEqual([STRANGER]);
+  });
+
+  it("attack: the page loads thirty images from a sign-in route; the person's address is not counted", async () => {
+    const w = await weber();
+    // <img src="https://kennwort.example/auth/passkey/generate-authenticate-options?n"> thirty
+    // times: Better Auth's limit of 20 a minute answers 429 from the twenty-first on
+    const statuses: number[] = [];
+    for (let i = 0; i < 20 + MAXRETRY; i++) {
+      const answer = await w.setup.request(`/auth/passkey/generate-authenticate-options?${i}`, {
+        method: "GET",
+        ip: JONAS_AT_HOME,
+        headers: {
+          referer: "https://evil.example/",
+          "sec-fetch-site": "cross-site",
+          "sec-fetch-mode": "no-cors",
+          "sec-fetch-dest": "image",
+        },
+      });
+      statuses.push(answer.status);
+    }
+    expect(statuses.filter((status) => status === 429).length).toBeGreaterThanOrEqual(MAXRETRY);
+    expect(ofJonas(countedInFile(w.lines))).toEqual([]);
+    expect(ofJonas(countedInJournal(w.lines))).toEqual([]);
+  });
+});
+
 describe("the security log beside the sign-in (#196)", () => {
   it("counts a wrong confirmation of deleting the account like a failed sign-in: lines, lock and one audit event", async () => {
     const w = await weber();
