@@ -2700,7 +2700,9 @@ antwortet der Server mit `403` und `{"error": "limit", "limit": …}` (`vaults`,
 die Grenze. Sicherheit geht vor Kontingent: Die erste Version eines Eintrags in einer neueren Epoche,
 also das Neuschreiben nach einem Schlüsselwechsel (P-11), nimmt der Server über beide Grenzen
 hinaus an, einmal je Eintrag und Epoche, und zählt sie mit. Sonst bliebe ein Eintrag mit dem
-Schlüssel lesbar, den eine ausgeschiedene Person noch hält. Ein Ereignis
+Schlüssel lesbar, den eine ausgeschiedene Person noch hält. Weil ein Verwalter beliebig viele
+Epochen beginnen kann, hat die Ausnahme eine Decke: das Doppelte der Speicher-Grenze der Firma,
+darüber `storage` wie sonst. Ein Ereignis
 sagt nur, dass es Neues gibt; der Client holt den Eintrag und prüft ihn wie jeden anderen. Wer
 Mitglied eines Tresors ist, prüft der Server noch nicht – das steht im signierten Log und kommt mit
 den Tresor-Rechten (K-305); bis dahin schützt die Verschlüsselung, und ein Test liest die Datenbank

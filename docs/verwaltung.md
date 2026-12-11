@@ -86,8 +86,15 @@ höchste Zahl an Versionen erreicht hat, lässt sich nicht mehr ändern; lege ih
 
 Eine Ausnahme macht der Schlüsselwechsel: Verlässt jemand einen Tresor, schreibt Kennwort jeden
 Eintrag unter dem neuen Schlüssel neu ([Team](team.md)). Diese eine neue Version je Eintrag nimmt
-der Server auch über der Versions- und der Speicher-Grenze an und zählt sie mit. Sicherheit geht
-hier vor: Kein Eintrag bleibt wegen einer vollen Grenze mit dem alten Schlüssel lesbar.
+der Server auch über der Versions- und der Speicher-Grenze an und zählt sie mit, bis die Firma das
+Doppelte ihrer Speicher-Grenze belegt. Sicherheit geht hier vor: Kein Eintrag bleibt wegen einer
+vollen Grenze mit dem alten Schlüssel lesbar. Die Decke braucht es, weil sich ein Schlüssel
+beliebig oft wechseln lässt; über ihr sagt die App „Speicher voll“, und der Eintrag bleibt mit dem
+alten Schlüssel lesbar, bis du die Grenze anhebst.
+
+Der Speicher gilt für die Firma als Ganzes: Ein einzelnes Mitglied mit Schreibrecht, oder wer
+dessen Sitzung gestohlen hat, kann ihn ausschöpfen. Danach speichert in der Firma niemand mehr, bis
+du die Grenze anhebst.
 
 ## Den Server betreiben
 
