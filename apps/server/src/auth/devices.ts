@@ -43,7 +43,8 @@ export type SessionDeps = { db: Db; auth: Auth; now: () => number; notify?: Noti
  * recognised and is new every time; otherwise leaving the header out would keep it quiet. The
  * device ID is the client's own random choice, so it proves nothing: whoever copies one from a
  * device has that device already. At the `enrolment` of an account its first device is only
- * remembered; there is nobody yet to tell.
+ * remembered; there is nobody yet to tell. A device that another one signs out is forgotten
+ * again (deviceRoutes).
  */
 export const noteDevice = (
   { db, now, notify = noNotify }: Omit<SessionDeps, "auth">,
@@ -151,15 +152,28 @@ export const deviceRoutes = ({ db, now }: { db: Db; now: () => number }) =>
       });
     })
     .delete("/devices/:id", (c) => {
-      const removed = db
-        .delete(authSession)
-        .where(
-          and(
-            eq(authSession.id, c.req.param("id")),
-            eq(authSession.userId, c.var.session.accountId),
-          ),
-        )
-        .returning()
-        .get();
+      const { accountId, sessionId } = c.var.session;
+      const id = c.req.param("id");
+      const removed = db.transaction((tx) => {
+        // Read before the session goes: its row here goes with it (on delete cascade)
+        const device = tx
+          .select({ id: deviceSessions.deviceId })
+          .from(deviceSessions)
+          .where(and(eq(deviceSessions.sessionId, id), eq(deviceSessions.accountId, accountId)))
+          .get();
+        const session = tx
+          .delete(authSession)
+          .where(and(eq(authSession.id, id), eq(authSession.userId, accountId)))
+          .returning()
+          .get();
+        // Signed out from another device, it is one the person turned away: the account forgets
+        // it, so its next sign-in tells the person again (issue #196). A device that signs
+        // itself out stays known.
+        if (session && device && id !== sessionId)
+          tx.delete(knownDevices)
+            .where(and(eq(knownDevices.accountId, accountId), eq(knownDevices.deviceId, device.id)))
+            .run();
+        return session;
+      });
       return removed ? c.json({ removed: true }) : c.json({ error: "not-found" }, 404);
     });

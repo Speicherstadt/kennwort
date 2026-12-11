@@ -787,10 +787,13 @@ auch über das Ende der Sitzung hinaus. Meldet sich eine an, die er für das Kon
 Passphrase, Recovery Key, Passkey oder über eine Kopplung –, schreibt er der Person genau eine
 Mitteilung `new-device` ([P-24](#p-24-mitteilungen-und-web-push)). Eine Anmeldung ohne oder mit
 fehlerhafter Geräte-ID gilt jedes Mal als neu, sonst bliebe still, wer die Kopfzeile weglässt. Das
-erste Gerät eines neuen Kontos (Firma anlegen, Einladung, Anmeldedienst) wird nur gemerkt. Die
-Geräte-ID beweist nichts: Wer sie von einem Gerät kopiert, hat dieses Gerät schon. Die Mitteilung
-hilft gegen jemanden, der Passphrase und Secret Key oder das Kit hat, aber kein Gerät der Person;
-ein bösartiger Server kann sie weglassen (Restrisiko von P-24).
+erste Gerät eines neuen Kontos (Firma anlegen, Einladung, Anmeldedienst) wird nur gemerkt. Meldet
+ein anderes Gerät des Kontos eines ab, vergisst der Server dessen Geräte-ID wieder: Sonst bliebe
+jede weitere Anmeldung still, nachdem die Person ein fremdes Gerät abgewiesen hat. Meldet sich ein
+Gerät selbst ab, bleibt es bekannt. Die Geräte-ID beweist nichts: Wer sie von einem Gerät kopiert,
+hat dieses Gerät schon. Die Mitteilung hilft gegen jemanden, der Passphrase und Secret Key oder
+das Kit hat, aber kein Gerät der Person; ein bösartiger Server kann sie weglassen (Restrisiko von
+P-24).
 Umgesetzt in `apps/server/src/auth/devices.ts` und `apps/web/src/frame/devices-section.tsx`.
 
 Was die Seiten der Web-App vom Server laden (Geräte, Mitglieder, Richtlinie), hält

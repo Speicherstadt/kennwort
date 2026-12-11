@@ -21,7 +21,7 @@ findest du dasselbe unter **Einstellungen → Datenschutz**.
 | öffentliche Schlüssel und Zertifikat, frühere Zertifikate nach einer Schlüsselerneuerung | damit andere prüfen können, was du signiert hast | ja |
 | Schlüsselbund, Kontozustand und die beiden Kopien des Kontoschlüssels | Entsperren auf jedem Gerät | nein, verschlüsselt |
 | Geräte und Sitzungen: Name des Geräts, Browser, IP-Adresse, wann angemeldet und zuletzt gesehen | Geräteliste, Abmelden einzelner Geräte | ja |
-| bekannte Geräte: die zufällige ID jedes Geräts, von dem du dich je angemeldet hast, und seit wann | Mitteilung „Neues Gerät“, wenn sich ein unbekanntes anmeldet | ja |
+| bekannte Geräte: die zufällige ID jedes Geräts, von dem du dich angemeldet und das du nicht von einem anderen aus abgemeldet hast, und seit wann | Mitteilung „Neues Gerät“, wenn sich ein unbekanntes anmeldet | ja |
 | Passkeys: Name, Gerätetyp, ID des Schlüssels | Anmelden mit Passkey | ja |
 | Push-Adressen deiner Geräte | Push-Mitteilungen | ja (ein Push trägt keinen Inhalt) |
 | Mitteilungen: Art, IDs, Zeit, gelesen | die Glocke in der App | ja, nur IDs, keine Namen |

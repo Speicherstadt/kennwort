@@ -193,7 +193,8 @@ export const deviceSessions = sqliteTable(
 
 /**
  * The devices an account has signed in from (issue #196): a sign-in from one that is not here
- * tells the person. Kept after the session ends, so signing out and in again is not a new device.
+ * tells the person. Kept after the session ends, so signing out and in again is not a new device;
+ * a device that another one signs out is taken off again (devices.ts).
  */
 export const knownDevices = sqliteTable(
   "known_devices",
