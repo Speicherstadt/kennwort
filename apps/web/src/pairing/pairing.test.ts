@@ -1,5 +1,5 @@
 import { type Stored, stateHash } from "@kennwort/core";
-import { deviceFingerprint, wrap, xwingKeyPair } from "@kennwort/crypto";
+import { deviceEntryCode, deviceFingerprint, wrap, xwingKeyPair } from "@kennwort/crypto";
 import { flush } from "solid-js";
 import { describe, expect, it } from "vitest";
 import { derive, fakeApi, memory, PASSPHRASE } from "../session/session.test-kit.ts";
@@ -142,6 +142,72 @@ describe("adding a device", () => {
     const stored = await api.keys("signed-in-0");
     expect(result.state === "package" && result.content.stateHash).toEqual(
       stateHash(stored?.state ?? new Uint8Array()),
+    );
+  });
+});
+
+// Issue 175: an attacker announces a pairing of its own and sends its link to a member. The server
+// stand-in here is the attacker's too: it hands out whatever it is given at once.
+describe("a pairing link someone else sent", () => {
+  const attacked = async () => {
+    const { api, opened, secretKey } = await unlockedOwner();
+    const server = pairingServer(() => api.keys("signed-in-0"));
+    const leaking = {
+      ...server,
+      pollPairing: async () =>
+        server.state.pkg
+          ? ({ state: "confirmed", package: server.state.pkg, token: "none" } as const)
+          : ({ state: "waiting" } as const),
+    };
+    const eve = await announce(leaking);
+    if (!eve) throw new Error("announce");
+    const code = deviceEntryCode(eve.keys.publicKey, eve.link.secret);
+    const answer = (consent: Parameters<typeof answerPairing>[4]) =>
+      answerPairing(leaking, opened, secretKey, eve.link, consent, derive);
+    return { server, leaking, eve, code, answer };
+  };
+
+  it("hands the attacker neither AK nor Secret Key on a click on Connect", async () => {
+    const { server, leaking, eve, answer } = await attacked();
+    // The member opened the link and clicked: no code typed, no passphrase
+    expect(await answer({ code: "", byLink: true })).toEqual({ ok: false, error: "wrong-code" });
+    expect(server.state.pkg).toBeUndefined();
+    expect(await poll(leaking, eve)).toEqual({ state: "waiting" });
+  });
+
+  it("needs the passphrase too when the dialog was opened by a link", async () => {
+    const { server, leaking, eve, code, answer } = await attacked();
+    // The attacker sent the code along with the link: it alone opens nothing
+    expect(await answer({ code, byLink: true })).toEqual({ ok: false, error: "wrong-passphrase" });
+    expect(await answer({ code, byLink: true, passphrase: "" })).toEqual({
+      ok: false,
+      error: "wrong-passphrase",
+    });
+    expect(await answer({ code, byLink: true, passphrase: "Falsche Worte hier drin" })).toEqual({
+      ok: false,
+      error: "wrong-passphrase",
+    });
+    expect(server.state.pkg).toBeUndefined();
+    expect(await poll(leaking, eve)).toEqual({ state: "waiting" });
+    // Code and passphrase are the person's own decision: only then the package is made
+    expect((await answer({ code, byLink: true, passphrase: PASSPHRASE })).ok).toBe(true);
+    expect(server.state.pkg).toBeDefined();
+  });
+
+  it("takes only the code of this pairing, with or without the space shown", async () => {
+    const { server, code, answer } = await attacked();
+    const other = code === "000000" ? "000001" : "000000";
+    expect(await answer({ code: other, byLink: false })).toEqual({
+      ok: false,
+      error: "wrong-code",
+    });
+    expect(await answer({ code: code.slice(0, 5), byLink: false })).toEqual({
+      ok: false,
+      error: "wrong-code",
+    });
+    expect(server.state.pkg).toBeUndefined();
+    expect((await answer({ code: ` ${code.slice(0, 3)} ${code.slice(3)} `, byLink: false })).ok).toBe(
+      true,
     );
   });
 });
