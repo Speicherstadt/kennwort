@@ -38,8 +38,8 @@ danach wechselt Kennwort den Tresor-Schlüssel und setzt alles, was die Person l
 ## Nachvollziehen und prüfen
 
 - **Audit-Log**: wer wann was getan hat, als Hash-Kette, die sich nicht stellenweise ändern lässt;
-  Exporte, Einmal-Links und Wiederherstellungen stehen darin, ebenso jede Sperre eines Kontos nach
-  einer Serie falscher Anmeldungen (`sign-in-locked`).
+  Exporte, Einmal-Links und Wiederherstellungen stehen darin, ebenso die Sperre eines Kontos nach
+  einer Serie falscher Anmeldungen (`sign-in-locked`, höchstens ein Eintrag je Konto in 15 Minuten).
 - **Neues Gerät**: Meldet sich ein Gerät an, das ein Konto noch nicht kannte, bekommt die Person
   eine [Mitteilung](mitteilungen.md) mit Link zu ihrer Geräteliste.
 - **Sicherheits-Übersicht und Monatsbericht**: schwache, mehrfach verwendete und geleakte
