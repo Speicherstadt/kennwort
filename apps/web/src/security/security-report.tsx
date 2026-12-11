@@ -12,6 +12,18 @@ import type { ReportRow } from "./overview.ts";
 
 const cell = "px-2 py-1.5 text-right tabular-nums";
 
+/** The counts of a vault as texts, in one order for the desktop's table and the phone's cards */
+const columns: { label: () => string; of: (row: ReportRow) => string }[] = [
+  { label: () => m.security_report_entries(), of: (row) => String(row.entries) },
+  { label: () => m.security_weak(), of: (row) => String(row.weak) },
+  { label: () => m.security_reused(), of: (row) => String(row.reused) },
+  {
+    label: () => m.security_leaked(),
+    of: (row) => (row.leaked === undefined ? m.security_not_checked() : String(row.leaked)),
+  },
+  { label: () => m.security_marked(), of: (row) => String(row.marked) },
+];
+
 /** "November 2026" in the app's language, from "2026-11" */
 export const monthName = (month: string, locale: string) =>
   new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(
@@ -41,28 +53,43 @@ export const ReportCard = (props: {
         {m.security_report_title({ month: monthName(props.month, props.locale) })}
       </h2>
       <p class="text-[13px] text-muted-foreground">{m.security_report_intro()}</p>
-      <div class="overflow-x-auto" tabindex={0}>
+      {/* A phone has no room for six columns: there every vault is a card with its counts */}
+      <ul
+        aria-label={m.security_report_title({ month: monthName(props.month, props.locale) })}
+        class="grid gap-2 md:hidden"
+      >
+        <For each={props.rows}>
+          {(row) => (
+            <li class="grid gap-2 rounded-lg border border-border bg-background p-3 text-[13px]">
+              <h3 class="font-medium wrap-anywhere">{row.name}</h3>
+              <dl class="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1">
+                <For each={columns}>
+                  {(column) => (
+                    <>
+                      <dt class="text-muted-foreground">{column.label()}</dt>
+                      <dd class="text-right tabular-nums">{column.of(row)}</dd>
+                    </>
+                  )}
+                </For>
+              </dl>
+            </li>
+          )}
+        </For>
+      </ul>
+      <div class="hidden overflow-x-auto md:block" tabindex={0}>
         <table class="w-full min-w-[34rem] text-[13px]">
           <thead class="text-xs text-muted-foreground">
             <tr>
               <th scope="col" class="px-2 py-1.5 text-left font-medium">
                 {m.security_report_vault()}
               </th>
-              <th scope="col" class={cell}>
-                {m.security_report_entries()}
-              </th>
-              <th scope="col" class={cell}>
-                {m.security_weak()}
-              </th>
-              <th scope="col" class={cell}>
-                {m.security_reused()}
-              </th>
-              <th scope="col" class={cell}>
-                {m.security_leaked()}
-              </th>
-              <th scope="col" class={cell}>
-                {m.security_marked()}
-              </th>
+              <For each={columns}>
+                {(column) => (
+                  <th scope="col" class={cell}>
+                    {column.label()}
+                  </th>
+                )}
+              </For>
             </tr>
           </thead>
           <tbody class="divide-y divide-border">
@@ -72,11 +99,7 @@ export const ReportCard = (props: {
                   <th scope="row" class="px-2 py-1.5 text-left font-normal">
                     {row.name}
                   </th>
-                  <td class={cell}>{row.entries}</td>
-                  <td class={cell}>{row.weak}</td>
-                  <td class={cell}>{row.reused}</td>
-                  <td class={cell}>{row.leaked ?? m.security_not_checked()}</td>
-                  <td class={cell}>{row.marked}</td>
+                  <For each={columns}>{(column) => <td class={cell}>{column.of(row)}</td>}</For>
                 </tr>
               )}
             </For>

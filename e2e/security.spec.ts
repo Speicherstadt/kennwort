@@ -118,7 +118,10 @@ test.describe("security overview", { tag: "@phone" }, () => {
     await toSecurity(page);
     const report = page.getByRole("region", { name: /^Monatsbericht / });
     await expect(report).toBeVisible();
-    await expect(report.getByRole("columnheader", { name: "Schwach" })).toBeVisible();
+    // A column of the table on the desktop, a line of the vault's card on a phone
+    await expect(
+      report.getByText("Schwach", { exact: true }).filter({ visible: true }),
+    ).toBeVisible();
     await expect(report).not.toContainText("Mail info@");
     await report.getByRole("button", { name: "Gelesen" }).click();
     await expect(report).toHaveCount(0);

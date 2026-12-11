@@ -1,10 +1,12 @@
 /**
  * The app frame (DESIGN.md, Aufbau): rail and, from lg, the sidebar on the desktop; list and
- * detail side by side from md; on a phone one screen at a time with the tab bar at the bottom
+ * detail side by side from md; on a phone one screen at a time, under a header with the bell and
+ * the lock and above the tab bar
  */
 
 import type { ShownEntry } from "@kennwort/client/entries/entries.ts";
-import { createToasts, type Locale, m, Toaster, type Toasts } from "@kennwort/ui";
+import { createToasts, Icon, type Locale, m, Toaster, type Toasts } from "@kennwort/ui";
+import { Lock } from "@kennwort/ui/icons";
 import type { JSX } from "@solidjs/web";
 import { Match, Show, Switch } from "solid-js";
 import type { Navigation } from "../navigation.ts";
@@ -68,13 +70,14 @@ type FrameProps = {
   noAccess?: ((vaultId: string) => JSX.Element | undefined) | undefined;
   /** The bell and the page of the notifications (K-602) */
   notifications?: FrameNotifications | undefined;
+  /** What the app has to say on every page (offline): on a phone a band above the tab bar */
+  notice?: (() => JSX.Element) | undefined;
 };
 
 /** What the settings link to: only the pages the app hands to the frame */
 // The devices go apart from these: the spread is read anew on every change, which would build
 // their sections anew and lose what they show (a passkey just set up)
 const settingsLinks = (props: FrameProps): Omit<SettingsProps, "devices"> => ({
-  onLock: props.onLock,
   onLocale: props.onLocale,
   onAddDevice: props.onAddDevice,
   onImport: props.importPage ? () => props.nav.go("/import") : undefined,
@@ -108,13 +111,18 @@ export const Frame = (props: FrameProps) => {
           {m.ui_skip_to_content()}
         </a>
       </nav>
-      <Show when={props.notifications}>
-        {(notifications) => (
-          <header class="flex h-12 shrink-0 items-center justify-end border-b border-border bg-muted px-2 md:hidden">
-            {notifications().bell("header")}
-          </header>
-        )}
-      </Show>
+      {/* The phone's header, on every page: the rail with bell and lock is the desktop's */}
+      <header class="flex h-12 shrink-0 items-center justify-end gap-1 border-b border-border bg-muted px-2 md:hidden">
+        {props.notifications?.bell("header")}
+        <button
+          type="button"
+          aria-label={m.lock()}
+          class="grid size-11 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-accent"
+          onClick={() => props.onLock()}
+        >
+          <Icon icon={Lock} size={20} />
+        </button>
+      </header>
       <Rail
         nav={props.nav}
         onLock={props.onLock}
@@ -151,6 +159,7 @@ export const Frame = (props: FrameProps) => {
                       selected={entries().entry}
                       covered={props.editing?.() === true}
                       vaults={props.vaults?.()}
+                      vaultName={props.vaultName}
                       security={Boolean(props.securityPage)}
                     />
                     <EntryDetail
@@ -254,6 +263,7 @@ export const Frame = (props: FrameProps) => {
           </main>
         </Match>
       </Switch>
+      {props.notice?.()}
       <TabBar nav={props.nav} />
       <Toaster toasts={toasts} />
     </div>

@@ -13,6 +13,10 @@ Ein Eintrag ist etwas, das die Firma geheim halten will, etwa der Online-Banking
 WLAN-Passwort oder die Firmenkarte. Er liegt in genau einem Tresor; wer dort Mitglied ist, sieht
 ihn.
 
+Die Liste zeigt die Einträge aller Tresore oder eines einzelnen: Am Desktop wählst du ihn in der
+Seitenleiste, am Handy mit der Auswahl **Alle Tresore** neben den Filtern; dort nennt auch jede Zeile
+ihren Tresor.
+
 ## Arten von Einträgen
 
 Jede Art bringt ihre Felder mit:
