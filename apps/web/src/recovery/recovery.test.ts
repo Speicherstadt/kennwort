@@ -239,6 +239,32 @@ describe("the owner approves (approveMember)", () => {
     expect(s.log).toEqual([]);
   });
 
+  // K-605 (P-27): Jonas owns this company from a further account of his. Its passphrase is one the
+  // device made up and he never saw; what he types is the passphrase of his home account, checked
+  // with this device's Secret Key against the home's sealed AK.
+  it("takes the passphrase of the home account when the company is a further one", async () => {
+    const home = account("Heizung Wasser Licht Kupfer");
+    const d = device();
+    const s = server(d, {
+      keys: async (token) => (token === "token-home" ? storedOf(home) : storedOf(jonas)),
+    });
+    const consent = (passphrase: string) => ({
+      code: deviceEntryCode(d.keys.publicKey, d.link.secret),
+      passphrase,
+      secretKey: home.secretKey,
+      derive: quick,
+      home: { accountKey: home.accountKey, token: "token-home" },
+    });
+    const approve = (passphrase: string) =>
+      approveMember(s.api, jonasOpened, annaView, d.link, consent(passphrase));
+    // Neither the further account's own passphrase nor a wrong one is the person's consent
+    for (const wrong of ["Jonas Kessel Rohr", "Falsche Worte hier drin"])
+      expect(await approve(wrong)).toEqual({ ok: false, error: "wrong-passphrase" });
+    expect(s.answered).toEqual([]);
+    expect(await approve("Heizung Wasser Licht Kupfer")).toMatchObject({ ok: true });
+    expect(s.answered).toHaveLength(1);
+  });
+
   it("answers nothing when the owner's own keys cannot be loaded", async () => {
     const d = device();
     const unreachable = server(d, { keys: async () => undefined });

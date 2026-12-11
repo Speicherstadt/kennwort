@@ -1,0 +1,242 @@
+import {
+  type AccountUpload,
+  type Certificate,
+  certify,
+  createAccount,
+  depositFor,
+  emptyState,
+  encodeBytes,
+  grantRecoveryKey,
+  type MemberView,
+  newCompanyRecoveryKey,
+  recoveryPolicy,
+  standardPolicy,
+} from "@kennwort/core";
+import { deviceEntryCode, deviceFingerprint, randomBytes, xwingKeyPair } from "@kennwort/crypto";
+import { setLocale } from "@kennwort/ui";
+import { render } from "@solidjs/web";
+import { flush } from "solid-js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Navigation } from "../navigation.ts";
+import { pairingLink } from "../pairing/link.ts";
+import { derive, fakeApi, memory, PASSPHRASE } from "../session/session.test-kit.ts";
+import { createSession } from "../session/session.ts";
+import { stateServer } from "../session/state-server.test-kit.ts";
+import { type AddDeviceDeps, AddDevicePage } from "./add-device-page.tsx";
+
+// K-605 (P-27) with issue 175: Jonas owns Müller Elektro from a further account of his home
+// account. That account's passphrase is one the device made up and never shows; the passphrase the
+// dialog asks him for is the one he knows, the home's. The member list is the stand-in here; the
+// consent, the recovery key and the package are the real ones.
+const members = vi.hoisted(() => ({ loaded: undefined as unknown }));
+vi.mock("../members/members.ts", async (actual) => ({
+  ...(await actual<typeof import("../members/members.ts")>()),
+  loadMembers: async () => members.loaded,
+}));
+
+let dispose = () => {};
+afterEach(() => {
+  dispose();
+  document.body.innerHTML = "";
+});
+
+/** Jonas at home, owner of a further company that is on screen, and Anna, a member with a deposit */
+const jonasAtMueller = async () => {
+  const uploads: AccountUpload[] = [];
+  const companies: { id: Uint8Array; rootPublicKey: Uint8Array }[] = [];
+  const certificates: Certificate[] = [];
+  const base = fakeApi();
+  const account = {
+    ...fakeApi({
+      setup: async (code, companyId, upload, rootPublicKey) => {
+        uploads.push(upload);
+        companies.push({ id: companyId, rootPublicKey });
+        return base.setup(code, companyId, upload, rootPublicKey);
+      },
+      uploadKeys: async (_token, _upload, certificate) => {
+        if (certificate) certificates.push(certificate);
+        return true;
+      },
+    }),
+    signIn: base.signIn,
+    keys: base.keys,
+  };
+  const session = createSession({ api: account, storage: memory(), derive });
+  if (!(await session.setUp("richtiger-code", PASSPHRASE)).ok) throw new Error("setup");
+  flush();
+  const home = session.opened();
+  const linked = await session.companies.setUp(
+    stateServer(uploads[0] as AccountUpload).deps,
+    "Müller Elektro",
+    "richtiger-code",
+  );
+  if (!home || !linked.ok) throw new Error("further company");
+  flush();
+  if (!(await session.companies.switchTo(linked.value)).ok) throw new Error("switch");
+  flush();
+  const owner = session.opened();
+  const company = companies[1];
+  const ownerCert = certificates[1];
+  const rootSecretKey = owner?.state.rootSecretKey;
+  if (!owner || !company || !ownerCert || !rootSecretKey) throw new Error("owner");
+
+  const anna = createAccount("Anna Heizung Bad", emptyState(owner.state.rootFingerprint), {
+    derive,
+  });
+  const annaCert = certify(rootSecretKey, {
+    accountId: anna.accountId,
+    xwingPublicKey: anna.keyBlock.xwing.publicKey,
+    edPublicKey: anna.keyBlock.ed.publicKey,
+    companyId: company.id,
+    role: "member",
+    issuedAt: 1,
+  });
+  const key = newCompanyRecoveryKey();
+  const policy = recoveryPolicy(rootSecretKey, standardPolicy(company.id), key.fingerprint);
+  const deposited = depositFor(policy, key.publicKey, undefined, anna);
+  if (deposited.kind !== "deposit") throw new Error("deposit");
+  const me: MemberView = {
+    accountId: owner.accountId,
+    name: "Jonas",
+    role: "owner",
+    status: "certified",
+    certificate: ownerCert,
+  };
+  const annaView: MemberView = {
+    accountId: anna.accountId,
+    name: "Anna",
+    role: "member",
+    status: "certified",
+    certificate: annaCert,
+  };
+  const bernd = createAccount("Bernd Kabel Dose", emptyState(owner.state.rootFingerprint), {
+    derive,
+  });
+  // Shown and offered like Anna; nobody recovers him here
+  const berndView: MemberView = { ...annaView, accountId: bernd.accountId, name: "Bernd" };
+  members.loaded = { ok: true, value: { views: [me, annaView, berndView], me } };
+
+  const keys = xwingKeyPair();
+  const answered: Uint8Array[] = [];
+  const api = {
+    // The server keeps the two accounts apart: each session reads its own account's keys
+    keys: (token: string) => base.keys(token === home.token ? "signed-in-0" : "signed-in-1"),
+    pairingKey: async () => keys.publicKey,
+    company: async () => ({
+      id: encodeBytes(company.id),
+      rootPublicKey: company.rootPublicKey,
+      policy,
+      recoveryPublicKey: key.publicKey,
+    }),
+    recoveryGrant: async () => grantRecoveryKey(key.secretKey, ownerCert),
+    memberRecovery: async () => ({
+      deposit: deposited.deposit,
+      keyBlock: anna.upload.keyBlock,
+      state: anna.upload.state,
+      stateCounter: 0,
+    }),
+    answerRecovery: async (_token: string, _id: string, pkg: Uint8Array) => {
+      answered.push(pkg);
+      return true;
+    },
+  } as unknown as AddDeviceDeps;
+  return { session, api, answered, keys, anna, bernd, home, owner };
+};
+
+const field = (root: ParentNode, label: string) => {
+  const found = [...root.querySelectorAll("label")].find((l) => l.textContent === label);
+  return found
+    ? (root.querySelector(`#${CSS.escape(found.htmlFor)}`) as HTMLInputElement | HTMLSelectElement)
+    : null;
+};
+const set = (
+  control: HTMLInputElement | HTMLSelectElement | null,
+  value: string,
+  event: string,
+) => {
+  if (!control) throw new Error("no field");
+  control.value = value;
+  control.dispatchEvent(new Event(event, { bubbles: true }));
+  flush();
+};
+const until = async (settled: () => boolean) => {
+  for (let i = 0; i < 200 && !settled(); i++) {
+    await new Promise((r) => setTimeout(r, 5));
+    flush();
+  }
+};
+const submit = async (root: ParentNode, settled: () => boolean) => {
+  root
+    .querySelector("form")
+    ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  await until(settled);
+};
+const alert = (root: ParentNode) => root.querySelector("[role=alert]")?.textContent;
+const code = (root: ParentNode) => root.querySelector("[data-testid=pairing-code]");
+
+const mount = async (made: Awaited<ReturnType<typeof jonasAtMueller>>) => {
+  setLocale("de", { reload: false });
+  const root = document.createElement("div");
+  document.body.append(root);
+  const nav = { go: vi.fn() } as unknown as Navigation;
+  dispose = render(
+    () => <AddDevicePage nav={nav} session={made.session} api={made.api} derive={derive} />,
+    root,
+  );
+  flush();
+  await until(() => !!field(root, "Gerät für"));
+  return root;
+};
+const stakes = (name: string) =>
+  `Das andere Gerät bekommt damit das ganze Konto von ${name} und muss jetzt bei ${name} liegen; hat dir jemand anderes den Link oder den Code geschickt, brich ab.`;
+
+describe("the add-device page with a further company on screen", () => {
+  // The sentence is the owner's last check of whose account goes out: it follows the choice
+  it("names the member chosen, also after the choice changed", async () => {
+    const made = await jonasAtMueller();
+    const root = await mount(made);
+    const note = () => root.querySelector("[role=note]")?.textContent;
+    expect(note()).toContain("dein ganzes Konto");
+    set(field(root, "Gerät für"), encodeBytes(made.anna.accountId), "change");
+    expect(note()).toBe(stakes("Anna"));
+    set(field(root, "Gerät für"), encodeBytes(made.bernd.accountId), "change");
+    expect(note()).toBe(stakes("Bernd"));
+    set(field(root, "Gerät für"), "", "change");
+    expect(note()).toContain("dein ganzes Konto");
+  });
+
+  it("recovers a member with the passphrase of the home account", async () => {
+    const made = await jonasAtMueller();
+    // What is on screen is the further company's account, not the one Jonas unlocks
+    expect(encodeBytes(made.owner.accountId)).not.toBe(encodeBytes(made.home.accountId));
+    const root = await mount(made);
+
+    const link = {
+      id: "p1",
+      fingerprint: deviceFingerprint(made.keys.publicKey),
+      secret: randomBytes(32),
+    };
+    set(
+      field(root, "Link vom neuen Gerät"),
+      pairingLink("https://kennwort.example", link),
+      "input",
+    );
+    set(field(root, "Gerät für"), encodeBytes(made.anna.accountId), "change");
+    set(
+      field(root, "Gerätecode vom neuen Gerät"),
+      deviceEntryCode(made.keys.publicKey, link.secret),
+      "input",
+    );
+    // A passphrase that is not his: nothing is opened, nothing sent
+    set(field(root, "Deine Passphrase"), "Falsche Worte hier drin", "input");
+    await submit(root, () => !!alert(root));
+    expect(alert(root)).toBe("Die Passphrase stimmt nicht. Es wurde nichts gesendet.");
+    expect(made.answered).toEqual([]);
+
+    set(field(root, "Deine Passphrase"), PASSPHRASE, "input");
+    await submit(root, () => !!code(root));
+    expect(alert(root)).toBeUndefined();
+    expect(code(root)?.textContent).toMatch(/^\d{3} \d{3}$/);
+    expect(made.answered).toHaveLength(1);
+  });
+});
