@@ -33,6 +33,16 @@ describe("openableUrl", () => {
       expect(openableUrl(value), value).toBeUndefined();
   });
 
+  // Review of issue 199: the URL parser reads a bare number as an IPv4 address ("4711" is
+  // 0.0.18.103, "2130706433" is 127.0.0.1), and that has dots. Nobody typed that address.
+  it("offers nothing for a number the URL parser would turn into an IP address", () => {
+    for (const value of ["4711", "2130706433", "017700000001", "0x7f000001", "192.168.1", "4711/"])
+      expect(openableUrl(value), value).toBeUndefined();
+    // Typed out, or with its scheme, it is an address
+    expect(openableUrl("127.0.0.1:8080")).toBe("https://127.0.0.1:8080/");
+    expect(openableUrl("http://2130706433")).toBe("http://127.0.0.1/");
+  });
+
   it("never makes a link of a scheme that runs or reads something (attack)", () => {
     const attacks = [
       "javascript:alert(document.cookie)",

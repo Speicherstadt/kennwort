@@ -67,6 +67,23 @@ describe("entry detail: opening the website", () => {
     expect(root.querySelector('button[aria-label="Website kopieren"]')).not.toBeNull();
   });
 
+  // Review of issue 199: the link has the tooltip of the buttons beside it, for the keyboard too.
+  // `focus` does not bubble, so the tooltip's trigger has to be the link itself
+  it("shows the link's tooltip on keyboard focus, as the copy button beside it does", () => {
+    const shown: string[] = [];
+    const show = vi.fn(function (this: HTMLElement) {
+      shown.push(this.textContent ?? "");
+    });
+    Object.assign(HTMLElement.prototype, { showPopover: show, hidePopover: () => {} });
+    const { root } = detail([login("e1", "Sparkasse", "https://sparkasse.test/login")]);
+    root
+      .querySelector('button[aria-label="Website kopieren"]')
+      ?.dispatchEvent(new FocusEvent("focus"));
+    expect(shown).toEqual(["Website kopieren"]);
+    root.querySelector('a[aria-label="Website öffnen"]')?.dispatchEvent(new FocusEvent("focus"));
+    expect(shown).toEqual(["Website kopieren", "Website öffnen"]);
+  });
+
   it("offers no link for a javascript: or data: address (attack)", () => {
     for (const website of ["javascript:alert(1)", "data:text/html,<script>alert(1)</script>"]) {
       const { root } = detail([login("e1", "Falle", website)]);
