@@ -7,6 +7,8 @@ import { serverApiFor } from "../account/server-api.ts";
 import { browserDiskState } from "../disk-state.ts";
 import type { MenuAnswer, MenuRequest } from "../fill/messages.ts";
 import { browserSessionArea, KEYS_ITEM } from "../session-keys.ts";
+import { readSettings } from "../settings.ts";
+import { copyFromFrame } from "./clipboard.ts";
 import { InlineMenu } from "./inline-menu.tsx";
 import { tracksVisibility } from "./visibility.ts";
 
@@ -36,6 +38,8 @@ if (root && runtime) {
           request,
           now: () => performance.now(),
           verifiable: tracksVisibility(),
+          copy: (text) => copyFromFrame(text),
+          copyAfterFill: async () => (await readSettings(area)).copyCodeAfterFill,
         }}
       />
     ),

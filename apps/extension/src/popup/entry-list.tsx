@@ -1,30 +1,48 @@
 /**
  * Entries in the popup (DESIGN.md, Extension-Popup): icon, title and what is shown under it, and
- * copy buttons for the user name and the password. Copying needs a click; the popup fills nothing
- * in, the inline menu does (menu/inline-menu.tsx, P-17). The password never shows in the popup.
+ * copy buttons for the user name, the password and the one-time code. Copying needs a click; the
+ * popup fills nothing in, the inline menu does (menu/inline-menu.tsx, P-17). The password never
+ * shows in the popup. A match for the page also shows its current one-time code with the seconds it
+ * holds (#183), as the web app's detail does; the key behind it shows nowhere.
  */
 import type { ShownEntry } from "@kennwort/client/entries/entries.ts";
 import { entryIcon } from "@kennwort/client/entries/entry-icon.ts";
 import { copyText, Icon, IconButton, m, type Toasts } from "@kennwort/ui";
-import { type IconNode, KeyRound, Star, User } from "@kennwort/ui/icons";
+import { Clock, type IconNode, KeyRound, Star, User } from "@kennwort/ui/icons";
 import { createUniqueId, For, Show } from "solid-js";
+import { CodeLine } from "../totp/code-line.tsx";
+import { codeOf, hasCode } from "../totp/entry-code.ts";
+
+/** What a section needs to show and copy one-time codes */
+export type Codes = {
+  /** The time the shown codes are for, moving on every second */
+  time: () => number;
+  /** The time at a click (Date.now) */
+  now: () => number;
+  /** Whether the rows show their code, or only offer to copy it */
+  show: boolean;
+};
 
 const CopyButton = (props: {
   field: string;
   icon: IconNode;
   title: string;
-  value: string;
+  /** The value at the click: a one-time code is the one of that moment */
+  value: () => string | undefined;
   toasts: Toasts;
 }) => (
   <IconButton
     label={m.popup_copy({ field: props.field, title: props.title })}
-    onClick={() => copyText(props.value, props.field, props.toasts)}
+    onClick={() => {
+      const value = props.value();
+      if (value !== undefined) void copyText(value, props.field, props.toasts);
+    }}
   >
     <Icon icon={props.icon} />
   </IconButton>
 );
 
-const EntryRow = (props: { entry: ShownEntry; toasts: Toasts }) => (
+const EntryRow = (props: { entry: ShownEntry; toasts: Toasts; codes: Codes }) => (
   <li class="group flex items-center gap-2.5 rounded-lg px-2 py-2 transition-colors hover:bg-accent">
     <span class="grid size-8 shrink-0 place-items-center rounded-lg border border-border bg-background">
       <Icon icon={entryIcon[props.entry.type]} size={15} />
@@ -39,6 +57,9 @@ const EntryRow = (props: { entry: ShownEntry; toasts: Toasts }) => (
       <span class="truncate text-xs text-muted-foreground group-hover:text-foreground">
         {props.entry.subtitle}
       </span>
+      <Show when={props.codes.show}>
+        <CodeLine entry={props.entry} time={props.codes.time()} />
+      </Show>
     </span>
     <Show when={props.entry.username}>
       {(username) => (
@@ -46,7 +67,7 @@ const EntryRow = (props: { entry: ShownEntry; toasts: Toasts }) => (
           field={m.field_username()}
           icon={User}
           title={props.entry.title}
-          value={username()}
+          value={username}
           toasts={props.toasts}
         />
       )}
@@ -57,10 +78,19 @@ const EntryRow = (props: { entry: ShownEntry; toasts: Toasts }) => (
           field={m.field_password()}
           icon={KeyRound}
           title={props.entry.title}
-          value={password()}
+          value={password}
           toasts={props.toasts}
         />
       )}
+    </Show>
+    <Show when={hasCode(props.entry)}>
+      <CopyButton
+        field={m.field_totp()}
+        icon={Clock}
+        title={props.entry.title}
+        value={() => codeOf(props.entry, props.codes.now())?.code}
+        toasts={props.toasts}
+      />
     </Show>
   </li>
 );
@@ -71,6 +101,7 @@ export const EntrySection = (props: {
   entries: readonly ShownEntry[];
   empty: string;
   toasts: Toasts;
+  codes: Codes;
 }) => {
   const id = createUniqueId();
   return (
@@ -91,7 +122,7 @@ export const EntrySection = (props: {
       >
         <ul class="grid gap-0.5">
           <For each={props.entries}>
-            {(entry) => <EntryRow entry={entry} toasts={props.toasts} />}
+            {(entry) => <EntryRow entry={entry} toasts={props.toasts} codes={props.codes} />}
           </For>
         </ul>
       </Show>
