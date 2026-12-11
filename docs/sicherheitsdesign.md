@@ -1016,7 +1016,8 @@ Löschen Mitglied war, bekommt den Tresor in `GET /api/vaults` mit `deleted` gen
 noch das Log lesen. Schlüssel, Einträge, Freigaben, Anfragen (auch neue) und der Live-Strom des
 Tresors antworten mit 404, ein weiterer Log-Eintrag wird abgelehnt (403, auf einem alten Platz
 409). Tresor-Schlüssel, die in einer Notfall-Freigabe verpackt liegen ([P-14](#p-14-notfallzugriff)),
-liefert der Server für einen gelöschten Tresor nicht mehr aus. Das Gerät entfernt die Einträge und
+liefert der Server für einen gelöschten Tresor nicht mehr aus, und der Client der Vertrauensperson
+öffnet keinen Tresor, dessen Log mit `löschen` endet. Das Gerät entfernt die Einträge und
 die verpackten Schlüssel des Tresors auch aus seiner Offline-Kopie ([P-22](#p-22-offline-kopie)). Eine Frist im Papierkorb
 gibt es für Tresore nicht: Sie hieße, dass der Server Geheimtexte und Schlüssel eines Tresors
 behält, den ein Verwalter gelöscht hat. Restrisiko: Ob ein bösartiger Server wirklich löscht, kann
@@ -1025,7 +1026,8 @@ davor. Lässt der Server einen Tresor einfach aus der Liste weg, sieht das für 
 ein Entfernen aus dem Tresor, denn wer entfernt wurde, bekommt auch kein Log mehr: Der Tresor
 verschwindet ohne Hinweis (wie schon vor #177). Als gelöscht bezeichnet ihn die App dabei nie; die
 Mitteilung `vault-deleted` nennt Tresor und Person nur, wenn das Gerät das signierte `löschen`
-geprüft hat, sonst sagt sie, dass nur der Server es meldet. Den persönlichen Tresor löscht kein Client: Die Prüfung steht im Client
+geprüft hat, und dann die Person, die es signiert hat, nicht die, die der Server nennt; sonst sagt
+sie, dass nur der Server es meldet. Den persönlichen Tresor löscht kein Client: Die Prüfung steht im Client
 (`deleteVaultFor` in `packages/client/src/vaults/vault-life.ts`), weil der Server nicht weiß,
 welcher Tresor der persönliche ist.
 
