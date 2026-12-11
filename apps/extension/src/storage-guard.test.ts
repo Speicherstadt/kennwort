@@ -92,6 +92,27 @@ describe("storage guard", () => {
       expect(planted(DISK_STATE_MODULE, source)).not.toEqual([]);
     });
 
+    // Review of #189: the sources above lack the item's name too and fail for that alone. Here the
+    // module is as it is, so only the rule in question can catch what is added to it
+    it.each([
+      ["a second use of the local area", `export const again = () => globalThis.${ACCESS};`],
+      ["the area under another spelling", "chrome.storage.local.set({ key });"],
+      ["the area by its name in brackets", "chrome['storage']['local'].set({ key });"],
+      ["the area of the browser namespace", "browser.storage.local.set({ key });"],
+      ["the sync area", "chrome?.storage?.sync;"],
+      ["the managed area", "chrome.storage.managed.get();"],
+      ["the namespace held in a variable", "const areas = chrome.storage;"],
+      ["an alias of the area's name", "areas.local.set({ key });"],
+      ["an area taken out of the namespace", "const { sync } = areas;"],
+      ["localStorage", 'localStorage.setItem("k", key);'],
+      ["sessionStorage", 'sessionStorage.setItem("k", key);'],
+      ["indexedDB", 'indexedDB.open("kennwort");'],
+    ])("fails on %s added to the module as it is", (_name, added) => {
+      const source = `${diskStateSource}\n${added}\n`;
+      expect(forbiddenInDiskStateModule(source)).not.toEqual([]);
+      expect(planted(DISK_STATE_MODULE, source)).not.toEqual([]);
+    });
+
     it("fails once the module no longer names the one item it may keep", () => {
       const renamed = diskStateSource.replaceAll('"kennwort-state"', '"kennwort-keys"');
       expect(renamed).not.toBe(diskStateSource);
