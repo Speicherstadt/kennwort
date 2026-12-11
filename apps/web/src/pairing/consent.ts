@@ -2,8 +2,9 @@
  * What the person does on the unlocked device before anything is wrapped (P-04, issue 175). A
  * pairing can be announced by anyone, and its link opens the dialog on the real origin; a click on
  * Connect must not hand out the account. So the person types the entry code the new device shows
- * beside its QR code, and a dialog that a link from outside the app opened asks for the passphrase
- * as well: whoever sends link and code along still lacks it.
+ * beside its QR code and the passphrase. The code alone would not do: it follows from the link, so
+ * whoever sends the link can send the code along, whether the member then clicks the link or
+ * pastes it in the unlocked app. The passphrase that sender does not have.
  */
 import {
   type Derive,
@@ -16,9 +17,7 @@ import { constantTimeEqual, deviceEntryCode } from "@kennwort/crypto";
 export type Consent = {
   /** The code typed off the new device's screen */
   code: string;
-  /** Whether a link from outside the app opened the dialog; then the passphrase is due */
-  byLink: boolean;
-  passphrase?: string | undefined;
+  passphrase: string;
 };
 
 export type ConsentError = "wrong-code" | "wrong-passphrase";
@@ -40,7 +39,7 @@ export const entryCodeMatches = (publicKey: Uint8Array, pairingSecret: Uint8Arra
 export const passphraseOpens = (
   stored: Stored,
   account: { accountKey: Uint8Array; secretKey: Uint8Array },
-  passphrase: string | undefined,
+  passphrase: string,
   derive?: Derive,
 ) => {
   if (!passphrase) return false;

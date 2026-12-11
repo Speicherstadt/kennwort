@@ -62,9 +62,9 @@ const pagedServer = async (
     ready: async (link: NewDevicePairing["link"]) => {
       const answer = async () => {
         if (!publicKey) throw new Error("not announced");
-        // The owner typed the entry code the page shows
-        const consent = { code: deviceEntryCode(publicKey, link.secret), byLink: false };
-        const result = await answerPairing(stand, opened, secretKey, link, consent);
+        // The owner typed the entry code the page shows, and the passphrase
+        const consent = { code: deviceEntryCode(publicKey, link.secret), passphrase: PASSPHRASE };
+        const result = await answerPairing(stand, opened, secretKey, link, consent, derive);
         if (!result.ok || !made) throw new Error("answer");
         return { pkg: made, code: deviceCode(publicKey, made) };
       };

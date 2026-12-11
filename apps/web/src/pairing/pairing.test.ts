@@ -49,10 +49,10 @@ const pairingServer = (stored: () => Promise<Stored | undefined>) => {
   };
 };
 
-/** The person read the entry code off the new device and typed it, in the app (no link opened) */
+/** The person read the entry code off the new device and typed it, with the passphrase */
 const typed = (pairing: NewDevicePairing) => ({
   code: deviceEntryCode(pairing.keys.publicKey, pairing.link.secret),
-  byLink: false,
+  passphrase: PASSPHRASE,
 });
 
 describe("adding a device", () => {
@@ -65,7 +65,14 @@ describe("adding a device", () => {
     expect(pairing.link.secret).toHaveLength(32);
     expect(await poll(server, pairing)).toEqual({ state: "waiting" });
 
-    const answered = await answerPairing(server, opened, secretKey, pairing.link, typed(pairing));
+    const answered = await answerPairing(
+      server,
+      opened,
+      secretKey,
+      pairing.link,
+      typed(pairing),
+      derive,
+    );
     if (!answered.ok) throw new Error(answered.error);
     // Before the confirmation: the code to compare, and no package
     expect(await poll(server, pairing)).toEqual({ state: "answered", code: answered.code });
@@ -125,23 +132,23 @@ describe("adding a device", () => {
     if (!pairing) throw new Error("announce");
     const consent = typed(pairing);
     const swapped = { ...server, pairingKey: async () => xwingKeyPair().publicKey };
-    expect(await answerPairing(swapped, opened, secretKey, pairing.link, consent)).toEqual({
+    expect(await answerPairing(swapped, opened, secretKey, pairing.link, consent, derive)).toEqual({
       ok: false,
       error: "other-key",
     });
     expect(server.state.pkg).toBeUndefined();
     const gone = { ...server, pairingKey: async () => undefined };
-    expect(await answerPairing(gone, opened, secretKey, pairing.link, consent)).toEqual({
+    expect(await answerPairing(gone, opened, secretKey, pairing.link, consent, derive)).toEqual({
       ok: false,
       error: "gone",
     });
     const noKeys = { ...server, keys: async () => undefined };
-    expect(await answerPairing(noKeys, opened, secretKey, pairing.link, consent)).toEqual({
+    expect(await answerPairing(noKeys, opened, secretKey, pairing.link, consent, derive)).toEqual({
       ok: false,
       error: "unexpected",
     });
     const refused = { ...server, answerPairing: async () => false };
-    expect(await answerPairing(refused, opened, secretKey, pairing.link, consent)).toEqual({
+    expect(await answerPairing(refused, opened, secretKey, pairing.link, consent, derive)).toEqual({
       ok: false,
       error: "gone",
     });
@@ -152,7 +159,7 @@ describe("adding a device", () => {
     const server = pairingServer(() => api.keys("signed-in-0"));
     const pairing = await announce(server);
     if (!pairing) throw new Error("announce");
-    await answerPairing(server, opened, secretKey, pairing.link, typed(pairing));
+    await answerPairing(server, opened, secretKey, pairing.link, typed(pairing), derive);
     server.state.confirmed = true;
     const result = await poll(server, pairing);
     const stored = await api.keys("signed-in-0");
@@ -186,58 +193,34 @@ describe("a pairing link someone else sent", () => {
   it("hands the attacker neither AK nor Secret Key on a click on Connect", async () => {
     const { server, leaking, eve, answer } = await attacked();
     // The member opened the link and clicked: no code typed, no passphrase
-    expect(await answer({ code: "", byLink: true })).toEqual({ ok: false, error: "wrong-code" });
+    expect(await answer({ code: "", passphrase: "" })).toEqual({ ok: false, error: "wrong-code" });
     expect(server.state.pkg).toBeUndefined();
     expect(await poll(leaking, eve)).toEqual({ state: "waiting" });
   });
 
-  it("needs the passphrase too when the dialog was opened by a link", async () => {
+  // Whether the member clicked the link or pasted it in the unlocked app, it came from outside:
+  // the attacker sends link and code in a message, the member types the code
+  it("hands out nothing for the link and the code without the passphrase", async () => {
     const { server, leaking, eve, code, answer } = await attacked();
-    // The attacker sent the code along with the link: it alone opens nothing
-    expect(await answer({ code, byLink: true })).toEqual({ ok: false, error: "wrong-passphrase" });
-    expect(await answer({ code, byLink: true, passphrase: "" })).toEqual({
-      ok: false,
-      error: "wrong-passphrase",
-    });
-    expect(await answer({ code, byLink: true, passphrase: "Falsche Worte hier drin" })).toEqual({
-      ok: false,
-      error: "wrong-passphrase",
-    });
+    for (const passphrase of ["", "Falsche Worte hier drin"])
+      expect(await answer({ code, passphrase })).toEqual({ ok: false, error: "wrong-passphrase" });
     expect(server.state.pkg).toBeUndefined();
     expect(await poll(leaking, eve)).toEqual({ state: "waiting" });
     // Code and passphrase are the person's own decision: only then the package is made
-    expect((await answer({ code, byLink: true, passphrase: PASSPHRASE })).ok).toBe(true);
+    expect((await answer({ code, passphrase: PASSPHRASE })).ok).toBe(true);
     expect(server.state.pkg).toBeDefined();
-  });
-
-  // The link pasted in the unlocked app comes from outside just as a clicked one does: the
-  // attacker sends link and code in a message, the member pastes the one and types the other
-  it("hands out nothing for a pasted link and the code without the passphrase", async () => {
-    const { server, leaking, eve, code, answer } = await attacked();
-    const pasted = { code, byLink: false };
-    expect(await answer(pasted)).toEqual({ ok: false, error: "wrong-passphrase" });
-    expect(await answer({ ...pasted, passphrase: "Falsche Worte hier drin" })).toEqual({
-      ok: false,
-      error: "wrong-passphrase",
-    });
-    expect(server.state.pkg).toBeUndefined();
-    expect(await poll(leaking, eve)).toEqual({ state: "waiting" });
   });
 
   it("takes only the code of this pairing, with or without the space shown", async () => {
     const { server, code, answer } = await attacked();
     const other = code === "000000" ? "000001" : "000000";
-    expect(await answer({ code: other, byLink: false })).toEqual({
-      ok: false,
-      error: "wrong-code",
-    });
-    expect(await answer({ code: code.slice(0, 5), byLink: false })).toEqual({
-      ok: false,
-      error: "wrong-code",
-    });
+    for (const wrong of [other, code.slice(0, 5)])
+      expect(await answer({ code: wrong, passphrase: PASSPHRASE })).toEqual({
+        ok: false,
+        error: "wrong-code",
+      });
     expect(server.state.pkg).toBeUndefined();
-    expect(
-      (await answer({ code: ` ${code.slice(0, 3)} ${code.slice(3)} `, byLink: false })).ok,
-    ).toBe(true);
+    const spaced = ` ${code.slice(0, 3)} ${code.slice(3)} `;
+    expect((await answer({ code: spaced, passphrase: PASSPHRASE })).ok).toBe(true);
   });
 });

@@ -93,10 +93,12 @@ const device = () => {
   return { keys, link, pairing };
 };
 
-/** Jonas read the entry code off Anna's device and typed it, in the app (no link opened) */
+/** Jonas read the entry code off Anna's device and typed it, with his own passphrase */
 const typed = (d: ReturnType<typeof device>) => ({
   code: deviceEntryCode(d.keys.publicKey, d.link.secret),
-  byLink: false,
+  passphrase: "Jonas Kessel Rohr",
+  secretKey: jonas.secretKey,
+  derive: quick,
 });
 
 /** The server as Jonas's client sees it; each lie replaces one answer */
@@ -211,27 +213,25 @@ describe("the owner approves (approveMember)", () => {
   });
 
   // Issue 175: an attacker announces a pairing and sends its link to the owner, who chooses Anna
-  // and clicks Connect. Without the code off the device (and, for an opened link, the owner's own
-  // passphrase) the recovery key is not even asked for and no AK is wrapped.
-  it("wraps nothing for a link someone sent when the owner only clicks Connect", async () => {
+  // and clicks Connect. Without the code off the device and the owner's own passphrase the
+  // recovery key is not even asked for and no AK is wrapped, however the link got into the page.
+  it("wraps nothing for a link someone sent without code and passphrase", async () => {
     const eve = device();
     const s = server(eve, {
       recoveryGrant: async () => {
         throw new Error("the recovery key was asked for");
       },
     });
-    const approve = (consent: Parameters<typeof approveMember>[4]) =>
-      approveMember(s.api, jonasOpened, annaView, eve.link, consent);
-    expect(await approve({ code: "", byLink: true })).toEqual({ ok: false, error: "wrong-code" });
-    const code = deviceEntryCode(eve.keys.publicKey, eve.link.secret);
     const mine = { secretKey: jonas.secretKey, derive: quick };
-    // The attacker sent the code along: an opened link still needs Jonas's passphrase
-    for (const passphrase of [undefined, "", "Anna Heizung Bad"])
-      expect(await approve({ code, byLink: true, passphrase, ...mine })).toEqual({
-        ok: false,
-        error: "wrong-passphrase",
-      });
-    expect(await approve({ code, byLink: true, passphrase: "Jonas Kessel Rohr" })).toEqual({
+    const approve = (code: string, passphrase: string, more: object = mine) =>
+      approveMember(s.api, jonasOpened, annaView, eve.link, { code, passphrase, ...more });
+    expect(await approve("", "")).toEqual({ ok: false, error: "wrong-code" });
+    const code = deviceEntryCode(eve.keys.publicKey, eve.link.secret);
+    // The attacker sent the code along: Jonas's passphrase is still missing
+    for (const passphrase of ["", "Anna Heizung Bad"])
+      expect(await approve(code, passphrase)).toEqual({ ok: false, error: "wrong-passphrase" });
+    // Without this device's Secret Key the passphrase cannot be checked: nothing either
+    expect(await approve(code, "Jonas Kessel Rohr", {})).toEqual({
       ok: false,
       error: "unexpected",
     });
@@ -239,23 +239,14 @@ describe("the owner approves (approveMember)", () => {
     expect(s.log).toEqual([]);
   });
 
-  it("recovers through an opened link once code and the owner's passphrase are right", async () => {
+  it("answers nothing when the owner's own keys cannot be loaded", async () => {
     const d = device();
-    const s = server(d);
-    const consent = { ...typed(d), byLink: true, secretKey: jonas.secretKey, derive: quick };
-    const approved = await approveMember(s.api, jonasOpened, annaView, d.link, {
-      ...consent,
-      passphrase: "Jonas Kessel Rohr",
-    });
-    expect(approved.ok).toBe(true);
-    expect(s.answered).toHaveLength(1);
     const unreachable = server(d, { keys: async () => undefined });
-    expect(
-      await approveMember(unreachable.api, jonasOpened, annaView, d.link, {
-        ...consent,
-        passphrase: "Jonas Kessel Rohr",
-      }),
-    ).toEqual({ ok: false, error: "unexpected" });
+    expect(await approveMember(unreachable.api, jonasOpened, annaView, d.link, typed(d))).toEqual({
+      ok: false,
+      error: "unexpected",
+    });
+    expect(unreachable.answered).toEqual([]);
   });
 
   it("does not confirm when the audit log refuses the signed event", async () => {

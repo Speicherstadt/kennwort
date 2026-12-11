@@ -4,8 +4,7 @@
  * comparison code, with it the package, and a package it cannot open with that secret was not made
  * by an unlocked device of the account and counts as failure. The unlocked device checks the key
  * against the fingerprint from the QR code and wraps AK, account ID, Secret Key and the hash of the
- * sealed state only after the person typed the entry code (and, for a dialog a link opened, the
- * passphrase; consent.ts). Both show the comparison code before anyone confirms.
+ * sealed state only after the person typed the entry code and the passphrase (consent.ts). Both show the comparison code before anyone confirms.
  */
 
 import type { AccountApi } from "@kennwort/client/session/api.ts";
@@ -114,7 +113,7 @@ export const answerPairing = async (
   const stored = await api.keys(opened.token);
   if (!stored) return { ok: false, error: "unexpected" };
   const account = { accountKey: opened.accountKey, secretKey };
-  if (consent.byLink && !passphraseOpens(stored, account, consent.passphrase, derive))
+  if (!passphraseOpens(stored, account, consent.passphrase, derive))
     return { ok: false, error: "wrong-passphrase" };
   const pkg = sealDevicePackage(publicKey, link.secret, {
     accountKey: opened.accountKey,

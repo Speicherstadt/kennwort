@@ -10,7 +10,7 @@ import { createSession } from "../session/session.ts";
 import { type AddDeviceDeps, AddDevicePage } from "./add-device-page.tsx";
 
 // Issue 175 (P-04): the unlocked device's dialog says what the other device gets and sends nothing
-// before the entry code (and, for a link that opened it, the passphrase) is typed
+// before the entry code and the passphrase are typed, whether the link was pasted or opened
 let dispose = () => {};
 afterEach(() => {
   dispose();
@@ -97,9 +97,8 @@ describe("the add-device page", () => {
     expect(root.querySelector("[role=note]")?.textContent).toBe(
       "Das andere Gerät bekommt damit dein ganzes Konto mit allen Tresoren und muss jetzt vor dir liegen; hat dir jemand den Link oder den Code geschickt, brich ab.",
     );
-    // Pasted in the app: the code is asked for, the passphrase is not
-    expect(field(root, "Deine Passphrase")).toBeNull();
     type(field(root, "Link vom neuen Gerät"), text);
+    // The member only clicks Connect
     await submit(root, () => !!alert(root));
     expect(alert(root)).toBe(
       "Der Gerätecode stimmt nicht. Er steht auf dem neuen Gerät unter dem QR-Code. Es wurde nichts gesendet.",
@@ -108,35 +107,41 @@ describe("the add-device page", () => {
 
     const entry = deviceEntryCode(made.keys.publicKey, link.secret);
     type(field(root, "Gerätecode vom neuen Gerät"), `${entry.slice(0, 3)} ${entry.slice(3)}`);
+    type(field(root, "Deine Passphrase"), PASSPHRASE);
     await submit(root, () => !!code(root));
     expect(alert(root)).toBeUndefined();
     expect(code(root)?.textContent).toMatch(/^\d{3} \d{3}$/);
     expect(made.sent).toHaveLength(1);
   });
 
-  it("asks for the passphrase as well when a link opened it", async () => {
-    const made = await setup();
-    const { link, text } = linkOf(made);
-    const root = mount(made, text.slice(text.indexOf("#")));
-    expect(field(root, "Link vom neuen Gerät")?.value).toBe(text.slice(text.indexOf("#")));
-    // The member only clicks Connect
-    await submit(root, () => !!alert(root));
-    expect(alert(root)).toContain("Der Gerätecode stimmt nicht.");
-    // The code alone, as an attacker would send it along
-    type(
-      field(root, "Gerätecode vom neuen Gerät"),
-      deviceEntryCode(made.keys.publicKey, link.secret),
-    );
-    await submit(root, () => alert(root)?.includes("Passphrase") === true);
-    expect(alert(root)).toBe("Die Passphrase stimmt nicht. Es wurde nichts gesendet.");
-    type(field(root, "Deine Passphrase"), "Falsche Worte hier drin");
-    await submit(root, () => false);
-    expect(alert(root)).toBe("Die Passphrase stimmt nicht. Es wurde nichts gesendet.");
-    expect(made.sent).toEqual([]);
+  // The attacker sends link and code in a message; pasted or opened, the passphrase is asked for
+  it.each([
+    ["pasted in the app", false],
+    ["opened by the link", true],
+  ])(
+    "sends nothing for the link and the code without the passphrase, %s",
+    async (_name, opened) => {
+      const made = await setup();
+      const { link, text } = linkOf(made);
+      const fragment = text.slice(text.indexOf("#"));
+      const root = mount(made, opened ? fragment : undefined);
+      if (opened) expect(field(root, "Link vom neuen Gerät")?.value).toBe(fragment);
+      else type(field(root, "Link vom neuen Gerät"), text);
+      type(
+        field(root, "Gerätecode vom neuen Gerät"),
+        deviceEntryCode(made.keys.publicKey, link.secret),
+      );
+      await submit(root, () => !!alert(root));
+      expect(alert(root)).toBe("Die Passphrase stimmt nicht. Es wurde nichts gesendet.");
+      type(field(root, "Deine Passphrase"), "Falsche Worte hier drin");
+      await submit(root, () => false);
+      expect(alert(root)).toBe("Die Passphrase stimmt nicht. Es wurde nichts gesendet.");
+      expect(made.sent).toEqual([]);
 
-    type(field(root, "Deine Passphrase"), PASSPHRASE);
-    await submit(root, () => !!code(root));
-    expect(alert(root)).toBeUndefined();
-    expect(made.sent).toHaveLength(1);
-  });
+      type(field(root, "Deine Passphrase"), PASSPHRASE);
+      await submit(root, () => !!code(root));
+      expect(alert(root)).toBeUndefined();
+      expect(made.sent).toHaveLength(1);
+    },
+  );
 });

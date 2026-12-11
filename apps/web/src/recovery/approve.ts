@@ -1,8 +1,7 @@
 /**
  * The owner's side of company recovery (K-307 part c, P-13). The member's new device shows the
  * pairing link (P-04); the owner's client checks the device's key against the link's fingerprint
- * and the person's consent (the entry code typed, the passphrase for a dialog a link opened;
- * issue 175) before it opens its own grant of the recovery key (only with the fingerprint of the
+ * and the person's consent (the entry code and the owner's own passphrase typed; issue 175) before it opens its own grant of the recovery key (only with the fingerprint of the
  * policy in force), checks the member's deposit (signature, commitment, key block, root) and wraps
  * the member's AK to the new device. Both show the comparison code; confirming signs a "recovery"
  * event into the audit log (P-20) and only then gives the device a session for the member.
@@ -52,13 +51,12 @@ export type ApproveError =
 /** What the owner typed, and the Secret Key of this device to check a passphrase against */
 export type OwnerConsent = Consent & { secretKey?: Uint8Array | undefined; derive?: Derive };
 
-/** The passphrase of the owner's own account, due when a link from outside opened the dialog */
+/** The passphrase of the owner's own account, checked against its sealed AK on this device */
 const passphraseRefusal = async (
   api: Pick<AccountApi, "keys">,
   opened: Opened,
   consent: OwnerConsent,
 ): Promise<"unexpected" | "wrong-passphrase" | undefined> => {
-  if (!consent.byLink) return undefined;
   const stored = await api.keys(opened.token);
   if (!stored || !consent.secretKey) return "unexpected";
   const account = { accountKey: opened.accountKey, secretKey: consent.secretKey };

@@ -26,7 +26,7 @@ selbst.
 | **Dieb der Datenbank** | alles lesen, was der Server speichert, und offline raten | eine Passphrase ohne den Secret Key raten |
 | **Netzwerk** | mitlesen, wo TLS fehlt | mehr als der Server (TLS ist zusätzlich, nicht tragend) |
 | **Phishing-Seite** | das Ausfüllen erbitten, Menüs überdecken | ausfüllen lassen ohne exakten Host-Treffer und Klick |
-| **Fremder Kopplungs-Link** (jemand meldet selbst eine Kopplung an und schickt ihren Link oder QR-Code) | den Dialog „Gerät hinzufügen“ auf dem echten Origin öffnen und vorausfüllen, den Gerätecode mitschicken | AK oder Secret Key bekommen, ohne dass die Person den Gerätecode und bei einem geöffneten Link ihre Passphrase selbst eingibt ([P-04](#p-04-neues-gerat)) |
+| **Fremder Kopplungs-Link** (jemand meldet selbst eine Kopplung an und schickt ihren Link oder QR-Code) | den Dialog „Gerät hinzufügen“ auf dem echten Origin öffnen und vorausfüllen, den Gerätecode mitschicken | AK oder Secret Key bekommen, ohne dass die Person den Gerätecode und ihre Passphrase selbst eingibt ([P-04](#p-04-neues-gerat)) |
 | **Ehemaliges Mitglied** | behalten, was es schon entschlüsselt hat | neue Einträge und neue Tresor-Schlüssel lesen |
 | **Anmeldedienst (OIDC)** | Konten anlegen | entschlüsseln, Sitzungen ausstellen oder Zugriff geben |
 
@@ -739,12 +739,13 @@ Kontozustand führt sie wie Web-App und Extension in jeden ein, den der Server l
    tauschen kann.
 3. Bevor es irgendetwas verpackt, verlangt es die Zustimmung der Person: Der Dialog sagt in einem
    Satz, dass das andere Gerät das ganze Konto bekommt und vor ihr liegen muss, und verlangt den
-   Gerätecode, den sie vom neuen Gerät abliest und eintippt; das entsperrte Gerät rechnet ihn aus
-   `pk` und `r` nach. Hat ein Link von außen (`/link#…`) den Dialog geöffnet, verlangt er dazu die
-   Passphrase und prüft sie auf dem Gerät: Sie muss mit dem Secret Key des Geräts den versiegelten
-   AK des offenen Kontos öffnen (wie beim Löschen des Kontos, [P-28](#p-28-konto-loschen-und-daten-herunterladen));
-   weder sie noch ein Schlüssel daraus verlässt das Gerät. Ohne beides wird nichts verpackt und
-   nichts gesendet (siehe „Ein fremder Link“ unten).
+   Gerätecode, den sie vom neuen Gerät abliest und eintippt, und ihre Passphrase. Den Code rechnet
+   das entsperrte Gerät aus `pk` und `r` nach. Die Passphrase prüft es selbst: Sie muss mit dem
+   Secret Key des Geräts den versiegelten AK des offenen Kontos öffnen (wie beim Löschen des
+   Kontos, [P-28](#p-28-konto-loschen-und-daten-herunterladen)); weder sie noch ein Schlüssel
+   daraus verlässt das Gerät. Das gilt für jeden Weg, auf dem der Link in den Dialog kommt, ob
+   geöffnet (`/link#…`) oder eingefügt. Ohne beides wird nichts verpackt und nichts gesendet
+   (siehe „Ein fremder Link“ unten).
 4. Dann verpackt es AK, Konto-ID, Secret Key und den Hash seines aktuellen Kontozustands
    (`SHA-512/256` über den versiegelten Kontozustand) an den Einmal-Schlüssel (F-02, Zweck `device`,
    Kontext `r`) und schickt das Paket an den Server. Weil `r` in Schlüsselableitung und AAD
@@ -779,31 +780,33 @@ Schlüsselblock. Die Abwehr, in der Reihenfolge, in der sie greift:
 - **Der Satz im Dialog.** Er steht vor dem Versand über dem Formular und nennt, was das andere Gerät
   bekommt (das ganze Konto), wo es sein muss (vor der Person) und was zu tun ist, wenn Link oder
   Code von jemand anderem kommen (abbrechen).
-- **Passphrase bei geöffnetem Link (Schritt 3).** Wer Link und Code schickt, hat die Passphrase
-  nicht, und ein Mitglied, das sie auf Zuruf eintippt, gäbe sie auch auf einer Phishing-Seite her.
-  Das Entsperren davor zählt nicht als diese Zustimmung: Es ist Gewohnheit, geschieht ohne den Satz
-  im Dialog und geht auch mit einem Passkey. Wer mit der Kamera-App scannt und dabei auf ein
-  gesperrtes Kennwort trifft, gibt die Passphrase deshalb zweimal ein.
+- **Passphrase (Schritt 3).** Wer Link und Code schickt, hat die Passphrase nicht, und ein
+  Mitglied, das sie auf Zuruf eintippt, gäbe sie auch auf einer Phishing-Seite her. Sie wird immer
+  verlangt: Ein eingefügter Link kommt genauso von außen wie ein geklickter, und der mitgeschickte
+  Code hält den Angreifer in beiden Fällen nicht auf. Das Entsperren davor zählt nicht als diese
+  Zustimmung: Es ist Gewohnheit, geschieht ohne den Satz im Dialog und geht auch mit einem
+  Passkey. Wer mit der Kamera-App scannt und dabei auf ein gesperrtes Kennwort trifft, gibt die
+  Passphrase deshalb zweimal ein.
 - **Kein Paket vor `confirm` (Schritt 5).** Gegen jeden Angreifer außer dem Server: Auch wer die
-  Person dazu bringt, Link und Code in der entsperrten App einzufügen, bekommt nichts, bevor sie
-  zusätzlich „Code stimmt“ wählt, und der Dialog fragt dort, ob das neue Gerät denselben Code
-  zeigt. Ein Server, der das Paket trotzdem früher herausgibt, kann es nicht öffnen (kein `r`).
+  Person zu Code und Passphrase bringt, bekommt nichts, bevor sie zusätzlich „Code stimmt“ wählt,
+  und der Dialog fragt dort, ob das neue Gerät denselben Code zeigt. Ein Server, der das Paket
+  trotzdem früher herausgibt, kann es nicht öffnen (kein `r`).
 
 Der Weg von außen bleibt: Der QR-Code ist ein Link, den die Kamera-App des entsperrten Geräts
 öffnet, und einen Scanner in der App gibt es nicht (er bräuchte die Kamera-Berechtigung und einen
 QR-Leser in Web-App, PWA und Tauri-App). Ohne `/link#…` bliebe nur, den Link von Gerät zu Gerät zu
-kopieren. Er bleibt deshalb mit Passphrase-Pflicht; Einfügen in der entsperrten App verlangt nur
-den Gerätecode.
+kopieren. Ohne Passphrase käme nur ein Weg aus, bei dem die App selbst den QR-Code des Geräts
+liest, das vor der Person liegt; den gibt es heute nicht.
 
 Restrisiko: Wer einem Mitglied den Link schickt und es dazu bringt, Gerätecode und Passphrase
 selbst einzugeben und danach den Vergleichscode zu bestätigen, bekommt das Konto – wie jemand, dem
-es Passphrase und Secret Key diktiert. Wer das Mitglied dazu bringt, den Link in der entsperrten
-App einzufügen statt zu öffnen, braucht die Passphrase nicht; ihn halten der Gerätecode, der Satz
-und die Bestätigung des Vergleichscodes auf. Die Angriffstests stehen in
+es Passphrase und Secret Key diktiert. Ist der Angreifer der Server, hat er das Paket schon,
+sobald Code und Passphrase eingegeben sind. Die Angriffstests stehen in
 `apps/server/src/adversary/pairing-attacks.test.ts` (kein Paket vor der Bestätigung, über HTTP),
 `apps/web/src/pairing/pairing.test.ts` (ein Server, der jedes Paket sofort herausgibt, bekommt ohne
 Code und Passphrase keins), `apps/web/src/account/add-device-page.test.tsx` und
-`e2e/pairing.spec.ts` (das Opfer öffnet den Link und klickt „Verbinden“).
+`e2e/pairing.spec.ts` (das Opfer öffnet den Link und klickt „Verbinden“; das Opfer fügt Link und
+Code ein).
 
 Ein Gerät, das der Server ohne diesen Ablauf einträgt, hat keinen AK; ein neues Gerät übernimmt
 mit dem Kontozustand auch den geprüften Wurzelschlüssel und muss niemandem beim ersten Kontakt
@@ -1720,8 +1723,7 @@ Fingerabdruck des Einmal-Schlüssels und dem Kopplungs-Geheimnis `r`. Der Inhabe
 
 1. nimmt den Einmal-Schlüssel nur mit dem Fingerabdruck aus dem QR-Code und verlangt wie in P-04
    die Zustimmung des Inhabers, bevor er den Recovery-Schlüssel auch nur lädt: den Gerätecode vom
-   Gerät des Mitglieds und, wenn ein Link von außen den Dialog geöffnet hat, die Passphrase des
-   Inhabers; der Satz im Dialog nennt, dass das andere Gerät das ganze Konto des Mitglieds bekommt
+   Gerät des Mitglieds und die Passphrase des Inhabers; der Satz im Dialog nennt, dass das andere Gerät das ganze Konto des Mitglieds bekommt
    und bei ihm liegen muss,
 2. öffnet seinen Recovery-Schlüssel (nur mit dem Fingerabdruck der gültigen Richtlinie),
 3. lädt Hinterlegung, versiegelten Schlüsselblock und Kontozustand des Mitglieds

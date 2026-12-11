@@ -39,11 +39,10 @@ const unlockToAddDevice = async (page: Page) => {
   await expect(heading(page, "Gerät hinzufügen")).toBeVisible({ timeout: 20_000 });
 };
 
-/** The unlocked device: the entry code read off the new one, the passphrase where a link opened it */
-const connect = async (owner: Page, entryCode: string, passphrase?: string) => {
+/** The unlocked device: the entry code read off the new one and the passphrase, then Connect */
+const connect = async (owner: Page, entryCode: string) => {
   await owner.getByLabel("Gerätecode vom neuen Gerät").fill(entryCode);
-  if (passphrase) await owner.getByLabel("Deine Passphrase").fill(passphrase);
-  else await expect(owner.getByLabel("Deine Passphrase")).toHaveCount(0);
+  await owner.getByLabel("Deine Passphrase").fill(PASSPHRASE);
   await owner.getByRole("button", { name: "Verbinden" }).click();
 };
 
@@ -103,9 +102,9 @@ test.describe("adding a device", { tag: "@phone" }, () => {
     expect(new URL(page.url()).hash).toBe("");
     await unlockToAddDevice(page);
     await expect(page.getByLabel("Link vom neuen Gerät")).toHaveValue(new URL(link).hash);
-    // A link opened the page: the passphrase is asked again, beside the entry code
+    // Unlocking was not the consent: the passphrase is asked again, beside the entry code
     await axe(page);
-    await connect(page, entryCode, PASSPHRASE);
+    await connect(page, entryCode);
     await compareAndConfirm(page, device);
   });
 
@@ -127,7 +126,7 @@ test.describe("adding a device", { tag: "@phone" }, () => {
     expect(new URL(page.url()).hash).toBe("");
     const kept = await page.evaluate(() => location.href + JSON.stringify(history.state));
     expect(kept).not.toContain(new URL(link).hash.slice(1));
-    await connect(page, entryCode, PASSPHRASE);
+    await connect(page, entryCode);
     await compareAndConfirm(page, device);
   });
 
@@ -159,7 +158,7 @@ test.describe("adding a device", { tag: "@phone" }, () => {
     await page.getByRole("button", { name: "Verbinden" }).click();
     await expect(page.getByRole("alert")).toContainText("Der Gerätecode stimmt nicht.");
     await nothingLeft();
-    // The attacker sent the code along: the opened link still needs the passphrase
+    // The attacker sent the code along: the passphrase is still missing
     await page.getByLabel("Gerätecode vom neuen Gerät").fill(entryCode);
     await page.getByRole("button", { name: "Verbinden" }).click();
     await expect(page.getByRole("alert")).toHaveText(
@@ -170,6 +169,34 @@ test.describe("adding a device", { tag: "@phone" }, () => {
     await expect(page.getByRole("button", { name: "Verbinden" })).toBeEnabled({ timeout: 20_000 });
     await expect(page.getByTestId("pairing-code")).toHaveCount(0);
     await nothingLeft();
+  });
+
+  // The same message, but the member pastes the link in the unlocked app and types the code
+  test("hands an attacker's device nothing for a pasted link and the code without the passphrase", async ({
+    page,
+    browser,
+  }) => {
+    await setUpCompany(page);
+    const attacker = await newDevice(browser);
+    const polled: string[] = [];
+    attacker.on("response", (response) => {
+      if (response.url().endsWith("/poll")) void response.text().then((text) => polled.push(text));
+    });
+    const { link, entryCode } = await startPairing(attacker);
+    const settings = page.getByRole("link", { name: "Einstellungen" }).filter({ visible: true });
+    await settings.first().click();
+    await page.getByRole("tab", { name: "Geräte und Anmeldung" }).click();
+    await page.getByRole("button", { name: "Gerät hinzufügen" }).click();
+    await page.getByLabel("Link vom neuen Gerät").fill(link);
+    await page.getByLabel("Gerätecode vom neuen Gerät").fill(entryCode);
+    await page.getByRole("button", { name: "Verbinden" }).click();
+    await expect(page.getByRole("alert")).toHaveText(
+      "Die Passphrase stimmt nicht. Es wurde nichts gesendet.",
+    );
+    const before = polled.length;
+    await expect.poll(() => polled.length, { timeout: 15_000 }).toBeGreaterThan(before + 1);
+    expect(polled.every((text) => text === '{"state":"waiting"}')).toBe(true);
+    await expect(attacker.getByTestId("pairing-code")).toHaveCount(0);
   });
 
   test("refuses what is not a pairing link", async ({ page }) => {

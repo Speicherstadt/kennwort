@@ -171,8 +171,7 @@ verbinden**. Es zeigt einen QR-Code, darunter denselben Link und einen sechsstel
 1. Scanne den QR-Code mit der Kamera eines Geräts, auf dem Kennwort entsperrt ist; der Link öffnet
    dort **Gerät hinzufügen**. Oder öffne dort **Einstellungen → Gerät hinzufügen** und füge den Link
    ein.
-2. Tippe dort den Gerätecode ein, den das neue Gerät zeigt. Hast du die Seite über den Link
-   geöffnet (etwa mit der Kamera), fragt Kennwort zusätzlich nach deiner Passphrase. Dann
+2. Tippe dort den Gerätecode ein, den das neue Gerät zeigt, und deine Passphrase. Dann
    **Verbinden**.
 3. Beide Geräte zeigen jetzt einen zweiten sechsstelligen Code. Nur wenn er gleich ist: auf dem
    neuen Gerät **Code stimmt**, auf dem entsperrten **Code stimmt – Gerät hinzufügen**.
@@ -272,8 +271,8 @@ der Server liefere einen anderen Schlüssel, wurde nichts hinterlegt: Sag einem 
    QR-Code, darunter einen Link und einen sechsstelligen **Gerätecode**.
 2. Ein Inhaber scannt den QR-Code mit seinem entsperrten Gerät oder fügt den Link unter
    **Einstellungen → Gerät hinzufügen** ein, wählt unter **Gerät für** „*Name* wiederherstellen“,
-   tippt den Gerätecode von deinem Gerät ein (nach einem geöffneten Link auch seine eigene
-   Passphrase) und wählt **Verbinden**. Das Gerät bekommt dein ganzes Konto: Der Inhaber macht
+   tippt den Gerätecode von deinem Gerät und seine eigene Passphrase ein und wählt
+   **Verbinden**. Das Gerät bekommt dein ganzes Konto: Der Inhaber macht
    das nur, wenn du ihm Gerät oder Code selbst zeigst, nie auf eine Nachricht hin.
 3. Beide Geräte zeigen jetzt einen zweiten sechsstelligen Code. Vergleicht ihn – am besten
    nebeneinander oder am Telefon. Nur wenn er gleich ist: auf deinem Gerät **Code stimmt**, beim Inhaber

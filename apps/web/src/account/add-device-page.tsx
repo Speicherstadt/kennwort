@@ -1,7 +1,7 @@
 /**
  * The unlocked device (P-04): takes the pairing link (opened from the QR code or pasted), says what
- * the other device gets, asks for the entry code that device shows (and for the passphrase when a
- * link from outside opened the page; issue 175), answers with the package, shows the comparison
+ * the other device gets, asks for the entry code that device shows and for the passphrase
+ * (issue 175), answers with the package, shows the comparison
  * code and admits the device only after the user confirms.
  * An owner may instead choose a certified member and recover that member's access to the device
  * (K-307 part c, P-13): the member lost passphrase and Recovery Key, the owner answers with the
@@ -69,7 +69,7 @@ const Stakes = (props: { member: MemberView | undefined }) => (
   </p>
 );
 
-/** The link, whose device it is, the code off that device and, for an opened link, the passphrase */
+/** The link, whose device it is, the code off that device and the passphrase */
 const ConnectForm = (props: {
   link: string | undefined;
   members: MemberView[];
@@ -81,13 +81,10 @@ const ConnectForm = (props: {
   const [target, setTarget] = createSignal("");
   const [code, setCode] = createSignal("");
   const [passphrase, setPassphrase] = createSignal("");
-  const byLink = () => props.link !== undefined;
   const chosen = () => props.members.find((v) => encodeBytes(v.accountId) === target());
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
-    const consent = byLink()
-      ? { code: code(), byLink: true, passphrase: passphrase() }
-      : { code: code(), byLink: false };
+    const consent = { code: code(), passphrase: passphrase() };
     props.onConnect({ text: text(), member: chosen(), consent });
   };
   return (
@@ -124,16 +121,14 @@ const ConnectForm = (props: {
           class="font-mono tracking-widest"
           onInput={(event) => setCode(event.currentTarget.value)}
         />
-        <Show when={byLink()}>
-          <Input
-            label={m.add_passphrase()}
-            hint={m.add_passphrase_hint()}
-            type="password"
-            value={passphrase()}
-            autocomplete="current-password"
-            onInput={(event) => setPassphrase(event.currentTarget.value)}
-          />
-        </Show>
+        <Input
+          label={m.add_passphrase()}
+          hint={m.add_passphrase_hint()}
+          type="password"
+          value={passphrase()}
+          autocomplete="current-password"
+          onInput={(event) => setPassphrase(event.currentTarget.value)}
+        />
         <Button type="submit" variant="primary" disabled={props.busy}>
           {props.busy ? m.working() : m.add_connect()}
         </Button>
