@@ -61,6 +61,29 @@ describe("the trash (P-09)", () => {
     expect(knownOf((await pull(phone, server, contextFor(jonas))).device)?.content).toEqual(bank);
   });
 
+  it("leaves an entry in the trash as it is when it is moved there again", async () => {
+    const { server, laptop } = await saved();
+    const queued = trash(laptop, e1, T);
+    expect(trash(queued, e1, T + 60)).toBe(queued);
+    const trashed = (await sync(queued, server, contextFor(anna))).device;
+    expect(trash(trashed, e1, T + 60)).toBe(trashed);
+    expect(restore(laptop, e1)).toBe(laptop);
+  });
+
+  it("deletes for good an entry whose move to the trash still waited, in its place", async () => {
+    const { server, laptop } = await saved();
+    const other = edit(laptop, id(0xe2), bank);
+    const queued = purge(trash(other, e1, T), e1);
+    expect(queued.queue.map((op) => [op.entryId[0], op.gone ?? false])).toEqual([
+      [0xe2, false],
+      [0xe1, true],
+    ]);
+    expect(queued.queue[1]?.base).toEqual({ version: 1, content: { ...bank, trashedAt: T } });
+    const gone = await sync(queued, server, contextFor(anna));
+    expect(knownOf(gone.device)).toMatchObject({ version: 2, gone: true });
+    expect(server.versions(e1).map((r) => r.version)).toEqual([2]);
+  });
+
   it("leaves a device as it is for an entry it does not know", () => {
     const device = emptyDevice();
     expect(trash(device, e1, T)).toBe(device);

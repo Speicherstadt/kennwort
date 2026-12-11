@@ -300,7 +300,9 @@ const isSettled = (op: Pending, current: Known | undefined) => {
   if (!op.gone) return current?.gone === true;
   if (!current) return true;
   if (current.gone) return current.version > (op.base?.version ?? 0);
-  return op.base?.content.trashedAt !== undefined && current.content.trashedAt === undefined;
+  // Out of the trash again in a version this device had not seen when the person deleted
+  const restored = op.base?.content.trashedAt !== undefined && !current.content.trashedAt;
+  return restored && current.version > (op.base?.version ?? 0);
 };
 
 /** The change as the entry's next version, and the entry as the device knows it once that is stored */

@@ -36,10 +36,11 @@ export const restore = (device: Device, entryId: Uint8Array): Device => {
 export const purge = (device: Device, entryId: Uint8Array): Device => {
   const known = device.known.get(idKey(entryId));
   if (!known || known.gone) return device;
-  const content = contentOf(device, entryId) ?? known.content;
+  // What the person saw when deleting: a move to the trash that still waits counts as made
+  const queued = device.queue.find(sameEntry(entryId));
   const op: Pending = {
     entryId,
-    base: { version: known.version, content },
+    base: { version: known.version, content: (queued ?? known).content },
     content: known.content,
     gone: true,
   };
