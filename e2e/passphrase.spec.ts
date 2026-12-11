@@ -16,6 +16,13 @@ const axe = async (page: Page) => {
   ).toEqual([]);
 };
 
+/** DESIGN.md, Handy: a touch target is at least 44 px high; the desktop keeps its own height */
+const tallOnPhone = async (page: Page, name: string) => {
+  if ((page.viewportSize()?.width ?? 1280) >= 768) return;
+  const box = await page.getByRole("button", { name }).boundingBox();
+  expect(box?.height).toBeGreaterThanOrEqual(44);
+};
+
 const openChange = async (page: Page) => {
   await page.getByRole("link", { name: "Einstellungen" }).filter({ visible: true }).first().click();
   await page.getByRole("tab", { name: "Konto" }).click();
@@ -51,6 +58,7 @@ test("changes the passphrase in the settings; only the new one unlocks, on every
   const owner = await setUpCompany(page);
   await openChange(page);
   await axe(page);
+  await tallOnPhone(page, "Passphrase ändern");
 
   // The rule of every new passphrase (also at setup and after recovery)
   await fill(page, PASSPHRASE, "a b c d");
@@ -66,6 +74,7 @@ test("changes the passphrase in the settings; only the new one unlocks, on every
     timeout: 20_000,
   });
   await axe(page);
+  await tallOnPhone(page, "Zurück zu den Einstellungen");
 
   // In the audit log, by the same session that changed it
   const audit = (await (
