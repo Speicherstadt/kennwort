@@ -109,6 +109,12 @@ describe("the Android app's data stays out of backups and device transfers", () 
     },
   );
 
+  // <cross-platform-transfer> (to iOS, Android 16 QPR2 and later) is no third section to exclude
+  // from but the opt-in: it names the iOS app that gets the data ("data is only transferred to
+  // the specified app"). AOSP transfers only with allowBackup and such a section
+  // (BackupEligibilityRules.isAppBackupAllowed, android16-qpr2-release and android17-release);
+  // for a section left out, cloud and cross-platform fall back to fullBackupContent
+  // (FullBackup.BackupScheme.parseSchemeForBackupDestination), a device transfer does not.
   it("has no section for a transfer the rules do not exclude", () => {
     const root = rules("dataExtractionRules").documentElement;
     expect(tags(root).sort()).toEqual(["cloud-backup", "device-transfer"]);
