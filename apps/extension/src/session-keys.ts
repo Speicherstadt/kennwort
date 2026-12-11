@@ -2,7 +2,9 @@
  * The only place the extension keeps unlocked keys: `chrome.storage.session`, which lives in memory
  * and is gone when the browser closes (docs/sicherheitsdesign.md, Schlüsselhierarchie; AGENTS.md,
  * "Nie"). The popup and the service worker both reach it, so a key survives the popup closing and
- * the worker being stopped, but never touches the disk.
+ * the worker being stopped, but never touches the disk. What does stay over a restart of the
+ * browser is the account state sealed under AK, a ciphertext, and it is not kept here
+ * (disk-state.ts).
  */
 
 export type Result<T, E extends string> = { ok: true; value: T } | { ok: false; error: E };
@@ -28,11 +30,6 @@ export type KeyError = "unavailable" | "storage-failed" | "malformed";
 export const KEYS_ITEM = "kennwort-keys";
 /** What the extension knows of its account (server, account ID, Secret Key); kept over a lock */
 export const DEVICE_ITEM = "kennwort-device";
-/**
- * The account state as this device last saw or wrote it, sealed under AK (a ciphertext); kept over
- * a lock so a server that plays back an older one cannot throw the device back (review of K-402)
- */
-export const STATE_ITEM = "kennwort-state";
 /**
  * The alert list of the phishing warning (K-405, alert/alert-list.ts): short tags of the saved
  * passwords and their hosts, only while unlocked; cleared on lock together with the keys
@@ -76,8 +73,9 @@ const decode = (stored: unknown): Keys | undefined => {
 };
 
 /**
- * Store, read and clear one item of the area: the unlocked keys, or the device's account (both
- * gone when the browser closes); every call answers with a value, never a throw
+ * Store, read and clear one item of an area: the unlocked keys, or the device's account (both gone
+ * when the browser closes), or on the disk area the sealed account state (disk-state.ts); every
+ * call answers with a value, never a throw
  */
 export const createSessionKeys = (area: SessionArea | undefined, item = KEYS_ITEM) => {
   const attempt = async <T>(run: (area: SessionArea) => Promise<Result<T, KeyError>>) => {

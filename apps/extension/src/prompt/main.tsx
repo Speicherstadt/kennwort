@@ -8,6 +8,7 @@ import { warningOf } from "../alert/messages.ts";
 import { tracksVisibility } from "../menu/visibility.ts";
 import { ceremonyOf, type PasskeyAnswer } from "../passkey/messages.ts";
 import type { Capture, PromptRequest, SaveAnswer } from "../save/messages.ts";
+import { browserDiskState } from "../disk-state.ts";
 import { browserSessionArea, KEYS_ITEM } from "../session-keys.ts";
 import { PasskeyPrompt } from "./passkey-prompt.tsx";
 import { PhishingWarning } from "./phishing-warning.tsx";
@@ -47,6 +48,7 @@ const start = async (element: HTMLElement, worker: Runtime) => {
     // Made once per render, outside the JSX: a prop expression runs anew on every read
     const account = createPopupAccount({
       area,
+      disk: browserDiskState(),
       alarms: browserAlarms(),
       apiFor: serverApiFor((input, init) => fetch(input, init), navigator.userAgent),
       movesLock: false,
