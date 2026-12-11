@@ -91,7 +91,18 @@ describe("Team Password Manager CSV (K-502)", () => {
       { type: "login", title: "A", fields: [["expires", "Expires on", "2027-12-31", "text"]] },
     ]);
     // mm-dd-yyyy, but no day of the calendar: 31 February, month 13
-    for (const date of ["31.12.2027", "x12-31-2027", "12-31-2027x", "02-31-2027", "13-01-2027"])
+    expect(parse(row({ 1: "A", 19: " 31.12.2027 " }))).toEqual([
+      { type: "login", title: "A", fields: [["field-1", "Expiry date", "31.12.2027", "text"]] },
+    ]);
+    for (const date of [
+      "31.12.2027",
+      "x12-31-2027",
+      "12-31-2027x",
+      "112-31-2027",
+      "12-31-20271",
+      "02-31-2027",
+      "13-01-2027",
+    ])
       expect(parse(row({ 1: "A", 19: date }))).toEqual([
         { type: "login", title: "A", fields: [["field-1", "Expiry date", date, "text"]] },
       ]);

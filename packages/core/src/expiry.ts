@@ -7,7 +7,8 @@
 /** The ID of the field every entry type has for its expiry day (entry-types.ts, import/entry.ts) */
 export const EXPIRES_FIELD = "expires";
 
-const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
+// Not anchored: utcOf compares the day it reads with the whole text, so nothing may surround it
+const DAY = /(\d{4})-(\d{2})-(\d{2})/;
 const MS_PER_DAY = 86_400_000;
 
 const pad = (value: number, length: number) => String(value).padStart(length, "0");
@@ -43,8 +44,8 @@ export const utcSecondsOf = (day: string): number => (utcOf(day) ?? 0) / 1000;
 
 /** The day an entry with these fields expires, if it names one */
 export const expiryOf = (fields: readonly { id: string; value: string }[]): string | undefined => {
-  const value = fields.find((field) => field.id === EXPIRES_FIELD)?.value ?? "";
-  return isDay(value) ? value : undefined;
+  const field = fields.find(({ id }) => id === EXPIRES_FIELD);
+  return field && isDay(field.value) ? field.value : undefined;
 };
 
 /**

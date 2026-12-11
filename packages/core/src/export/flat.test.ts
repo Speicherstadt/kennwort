@@ -113,6 +113,16 @@ describe("flatEntry", () => {
       customer,
     ]);
     expect(flatEntry(expires("")).expires).toBeUndefined();
+    // A day in another field is that field's value, not the entry's expiry
+    const bought = {
+      id: "field-1",
+      name: "Gekauft am",
+      value: "2025-03-01",
+      kind: "text" as const,
+    };
+    const other = flatEntry({ ...banking, fields: [bought] });
+    expect(other.expires).toBeUndefined();
+    expect(other.fields).toEqual([{ name: "Gekauft am", value: "2025-03-01", secret: false }]);
     expect(flatEntry(banking).expires).toBeUndefined();
   });
 });

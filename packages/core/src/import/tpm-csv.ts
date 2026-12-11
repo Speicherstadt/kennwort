@@ -25,10 +25,11 @@ const customFields = (names: string, cells: string[]): DraftField[] => {
 };
 
 /**
- * mm-dd-yyyy as yyyy-mm-dd, so no reader takes the month for the day; anything else as written.
- * A day of the calendar becomes the entry's expiry (#193), anything else an own field.
+ * mm-dd-yyyy as yyyy-mm-dd, so no reader takes the month for the day. Only a result that is a day
+ * of the calendar becomes the entry's expiry (#193); anything else stays an own field as written,
+ * so the pattern needs no anchors.
  */
-const isoDate = (value: string) => value.trim().replace(/^(\d{2})-(\d{2})-(\d{4})$/, "$3-$1-$2");
+const isoDate = (value: string) => value.trim().replace(/(\d{2})-(\d{2})-(\d{4})/, "$3-$1-$2");
 
 /** Access information is a link or host when it has no spaces, otherwise a note such as a place */
 const isAddress = (access: string) => !/\s/.test(access.trim());
