@@ -22,9 +22,10 @@ const MIN_LENGTH = 16;
 const ROWS = [
   "abcdefghijklmnopqrstuvwxyz",
   "01234567890",
-  "qwertzuiopü",
+  // The German rows end in ü and in ö, ä
+  "qwertzuiop\u00fc",
   "qwertyuiop",
-  "asdfghjklöä",
+  "asdfghjkl\u00f6\u00e4",
   "yxcvbnm",
   "zxcvbnm",
 ];
