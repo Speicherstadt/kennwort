@@ -14,6 +14,8 @@ export type Names = {
    * (issue #177); without it, a deletion is only the server's word
    */
   deleted?: (vaultId: string) => boolean;
+  /** The account that signed that deletion: who deleted the vault, whatever actor the server names */
+  deletedBy?: (vaultId: string) => string | undefined;
 };
 
 type Shown = { text: string; href: string };
@@ -77,7 +79,11 @@ const hrefOf = (note: Notification): string => {
 };
 
 export const notificationText = (note: Notification, names: Names): Shown => {
-  const name = (note.actor && names.person(note.actor)) || m.notifications_someone();
+  // Who deleted a vault is whoever signed the deletion this device checked, not the row's actor
+  const signer =
+    note.kind === "vault-deleted" && note.subject ? names.deletedBy?.(note.subject) : undefined;
+  const actor = signer ?? note.actor;
+  const name = (actor && names.person(actor)) || m.notifications_someone();
   const known = (note.subject && names.vault(note.subject)) || undefined;
   const vault = known ?? m.notifications_a_vault();
   const unproven =

@@ -14,16 +14,22 @@ import { NotificationsPage } from "./notifications-page.tsx";
 import { createVaultNews } from "./vault-news.ts";
 
 /** The people and vault names as the vaults' load checked them; none before it */
-const namesOf = (store: VaultStore): Names => {
+export const namesOf = (store: Pick<VaultStore, "shown" | "nameOf">): Names => {
   const ready = () => {
     const shown = store.shown();
     return shown.state === "ready" ? shown : undefined;
   };
+  const gone = (id: string) => ready()?.deleted.find((vault) => vault.idText === id);
   return {
     person: (id) => ready()?.people.find((p) => encodeBytes(p.accountId) === id)?.name ?? undefined,
     // A deleted vault keeps the name this device last read for it, while the account is open
     vault: (id) => ready()?.vaults.find((v) => v.idText === id)?.name ?? store.nameOf(id),
-    deleted: (id) => ready()?.deleted.some((gone) => gone.idText === id) ?? false,
+    deleted: (id) => gone(id) !== undefined,
+    // The checked log ends with the deletion (loadVaults): its signer deleted the vault
+    deletedBy: (id) => {
+      const last = gone(id)?.entries.at(-1);
+      return last ? encodeBytes(last.signerId) : undefined;
+    },
   };
 };
 
