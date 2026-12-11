@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -15,7 +15,8 @@ import { describe, expect, it } from "vitest";
 //
 // KENNWORT_ANDROID_MANIFEST points the same checks at the merged manifest of a Gradle build
 // (android.yml), which is what ends up in the APK.
-const main = join(import.meta.dirname, "../src-tauri/gen/android/app/src/main");
+const sourceSets = join(import.meta.dirname, "../src-tauri/gen/android/app/src");
+const main = join(sourceSets, "main");
 const manifest = readFileSync(
   process.env.KENNWORT_ANDROID_MANIFEST ?? join(main, "AndroidManifest.xml"),
   "utf8",
@@ -46,13 +47,35 @@ const application = (): Element => {
   return element;
 };
 
-/** The rules file an attribute like android:dataExtractionRules="@xml/name" points to. */
-const rules = (attribute: string): Document => {
+/** The resource an attribute like android:dataExtractionRules="@xml/name" points to. */
+const resource = (attribute: string): string => {
   const reference = application().getAttribute(`android:${attribute}`) ?? "";
   const name = /^@xml\/([a-z0-9_]+)$/.exec(reference)?.[1];
   if (!name) throw new Error(`android:${attribute} names no @xml resource: "${reference}"`);
-  return parse(readFileSync(join(main, "res/xml", `${name}.xml`), "utf8"));
+  return name;
 };
+
+/** The rules file of that resource: main source set, no qualifier. */
+const rules = (attribute: string): Document =>
+  parse(readFileSync(join(main, "res/xml", `${resource(attribute)}.xml`), "utf8"));
+
+const entries = (directory: string): string[] =>
+  existsSync(directory) ? readdirSync(directory) : [];
+
+/**
+ * Every file of the app module that defines an @xml resource, relative to app/src. Android takes
+ * the best match for the device, so res/xml-v31/name.xml would replace res/xml/name.xml from
+ * Android 12 on, and Gradle prefers a build type's or flavor's source set to main:
+ * https://developer.android.com/guide/topics/resources/providing-resources
+ * https://developer.android.com/build/build-variants#sourcesets
+ */
+const definitions = (name: string): string[] =>
+  entries(sourceSets).flatMap((set) =>
+    entries(join(sourceSets, set, "res"))
+      .filter((directory) => /^xml(-|$)/.test(directory))
+      .map((directory) => join(set, "res", directory, `${name}.xml`))
+      .filter((file) => existsSync(join(sourceSets, file))),
+  );
 
 const children = (parent: Element | null): Element[] => [...(parent?.children ?? [])];
 
@@ -90,6 +113,15 @@ describe("the Android app's data stays out of backups and device transfers", () 
     const root = rules("dataExtractionRules").documentElement;
     expect(tags(root).sort()).toEqual(["cloud-backup", "device-transfer"]);
   });
+
+  // The checks here read res/xml of the main source set, so that has to be what the phone reads
+  it.each(["dataExtractionRules", "fullBackupContent"])(
+    "defines the rules of %s once, with no qualifier or source set to replace them",
+    (attribute) => {
+      const name = resource(attribute);
+      expect(definitions(name)).toEqual([join("main/res/xml", `${name}.xml`)]);
+    },
+  );
 
   it("excludes every domain on Android 11 and earlier", () => {
     const root = rules("fullBackupContent").documentElement;
