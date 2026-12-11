@@ -103,7 +103,9 @@ describe("the built extension", () => {
       expect(scripts.some((file) => file.includes("popup"))).toBe(true);
       expect(forbiddenInBuild(scripts, out)).toEqual([]);
       // The exception is in use: the built extension does keep the sealed state on the disk
-      expect(usesIn(scripts, (code) => code.match(/\bstorage\?\.local\b/g) ?? [], out)).toHaveLength(1);
+      expect(
+        usesIn(scripts, (code) => code.match(/\bstorage\?\.local\b/g) ?? [], out),
+      ).toHaveLength(1);
     } finally {
       rmSync(out, { recursive: true, force: true });
     }

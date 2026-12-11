@@ -4,8 +4,8 @@ import { render } from "@solidjs/web";
 import { browserAlarms } from "../account/auto-lock.ts";
 import { createPopupAccount } from "../account/popup-account.ts";
 import { serverApiFor } from "../account/server-api.ts";
-import { browserTabs, currentPageUrl } from "../page/current-page.ts";
 import { browserDiskState } from "../disk-state.ts";
+import { browserTabs, currentPageUrl } from "../page/current-page.ts";
 import { browserSessionArea } from "../session-keys.ts";
 import { Popup } from "./popup.tsx";
 

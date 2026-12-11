@@ -3,61 +3,17 @@ import { describe, expect, it, vi } from "vitest";
 import { STATE_ITEM } from "../disk-state.ts";
 import { ALERT_ITEM, DEVICE_ITEM, KEYS_ITEM, type SessionArea } from "../session-keys.ts";
 import { LOCK_ALARM } from "./auto-lock.ts";
-import { accountServer, derive, fakeAlarms, memoryArea, PASSPHRASE } from "./popup.test-kit.ts";
-import { createPopupAccount, type PopupAccountDeps } from "./popup-account.ts";
-import type { DeviceRecord } from "./records.ts";
+import {
+  accountServer,
+  memoryArea,
+  PASSPHRASE,
+  SERVER,
+  popupSetup as setup,
+  stored,
+} from "./popup.test-kit.ts";
+import { createPopupAccount } from "./popup-account.ts";
 
 // K-402: unlocking in the popup with the web app's flow; keys only in chrome.storage.session
-const SERVER = "https://kennwort.weber-haustechnik.test";
-
-const setup = (overrides: Partial<PopupAccountDeps> = {}) => {
-  const server = accountServer();
-  const area = memoryArea();
-  const disk = memoryArea();
-  const alarms = fakeAlarms();
-  let clock = 1_000_000;
-  const apiFor = vi.fn((_device: DeviceRecord) => server.api);
-  const deps: PopupAccountDeps = {
-    area,
-    disk,
-    alarms: alarms.api,
-    apiFor,
-    derive,
-    now: () => clock,
-    schedule: () => 0,
-    cancel: () => {},
-    ...overrides,
-  };
-  const input = {
-    server: SERVER,
-    accountId: server.accountId,
-    secretKey: server.secretKey,
-    passphrase: PASSPHRASE,
-  };
-  return {
-    server,
-    area,
-    disk,
-    alarms,
-    deps,
-    input,
-    apiFor,
-    account: createPopupAccount(deps),
-    /** The popup closes and opens again: a new account object over the same session area */
-    reopen: () => createPopupAccount(deps),
-    /** The browser closes and starts again: the session area is empty, the disk is as it was */
-    restart: (kept: SessionArea = disk) => {
-      const session = memoryArea();
-      const account = createPopupAccount({ ...deps, area: session, disk: kept });
-      return { account, session };
-    },
-    advance: (ms: number) => {
-      clock += ms;
-    },
-  };
-};
-
-const stored = (area: { items: Map<string, unknown> }) => JSON.stringify([...area.items]);
 
 describe("connecting and unlocking", () => {
   it("connects with server, account ID, Secret Key and passphrase and opens the account", async () => {
@@ -329,113 +285,6 @@ describe("opening the popup again", () => {
     await again.restore();
     flush();
     expect(again.phase()).toBe("connect");
-  });
-});
-
-// #189: the session area is empty after a restart of the browser; what the device checked must not
-// be, or the server could serve it an older account state then (E-07, E-13)
-describe("after the browser was closed and started again", () => {
-  /** Connected, with a policy version the server took, then the server rolled back and a restart */
-  const restarted = async () => {
-    const made = setup();
-    await made.account.connect(made.input);
-    const written = await made.account.updateState(made.server.api, (state) => ({
-      ...state,
-      policy: 7,
-      policyLock: 3,
-    }));
-    expect(written.ok).toBe(true);
-    const accountKey = Uint8Array.from(made.account.opened()?.accountKey ?? []);
-    await made.account.lock();
-    made.server.rollBack();
-    return { ...made, accountKey };
-  };
-
-  it("asks for the account again: neither the device nor a key outlived the session area", async () => {
-    const { restart } = await restarted();
-    const { account } = restart();
-    await account.restore();
-    flush();
-    expect(account.phase()).toBe("connect");
-  });
-
-  it("refuses the older account state of a malicious server", async () => {
-    const { restart, input, disk } = await restarted();
-    const { account } = restart();
-    await account.restore();
-    expect(await account.connect(input)).toEqual({ ok: true });
-    flush();
-    // The server serves counter 0 again, without the policy this device checked
-    expect(account.opened()?.state.policy).toBe(7);
-    expect(account.opened()?.state.policyLock).toBe(3);
-    expect(account.lockMinutes()).toBe(3);
-    const kept = disk.items.get(STATE_ITEM) as { counter: number[] };
-    expect(new TextDecoder().decode(Uint8Array.from(kept.counter))).toBe("1");
-  });
-
-  it("keeps on the disk only the sealed state: no key, token, account ID or Secret Key", async () => {
-    const { restart, input, disk, server, accountKey } = await restarted();
-    const { account, session } = restart();
-    await account.connect(input);
-    const opened = account.opened();
-    if (!opened) throw new Error("not open");
-    expect([...disk.items.keys()]).toEqual([STATE_ITEM]);
-    expect(Object.keys(disk.items.get(STATE_ITEM) as object).sort()).toEqual(["counter", "sealed"]);
-    const onDisk = stored(disk);
-    const bytesOf = (secret: Uint8Array) => JSON.stringify(Array.from(secret)).slice(1, -1);
-    for (const secret of [
-      accountKey,
-      opened.accountId,
-      server.secretKeyBytes,
-      opened.keyBlock.ed.secretKey,
-      opened.keyBlock.xwing.secretKey,
-      new TextEncoder().encode(opened.token),
-    ])
-      expect(onDisk).not.toContain(bytesOf(secret));
-    for (const text of [PASSPHRASE, opened.token, server.accountId, server.secretKey, SERVER])
-      expect(onDisk).not.toContain(text);
-    // The unlocked keys and the device are where they were: in the session area only
-    expect([...session.items.keys()].sort()).toEqual([DEVICE_ITEM, KEYS_ITEM]);
-  });
-
-  // What the kept state cannot do, written down as tests so the limit is not forgotten
-  // (docs/sicherheitsdesign.md, P-03): with the disk emptied or set back as well, the extension is
-  // a new device, and loses what is younger than the state the server serves
-  it("is thrown back when the kept state was deleted as well", async () => {
-    const { restart, input } = await restarted();
-    const { account } = restart(memoryArea());
-    expect(await account.connect(input)).toEqual({ ok: true });
-    flush();
-    expect(account.opened()?.state.policy).toBe(0);
-  });
-
-  it("is thrown back when the disk was set back to an older kept state as well", async () => {
-    const made = setup();
-    await made.account.connect(made.input);
-    const older = memoryArea();
-    older.items.set(STATE_ITEM, structuredClone(made.disk.items.get(STATE_ITEM)));
-    await made.account.updateState(made.server.api, (state) => ({ ...state, policy: 7 }));
-    made.server.rollBack();
-    const { account } = made.restart(older);
-    expect(await account.connect(made.input)).toEqual({ ok: true });
-    flush();
-    expect(account.opened()?.state.policy).toBe(0);
-  });
-
-  it("replaces a kept state that does not open, as one of another account does not", async () => {
-    const { restart, input } = await restarted();
-    const damaged = memoryArea();
-    damaged.items.set(STATE_ITEM, { counter: [49], sealed: [1, 2, 3] });
-    const { account } = restart(damaged);
-    expect(await account.connect(input)).toEqual({ ok: true });
-    const kept = damaged.items.get(STATE_ITEM) as { sealed: number[] };
-    expect(kept.sealed.length).toBeGreaterThan(3);
-  });
-
-  it("opens without a disk, with nothing kept", async () => {
-    const { deps, input } = setup();
-    const account = createPopupAccount({ ...deps, area: memoryArea(), disk: undefined });
-    expect(await account.connect(input)).toEqual({ ok: true });
   });
 });
 

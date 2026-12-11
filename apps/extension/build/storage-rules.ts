@@ -88,6 +88,8 @@ export const forbiddenInBuild = (files: string[], base: string): string[] => {
   const withUse = files.filter((file) => readFileSync(file, "utf8").match(DISK_STATE_USE));
   return [
     ...usesIn(files, forbiddenInBundle, base),
-    ...withUse.slice(1).map((file) => `${file.slice(base.length)}: a second chrome?.storage?.local`),
+    ...withUse
+      .slice(1)
+      .map((file) => `${file.slice(base.length)}: a second chrome?.storage?.local`),
   ];
 };

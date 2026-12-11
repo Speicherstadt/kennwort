@@ -38,7 +38,8 @@ export const onlyStateItem = (area: DiskArea | undefined): DiskArea | undefined 
     get: async (key) => (key === STATE_ITEM ? area.get(key) : refuse()),
     set: async (items) => {
       const names = Object.keys(items);
-      const fits = names.length === 1 && names[0] === STATE_ITEM && isSealedState(items[STATE_ITEM]);
+      const fits =
+        names.length === 1 && names[0] === STATE_ITEM && isSealedState(items[STATE_ITEM]);
       return fits ? area.set(items) : refuse();
     },
     remove: async (key) => (key === STATE_ITEM ? area.remove(key) : refuse()),

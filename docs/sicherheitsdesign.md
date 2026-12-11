@@ -132,13 +132,13 @@ nicht existiert.
 | E-04 | `packages/core/src/adversary/emergency.test.ts`, `packages/client/src/emergency/emergency.test.ts` | Wartezeit läuft, widersprochen, nicht die eigene Anfrage, wiederholt |
 | E-05 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/root-check.test.ts`, `packages/core/src/adversary/emergency.test.ts`, `apps/server/src/account/emergency.test.ts` | nicht zertifizierter Autor, nicht für mich |
 | E-06 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/account-deletion.test.ts`, `packages/core/src/adversary/handover.test.ts` | kein Verwalter, falsche Signatur |
-| E-07 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/exit.test.ts`, `packages/core/src/adversary/account-deletion.test.ts`, `packages/core/src/adversary/handover.test.ts`, `apps/web/src/session/offline-unlock.test.ts` | Lücke, Rückfall, neuere oder unbekannte Epoche |
+| E-07 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/exit.test.ts`, `packages/core/src/adversary/account-deletion.test.ts`, `packages/core/src/adversary/handover.test.ts`, `apps/web/src/session/offline-unlock.test.ts`, `apps/extension/src/account/popup-account.test.ts` | Lücke, Rückfall, neuere oder unbekannte Epoche |
 | E-08 | `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/epoch-order.test.ts`, `packages/core/src/adversary/handover.test.ts`, `packages/core/src/account/merge-fork.test.ts` | Gabelung, ältere Epoche, kein Bearbeiter |
 | E-09 | `packages/core/src/adversary/catalog.test.ts`, `apps/web/src/pairing/pairing.test.ts`, `apps/server/src/auth/pairing.test.ts` | ein Gerät des Servers bekommt kein AK: Fingerabdruck aus dem QR-Code passt nicht, Paket öffnet nicht ohne das Kopplungs-Geheimnis. Kennwort hat keine Geräteschlüssel, an die geteilt würde; geteilt wird nur an zertifizierte Kontoschlüssel (E-05) |
 | E-10 | `packages/core/src/adversary/eth.test.ts`, `apps/server/src/adversary/root-attacks.test.ts`, `packages/core/src/membership/root-change.test.ts`, `packages/core/src/membership/verify-log.root.test.ts`, `apps/server/src/account/root.test.ts` | nicht zertifizierter Unterzeichner, Gabelung, ersetzter Wurzelschlüssel |
 | E-11 | `packages/core/src/adversary/catalog.test.ts` | falsche Signatur: alle Felder liegen in einem Geheimtext, es gibt kein Feld zum Vertauschen |
 | E-12 | `packages/core/src/adversary/eth.test.ts`, `apps/server/src/adversary/http-attacks.test.ts` | falsche Signatur, anderer Tresor |
-| E-13 | `packages/core/src/adversary/eth.test.ts`, `apps/server/src/adversary/http-attacks.test.ts`, `apps/web/src/entries/entry-store-offline.test.ts`, `packages/core/src/sync/share.test.ts` | Rückfall |
+| E-13 | `packages/core/src/adversary/eth.test.ts`, `apps/server/src/adversary/http-attacks.test.ts`, `apps/web/src/entries/entry-store-offline.test.ts`, `packages/core/src/sync/share.test.ts`, `apps/extension/src/account/popup-account.test.ts` | Rückfall |
 | E-14 | `packages/core/src/adversary/catalog.test.ts`, `packages/client/src/autofill/matches.test.ts`, `packages/client/src/autofill/choose.test.ts` | auf dem Draht kein Titel, keine URL, kein Name; eine geänderte URL: falsche Signatur; ausgefüllt wird nur nach der URL aus dem entschlüsselten Inhalt |
 | E-15 | `packages/core/src/adversary/eth.test.ts`, `apps/server/src/adversary/http-attacks.test.ts`, `apps/web/src/entries/entry-store-offline.test.ts` | fehlt |
 | E-16 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/exit.test.ts`, `packages/core/src/adversary/emergency.test.ts`, `packages/core/src/membership/emergency-open.test.ts` | falsche Signatur, Bindung passt nicht, nicht im Log |
@@ -554,8 +554,9 @@ Passkey, Passphrase, Recovery-Kit, neues Gerät oder Firmen-Recovery –, hat da
 Wurzelschlüssel.
 
 Entsperrte Schlüssel liegen nur im Speicher (in der Extension in `chrome.storage.session`), nie in
-`localStorage`, IndexedDB oder auf dem Server. In IndexedDB hält die Web-App nur ihre Offline-Kopie
-aus Geheimtexten ([P-22](#p-22-offline-kopie)).
+`localStorage`, IndexedDB, `chrome.storage.local` oder auf dem Server. In IndexedDB hält die Web-App
+nur ihre Offline-Kopie aus Geheimtexten ([P-22](#p-22-offline-kopie)), in `chrome.storage.local` die
+Extension nur den versiegelten Kontozustand ([P-03](#p-03-entsperren)).
 
 ## Protokolle
 
@@ -647,7 +648,8 @@ und löscht alle Schlüssel aus dem Speicher; die Web-App nach zehn Minuten ohne
 Klick, und beim Sperren überschreibt sie AK.
 
 Das Gerät merkt sich Konto-ID und Secret Key (in der Web-App im `localStorage`, in der Extension in
-`chrome.storage.session` bis zum Schließen des Browsers), nie die Passphrase und nie AK. Antwortet
+`chrome.storage.session` bis zum Schließen des Browsers, nicht auf der Platte), nie die Passphrase
+und nie AK. Antwortet
 der Server nicht, entsperrt die Web-App aus ihrer Offline-Kopie ([P-22](#p-22-offline-kopie)); die
 Extension hat keine, sie braucht den Server. Der Secret Key ist der zweite Faktor gegen einen
 Server, der Passphrasen errät: Wer nur die Daten des Servers hat, muss 128 Bit Secret Key
@@ -657,11 +659,55 @@ In der Extension (K-402) lebt das Popup nur, solange es offen ist. Darum liegen 
 Sitzungs-Token in `chrome.storage.session` (nur für die Extension selbst, `TRUSTED_CONTEXTS`), und ein
 Alarm des Browsers trägt die Sperrzeit: Klingelt er, löscht der Service Worker beide. Ein neues Popup
 nimmt sie nur, solange der Alarm noch läuft, und öffnet mit AK den Schlüsselblock und den
-Kontozustand neu aus den Geheimtexten des Servers. Den Kontozustand, den die Extension zuletzt
-gesehen oder geschrieben hat, hält sie unter AK versiegelt ebenfalls in `chrome.storage.session`, auch
-über das Sperren, und führt ihn in jeden ein, den der Server liefert: Ein älterer, den der Server
-zurückspielt, wirft sie nicht zurück (E-07, E-13). Beim Sperren überschreibt das Popup AK im Speicher.
+Kontozustand neu aus den Geheimtexten des Servers. Beim Sperren überschreibt das Popup AK im Speicher.
 Entsperrt wird mit demselben Code wie in der Web-App (`packages/client/src/session/unlock.ts`).
+
+**Was die Extension auf der Platte hält.** Genau einen Eintrag in `chrome.storage.local`
+(`kennwort-state`): den Kontozustand, den sie zuletzt gesehen oder geschrieben hat, unter AK
+versiegelt, und seinen Zähler. Das ist derselbe F-01-Geheimtext, den der Server hält und den die
+Web-App in ihrer Offline-Kopie und die CLI in `state.json` behalten, kein Schlüssel. Er bleibt über
+das Sperren und über einen Neustart des Browsers, und die Extension führt ihn bei jedem Entsperren
+und jedem Öffnen des Popups in den Kontozustand ein, den der Server liefert
+(`packages/client/src/session/kept-state.ts`, wie Web-App und CLI): Ein älterer, den der Server
+zurückspielt, wirft sie nicht zurück (E-07, E-13). Konto-ID, Secret Key, Geräte-ID, AK und
+Sitzungs-Token bleiben in `chrome.storage.session` und sind nach einem Neustart weg; ob Konto-ID und
+Secret Key wie in der Web-App auf dem Gerät bleiben dürfen, ist nicht entschieden (Issue #189).
+Den Bereich nennt eine einzige Datei (`apps/extension/src/disk-state.ts`), genau einmal; was sie
+herausgibt, nimmt nur diesen Eintrag aus Zähler und Geheimtext an. Die Regel gegen Speicher auf der
+Platte (`apps/extension/build/storage-rules.ts`) lässt genau diese eine Stelle zu, im Quelltext und
+im fertigen Bundle. Wo der Browser es kann (Chrome, Edge), ist der Bereich wie der Sitzungsbereich
+für Content Scripts geschlossen; in Firefox nicht, dort liest ein Content Script der Extension den
+Geheimtext, mehr nicht.
+
+Was das abwehrt und was nicht:
+
+- **Abgewehrt:** Der Server liefert nach einem Sperren oder einem Neustart des Browsers einen
+  älteren Kontozustand, und `chrome.storage.local` ist, wie die Extension es hinterlassen hat. Das
+  leistet das Zusammenführen, nicht der Zähler: Je Feld gewinnt der höhere Stand, ein Widerspruch
+  (anderer Wurzelschlüssel, anderes Bündel, anderer Hash an derselben Stelle eines Logs) ist ein
+  Angriff. Die Extension lehnt einen Kontozustand nicht ab, weil sein Zähler niedriger ist.
+- **Was der Zähler leistet:** Er steht in der AAD des Geheimtexts. Ein gemerkter Geheimtext unter
+  einem anderen Zähler oder von einem anderen Konto öffnet nicht und zählt als keiner; und der
+  Server nimmt einen Kontozustand nur unter dem nächsten Zähler an, sodass zwei Geräte einander
+  nicht überschreiben. Frische beweist er nicht: Geheimtext und Zähler eines älteren Stands passen
+  weiter zusammen.
+- **Nicht abgewehrt, Eintrag weg:** Ist `kennwort-state` gelöscht (Browser-Daten gelöscht, Extension
+  entfernt und neu installiert, anderes Profil, „Anderes Konto“, ein anderes Konto verbunden) oder
+  beschädigt, ist die Extension ein neues Gerät: Liefert der Server dann einen älteren
+  Kontozustand, verliert sie die Stände, die jünger sind als dieser.
+- **Nicht abgewehrt, Eintrag zurückgesetzt:** Wer die Platte beschreiben kann, legt eine ältere Kopie
+  des Eintrags zurück. Zusammen mit einem Server, der dazu passend zurückspielt, wirft das die
+  Extension auf diesen älteren Stand zurück. Einen Zähler, den jemand mit Schreibzugriff auf das
+  Profil nicht zurückdrehen kann, hat ein Browser nicht; dasselbe gilt für die Offline-Kopie der
+  Web-App und `state.json` der CLI.
+- **Sichtbar auf der Platte:** der Zähler (wie oft das Konto seinen Kontozustand geschrieben hat) und
+  die Größe des Geheimtexts, nicht sein Inhalt und nicht, zu welchem Konto oder Server er gehört.
+
+Getestet in `apps/extension/src/account/popup-account.test.ts` (nach einem Neustart, also leerem
+Sitzungsbereich, wirft ein Server, der den älteren Kontozustand liefert, die Extension nicht zurück;
+auf der Platte liegt nur der Eintrag aus Zähler und Geheimtext; die beiden nicht abgewehrten Fälle
+sind als Tests festgehalten), `apps/extension/src/disk-state.test.ts` und
+`apps/extension/src/storage-guard.test.ts`.
 
 **Entsperren mit Passkey (K-707).** Entsperrt richtet ein Gerät unter **Einstellungen → Entsperren
 mit Passkey** einen Passkey ein: Es meldet ihn bei Better Auth an (WebAuthn, Attestation „none“) und

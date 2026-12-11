@@ -2,8 +2,11 @@
 import type { Api } from "@kennwort/client/session/api.ts";
 import { createCompany, type Derive, encodeBytes, loginKeyPair, type Stored } from "@kennwort/core";
 import { formatSecretKey, passphraseKeysWith } from "@kennwort/crypto";
+import { vi } from "vitest";
 import type { SessionArea } from "../session-keys.ts";
 import type { AlarmsApi } from "./auto-lock.ts";
+import { createPopupAccount, type PopupAccountDeps } from "./popup-account.ts";
+import type { DeviceRecord } from "./records.ts";
 
 export const fakeAlarms = () => {
   const alarms = new Map<string, number>();
@@ -87,3 +90,56 @@ export const accountServer = () => {
     },
   };
 };
+
+export const SERVER = "https://kennwort.weber-haustechnik.test";
+
+/** A popup account over fakes, with the server's owner as the input to connect */
+export const popupSetup = (overrides: Partial<PopupAccountDeps> = {}) => {
+  const server = accountServer();
+  const area = memoryArea();
+  const disk = memoryArea();
+  const alarms = fakeAlarms();
+  let clock = 1_000_000;
+  const apiFor = vi.fn((_device: DeviceRecord) => server.api);
+  const deps: PopupAccountDeps = {
+    area,
+    disk,
+    alarms: alarms.api,
+    apiFor,
+    derive,
+    now: () => clock,
+    schedule: () => 0,
+    cancel: () => {},
+    ...overrides,
+  };
+  const input = {
+    server: SERVER,
+    accountId: server.accountId,
+    secretKey: server.secretKey,
+    passphrase: PASSPHRASE,
+  };
+  return {
+    server,
+    area,
+    disk,
+    alarms,
+    deps,
+    input,
+    apiFor,
+    account: createPopupAccount(deps),
+    /** The popup closes and opens again: a new account object over the same session area */
+    reopen: () => createPopupAccount(deps),
+    /** The browser closes and starts again: the session area is empty, the disk is as it was */
+    restart: (kept: SessionArea = disk) => {
+      const session = memoryArea();
+      const account = createPopupAccount({ ...deps, area: session, disk: kept });
+      return { account, session };
+    },
+    advance: (ms: number) => {
+      clock += ms;
+    },
+  };
+};
+
+/** Everything an area holds, as text to search for a secret */
+export const stored = (area: { items: Map<string, unknown> }) => JSON.stringify([...area.items]);
