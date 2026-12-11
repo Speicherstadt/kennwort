@@ -141,7 +141,7 @@ dem Kopieren nennt die 30 Sekunden nur dort.
       jedes Fenster weiß nur von seinen eigenen Kopien.
 - **Web-App in Firefox und Safari**: Die Kopie bleibt in der Zwischenablage, bis du etwas anderes
   kopierst. Diese Browser lassen eine Seite nur unmittelbar nach einem Klick in die Zwischenablage
-  schreiben, also nicht 30 Sekunden später. Der Hinweis nach dem Kopieren nennt dort kein Leeren.
+  schreiben, also nicht 30 Sekunden später.
 - **Popup der Browser-Extension**: wie die Web-App im selben Browser. Das Popup schließt sich,
   sobald du daneben klickst; dann bleibt die Kopie liegen.
 - **App unter iOS**: kopiert vorerst wie die Web-App in Safari, leert also nicht.
