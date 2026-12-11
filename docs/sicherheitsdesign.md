@@ -132,7 +132,7 @@ nicht existiert.
 | E-04 | `packages/core/src/adversary/emergency.test.ts`, `packages/client/src/emergency/emergency.test.ts` | Wartezeit läuft, widersprochen, nicht die eigene Anfrage, wiederholt |
 | E-05 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/root-check.test.ts`, `packages/core/src/adversary/emergency.test.ts`, `apps/server/src/account/emergency.test.ts` | nicht zertifizierter Autor, nicht für mich |
 | E-06 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/account-deletion.test.ts`, `packages/core/src/adversary/handover.test.ts` | kein Verwalter, falsche Signatur |
-| E-07 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/exit.test.ts`, `packages/core/src/adversary/account-deletion.test.ts`, `packages/core/src/adversary/handover.test.ts`, `apps/web/src/session/offline-unlock.test.ts`, `apps/extension/src/account/popup-restart.test.ts`, `apps/server/src/adversary/passphrase-attacks.test.ts`, `apps/web/src/session/session-passphrase.test.ts` | Lücke, Rückfall, neuere oder unbekannte Epoche; ein abgelöster verpackter AK nach einer neuen Passphrase: abgelöst, bleibt gesperrt |
+| E-07 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/exit.test.ts`, `packages/core/src/adversary/account-deletion.test.ts`, `packages/core/src/adversary/handover.test.ts`, `apps/web/src/session/offline-unlock.test.ts`, `apps/extension/src/account/popup-restart.test.ts`, `apps/server/src/adversary/passphrase-attacks.test.ts`, `apps/web/src/session/session-passphrase.test.ts`, `packages/core/src/account/change-passphrase.test.ts`, `apps/extension/src/account/popup-account.test.ts`, `apps/cli/src/account.test.ts` | Lücke, Rückfall, neuere oder unbekannte Epoche; ein abgelöster verpackter AK nach einer neuen Passphrase: abgelöst, bleibt gesperrt |
 | E-08 | `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/epoch-order.test.ts`, `packages/core/src/adversary/handover.test.ts`, `packages/core/src/account/merge-fork.test.ts` | Gabelung, ältere Epoche, kein Bearbeiter |
 | E-09 | `packages/core/src/adversary/catalog.test.ts`, `apps/web/src/pairing/pairing.test.ts`, `apps/server/src/auth/pairing.test.ts` | ein Gerät des Servers bekommt kein AK: Fingerabdruck aus dem QR-Code passt nicht, Paket öffnet nicht ohne das Kopplungs-Geheimnis. Kennwort hat keine Geräteschlüssel, an die geteilt würde; geteilt wird nur an zertifizierte Kontoschlüssel (E-05) |
 | E-10 | `packages/core/src/adversary/eth.test.ts`, `apps/server/src/adversary/root-attacks.test.ts`, `packages/core/src/membership/root-change.test.ts`, `packages/core/src/membership/verify-log.root.test.ts`, `apps/server/src/account/root.test.ts` | nicht zertifizierter Unterzeichner, Gabelung, ersetzter Wurzelschlüssel |
@@ -535,8 +535,8 @@ Firmen-Wurzelschlüssels, bekannte Schlüsselbündel, der letzte Stand jedes Mit
 die höchste Version jedes Eintrags, die Einladungen, die das Konto zertifiziert hat, mit dem Konto
 dazu, je Konto das Ausstellungsdatum des neuesten Zertifikats, das es gesehen hat, und die
 höchste Version der Firmen-Richtlinie mit ihrer Sperrzeit und die bestätigten Wechsel des
-Wurzelschlüssels (`retiredRoots`, P-07), dazu jeder verpackte AK, den eine neue Passphrase abgelöst
-hat (`retiredUnlock`, [P-03](#p-03-entsperren)); dazu die Zugänge zu den weiteren Firmen des Kontos
+Wurzelschlüssels (`retiredRoots`, P-07), dazu der Name jedes verpackten AK, den eine in den
+Einstellungen geänderte Passphrase abgelöst hat (`retiredUnlock`, [P-03](#p-03-entsperren)); dazu die Zugänge zu den weiteren Firmen des Kontos
 (`linked`, [P-27](#p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten)); dazu, keine Prüfung, sondern eine
 Einstellung, die auf keinem Gerät im Klartext auf die Festplatte soll: die Hosts, für die die Extension nie das
 Speichern anbietet (K-404, P-17). Er ist ein F-01-Geheimtext unter AK (Zweck `account-state`,
@@ -812,8 +812,10 @@ alten Salt ausliefert und die alte Anmeldung annimmt, ließe die alte Passphrase
 abgelöst nennt (`rolled-back`), und jeder Client fragt nach dem Zusammenführen mit dem Kontozustand,
 den das Gerät behalten hat, noch einmal (`playedBack` in `packages/client/src/session/unlock.ts`;
 Web-App, Extension und Kommandozeile): Spielt der Server auch den alten Kontozustand zurück, nennt
-der behaltene den Geheimtext weiter. Die Namen wachsen nur; zwei Stände werden als Vereinigung
-zusammengeführt. Das Gerät bleibt gesperrt und sagt, dass die Passphrase abgelöst wurde (E-07, E-13).
+der behaltene den Geheimtext weiter. Ebenso fragt `changePassphrase`, bevor es die zurückgespielte
+Passphrase als aktuelle nimmt. Die Namen wachsen nur; zwei Stände werden als Vereinigung
+zusammengeführt. Das Gerät bleibt gesperrt und sagt, dass die Passphrase abgelöst wurde (E-07). Den
+AK aus einem zurückgespielten Geheimtext überschreibt es im Speicher.
 
 Kein Format der Geheimtexte ändert sich: Der verpackte AK ist F-01 mit F-05 wie bisher. Neu sind das
 Feld `retiredUnlock` im Kontozustand (fehlt es, ist es leer), der Name eines abgelösten Geheimtexts

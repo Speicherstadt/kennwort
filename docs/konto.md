@@ -222,8 +222,8 @@ Was bleibt und was sich ändert:
     [erneuere die Schlüssel](#schlussel-erneuern).
 
 Liefert der Server später wieder den abgelösten Stand aus, damit die alte Passphrase noch einmal
-öffnet, merkt Kennwort das und bleibt gesperrt: Die Meldung sagt, dass die Passphrase abgelöst
-wurde. Entsperre mit der neuen und sag dem Betreiber Bescheid. Wie das geschützt ist, steht im
+öffnet, merkt das jedes Gerät, das von der Änderung schon weiß, und bleibt gesperrt: Die Meldung
+sagt, dass die Passphrase abgelöst wurde. Entsperre mit der neuen und sag dem Betreiber Bescheid. Wie das geschützt ist, steht im
 [Sicherheitsdesign](sicherheitsdesign.md#p-03-entsperren).
 
 ## Passphrase vergessen
