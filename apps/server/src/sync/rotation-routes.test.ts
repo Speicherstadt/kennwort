@@ -15,8 +15,8 @@ import {
   toWire,
 } from "@kennwort/core";
 import { rootFingerprint, xwingKeyPair } from "@kennwort/crypto";
-import { eq } from "drizzle-orm";
-import { vaultKeys } from "../db/schema.ts";
+import { eq, sql } from "drizzle-orm";
+import { entryRecords, vaultKeys } from "../db/schema.ts";
 import { createBuero, NOW, post, stateOf, type Weber, weber } from "../testing/weber-vaults.ts";
 
 const keysBody = (rotation: Pick<Rotation, "wrappedKeys">) =>
@@ -225,5 +225,41 @@ describe("key rotation on the server (K-307, P-11)", () => {
     expect((await rotate()).status).toBe(201);
     expect(await answer(putRecord(w, id, 1, 2))).toEqual([200, { stored: true }]);
     expect(await answer(putRecord(w, id, 1, 3))).toEqual(full);
+  });
+
+  // Review of #181: a manager changes the key as often as they like, alone in their own vault
+  it("attack: changing the key again and again stores no more than twice the company's limit", async () => {
+    const limit = 600;
+    const w = await weber({ limits: { companyBytes: limit } });
+    const { vault, vaultId } = await createBuero(w);
+    const id = vault.ring.vaultId;
+    expect((await putRecord(w, id, 0, 1)).status).toBe(200);
+    const entries = [vault.genesis];
+    const rewrites: unknown[] = [];
+    let version = 1;
+    for (const epoch of [1, 2, 3, 4, 5]) {
+      const state = stateOf(w, id, entries);
+      if (!state.ok) throw new Error(state.error);
+      const rotation = rotateVaultKey(w.jonas.signer, state.value, id, trust(w), NOW + 1 + epoch);
+      if (!rotation.ok) throw new Error(rotation.error);
+      const { entry } = rotation.value;
+      const rotated = await post(w, vaultId, {
+        entry: toWire(entry),
+        wrappedKeys: keysBody(rotation.value),
+      });
+      expect(rotated.status).toBe(201);
+      entries.push(entry);
+      const rewrite = await putRecord(w, id, epoch, version + 1);
+      if (rewrite.ok) version++;
+      rewrites.push(await answer(rewrite));
+    }
+    const full = [403, { error: "limit", limit: "storage" }];
+    // One record of this note is 435 bytes: the first rewrite fits under 1200, the second does not
+    expect(rewrites).toEqual([[200, { stored: true }], full, full, full, full]);
+    const stored = w.o.setup.db
+      .select({ bytes: sql<number>`sum(length(${entryRecords.content}))` })
+      .from(entryRecords)
+      .get();
+    expect(stored?.bytes).toBeLessThanOrEqual(2 * limit);
   });
 });
