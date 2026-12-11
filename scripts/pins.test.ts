@@ -55,6 +55,55 @@ describe("actions and reusable workflows", () => {
     );
   });
 
+  // GitHub reads each of these like a plain `uses:` (checked with @actions/workflow-parser 0.3.62).
+  // The lint reads `uses: value` on one line, as Renovate does (github-actions, parse.ts): every
+  // other spelling fails instead of passing unread
+  it.each([
+    ["a quoted key", '      - "uses": actions/checkout@v7'],
+    ["a single-quoted key", "      - 'uses': actions/checkout@v7"],
+    ["an escape in a quoted key", '      - "u\\x73es": actions/checkout@v7'],
+    ["a space before the colon", "      - uses : actions/checkout@v7"],
+    ["an anchor before the key", "      - &step uses: actions/checkout@v7"],
+    ["an explicit key", "      - ? uses\n        : actions/checkout@v7"],
+    ["a flow mapping", "      - { uses: actions/checkout@v7 }"],
+    ["a flow sequence", "    steps: [{ uses: actions/checkout@v7 }]"],
+    ["a quoted key in a flow mapping", '      - {"uses": actions/checkout@v7}'],
+    ["the value on the next line", "      - uses:\n          actions/checkout@v7"],
+    ["an anchor before the value", "      - uses: &checkout actions/checkout@v7"],
+    ["a tag before the value", "      - uses: !!str actions/checkout@v7"],
+    ["a quoted key of a job", '    "uses": octo/repo/.github/workflows/x.yml@main'],
+    ["a line separator in the comment", "      - uses: actions/checkout@v7 # v7\u2028"],
+  ])("fails on an action by tag under %s", (_, text) => {
+    expect(uses(`${text}\n`)).toHaveLength(1);
+  });
+
+  it("reads a file with Windows line ends", () => {
+    expect(uses(`      - uses: actions/checkout@${SHA} # v7.0.1\r\n`)).toEqual([]);
+    expect(uses("      - uses: actions/checkout@v7 # v7\r\n")).toHaveLength(1);
+  });
+
+  // check-pins.ts reads .github/workflows and .github/actions: an action elsewhere would go unread
+  it("fails on a local action outside .github", () => {
+    expect(uses("      - uses: ./tools/action\n")).toHaveLength(1);
+    expect(uses("      - uses: ./.github/actions/../../tools/action\n")).toHaveLength(1);
+    expect(uses("      - uses: ./.github/actions/setup\n")).toEqual([]);
+  });
+
+  // A container action of this repository (action.yml, runs.image); Renovate reads docker:// there
+  // and leaves a Dockerfile alone (github-actions, readme "Docker container actions")
+  it("fails on the image of a container action by tag or from a Dockerfile", () => {
+    const action = (image: string) =>
+      unpinnedUses(
+        ".github/actions/scan/action.yml",
+        `runs:\n  using: docker\n  image: ${image}\n`,
+      );
+    expect(action("docker://alpine:3.20")).toHaveLength(1);
+    expect(action("Dockerfile")).toHaveLength(1);
+    expect(action(`docker://alpine:3.20@${DIGEST}`)).toEqual([]);
+    const composite = `runs:\n  using: composite\n  steps:\n    - uses: ./.github/actions/x\n      with:\n        image: alpine\n`;
+    expect(unpinnedUses(".github/actions/scan/action.yml", composite)).toEqual([]);
+  });
+
   // The Werkbank's workflows check out their own tools at the input werkbank-ref (default main):
   // pinned only when it names the commit of the call
   describe("the Werkbank's tools", () => {
@@ -79,6 +128,94 @@ describe("actions and reusable workflows", () => {
       const text = `${call("")}    with:\n      werkbank-ref: ${SHA}\n`;
       expect(uses(text)).toHaveLength(1);
     });
+
+    // The text of another input (issues-schliessen.yml has `tag`) or of a secret
+    it("fails when a line that only looks like werkbank-ref carries the commit", () => {
+      const decoy = `      tag: |\n        werkbank-ref: ${SHA}\n`;
+      expect(uses(call(`${decoy}      werkbank-ref: main\n`))).toHaveLength(1);
+      expect(uses(call(`${decoy}      "werkbank-ref": main\n`))).toHaveLength(1);
+      const before =
+        `jobs:\n  board:\n    with:\n      werkbank-ref: main\n` +
+        `    uses: Speicherstadt/werkbank/.github/workflows/board.yml@${SHA} # main\n` +
+        `    secrets:\n      PROJECT_TOKEN: |\n        werkbank-ref: ${SHA}\n`;
+      expect(uses(before)).toHaveLength(1);
+    });
+  });
+
+  // docker/setup-buildx-action pulls and starts BuildKit as a privileged container (docker/buildx,
+  // driver/docker-container/driver.go), without `image=` from the moving tag
+  // moby/buildkit:buildx-stable-1 (setup-buildx-action v4.4.1, src/main.ts, resolveBuildKitImage)
+  describe("the BuildKit image of docker/setup-buildx-action", () => {
+    const step = (rest: string) =>
+      `      - uses: docker/setup-buildx-action@${SHA} # v4.4.1\n${rest}` +
+      "      - run: docker buildx imagetools inspect kennwort\n";
+
+    it("fails without an image, which would be the moving tag", () => {
+      expect(uses(step(""))).toEqual([expect.stringContaining("BuildKit")]);
+    });
+
+    it("fails on an image by tag", () => {
+      const opts = "        with:\n          driver-opts: image=moby/buildkit:v0.35.2\n";
+      expect(uses(step(opts))).toHaveLength(1);
+    });
+
+    it("passes an image by digest", () => {
+      const opts = `        with:\n          driver-opts: image=moby/buildkit:buildx-stable-1@${DIGEST}\n`;
+      expect(uses(step(opts))).toEqual([]);
+    });
+
+    it("takes no image from the next step", () => {
+      const next = `        env:\n          NOTE: |\n            image=moby/buildkit:buildx-stable-1@${DIGEST}\n`;
+      expect(uses(`${step("")}${next}`)).toHaveLength(1);
+    });
+  });
+});
+
+// A job container and its services are images the runner pulls (jobs.<id>.container, .services)
+describe("images of a job", () => {
+  const job = (lines: string) =>
+    `jobs:\n  a:\n    runs-on: ubuntu-latest\n${lines}    steps:\n      - run: true\n`;
+
+  it("fails on a job container by tag", () => {
+    expect(uses(job("    container: node:20\n"))).toEqual([expect.stringContaining("node:20")]);
+    expect(uses(job("    container:\n      image: node:20\n"))).toEqual([
+      expect.stringContaining("node:20"),
+    ]);
+  });
+
+  it("fails on a service by tag", () => {
+    expect(uses(job("    services:\n      db:\n        image: postgres:16\n"))).toEqual([
+      expect.stringContaining("postgres:16"),
+    ]);
+  });
+
+  it("passes both by digest", () => {
+    expect(uses(job(`    container: node:20@${DIGEST}\n`))).toEqual([]);
+    const both =
+      `    container:\n      image: "node:20@${DIGEST}"\n` +
+      `    services:\n      db:\n        image: postgres:16@${DIGEST}\n`;
+    expect(uses(job(both))).toEqual([]);
+  });
+
+  // Read by GitHub like the plain spelling (@actions/workflow-parser 0.3.62)
+  it.each([
+    ["a quoted key", '    "container": node:20\n'],
+    ["a flow mapping", "    container: { image: node:20 }\n"],
+    ["a quoted key of the image", '    container:\n      "image": node:20\n'],
+    ["a quoted name of the service", '    services:\n      "db":\n        image: postgres:16\n'],
+    ["a service as a flow mapping", "    services:\n      db: { image: postgres:16 }\n"],
+    ["an alias for the container", "    container: *node\n"],
+    ["an alias for the services", "    services: *services\n"],
+    ["an alias for a service", "    services:\n      db: *db\n"],
+  ])("fails on an image by tag under %s", (_, lines) => {
+    expect(uses(job(lines))).toHaveLength(1);
+  });
+
+  it("reads no image out of an output, an input or a job of that name", () => {
+    const text =
+      `jobs:\n  image:\n    outputs:\n      image: ${"$"}{{ steps.a.outputs.image }}\n` +
+      "    steps:\n      - uses: ./.github/actions/x\n        with:\n          image: alpine\n";
+    expect(uses(text)).toEqual([]);
   });
 });
 
@@ -146,6 +283,23 @@ describe("images of the Dockerfile", () => {
       images("Dockerfile", `# syntax=docker/dockerfile:1.29.0@${DIGEST}\nFROM scratch\n`),
     ).toEqual([]);
   });
+
+  // Parser directives are not case-sensitive (docs.docker.com/reference/dockerfile, "Parser
+  // directives"; moby/buildkit, frontend/dockerfile/parser/directives.go)
+  it("fails on a build frontend by tag whatever the case of the directive", () => {
+    expect(images("Dockerfile", "# SYNTAX=docker/dockerfile:1\nFROM scratch\n")).toHaveLength(1);
+  });
+
+  it("fails on an image a COPY on a continued line takes files from", () => {
+    const text = "FROM scratch\nCOPY \\\n  --from=caddy:2.11 /usr/bin/caddy /caddy\n";
+    expect(images("Dockerfile", text)).toEqual([expect.stringContaining("caddy:2.11")]);
+  });
+
+  it("passes a stage by its index and fails on Kennwort's own image as a base", () => {
+    const text = `FROM oven/bun@${DIGEST}\nFROM scratch\nCOPY --from=0 /a /a\n`;
+    expect(images("Dockerfile", text)).toEqual([]);
+    expect(images("Dockerfile", "FROM ghcr.io/speicherstadt/kennwort:latest\n")).toHaveLength(1);
+  });
 });
 
 describe("images of compose.yaml", () => {
@@ -170,8 +324,26 @@ describe("images of compose.yaml", () => {
   });
 });
 
+describe("images of compose.yaml in a spelling Compose reads like `image: value`", () => {
+  it.each([
+    ["a quoted key", 'services:\n  caddy:\n    "image": caddy:2.11\n'],
+    ["a space before the colon", "services:\n  caddy:\n    image : caddy:2.11\n"],
+    ["a flow mapping", "services:\n  caddy: { image: caddy:2.11 }\n"],
+    ["the value on the next line", "services:\n  caddy:\n    image:\n      caddy:2.11\n"],
+  ])("fails on an image by tag under %s", (_, text) => {
+    expect(images("compose.yaml", text)).toHaveLength(1);
+  });
+});
+
 describe("images of a Quadlet unit", () => {
   const unit = (image: string) => `[Container]\nContainerName=caddy\nImage=${image}\n`;
+
+  // Whitespace around the equals sign belongs to neither key nor value (containers/podman,
+  // pkg/systemd/parser/unitfile.go, parseKeyValuePair)
+  it("fails on an image by tag with spaces around the equals sign", () => {
+    const text = "[Container]\nImage = docker.io/library/caddy:2.11\n";
+    expect(images("kennwort-caddy.container", text)).toHaveLength(1);
+  });
 
   it("fails on an image by tag and passes one by digest", () => {
     expect(images("kennwort-caddy.container", unit("docker.io/library/caddy:2.11"))).toEqual([
@@ -256,6 +428,13 @@ describe("this repository", () => {
       const pattern = /matchStrings: \["(werkbank-ref: [^"]+)"\]/.exec(renovate)?.[1] ?? "";
       const lines = workflows.flatMap((path) => read(path).match(/werkbank-ref: .*/g) ?? []);
       expect(lines).toHaveLength(5);
+      for (const line of lines) expect(line).toMatch(new RegExp(`^${pattern}$`));
+    });
+
+    it("raises the BuildKit image of every docker/setup-buildx-action", () => {
+      const pattern = /matchStrings: \["(image=[^"]+)"\]/.exec(renovate)?.[1] ?? "";
+      const lines = workflows.flatMap((path) => read(path).match(/image=moby.*/g) ?? []);
+      expect(lines).toHaveLength(3);
       for (const line of lines) expect(line).toMatch(new RegExp(`^${pattern}$`));
     });
   });
