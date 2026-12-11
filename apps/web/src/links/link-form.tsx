@@ -3,7 +3,16 @@
  * share: how long and how often, an optional passphrase, and the address once it is made.
  */
 import { LINK_EXPIRIES, LINK_LIMITS } from "@kennwort/core";
-import { Button, DialogFooter, getLocale, Icon, Input, m, selectClass } from "@kennwort/ui";
+import {
+  Button,
+  copyPlain,
+  DialogFooter,
+  getLocale,
+  Icon,
+  Input,
+  m,
+  selectClass,
+} from "@kennwort/ui";
 import { Copy } from "@kennwort/ui/icons";
 import type { JSX } from "@solidjs/web";
 import { createSignal, createUniqueId, For, Show } from "solid-js";
@@ -110,7 +119,7 @@ export const MadeLinkView = (props: { made: MadeLink; onDone: () => void }) => {
   const [copied, setCopied] = createSignal(false);
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(props.made.address);
+      await copyPlain(props.made.address);
       setCopied(true);
     } catch {
       // No clipboard (insecure context or denied): the address stays on screen to copy by hand

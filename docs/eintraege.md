@@ -47,7 +47,8 @@ Zwischenablage kannst du auch einfügen. Das Bild bleibt auf deinem Gerät. Du k
 oder den `otpauth://`-Link auch selbst eintragen. Passt er nicht, sagt Kennwort das sofort.
 
 Im Eintrag steht dann statt des Schlüssels der aktuelle Code und wie viele Sekunden er noch gilt.
-**Einmalcode kopieren** legt den Code in die Zwischenablage, nie den Schlüssel. Der Schlüssel ist
+**Einmalcode kopieren** legt den Code in die Zwischenablage, nie den Schlüssel
+([wann Kennwort sie wieder leert](handy.md#zwischenablage-und-bildschirmschutz)). Der Schlüssel ist
 ein Feld des Eintrags wie das Passwort: auf deinem Gerät verschlüsselt, für den Server unlesbar.
 Die Codes rechnet dein Gerät aus (RFC 6238, mit SHA-1, SHA-256 oder SHA-512, sechs bis acht
 Stellen); es braucht dafür nur eine richtig gehende Uhr.
@@ -212,6 +213,12 @@ Unter dem Ergebnis steht, wie stark es ist, in Bit: so viele Ja-Nein-Fragen müs
 erraten, der deine Einstellungen kennt. Unter 60 Bit gilt als schwach, ab 80 Bit als stark; ein
 Passwort mit 20 Zeichen und allen Arten hat 124 Bit, eine Passphrase aus fünf Wörtern 64 Bit.
 **Neu erzeugen** würfelt neu, **Kopieren** legt das Ergebnis in die Zwischenablage.
+
+Was du mit einem Kopierknopf aus einem Eintrag oder dem Generator kopierst, leert Kennwort nach
+30 Sekunden wieder aus der Zwischenablage, in der Web-App aber nur in Chrome, Edge und anderen
+Chromium-Browsern und nur, wenn Kennwort dann im Vordergrund ist. In Firefox und Safari bleibt die
+Kopie liegen. Der Hinweis nach dem Kopieren sagt, ob geleert wird; die Einzelheiten je Browser und
+App stehen unter [Zwischenablage und Bildschirmschutz](handy.md#zwischenablage-und-bildschirmschutz).
 
 Kennwort merkt sich auf diesem Gerät die Einstellungen, nie ein erzeugtes Passwort. Im Dialog
 eines Eintrags füllt **Passwort erzeugen** (bei SSH-Schlüsseln **Passphrase erzeugen**) das Feld

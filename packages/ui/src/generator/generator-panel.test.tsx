@@ -158,7 +158,10 @@ describe("GeneratorPanel's other kinds and actions", () => {
     button(root, "Passwort kopieren").click();
     await settle();
     expect(writeText).toHaveBeenCalledWith(result(root));
-    expect(toasts.toasts().map((t) => t.text)).toContain("Passwort kopiert");
+    // happy-dom grants clipboard-write as Chromium does, so the toast names the clearing
+    expect(toasts.toasts().map((t) => t.text)).toContain(
+      "Passwort kopiert. Die Zwischenablage wird nach 30 Sekunden geleert, wenn Kennwort dann im Vordergrund ist.",
+    );
   });
 
   it("remembers nothing without a storage, as in the extension, and still makes passwords", async () => {

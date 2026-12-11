@@ -42,6 +42,7 @@
   "field_website": "Website",
   "field_copy": "Copy {field}",
   "field_copied": "{field} copied",
+  "field_copied_clearing": "{field} copied. The clipboard is cleared after 30 seconds if Kennwort is in the foreground then.",
   "field_reveal": "Reveal {field}",
   "field_hide": "Hide {field}",
   "generator_intro": "Creates strong passwords and passphrases.",

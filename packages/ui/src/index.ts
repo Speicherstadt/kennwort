@@ -27,7 +27,7 @@ export { toggleVariants } from "./components/toggle.ts";
 export { Tooltip, type TooltipProps } from "./components/tooltip.tsx";
 export { TooltipIconButton } from "./components/tooltip-button.tsx";
 export { cn } from "./lib/cn.ts";
-export { copyText } from "./lib/copy.ts";
+export { copyPlain, copyText } from "./lib/copy.ts";
 export { nextIndex, type Orientation } from "./lib/keys.ts";
 export { type VariantProps, variants } from "./lib/variants.ts";
 export { m } from "./paraglide/messages.js";

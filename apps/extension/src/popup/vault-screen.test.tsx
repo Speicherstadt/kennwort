@@ -159,7 +159,10 @@ describe("the open popup", () => {
     button(root, texts.de.copyPassword.replace("{title}", "Bank")).click();
     await settle();
     expect(writeText).toHaveBeenLastCalledWith("Heizung-Wasser-42");
-    expect(toasts.toasts().map((t) => t.text)).toContain("Passwort kopiert");
+    // happy-dom grants clipboard-write as Chromium does, so the toast names the clearing
+    expect(toasts.toasts().map((t) => t.text)).toContain(
+      "Passwort kopiert. Die Zwischenablage wird nach 30 Sekunden geleert, wenn Kennwort dann im Vordergrund ist.",
+    );
     button(root, texts.de.copyUsername.replace("{title}", "Bank")).click();
     await settle();
     expect(writeText).toHaveBeenLastCalledWith("bank@weber-haustechnik.test");

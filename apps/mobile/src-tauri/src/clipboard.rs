@@ -1,7 +1,8 @@
 //! K-803: copying a secret in the app. The shared UI calls the command `copy_secret`
 //! (packages/ui/src/lib/copy.ts); on Android it goes to the Kotlin plugin `ClipboardPlugin`, which
 //! marks the clip as sensitive and clears it after 30 s if it is still ours. Elsewhere (iOS for
-//! now, desktop dev builds) the command fails and the UI copies the web way, which clears too.
+//! now, desktop dev builds) the command fails and the UI copies the web way, which clears only where
+//! the webview may write to the clipboard without a click (not in WebKit, docs/handy.md).
 
 use tauri::{
   AppHandle, Runtime,

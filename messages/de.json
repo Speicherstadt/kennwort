@@ -42,6 +42,7 @@
   "field_website": "Website",
   "field_copy": "{field} kopieren",
   "field_copied": "{field} kopiert",
+  "field_copied_clearing": "{field} kopiert. Die Zwischenablage wird nach 30 Sekunden geleert, wenn Kennwort dann im Vordergrund ist.",
   "field_reveal": "{field} aufdecken",
   "field_hide": "{field} verdecken",
   "generator_intro": "Erzeugt starke Passwörter und Passphrasen.",
