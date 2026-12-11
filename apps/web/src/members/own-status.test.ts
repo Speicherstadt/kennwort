@@ -57,7 +57,46 @@ describe("isOwner", () => {
 });
 
 describe("createOwnStatus", () => {
-  afterEach(() => vi.useRealTimers());
+  /** The tab in the background or in front, as the browser tells the page */
+  const tab = (hidden: boolean) => {
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
+    document.dispatchEvent(new Event("visibilitychange"));
+  };
+  afterEach(() => {
+    vi.useRealTimers();
+    tab(false);
+  });
+
+  it("asks no more often than every ten seconds", () => {
+    expect(CONFIRM_POLL_MS).toBeGreaterThanOrEqual(10_000);
+  });
+
+  it("does not ask while the tab is hidden, and asks at once when it is back", () => {
+    vi.useFakeTimers();
+    const [shown] = createSignal<VaultsShown>(ready([jonas, anna, max]));
+    const reload = vi.fn();
+    const dispose = createRoot((d) => {
+      createOwnStatus(
+        { shown, reload },
+        () => id(3),
+        () => true,
+      );
+      return d;
+    });
+    flush();
+    tab(true);
+    vi.advanceTimersByTime(3 * CONFIRM_POLL_MS);
+    expect(reload).not.toHaveBeenCalled();
+    tab(false);
+    expect(reload).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(CONFIRM_POLL_MS);
+    expect(reload).toHaveBeenCalledTimes(2);
+    // Gone with the frame: the tab coming back asks nothing
+    dispose();
+    tab(true);
+    tab(false);
+    expect(reload).toHaveBeenCalledTimes(2);
+  });
 
   const ready = (people: MemberView[]): VaultsShown => ({
     state: "ready",

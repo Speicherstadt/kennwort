@@ -80,6 +80,8 @@ test.describe("first start", { tag: "@phone" }, () => {
     page,
     browser,
   }, info) => {
+    // Two people wait here, and a waiting client asks only every ten seconds
+    test.setTimeout(120_000);
     const onPhone = async (device: Page) => {
       if (info.project.name === "phone") await device.setViewportSize({ width: 412, height: 839 });
     };
@@ -98,9 +100,9 @@ test.describe("first start", { tag: "@phone" }, () => {
 
     await mark(anna);
     await confirm(page, "Anna");
-    await expect(waitingNotice(anna)).toHaveCount(0, { timeout: 20_000 });
+    await expect(waitingNotice(anna)).toHaveCount(0, { timeout: 30_000 });
     // Her personal vault is there now, so she can write
-    await expect(newEntry(anna)).toBeVisible({ timeout: 20_000 });
+    await expect(newEntry(anna)).toBeVisible({ timeout: 30_000 });
     expect(await marked(anna)).toBe(true);
 
     // Anna, now an admin with a name, invites Max: his notice names her
@@ -115,8 +117,8 @@ test.describe("first start", { tag: "@phone" }, () => {
     await expect(waitingNotice(max)).toHaveText(`Anna muss dich noch bestätigen.${THEN}`);
     await mark(max);
     await confirm(anna, "Max");
-    await expect(waitingNotice(max)).toHaveCount(0, { timeout: 20_000 });
-    await expect(newEntry(max)).toBeVisible({ timeout: 20_000 });
+    await expect(waitingNotice(max)).toHaveCount(0, { timeout: 30_000 });
+    await expect(newEntry(max)).toBeVisible({ timeout: 30_000 });
     expect(await marked(max)).toBe(true);
   });
 });

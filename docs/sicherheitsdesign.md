@@ -1108,8 +1108,9 @@ erstellt hat (`invitedBy`, eine Konto-ID): Die App sagt damit, wer noch bestäti
 Namen aus der Liste. Beides ist das Wort des Servers und bestätigt nichts; ein Server, der hier
 lügt, nennt nur die falsche Person. Ohne Zertifikat signiert das Konto keinen Tresor, auch nicht
 seinen persönlichen ([P-05](#p-05-tresor-anlegen-und-mitglieder-aufnehmen)); weil ihm keine Mitteilung die
-Bestätigung meldet ([P-24](#p-24-mitteilungen-und-web-push)), lädt sein Client die Tresore alle fünf
-Sekunden neu, bis sie da ist, und legt dann den persönlichen Tresor an
+Bestätigung meldet ([P-24](#p-24-mitteilungen-und-web-push)), lädt sein Client die Tresore alle zehn
+Sekunden neu (nicht, solange der Tab verborgen ist), bis sie da ist, und legt dann den persönlichen
+Tresor an
 (`apps/web/src/members/own-status.ts`). Sein Client
 öffnet `s`, prüft den MAC und lädt das Zertifikat mit `PUT /api/members/:id/certificate` hoch. Der
 Server nimmt es nur von Inhabern und Admins, nur für dieses Konto, diese Firma, die hochgeladenen
