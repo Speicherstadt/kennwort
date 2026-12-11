@@ -108,7 +108,8 @@ export const createAuth = (db: Db, options: AuthOptions): Auth => {
           session: {
             create: {
               // The context is that of Better Auth's endpoint; a session one of our routes
-              // starts (devices.ts) comes without one
+              // starts (devices.ts) comes without one (better-auth 1.7.29,
+              // dist/db/with-hooks.mjs: tryGetCurrentAuthEndpointContext)
               after: async (
                 session: { userId: string },
                 context: { headers?: Headers | undefined } | null,

@@ -3,18 +3,18 @@
  * need to see of an attack on a sign-in. For the operator one log line per failed sign-in, try on
  * a locked account and reached limit, with the client's address unless turned off
  * (KENNWORT_LOG_ADDRESSES), so fail2ban can ban it (docs/verwaltung.md). For owners and admins one
- * audit event when a series of failures locks an account; the chain cannot be shortened later, so
- * it gets no address.
+ * audit event when a series of failures locks an account, at most one per account in the lock's
+ * window; the chain cannot be shortened later, so it gets no address.
  *
  * A line carries only what the server chose or checked: a fixed event name, the address from
  * client-address.ts (the connection's, or the one a trusted proxy appended), the ID of an account
  * that exists, and a route's path. Never what a stranger typed as an account name, and never
  * anything of a body or header.
  */
-import { eq } from "drizzle-orm";
+import { and, eq, gt } from "drizzle-orm";
 import { recordAudit } from "../audit/store.ts";
 import type { Db } from "../db/database.ts";
-import { accounts } from "../db/schema.ts";
+import { accounts, auditEvents } from "../db/schema.ts";
 import { type Log, pathForLog } from "../log.ts";
 import { LOCKOUT, recentFailures } from "./limits.ts";
 
@@ -58,15 +58,34 @@ export const createSecurityEvents = (deps: {
   /** The account as the server knows it; a name nobody has is whatever the client typed */
   const known = (accountId: string) =>
     db.select().from(accounts).where(eq(accounts.id, accountId)).get();
+  /**
+   * Whether the chain already has a lock of this account in the window. The window of limits.ts
+   * slides: with four failures in it, each further one within it locks anew, so "the failure
+   * that locks" alone would write an event per try, into a chain nobody can shorten.
+   */
+  const auditedLately = (account: { id: string; companyId: string }, at: number) =>
+    db
+      .select({ seq: auditEvents.seq })
+      .from(auditEvents)
+      .where(
+        and(
+          eq(auditEvents.companyId, account.companyId),
+          eq(auditEvents.actor, account.id),
+          eq(auditEvents.action, "sign-in-locked"),
+          gt(auditEvents.time, at - LOCKOUT.windowMs),
+        ),
+      )
+      .limit(1)
+      .get() !== undefined;
   return {
     signInFailed: ({ accountId, address, way, at }) => {
       const account = known(accountId);
       const named = account ? { account: account.id } : {};
       line("sign-in-failed", address, named);
-      // Exactly the failure that locks: until the lock passes, no further one is counted
+      // The failure that locks; while the account is locked no further one is counted
       if (recentFailures(db, accountId, at) !== LOCKOUT.failures) return;
       line("sign-in-locked", address, named);
-      if (account)
+      if (account && !auditedLately(account, at))
         recordAudit(db, {
           companyId: account.companyId,
           time: at,

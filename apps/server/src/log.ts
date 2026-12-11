@@ -31,7 +31,7 @@ export const pathForLog = (path: string) =>
     .replace(/^\/api\/pwned\/.*/, "/api/pwned/:prefix");
 
 /**
- * JSON.stringify escapes the controls below U+0020; DEL, the C1 controls (NEL among them) and the
+ * JSON.stringify escapes the controls below U+0020 (ECMA-262, QuoteJSONString); DEL, the C1 controls (NEL among them) and the
  * Unicode line separators it writes as they are, and some log readers break a line at them. A
  * value from outside must never start a line of its own (issue #196), so they are escaped as well.
  */

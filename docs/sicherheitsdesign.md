@@ -633,8 +633,9 @@ Geheimtexten.
   Ereignis und Adresse stehen vor allem, was ein Client beeinflusst. So kann niemand eine fremde
   Adresse ins Log schreiben und sperren lassen.
 - **Sichtbar** für Inhaber und Admins: Die Sperre steht als `sign-in-locked` im Audit-Log
-  ([P-20](#p-20-audit-log)), einmal je Serie und ohne Adresse, denn die Kette lässt sich später
-  nicht kürzen. Auch eine falsche Passphrase beim Löschen des Kontos zählt mit.
+  ([P-20](#p-20-audit-log)), höchstens einmal je Konto in 15 Minuten und ohne Adresse, denn die
+  Kette lässt sich später nicht kürzen. Das Fenster der Sperre gleitet: Sind vier Fehlversuche
+  darin, sperrt jeder weitere neu; ohne die Grenze schriebe dann jeder Versuch einen Eintrag. Auch eine falsche Passphrase beim Löschen des Kontos zählt mit.
 
 Umgesetzt in `apps/server/src/auth/` und `apps/server/src/app.ts` (Better Auth mit Passkeys,
 Bearer-Sitzungen und den gemeinsamen Grundwerten aus `@speicherstadt/auth-baseline` – 20/min
@@ -2636,7 +2637,8 @@ Ein Ereignis ist `enc("kennwort/audit-event/v1", firma, nr, zeit, wer, was, woru
 Kette beginnt bei 32 Null-Bytes und hat je Firma eigene Nummern ab 0. Der Server schreibt selbst:
 Anmeldung (jede neue Sitzung), die Sperre eines Kontos nach einer Serie falscher Anmeldungen
 (`sign-in-locked`; `wer` ist das Konto, `worum` der Weg: `passphrase`, `recovery` oder `delete`),
-Einladung erstellt und angenommen, Tresor angelegt und die Schritte des Notfallzugriffs (P-14). Ein Client signiert `sign("audit", firma, wer, was, worum)` mit seinem
+Einladung erstellt und angenommen, Tresor angelegt und die Schritte des Notfallzugriffs (P-14). Ein
+Client signiert `sign("audit", firma, wer, was, worum)` mit seinem
 Ed25519-Schlüssel (Handlungen: `export`, `recovery`, `key-rotation`, `emergency-access` und seit
 K-307 Teil e `account-rekey`); nach einer Erneuerung der Schlüssel (P-12) prüft `verifyAudit` eine
 Handlung gegen jeden Schlüssel, den das Konto hatte; `worum` ist eine ID, die er einmal wählt, dieselbe Handlung mit derselben ID

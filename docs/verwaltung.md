@@ -62,7 +62,7 @@ Der Server schreibt für jeden Angriffsversuch auf eine Anmeldung eine eigene Lo
 | `event` | Wann |
 | --- | --- |
 | `sign-in-failed` | eine Anmeldung mit falscher Passphrase oder falschem Recovery Key |
-| `sign-in-locked` | der Fehlversuch, der das Konto sperrt (fünf in 15 Minuten); zugleich ein Eintrag im Audit-Log |
+| `sign-in-locked` | der Fehlversuch, der das Konto sperrt (fünf in 15 Minuten); dazu ein Eintrag im Audit-Log, höchstens einer je Konto in 15 Minuten |
 | `sign-in-while-locked` | ein weiterer Versuch auf ein gesperrtes Konto |
 | `rate-limited` | eine Adresse hat das Limit einer Anmelde-Route erreicht (Antwort 429), mit `path` |
 
@@ -85,7 +85,7 @@ solchen Zeilen in zehn Minuten für eine Stunde sperrt. Der Filter:
 ```ini
 # /etc/fail2ban/filter.d/kennwort.conf
 [Definition]
-failregex = \{"time":"[^"]+","level":"warn","message":"security","event":"(?:sign-in-failed|sign-in-while-locked|rate-limited)","address":"<ADDR>"
+failregex = \{"time":"[^"]*","level":"warn","message":"security","event":"(?:sign-in-failed|sign-in-while-locked|rate-limited)","address":"<ADDR>"
 ```
 
 Und das Jail, hier für Podman Quadlet oder Docker mit dem Log-Treiber `journald`:
@@ -105,6 +105,8 @@ bantime = 1h
 
 Passe es an deine Installation an und prüfe es mit `fail2ban-regex`, bevor du dich darauf verlässt:
 
+- Sieh zuerst im Log nach, dass `address` die Adresse des Clients zeigt und nicht die des Proxys;
+  sonst stimmt `KENNWORT_BEHIND_PROXY` nicht, und fail2ban sperrte den Proxy.
 - Pakete an einen Container laufen nicht durch die Kette `INPUT`. Bei Docker gehört die Sperre in
   `DOCKER-USER` (`chain = DOCKER-USER`), sonst in die Kette für weitergeleitete Pakete.
 - Bei Docker Compose heißt der Container anders (`docker ps`), und ohne den Log-Treiber `journald`
