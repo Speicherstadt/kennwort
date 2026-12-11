@@ -134,8 +134,8 @@ Filter-Chips („Alle“, „Favoriten“, „Zum Ändern · 3“, „Mit mir ge
 daneben die Auswahl „Alle Tresore“ für einen einzelnen Tresor,
 Liste mit 40-px-Icons, jede Zeile mit dem Namen ihres Tresors vor dem Benutzernamen; Eintrag mit Zurück-Link, großem Icon, Feldkarte; unten Tab-Leiste mit 5 Tabs
 (Einträge, Generator, „Links“ für die Einmal-Links, Team, Einstellungen) und Safe-Area-Abstand.
-Berührungsziele mindestens 44 px. Nichts Schwebendes über dem Inhalt: Ein Hinweis, der bleibt (etwa
-„Offline – nur lesen“), ist ein Band über der Tab-Leiste und nimmt sich seinen Platz; eine Tabelle,
+Berührungsziele mindestens 44 px. Der Hinweis „Offline – nur lesen“ schwebt hier nicht: Er ist ein
+Band über der Tab-Leiste und nimmt sich seinen Platz; eine Tabelle,
 deren Spalten nicht passen (Monatsbericht), wird je Zeile eine Karte mit beschrifteten Werten; in
 einer Listenzeile mit Steuerung (Mitglieder) bekommt die Steuerung eine eigene Zeile unter dem Namen.
 
