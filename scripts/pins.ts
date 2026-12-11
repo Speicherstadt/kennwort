@@ -9,7 +9,8 @@
  * one line, which is also all Renovate's github-actions manager reads (parse.ts, usesLineRegex).
  * Every other spelling YAML allows and GitHub reads the same way (a quoted key, a flow mapping, an
  * anchor, the value on the next line; checked with @actions/workflow-parser) fails instead of
- * passing unread.
+ * passing unread. A line reader cannot know every spelling, so check-pins.ts also reads each file
+ * with Bun's YAML parser, and unpinnedParsed checks what that finds.
  */
 export type PinProblem = { path: string; line: number; message: string };
 
@@ -25,7 +26,7 @@ const WERKBANK = /^Speicherstadt\/werkbank\/\.github\/workflows\//i;
 // (docker/setup-buildx-action, src/main.ts, resolveBuildKitImage)
 const BUILDX = /^docker\/setup-buildx-action@/i;
 
-type Scalar = { value: string; comment?: string };
+type Scalar = { value: string; comment?: string | undefined };
 type Key = { name: string; plain: RegExp; any: RegExp };
 
 // A scalar and the comment behind it
@@ -68,10 +69,17 @@ const read = ({ plain, any }: Key, line: string): Scalar | false | undefined => 
   return scalar?.[2] ? { value: scalar[2], comment: scalar[3] } : false;
 };
 
-const unreadable = ({ name }: Key): string =>
-  `${name}: write it as \`${name}: value\` on one line, or neither this lint nor Renovate reads it`;
+const unreadable = ({ name }: Key, value = "value"): string =>
+  `${name}: write it as \`${name}: ${value}\` on one line, or neither this lint nor Renovate reads it`;
 
 const untagged = (image: string): string => `${image}: pin the image by digest (name:tag@sha256:…)`;
+
+// The image of a container action (runs.image): Renovate reads docker:// there; a Dockerfile it
+// leaves alone, and so does this lint
+const containerAction = (image: string): boolean =>
+  image.startsWith("docker://") && DIGEST.test(image);
+const UNPINNED_ACTION =
+  "image: pin the image of a container action by digest (docker://name:tag@sha256:…)";
 
 const usesProblem = (reference: string, comment: string | undefined): string | undefined => {
   // check-pins.ts reads the workflows and the actions under .github, nothing else
@@ -98,16 +106,20 @@ const jobOf = (lines: string[], index: number): string[] => {
 
 // Every werkbank-ref of the job has to name the commit: the first one alone could be the text of
 // another input, with the input itself on a branch
-const werkbankProblem = (reference: string, job: string[]): string | undefined => {
+const werkbankProblem = (reference: string, given: unknown[]): string | undefined => {
   const commit = reference.split("@")[1] ?? "";
-  const given = job.flatMap((line) => {
+  const other = text(given.find((value) => value !== commit)) || "main";
+  return given.length > 0 && given.every((value) => value === commit)
+    ? undefined
+    : `${reference}: pass werkbank-ref: ${commit}, or its tools come from ${other}`;
+};
+
+/** Each werkbank-ref the lines of a job name */
+const werkbankRefs = (job: string[]): string[] =>
+  job.flatMap((line) => {
     const ref = read(WERKBANK_REF, line);
     return ref ? [ref.value] : [];
   });
-  return given.length > 0 && given.every((value) => value === commit)
-    ? undefined
-    : `${reference}: pass werkbank-ref: ${commit}, or its tools come from ${given.find((value) => value !== commit) ?? "main"}`;
-};
 
 /** The lines of a step behind its `uses:`: those indented as deep as its keys */
 const restOfStep = (lines: string[], index: number): string[] => {
@@ -136,7 +148,9 @@ const usesOf = (lines: string[], index: number): string | undefined => {
   if (!uses || uses.value === "") return unreadable(USES);
   return (
     usesProblem(uses.value, uses.comment) ??
-    (WERKBANK.test(uses.value) ? werkbankProblem(uses.value, jobOf(lines, index)) : undefined) ??
+    (WERKBANK.test(uses.value)
+      ? werkbankProblem(uses.value, werkbankRefs(jobOf(lines, index)))
+      : undefined) ??
     (BUILDX.test(uses.value) ? buildkitProblem(uses.value, restOfStep(lines, index)) : undefined)
   );
 };
@@ -175,11 +189,7 @@ const imageOf = (path: string, lines: string[], index: number): string | undefin
   const image = read(IMAGE, line);
   if (/(?:^|\/)action\.ya?ml$/.test(path)) {
     if (image === undefined || above[0] !== "runs") return undefined;
-    // Renovate reads docker:// there; a Dockerfile it leaves alone, and so does this lint
-    const value = image ? image.value : "";
-    return value.startsWith("docker://") && DIGEST.test(value)
-      ? undefined
-      : "image: pin the image of a container action by digest (docker://name:tag@sha256:…)";
+    return containerAction(image ? image.value : "") ? undefined : UNPINNED_ACTION;
   }
   if (!above.includes("container") && !above.includes("services")) return undefined;
   if (/(?::|-)\s+\*\S/.test(line)) return `${line.trim()}: write the image here, not as an alias`;
@@ -198,6 +208,73 @@ export const unpinnedUses = (path: string, text: string): PinProblem[] => {
     const message = usesOf(lines, index) ?? imageOf(path, lines, index);
     return message ? [{ path, line: index + 1, message }] : [];
   });
+};
+
+const record = (node: unknown): Record<string, unknown> =>
+  node !== null && typeof node === "object" && !Array.isArray(node)
+    ? (node as Record<string, unknown>)
+    : {};
+const text = (node: unknown): string => (typeof node === "string" ? node : "");
+
+/** Every value under the key `name` of a parsed file, at any depth */
+const valuesOf = (name: string, node: unknown): unknown[] =>
+  Array.isArray(node)
+    ? node.flatMap((item) => valuesOf(name, item))
+    : Object.entries(record(node)).flatMap(([at, value]) => [
+        ...(at === name ? [value] : []),
+        ...valuesOf(name, value),
+      ]);
+
+/** What is wrong in a parsed workflow: a `uses` no plain line names, and what its jobs are given */
+const workflowProblems = (source: string, file: unknown): string[] => {
+  const named = source.split(/\r?\n/).flatMap((line) => {
+    const uses = read(USES, line);
+    return uses ? [uses.value] : [];
+  });
+  const jobs = Object.values(record(record(file).jobs)).map(record);
+  const images = jobs.flatMap(({ container, services }) => [
+    ...(container === undefined ? [] : [text(container) || record(container).image]),
+    ...Object.values(record(services)).map((service) => record(service).image),
+  ]);
+  const setups = jobs
+    .flatMap((job) => (Array.isArray(job.steps) ? job.steps : []))
+    .map(record)
+    .filter((step) => BUILDX.test(text(step.uses)));
+  return [
+    ...valuesOf("uses", file)
+      .filter((value) => !named.includes(text(value)))
+      .map((value) => unreadable(USES, JSON.stringify(value))),
+    ...images.filter((image) => !DIGEST.test(text(image))).map((image) => untagged(text(image))),
+    ...jobs
+      .filter((job) => WERKBANK.test(text(job.uses)))
+      .flatMap((job) => werkbankProblem(text(job.uses), [record(job.with)["werkbank-ref"]]) ?? []),
+    ...setups.flatMap(
+      (step) =>
+        buildkitProblem(text(step.uses), text(record(step.with)["driver-opts"]).split("\n")) ?? [],
+    ),
+  ];
+};
+
+/**
+ * The same rules on a file as a YAML parser reads it (check-pins.ts: Bun's): nothing of a workflow,
+ * an action file or a Compose file passes because the lines above do not show it
+ */
+export const unpinnedParsed = (path: string, source: string, file: unknown): PinProblem[] => {
+  const docs = Array.isArray(file) ? file : [file];
+  const messages = docs.flatMap((doc) => {
+    if (/compose[^/]*\.ya?ml$/.test(path))
+      return Object.values(record(record(doc).services))
+        .map((service) => text(record(service).image))
+        .filter((image) => !DIGEST.test(image) && !OWN_IMAGE.test(image))
+        .map(untagged);
+    if (!/(?:^|\/)action\.ya?ml$/.test(path)) return workflowProblems(source, doc);
+    const { image } = record(record(doc).runs);
+    return [
+      ...workflowProblems(source, doc),
+      ...(image === undefined || containerAction(text(image)) ? [] : [UNPINNED_ACTION]),
+    ];
+  });
+  return messages.map((message) => ({ path, line: 1, message }));
 };
 
 const GITHUB_PACKAGE = /\bgithub:[\w.-]+\/[\w.-]+(?:#([\w./-]+))?/g;
