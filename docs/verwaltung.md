@@ -167,7 +167,9 @@ Passe es an deine Installation an und prüfe es mit `fail2ban-regex`, bevor du d
   sonst stimmt `KENNWORT_BEHIND_PROXY` nicht, und fail2ban sperrte den Proxy.
 - Pakete an einen Container laufen nicht durch die Kette `INPUT`. Bei Docker gehört die Sperre in
   `DOCKER-USER` (`chain = DOCKER-USER`), sonst in die Kette für weitergeleitete Pakete.
-- Bei Docker Compose heißt der Container anders (`docker ps`), und ohne den Log-Treiber `journald`
-  liest fail2ban stattdessen eine Datei, in die du das Log des Containers schreibst.
+- Das mitgelieferte `compose.yaml` schreibt die Logs mit dem Treiber `json-file`, nicht ins
+  Journal, und der Container heißt dort anders (`docker ps`). Stell dafür den Treiber des Dienstes
+  `kennwort` auf `journald` um, oder lass fail2ban eine Datei lesen, in die du das Log des
+  Containers schreibst: eine Zeile des Servers je Zeile, ohne Präfix davor.
 - Teilen sich mehrere Personen eine Adresse, etwa das Büro hinter einem Router, zählen ihre
   Fehlversuche zusammen: Trag eure eigene Adresse unter `ignoreip` ein.
