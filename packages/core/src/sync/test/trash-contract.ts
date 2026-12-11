@@ -115,22 +115,37 @@ export const tombstoneEndsAnEntry = async (t: Target) => {
 
 export const tombstoneEndsShares = async (t: Target) => {
   const { server, device, entryKey } = await bueroWithTrash(t);
-  const share = makeShare(
-    contextFor(jonas).author,
-    entryKey,
-    certificate(sandra),
-    { vaultId, entryId: e1 },
-    { validUntil: 0, time: 1_800_000_050 },
-  );
-  expect(await call(t, "t-jonas", "PUT", shares, shareToWire(share))).toEqual([
+  // A second entry with a share of its own: it keeps it
+  const e2 = id(0xe2);
+  const both = (await sync(edit(device, e2, bank), server, contextFor(jonas))).device;
+  const otherKey = both.known.get(idKey(e2))?.key?.entryKey as Uint8Array;
+  const shareOf = (entryId: Uint8Array, key: Uint8Array) =>
+    makeShare(
+      contextFor(jonas).author,
+      key,
+      certificate(sandra),
+      { vaultId, entryId },
+      { validUntil: 0, time: 1_800_000_050 },
+    );
+  const share = shareOf(e1, entryKey);
+  const other = shareOf(e2, otherKey);
+  const otherShares = `/api/vaults/${vault}/entries/${encodeBytes(e2)}/shares`;
+  for (const [path, made] of [
+    [shares, share],
+    [otherShares, other],
+  ] as const)
+    expect(await call(t, "t-jonas", "PUT", path, shareToWire(made))).toEqual([
+      200,
+      { stored: true },
+    ]);
+  expect(await call(t, "t-sandra", "GET", "/api/shared")).toEqual([
     200,
-    { stored: true },
+    { shares: [shareToWire(share), shareToWire(other)] },
   ]);
-  expect(
-    ((await call(t, "t-sandra", "GET", "/api/shared"))[1] as { shares: unknown[] }).shares.length,
-  ).toBe(1);
-  await sync(purge(device, e1), server, contextFor(jonas));
-  expect(await call(t, "t-sandra", "GET", "/api/shared")).toEqual([200, { shares: [] }]);
+  await sync(purge(both, e1), server, contextFor(jonas));
+  const left = [200, { shares: [shareToWire(other)] }];
+  expect(await call(t, "t-sandra", "GET", "/api/shared")).toEqual(left);
+  expect(await call(t, "t-jonas", "GET", otherShares)).toEqual(left);
   expect(await call(t, "t-sandra", "GET", `/api/shared/${vault}/${encodeBytes(e1)}`)).toEqual([
     404,
     { error: "not-found" },

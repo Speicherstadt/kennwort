@@ -12,7 +12,7 @@ import {
   sealRecord,
   sealTombstone,
 } from "./record.ts";
-import { resaveBy } from "./resave.ts";
+import { resaveBy, restoreRefused } from "./resave.ts";
 import {
   anna,
   bank,
@@ -20,6 +20,7 @@ import {
   id,
   jonas,
   log,
+  max,
   trust,
   vaultId,
   withField,
@@ -235,6 +236,98 @@ describe("the tombstone (P-09)", () => {
       content: { ...bank, trashedAt: T + 3600 },
     });
     expect(knownOf(result.device)?.gone).toBeUndefined();
+  });
+
+  it("still deletes for good an entry that got a new version in the trash", async () => {
+    const { server, phone, laptop } = await saved();
+    const trashed = (await sync(trash(laptop, e1, T), server, contextFor(anna))).device;
+    const onPhone = (await pull(phone, server, contextFor(jonas))).device;
+    // a rotation writes it anew, as it lies there
+    await sync(rotateEntries(onPhone), server, contextFor(jonas));
+    const gone = await sync(purge(trashed, e1), server, contextFor(anna));
+    expect(knownOf(gone.device)).toMatchObject({ version: 4, gone: true });
+  });
+
+  it("deletes an entry that is not in the trash for good, whatever was changed meanwhile", async () => {
+    const { server, phone, laptop } = await saved();
+    await sync(
+      edit(phone, e1, withField(bank, "password", "Neu-2027!")),
+      server,
+      contextFor(jonas),
+    );
+    const gone = await sync(purge(laptop, e1), server, contextFor(anna));
+    expect(knownOf(gone.device)).toEqual({
+      entryId: e1,
+      version: 3,
+      content: { type: "note", title: "", fields: [], tags: [], favorite: false, history: [] },
+      key: { entryKey: new Uint8Array(), epoch: 0 },
+      gone: true,
+    });
+  });
+
+  it("writes no second tombstone for an entry another device deleted, in the trash or not", async () => {
+    const { server, phone, laptop } = await saved();
+    let onPhone = (await sync(trash(phone, e1, T), server, contextFor(jonas))).device;
+    onPhone = (await sync(purge(onPhone, e1), server, contextFor(jonas))).device;
+    const late = await sync(purge(laptop, e1), server, contextFor(anna));
+    expect(late.device.queue).toEqual([]);
+    expect(server.pull().map((r) => [r.version, idKey(r.author)])).toEqual([[3, idKey(jonas.id)]]);
+  });
+
+  it("takes a deletion that names no version it started from", async () => {
+    const { server, laptop } = await saved();
+    const op = { entryId: e1, base: undefined, content: bank, gone: true as const };
+    // of an entry the device does not know: nothing to write
+    const unknown = await sync(
+      { ...emptyDevice(), queue: [{ ...op, entryId: id(0xe9) }] },
+      server,
+      contextFor(anna),
+    );
+    expect(unknown.device.queue).toEqual([]);
+    expect(server.pull().length).toBe(1);
+    expect(server.versions(id(0xe9))).toEqual([]);
+    const gone = await sync({ ...laptop, queue: [op] }, server, contextFor(anna));
+    expect(knownOf(gone.device)).toMatchObject({ version: 2, gone: true });
+    // and of one that is gone already: nothing more
+    const again = await sync({ ...gone.device, queue: [op] }, server, contextFor(anna));
+    expect(again.device.queue).toEqual([]);
+    expect(server.pull().map((r) => r.version)).toEqual([2]);
+  });
+
+  it("tells a tombstone from a record that lacks only its key or only its content", () => {
+    const some = new Uint8Array(1);
+    const none = new Uint8Array();
+    expect(isTombstone({ entryKey: none, content: none })).toBe(true);
+    expect(isTombstone({ entryKey: none, content: some })).toBe(false);
+    expect(isTombstone({ entryKey: some, content: none })).toBe(false);
+  });
+
+  it("re-saves what already waits for an entry as it waits, and nothing twice", async () => {
+    const { server, phone } = await saved();
+    const changed = withField(bank, "password", "Wartet-2027!");
+    const waiting = edit(phone, e1, changed);
+    const other = edit(phone, id(0xe2), bank);
+    expect(resaveBy(waiting, server.pull(), jonas.id)).toBe(waiting);
+    expect(resaveBy(other, server.pull(), jonas.id).queue.map((op) => op.entryId[0])).toEqual([
+      0xe2, 0xe1,
+    ]);
+  });
+
+  it("restores a tombstone that counts above one a reader wrote, as a tombstone", async () => {
+    const { server, phone } = await saved();
+    let device = (await sync(trash(phone, e1, T), server, contextFor(jonas))).device;
+    device = (await sync(purge(device, e1), server, contextFor(jonas))).device;
+    const counts = server.pull()[0] as EntryRecord;
+    const ofReader = sealTombstone(
+      contextFor(max).author,
+      contextFor(max).ring,
+      e1,
+      4,
+      new Uint8Array(),
+    );
+    const restored = restoreRefused(emptyDevice(), [[counts, ofReader]], contextFor(jonas));
+    expect(restored.known.get(idKey(e1))).toMatchObject({ version: 3, gone: true });
+    expect(restored.queue.map((op) => [op.gone, op.base?.version])).toEqual([[true, 3]]);
   });
 
   it("writes one tombstone when two devices delete the same entry for good", async () => {
