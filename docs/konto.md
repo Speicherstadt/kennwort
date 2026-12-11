@@ -214,11 +214,12 @@ Was bleibt und was sich ändert:
 - Die Änderung steht mit deinem Konto und der Zeit im Audit-Log der Firma.
 
 !!! warning "Was die neue Passphrase nicht kann"
-    Ein anderes Gerät, das gerade keine Verbindung hat, öffnet seine
+    Ein anderes Gerät, das seit der Änderung keine Verbindung hatte, öffnet seine
     [Offline-Kopie](#ohne-verbindung) noch mit der alten Passphrase, bis es wieder mit Verbindung
     entsperrt. Wer die alte Passphrase kennt und ein solches Gerät in die Hand bekommt, liest den
-    Stand von damals: Melde das Gerät unter **Angemeldete Geräte** ab, wenn du es nicht mehr hast,
-    und [erneuere die Schlüssel](#schlussel-erneuern), wenn auch dein Recovery-Kit betroffen ist.
+    Stand von damals. Abmelden unter **Angemeldete Geräte** beendet nur die Sitzung des Geräts,
+    seine Kopie bleibt: Hast du das Gerät nicht mehr und kennt jemand die alte Passphrase,
+    [erneuere die Schlüssel](#schlussel-erneuern).
 
 Liefert der Server später wieder den abgelösten Stand aus, damit die alte Passphrase noch einmal
 öffnet, merkt Kennwort das und bleibt gesperrt: Die Meldung sagt, dass die Passphrase abgelöst
