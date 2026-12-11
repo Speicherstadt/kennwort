@@ -97,7 +97,8 @@ const Role = (props: {
  */
 const NameState = (props: {
   view: MemberView;
-  label: string;
+  /** The person as a label names them, if anything names them at all */
+  label: string | undefined;
   canName: boolean;
   busy: boolean;
   onName: () => void;
@@ -114,7 +115,7 @@ const NameState = (props: {
         size="sm"
         class="h-11 md:h-7"
         disabled={props.busy}
-        aria-label={m.members_name_confirm_of({ name: props.label })}
+        aria-label={props.label && m.members_name_confirm_of({ name: props.label })}
         onClick={() => props.onName()}
       >
         {m.members_name_confirm()}
@@ -154,7 +155,8 @@ export const MemberRow = (props: {
       >
         {name().slice(0, 1).toUpperCase()}
       </span>
-      <div class="grid min-w-0 flex-1 gap-1">
+      {/* On a phone the name and its marks take the row; role and removal go below them */}
+      <div class="grid min-w-0 flex-1 basis-[calc(100%-3.25rem)] gap-1 md:basis-0">
         <p class="flex min-w-0 items-center gap-1 font-medium">
           <span class="truncate">{name()}</span>
           <Show when={props.isMe && name() !== m.members_you()}>
@@ -185,11 +187,11 @@ export const MemberRow = (props: {
               </Button>
             </Show>
           </Show>
-          <NameState {...props} label={label()} />
+          <NameState {...props} label={personLabel(props.view)} />
         </div>
       </div>
       {/* One column for the role, so every row lines up whether it is editable or not */}
-      <div class="w-36 shrink-0">
+      <div class="ml-12 w-36 shrink-0 md:ml-0">
         <Role
           view={props.view}
           name={label()}

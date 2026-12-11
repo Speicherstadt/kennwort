@@ -38,7 +38,9 @@ Als Inhaber oder Admin lädst du hier ein:
 2. Kopiere den **Einladungslink** und schick ihn auf einem Weg, dem du vertraust. Er gilt sieben Tage
    und nur einmal.
 3. Hat die Person ihr Konto angelegt, erscheint sie in der Liste mit **Bestätigen**. Dein Gerät prüft
-   dabei, dass ihre Schlüssel zu deiner Einladung gehören; nur dann bestätigt es sie.
+   dabei, dass ihre Schlüssel zu deiner Einladung gehören; nur dann bestätigt es sie. Mit der
+   Bestätigung signiert es auch den Namen aus Schritt 1 mit ihren Schlüsseln; bis dahin steht
+   **Name unbestätigt** dabei ([Namen bestätigen und ändern](team.md#mitglieder)).
 
 Bestätigen kann, wer die Einladung erstellt hat. Eine Einladung macht immer einen Mitarbeiter und
 gilt für genau ein Konto, auch wenn der Server später ein zweites dafür zeigt.

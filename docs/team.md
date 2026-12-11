@@ -18,6 +18,14 @@ Hier stehen alle Personen der Firma mit ihrer Rolle (Inhaber, Admin, Mitarbeiter
 - **Einladen und bestätigen**: Inhaber und Admins laden per Link ein und bestätigen die neue
   Person, nachdem sie ihre Schlüssel verglichen haben. Siehe
   [Mitglieder einladen](konto.md#mitglieder-einladen).
+- **Namen bestätigen und ändern**: Inhaber und Admins. Der Name einer Person wird mit ihren
+  Schlüsseln signiert, damit der Server ihn keinem anderen Konto geben kann; alle Geräte der Firma
+  zeigen dann diesen Namen. Wer eingeladen wird, bekommt den Namen aus der Einladung, sobald du
+  die Person bestätigst. Steht bei jemandem **Name unbestätigt** (etwa bei Konten, die vor dieser
+  Version bestätigt wurden, und beim ersten Inhaber), nennt den Namen bisher nur der Server: Prüf
+  ihn, wähl **Namen bestätigen** und trag ihn ein. Einen signierten Namen änderst du über den
+  Stift daneben. Solange ein Name unbestätigt ist, steht das auch beim Teilen, bei den
+  Tresor-Mitgliedern und beim Notfallzugriff dabei.
 - **Rolle ändern**: nur Inhaber. Siehe [Rollen](konto.md#rollen).
 - **Entfernen**: Wer die Firma verlässt, verliert den Zugriff auf alle Tresore; Kennwort wechselt
   die Schlüssel. Siehe [Austritt aus der Firma](konto.md#austritt-aus-der-firma).

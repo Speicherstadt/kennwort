@@ -114,7 +114,12 @@ describe("MembersPage names (#190)", () => {
   it("says why a name is not signed: hidden characters, a name taken, the server's refusal", async () => {
     const { c, s } = await oldCompany();
     const page = await show(c, s.api);
-    labelled(page, "Namen von Du bestätigen")?.click();
+    // Nothing names Jonas yet: his button reads "Namen bestätigen" and no more
+    const own = [...(rows(page)[0]?.querySelectorAll("button") ?? [])].find(
+      (b) => b.textContent === "Namen bestätigen",
+    );
+    expect(own?.hasAttribute("aria-label")).toBe(false);
+    own?.click();
     await settle();
     await signIn(page, "Jonas Weber");
     expect(rows(page)[0]?.textContent).toContain("Jonas Weber");
