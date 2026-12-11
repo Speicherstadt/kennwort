@@ -65,7 +65,7 @@ test.describe("the keyboard shortcut", () => {
     await expect
       .poll(() => existsSync(`/tmp/.X11-unix/X${number}`), { timeout: 15_000 })
       .toBe(true);
-    ({ context, close } = await launchExtension("de-DE", "light", "e2e", 1, DISPLAY));
+    ({ context, close } = await launchExtension("de-DE", "light", "e2e", 1, undefined, DISPLAY));
     await context.route("https://*.test/**", (route) =>
       route.fulfill({ contentType: "text/html", body: BODY }),
     );
