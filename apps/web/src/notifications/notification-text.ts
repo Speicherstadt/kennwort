@@ -28,6 +28,7 @@ const texts: Record<NotificationKind, (name: string, vault: string) => string> =
   "security-report": () => m.notifications_security_report(),
   "member-enrolled": (name) => m.notifications_member_enrolled({ name }),
   "update-available": () => m.notifications_update_available(),
+  "new-device": () => m.notifications_new_device(),
 };
 
 /** The page where the person checks and acts; a vault's own page where it has one */
@@ -57,6 +58,9 @@ const hrefOf = (note: Notification): string => {
     // The server's operator updates it; the notification itself says how
     case "update-available":
       return "/notifications";
+    // The device list, where the person signs out a device that is not theirs (issue #196)
+    case "new-device":
+      return "/settings#settings-devices";
   }
 };
 
@@ -82,4 +86,5 @@ export const kindLabels: Record<NotificationKind, () => string> = {
   "security-report": () => m.push_kind_security_report(),
   "member-enrolled": () => m.push_kind_member_enrolled(),
   "update-available": () => m.push_kind_update_available(),
+  "new-device": () => m.push_kind_new_device(),
 };

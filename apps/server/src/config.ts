@@ -17,6 +17,9 @@ const Config = z.object({
   KENNWORT_AUTH_SECRET: z.string().min(32),
   // Behind a reverse proxy the rate limits count the address it appends to X-Forwarded-For
   KENNWORT_BEHIND_PROXY: z.enum(["true", "false"]).default("false"),
+  // The security log (failed sign-ins, locks, reached limits) names the client's address, for
+  // fail2ban and for finding a source; "false" for operators who keep no addresses in logs
+  KENNWORT_LOG_ADDRESSES: z.enum(["true", "false"]).default("true"),
   // Lets the first owner create the company (POST /auth/setup); chosen by the admin, at least 16
   // characters, and never written to a log. Without it the server cannot be set up from outside.
   KENNWORT_SETUP_CODE: z.string().min(16).optional(),
@@ -52,6 +55,8 @@ export type Config = {
   publicUrl: string;
   authSecret: string;
   behindProxy: boolean;
+  /** The security log names client addresses (docs/datenschutz.md) */
+  logAddresses: boolean;
   setupCode: string | undefined;
   webRoot: string | undefined;
   /** People reach the server over https: HSTS and upgrade-insecure-requests */
@@ -88,6 +93,7 @@ export const readConfig = (env: Record<string, string | undefined>) => {
     publicUrl: data.KENNWORT_PUBLIC_URL,
     authSecret: data.KENNWORT_AUTH_SECRET,
     behindProxy: data.KENNWORT_BEHIND_PROXY === "true",
+    logAddresses: data.KENNWORT_LOG_ADDRESSES === "true",
     setupCode: data.KENNWORT_SETUP_CODE,
     webRoot: data.KENNWORT_WEB_ROOT,
     secure: new URL(data.KENNWORT_PUBLIC_URL).protocol === "https:",

@@ -7,7 +7,8 @@
 import { and, eq, gt, inArray, ne } from "drizzle-orm";
 import { Hono } from "hono";
 import type { Db } from "../db/database.ts";
-import { authSession, deviceSessions } from "../db/schema.ts";
+import { accounts, authSession, deviceSessions, knownDevices } from "../db/schema.ts";
+import { type Notify, noNotify } from "../notifications/notify.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
 import type { Auth } from "./better-auth.ts";
 
@@ -15,9 +16,11 @@ export const DEVICE_HEADER = "x-kennwort-device";
 export const DEVICE_NAME_HEADER = "x-kennwort-device-name";
 
 /** The device's ID (16 random bytes, base64url) and its name, when both are sent and well-formed */
-export const deviceOf = (request: Request) => {
-  const id = request.headers.get(DEVICE_HEADER);
-  const name = decodeName(request.headers.get(DEVICE_NAME_HEADER));
+export const deviceOf = (request: Request) => deviceIn(request.headers);
+
+const deviceIn = (headers: Headers) => {
+  const id = headers.get(DEVICE_HEADER);
+  const name = decodeName(headers.get(DEVICE_NAME_HEADER));
   return id && /^[A-Za-z0-9_-]{22}$/.test(id) && name ? { id, name } : undefined;
 };
 
@@ -32,12 +35,51 @@ const decodeName = (raw: string | null) => {
   }
 };
 
+export type SessionDeps = { db: Db; auth: Auth; now: () => number; notify?: Notify | undefined };
+
+/**
+ * A sign-in from a device (issue #196): one the account has not signed in from before is
+ * remembered, and the person hears of it, once. A sign-in that names no device cannot be
+ * recognised and is new every time; otherwise leaving the header out would keep it quiet. The
+ * device ID is the client's own random choice, so it proves nothing: whoever copies one from a
+ * device has that device already. At the `enrolment` of an account its first device is only
+ * remembered; there is nobody yet to tell.
+ */
+export const noteDevice = (
+  { db, now, notify = noNotify }: Omit<SessionDeps, "auth">,
+  accountId: string,
+  headers: Headers,
+  enrolment = false,
+) => {
+  const device = deviceIn(headers);
+  const fresh =
+    !device ||
+    db
+      .insert(knownDevices)
+      .values({ accountId, deviceId: device.id, firstSeenAt: now() })
+      .onConflictDoNothing()
+      .returning()
+      .get() !== undefined;
+  if (!fresh || enrolment) return;
+  const account = db.select().from(accounts).where(eq(accounts.id, accountId)).get();
+  // IDs only, like every notification (P-24); the device list names the device to its account
+  if (account)
+    notify({ companyId: account.companyId, recipients: [accountId], kind: "new-device" });
+};
+
 /**
  * A new session for the account; from a device that says who it is, its earlier sessions of this
  * account end, so each device holds one
  */
-export const startSession = async (db: Db, auth: Auth, accountId: string, request: Request) => {
-  const session = await (await auth.$context).internalAdapter.createSession(accountId);
+export const startSession = async (
+  deps: SessionDeps,
+  accountId: string,
+  request: Request,
+  enrolment = false,
+) => {
+  const { db } = deps;
+  const session = await (await deps.auth.$context).internalAdapter.createSession(accountId);
+  if (session) noteDevice(deps, accountId, request.headers, enrolment);
   const device = deviceOf(request);
   if (!session || !device) return session;
   db.transaction((tx) => {

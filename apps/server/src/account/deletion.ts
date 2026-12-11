@@ -13,7 +13,9 @@ import { verify } from "@kennwort/crypto";
 import { and, eq, gt } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
+import type { ClientAddress, ClientEnv } from "../auth/client-address.ts";
 import { clearFailures, isLocked, recordFailure } from "../auth/limits.ts";
+import { noSecurityEvents, type SecurityEvents } from "../auth/security-events.ts";
 import type { Db } from "../db/database.ts";
 import { accounts, loginChallenges, loginKeys, vaults } from "../db/schema.ts";
 import { membersOf, storedEntries } from "../sync/vault-chain.ts";
@@ -28,6 +30,9 @@ export type DeletionDeps = {
   db: Db;
   now: () => number;
   random: (length: number) => Uint8Array;
+  address: ClientAddress;
+  /** A wrong confirmation counts for the sign-in's lock, and shows like a failed sign-in (#196) */
+  security?: SecurityEvents | undefined;
 };
 
 /** What deleting would do now: the company's fate and each vault's (by the stored logs) */
@@ -99,7 +104,7 @@ const erase = (db: Db, companyId: string, accountId: string, plan: Plan, at: num
   });
 
 const deleteAccount = (deps: DeletionDeps) => async (c: Context<TenantEnv>) => {
-  const { db, now } = deps;
+  const { db, now, security = noSecurityEvents } = deps;
   const { session, scope } = c.var;
   const parsed = Confirmation.safeParse(await c.req.json().catch(() => undefined));
   if (!parsed.success) return c.json({ error: "invalid" }, 400);
@@ -107,9 +112,14 @@ const deleteAccount = (deps: DeletionDeps) => async (c: Context<TenantEnv>) => {
   const { accountId, companyId } = session;
   const challenge = takeChallenge(db, parsed.data.challengeId, accountId, at);
   if (!challenge) return c.json({ error: "unknown-challenge" }, 401);
-  if (isLocked(db, accountId, at)) return c.json({ error: "locked" }, 423);
+  const attempt = { accountId, address: deps.address(c.req.raw, c.env as ClientEnv) };
+  if (isLocked(db, accountId, at)) {
+    security.signInWhileLocked(attempt);
+    return c.json({ error: "locked" }, 423);
+  }
   if (!confirmed(db, accountId, challenge.challenge, parsed.data.signature)) {
     recordFailure(db, accountId, at);
+    security.signInFailed({ ...attempt, way: challenge.way, at });
     return c.json({ error: "denied" }, 401);
   }
   clearFailures(db, accountId);

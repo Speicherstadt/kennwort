@@ -21,6 +21,7 @@ import {
   emergencyGrants,
   entryShares,
   invitations,
+  knownDevices,
   loginFailures,
   notificationPrefs,
   notifications,
@@ -266,6 +267,12 @@ export const privacyExport = (db: Db, companyId: string, id: string, at: number)
     },
     keys: keysOf(db, id),
     devices: devicesOf(db, id),
+    // Every device the account ever signed in from, by its random ID (issue #196)
+    knownDevices: db
+      .select({ deviceId: knownDevices.deviceId, firstSeenAt: knownDevices.firstSeenAt })
+      .from(knownDevices)
+      .where(eq(knownDevices.accountId, id))
+      .all(),
     passkeys: passkeysOf(db, id),
     identityProvider: oidc
       ? { issuer: oidc.issuer, subject: oidc.subject, name: oidc.name, linkedAt: oidc.linkedAt }

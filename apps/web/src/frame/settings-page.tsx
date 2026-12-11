@@ -249,7 +249,10 @@ export const SettingsPage = (props: SettingsProps) => {
     { id: "settings-devices", title: m.settings_group_devices(), help: "" },
     { id: "settings-danger", title: m.settings_group_danger(), help: "", danger: true },
   ]);
-  const [selected, setSelected] = createSignal("settings-general");
+  // A link may name its group in the fragment: the notice of a new device leads to the devices
+  const [selected, setSelected] = createSignal(
+    globalThis.location.hash.slice(1) || "settings-general",
+  );
   const active = createMemo(() =>
     shown().some((g) => g.id === selected()) ? selected() : "settings-general",
   );

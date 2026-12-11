@@ -14,10 +14,12 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { Db } from "../db/database.ts";
 import { loginChallenges, loginKeys } from "../db/schema.ts";
+import type { Notify } from "../notifications/notify.ts";
 import type { Auth } from "./better-auth.ts";
 import type { ClientAddress, ClientEnv } from "./client-address.ts";
 import { startSession } from "./devices.ts";
 import { clearFailures, isLocked, recordFailure } from "./limits.ts";
+import { noSecurityEvents, type SecurityEvents } from "./security-events.ts";
 
 const CHALLENGE_MS = 2 * 60 * 1000;
 const Way = z.enum(["passphrase", "recovery"]);
@@ -42,9 +44,13 @@ export type LoginKeyDeps = {
   random: (length: number) => Uint8Array;
   allow: (key: string) => boolean;
   address: ClientAddress;
+  notify?: Notify | undefined;
+  /** Failures and locks, for the operator's log and the audit log (issue #196) */
+  security?: SecurityEvents | undefined;
 };
 
-export const loginKeyRoutes = ({ db, secret, auth, now, random, allow, address }: LoginKeyDeps) => {
+export const loginKeyRoutes = (deps: LoginKeyDeps) => {
+  const { db, secret, now, random, allow, address, security = noSecurityEvents } = deps;
   const decoySalt = (accountId: string) =>
     encodeBytes(
       createHmac("sha256", secret).update(`decoy-salt:${accountId}`).digest().subarray(0, 16),
@@ -93,7 +99,11 @@ export const loginKeyRoutes = ({ db, secret, auth, now, random, allow, address }
       if (!challenge || challenge.way === "delete")
         return c.json({ error: "unknown-challenge" }, 401);
       const { accountId } = challenge;
-      if (isLocked(db, accountId, at)) return c.json({ error: "locked" }, 423);
+      const attempt = { accountId, address: address(c.req.raw, c.env as ClientEnv) };
+      if (isLocked(db, accountId, at)) {
+        security.signInWhileLocked(attempt);
+        return c.json({ error: "locked" }, 423);
+      }
       const key = db.select().from(loginKeys).where(eq(loginKeys.accountId, accountId)).get();
       const publicKey = challenge.way === "recovery" ? key?.recoveryPublicKey : key?.publicKey;
       const signed =
@@ -108,10 +118,11 @@ export const loginKeyRoutes = ({ db, secret, auth, now, random, allow, address }
         );
       if (!signed) {
         recordFailure(db, accountId, at);
+        security.signInFailed({ ...attempt, way: challenge.way, at });
         return c.json({ error: "denied" }, 401);
       }
       clearFailures(db, accountId);
-      const session = await startSession(db, auth, accountId, c.req.raw);
+      const session = await startSession(deps, accountId, c.req.raw);
       return session ? c.json({ token: session.token }) : c.json({ error: "internal" }, 500);
     });
 };

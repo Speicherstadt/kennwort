@@ -41,6 +41,7 @@ const {
   publicUrl,
   authSecret,
   behindProxy,
+  logAddresses,
   setupCode,
   pwnedUrl,
   webRoot,
@@ -100,6 +101,7 @@ const app = createApp({
   pwned,
   webRoot,
   secure,
+  logAddresses,
 });
 // The peer address goes to the app as its environment; the rate limits count it
 const server = Bun.serve({

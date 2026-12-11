@@ -1,7 +1,7 @@
 // The tables Better Auth needs (user, session, account, verification and the passkey plugin's
 // passkey), as its Drizzle adapter reads them, plus Kennwort's own sign-in tables. Prefixed auth_ so
 // that Better Auth's "account" (a sign-in method) is never confused with Kennwort's accounts.
-import { blob, index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { blob, index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 const timestamps = {
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
@@ -189,4 +189,18 @@ export const deviceSessions = sqliteTable(
     lastSeenAt: integer("last_seen_at").notNull(),
   },
   (table) => [index("device_sessions_device").on(table.accountId, table.deviceId)],
+);
+
+/**
+ * The devices an account has signed in from (issue #196): a sign-in from one that is not here
+ * tells the person. Kept after the session ends, so signing out and in again is not a new device.
+ */
+export const knownDevices = sqliteTable(
+  "known_devices",
+  {
+    accountId: text("account_id").notNull(),
+    deviceId: text("device_id").notNull(),
+    firstSeenAt: integer("first_seen_at").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.accountId, table.deviceId] })],
 );

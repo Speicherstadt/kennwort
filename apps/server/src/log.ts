@@ -1,5 +1,5 @@
 /**
- * Logs as one JSON line each. A log never carries a secret (AGENTS.md, "Nie"): request bodies,
+ * Logs as one JSON line each, whatever a value contains. A log never carries a secret (AGENTS.md, "Nie"): request bodies,
  * headers and query strings are not logged at all, and fields with names that sound like secrets
  * are replaced before writing, in case a caller passes one by mistake.
  */
@@ -30,9 +30,22 @@ export const pathForLog = (path: string) =>
     .replace(/^\/auth\/links\/[^/]*/, "/auth/links/:fetchId")
     .replace(/^\/api\/pwned\/.*/, "/api/pwned/:prefix");
 
+/**
+ * JSON.stringify escapes the controls below U+0020; DEL, the C1 controls (NEL among them) and the
+ * Unicode line separators it writes as they are, and some log readers break a line at them. A
+ * value from outside must never start a line of its own (issue #196), so they are escaped as well.
+ */
+const oneLine = (json: string) =>
+  json.replace(
+    /[\u007f-\u009f\u2028\u2029]/g,
+    (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`,
+  );
+
 export const createLog =
   (minimum: Level, write: (line: string) => void, now: () => Date = () => new Date()): Log =>
   (level, message, fields = {}) => {
     if (ORDER[level] < ORDER[minimum]) return;
-    write(JSON.stringify({ time: now().toISOString(), level, message, ...redact(fields) }));
+    write(
+      oneLine(JSON.stringify({ time: now().toISOString(), level, message, ...redact(fields) })),
+    );
   };

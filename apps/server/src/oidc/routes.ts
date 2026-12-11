@@ -192,7 +192,7 @@ export const oidcPublicRoutes = (deps: OidcDeps) => {
         return c.json({ error: "invalid-ticket" }, 410);
       const user = await finishEnrolment(deps, parsed.data, ticket, companyId);
       if (!user) return c.json({ error: "account-exists" }, 409);
-      const session = await startSession(db, deps.auth, user.id, c.req.raw);
+      const session = await startSession(deps, user.id, c.req.raw, true);
       return session
         ? c.json({ accountId: user.id, token: session.token }, 201)
         : c.json({ error: "internal" }, 500);

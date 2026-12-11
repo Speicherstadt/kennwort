@@ -36,7 +36,15 @@ export type AuthOptions = {
  * What the server uses of Better Auth. The full inferred type drags in SimpleWebAuthn's types,
  * which TypeScript cannot name in declarations; this narrow one is all the routes need.
  */
+/** Hears of a session Better Auth made in one of its own endpoints, with that request's headers */
+export type EndpointSessionListener = (accountId: string, headers: Headers) => void;
+
 export type Auth = {
+  /**
+   * A sign-in Better Auth handles itself (the passkey) has no route of ours to hang on: whoever
+   * needs to know of it, as the notice of a new device does (issue #196), listens here
+   */
+  onEndpointSession: (listener: EndpointSessionListener) => void;
   handler: (request: Request) => Promise<Response>;
   api: {
     getSession: (input: {
@@ -70,8 +78,9 @@ const recordSignIn = (db: Db, accountId: string, time: number) => {
     });
 };
 
-export const createAuth = (db: Db, options: AuthOptions): Auth =>
-  betterAuth({
+export const createAuth = (db: Db, options: AuthOptions): Auth => {
+  const listeners: EndpointSessionListener[] = [];
+  const auth = betterAuth({
     // Baseline (rate limit 20/min, CLIENT_HEADER only, /update-user & /change-email blocked,
     // no implicit linking or stored provider tokens, single-line error log); plugins stay inline
     // so Better Auth keeps their inferred types
@@ -98,8 +107,16 @@ export const createAuth = (db: Db, options: AuthOptions): Auth =>
         databaseHooks: {
           session: {
             create: {
-              after: async (session: { userId: string }) => {
+              // The context is that of Better Auth's endpoint; a session one of our routes
+              // starts (devices.ts) comes without one
+              after: async (
+                session: { userId: string },
+                context: { headers?: Headers | undefined } | null,
+              ) => {
                 recordSignIn(db, session.userId, (options.now ?? Date.now)());
+                if (context)
+                  for (const listener of listeners)
+                    listener(session.userId, context.headers ?? new Headers());
               },
             },
           },
@@ -112,7 +129,11 @@ export const createAuth = (db: Db, options: AuthOptions): Auth =>
       bearer(),
       passkey({ rpID: options.rpID, rpName: "Kennwort", origin: options.origin }),
     ],
+  });
+  return Object.assign(auth, {
+    onEndpointSession: (listener: EndpointSessionListener) => void listeners.push(listener),
   }) as unknown as Auth;
+};
 
 /** The session of a request (bearer token or cookie), as K-202's authenticate expects it */
 export const authenticateWith = (auth: Auth) => async (request: Request) => {

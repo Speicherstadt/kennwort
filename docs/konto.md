@@ -181,6 +181,10 @@ falsches Konto unterschieben. Eine Verbindung gilt zehn Minuten.
 Unter **Einstellungen → Angemeldete Geräte** stehen alle Geräte, auf denen du angemeldet bist, mit
 Browser, System und wann sie zuletzt aktiv waren; dein aktuelles ist als **Dieses Gerät** markiert.
 
+- Meldet sich ein Gerät an, das dein Konto noch nicht kannte, bekommst du eine
+  [Mitteilung](mitteilungen.md), einmal je Gerät. Kennst du es nicht, melde es hier ab und
+  [erneuere deine Schlüssel](#schlussel-erneuern): Wer sich anmelden konnte, kennt deine Passphrase
+  und deinen Secret Key oder dein Recovery-Kit.
 - **Abmelden** beendet die Sitzung eines anderen Geräts, etwa eines verlorenen Telefons. Es bekommt
   danach nichts mehr vom Server, bis es sich neu anmeldet – und dafür braucht es deine Passphrase.
 - **Dieses Gerät abmelden** sperrt Kennwort und lässt das Gerät Konto-ID und Secret Key vergessen.

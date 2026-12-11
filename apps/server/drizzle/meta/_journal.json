@@ -204,6 +204,13 @@
       "when": 1795808904895,
       "tag": "0028_closed_mathemanic",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "6",
+      "when": 1797001956546,
+      "tag": "0029_known_devices",
+      "breakpoints": true
     }
   ]
 }

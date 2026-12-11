@@ -620,13 +620,28 @@ Geheimtexten.
   Schlüssel. Ein unbekanntes Konto bekommt eine Herausforderung mit einem gleichbleibenden
   Schein-Salt, sodass sich Konten nicht erfragen lassen. Auch eine Einladung verrät nichts über
   Konten: Erst das gültige Token, dann die Frage, ob die Konto-ID schon vergeben ist.
+- **Sichtbar** für den Betreiber: Jeder Fehlversuch (`sign-in-failed`), die Sperre
+  (`account-locked`), jeder Versuch auf ein gesperrtes Konto (`sign-in-while-locked`) und jedes
+  erreichte Limit einer Route unter `/auth` (`rate-limited`, auch Better Auths eigenes) ist eine
+  Log-Zeile `security` mit dieser Adresse, für fail2ban
+  ([Verwaltung](verwaltung.md#sicherheits-log)); `KENNWORT_LOG_ADDRESSES=false` lässt die Adresse
+  weg. Die Zeile nennt nur, was der Server selbst gewählt oder geprüft hat: einen festen
+  Ereignisnamen, die Adresse aus der Regel oben (nie ein fremdes `X-Forwarded-For`), die ID eines
+  Kontos, das es gibt, und den Pfad der Route. Was jemand als Kontonamen schickt, steht nie darin:
+  Es könnte eine vertippte Passphrase sein oder eine gefälschte Zeile. Jede Log-Zeile ist eine
+  Zeile JSON; Zeilenumbrüche in einem Wert, auch U+0085, U+2028 und U+2029, werden maskiert, und
+  Ereignis und Adresse stehen vor allem, was ein Client beeinflusst. So kann niemand eine fremde
+  Adresse ins Log schreiben und sperren lassen.
+- **Sichtbar** für Inhaber und Admins: Die Sperre steht als `sign-in-locked` im Audit-Log
+  ([P-20](#p-20-audit-log)), einmal je Serie und ohne Adresse, denn die Kette lässt sich später
+  nicht kürzen. Auch eine falsche Passphrase beim Löschen des Kontos zählt mit.
 
 Umgesetzt in `apps/server/src/auth/` und `apps/server/src/app.ts` (Better Auth mit Passkeys,
 Bearer-Sitzungen und den gemeinsamen Grundwerten aus `@speicherstadt/auth-baseline` – 20/min
 Ratenbegrenzung, gesperrtes `/update-user` und `/change-email`, keine implizite Kontoverknüpfung,
 keine gespeicherten Anbieter-Tokens –, `@speicherstadt/auth-security` für Client-IP,
-Einrichtungs-Code und Origin-Prüfung, Anmelde-Schlüssel, Einladungen) und
-`packages/core/src/auth/sign-in.ts` (die Seite des Geräts).
+Einrichtungs-Code und Origin-Prüfung, Anmelde-Schlüssel, Einladungen; `security-events.ts` für
+Log und Audit-Eintrag) und `packages/core/src/auth/sign-in.ts` (die Seite des Geräts).
 
 **Wehrt ab:** E-24, E-27, E-03.
 
@@ -764,6 +779,16 @@ Sitzung schiebt sie weiter) und der eigenen markiert;
 Abmelden widerruft nur die Sitzung: Das Gerät kennt Konto-ID und Secret Key weiter und kann sich mit
 der Passphrase neu anmelden. Den Zugang ganz entziehen erst Austritt und Schlüsselwechsel (K-307).
 „Dieses Gerät abmelden“ löscht dazu Konto-ID und Secret Key vom Gerät.
+
+Der Server merkt sich je Konto die Geräte-IDs, von denen es sich angemeldet hat (`known_devices`),
+auch über das Ende der Sitzung hinaus. Meldet sich eine an, die er für das Konto nicht kennt – mit
+Passphrase, Recovery Key, Passkey oder über eine Kopplung –, schreibt er der Person genau eine
+Mitteilung `new-device` ([P-24](#p-24-mitteilungen-und-web-push)). Eine Anmeldung ohne oder mit
+fehlerhafter Geräte-ID gilt jedes Mal als neu, sonst bliebe still, wer die Kopfzeile weglässt. Das
+erste Gerät eines neuen Kontos (Firma anlegen, Einladung, Anmeldedienst) wird nur gemerkt. Die
+Geräte-ID beweist nichts: Wer sie von einem Gerät kopiert, hat dieses Gerät schon. Die Mitteilung
+hilft gegen jemanden, der Passphrase und Secret Key oder das Kit hat, aber kein Gerät der Person;
+ein bösartiger Server kann sie weglassen (Restrisiko von P-24).
 Umgesetzt in `apps/server/src/auth/devices.ts` und `apps/web/src/frame/devices-section.tsx`.
 
 Was die Seiten der Web-App vom Server laden (Geräte, Mitglieder, Richtlinie), hält
@@ -2609,8 +2634,9 @@ eingeschobene Zeile.
 
 Ein Ereignis ist `enc("kennwort/audit-event/v1", firma, nr, zeit, wer, was, worum, signatur)`; die
 Kette beginnt bei 32 Null-Bytes und hat je Firma eigene Nummern ab 0. Der Server schreibt selbst:
-Anmeldung (jede neue Sitzung), Einladung erstellt und angenommen, Tresor angelegt und die Schritte
-des Notfallzugriffs (P-14). Ein Client signiert `sign("audit", firma, wer, was, worum)` mit seinem
+Anmeldung (jede neue Sitzung), die Sperre eines Kontos nach einer Serie falscher Anmeldungen
+(`sign-in-locked`; `wer` ist das Konto, `worum` der Weg: `passphrase`, `recovery` oder `delete`),
+Einladung erstellt und angenommen, Tresor angelegt und die Schritte des Notfallzugriffs (P-14). Ein Client signiert `sign("audit", firma, wer, was, worum)` mit seinem
 Ed25519-Schlüssel (Handlungen: `export`, `recovery`, `key-rotation`, `emergency-access` und seit
 K-307 Teil e `account-rekey`); nach einer Erneuerung der Schlüssel (P-12) prüft `verifyAudit` eine
 Handlung gegen jeden Schlüssel, den das Konto hatte; `worum` ist eine ID, die er einmal wählt, dieselbe Handlung mit derselben ID
@@ -2896,6 +2922,7 @@ ohnehin bearbeitet, und nur mit dem, was er ohnehin weiß:
 | `link-opened` | wer den Einmal-Link erstellt hat | Link-ID (nicht die Abruf-ID) | – |
 | `security-report` | (reserviert für den Monatsbericht aus [P-23](#p-23-sicherheits-ubersicht-und-datenleck-prufung); den rechnet das Gerät selbst aus, der Server schreibt die Art noch nicht) | – | – |
 | `member-enrolled` | Inhaber und Admins (sie vergleichen den Code, [P-25](#p-25-anmeldung-uber-openid-connect)) | Konto-ID | das neue Konto |
+| `new-device` | die Person selbst, einmal je Gerät, das ihr Konto noch nicht kannte ([P-04](#p-04-neues-gerat)) | – | – |
 
 Eine Mitteilung ist eine Zeile mit Art, Betreff-ID, Auslöser-ID, Zeit und „gelesen“. Namen von
 Tresoren und Einträgen kennt der Server nicht (sie sind verschlüsselt, P-15), und auch Namen, die er

@@ -21,6 +21,7 @@ findest du dasselbe unter **Einstellungen → Datenschutz**.
 | öffentliche Schlüssel und Zertifikat, frühere Zertifikate nach einer Schlüsselerneuerung | damit andere prüfen können, was du signiert hast | ja |
 | Schlüsselbund, Kontozustand und die beiden Kopien des Kontoschlüssels | Entsperren auf jedem Gerät | nein, verschlüsselt |
 | Geräte und Sitzungen: Name des Geräts, Browser, IP-Adresse, wann angemeldet und zuletzt gesehen | Geräteliste, Abmelden einzelner Geräte | ja |
+| bekannte Geräte: die zufällige ID jedes Geräts, von dem du dich je angemeldet hast, und seit wann | Mitteilung „Neues Gerät“, wenn sich ein unbekanntes anmeldet | ja |
 | Passkeys: Name, Gerätetyp, ID des Schlüssels | Anmelden mit Passkey | ja |
 | Push-Adressen deiner Geräte | Push-Mitteilungen | ja (ein Push trägt keinen Inhalt) |
 | Mitteilungen: Art, IDs, Zeit, gelesen | die Glocke in der App | ja, nur IDs, keine Namen |
@@ -28,7 +29,23 @@ findest du dasselbe unter **Einstellungen → Datenschutz**.
 | Mitgliedschafts-Logs der Tresore | wer Mitglied ist, signiert von den Verwaltern | ja |
 | Zugriffsanfragen, geteilte Einträge, Notfallzugriff, Einmal-Links, Einladungen | die Funktionen dahinter | IDs und Zeiten; die Inhalte nur verschlüsselt; die Beschriftung einer Einladung im Klartext |
 | mit OpenID Connect: Issuer, `sub` und Name beim Anmeldedienst | Anmelden über den Anmeldedienst | ja |
-| Audit-Log der Firma: wer wann was getan hat | Nachvollziehbarkeit für Inhaber und Admins | ja, mit Konto-IDs |
+| Audit-Log der Firma: wer wann was getan hat, auch wenn ein Konto nach falschen Anmeldungen gesperrt wurde | Nachvollziehbarkeit für Inhaber und Admins | ja, mit Konto-IDs, ohne IP-Adressen |
+
+## Das Log des Servers { #das-log-des-servers }
+
+Neben der Datenbank schreibt der Server ein Log, das der Betreiber liest und nach seiner eigenen
+Frist löscht:
+
+- **Anfragen**: Zeit, Methode, Pfad, Status und Dauer – ohne IP-Adresse, Konto und Inhalt.
+- **Sicherheitsereignisse**: fehlgeschlagene Anmeldungen, Sperren und erreichte Limits, mit Zeit,
+  der IP-Adresse, von der der Versuch kam, und der Konto-ID, wenn es das Konto gibt. Damit erkennt
+  der Betreiber einen Angriff und kann die Adresse sperren
+  ([Verwaltung](verwaltung.md#sicherheits-log)).
+
+Wer keine IP-Adressen im Log speichern will, startet den Server mit
+`KENNWORT_LOG_ADDRESSES=false`: Die Zeilen bleiben, die Adresse fehlt; sperren lässt sich damit
+niemand mehr automatisch. Token, Schlüssel und Passphrasen stehen in keinem Log. Das Log ist nicht
+Teil von „Daten herunterladen“; frag dafür den Betreiber.
 
 ## Was der Server nie sieht
 
@@ -57,7 +74,7 @@ das Konto und zeigt die Begrüßung.
 
 Gelöscht werden:
 
-- deine Sitzungen, Geräte, Passkeys, Push-Adressen und Mitteilungen
+- deine Sitzungen, Geräte (auch die Liste der bekannten), Passkeys, Push-Adressen und Mitteilungen
 - dein Anmeldeschlüssel, dein verschlüsselter Schlüsselbund und Kontozustand
 - deine Verknüpfung mit dem Anmeldedienst, Notfallzugriffe von und für dich, deine Einmal-Links,
   offene Einladungen von dir und die Einladung, mit der du gekommen bist
