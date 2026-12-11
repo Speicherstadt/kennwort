@@ -16,6 +16,7 @@ const changeErrorText = (error: ChangeError) =>
     "wrong-passphrase": errorText("wrong-passphrase"),
     "rolled-back": errorText("rolled-back"),
     unreachable: m.passphrase_change_unreachable(),
+    unconfirmed: m.passphrase_change_unconfirmed(),
     damaged: m.renew_damaged(),
     refused: m.passphrase_change_refused(),
     conflict: m.renew_conflict(),

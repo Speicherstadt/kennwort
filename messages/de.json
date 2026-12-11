@@ -1350,6 +1350,7 @@
   "passphrase_change_back": "Zurück zu den Einstellungen",
   "passphrase_change_same": "Die neue Passphrase ist dieselbe wie die aktuelle.",
   "passphrase_change_unreachable": "Der Server ist nicht erreichbar. Die Passphrase lässt sich nur mit Verbindung ändern; nichts wurde geändert.",
+  "passphrase_change_unconfirmed": "Die Verbindung ist abgebrochen, bevor der Server geantwortet hat. Ob die neue Passphrase schon gilt, ist offen: Probier beim nächsten Entsperren zuerst die neue, dann die bisherige.",
   "passphrase_change_refused": "Der Server hat die neue Passphrase nicht angenommen. Nichts wurde geändert.",
   "passphrase_change_at_home": "Die Passphrase gehört zu deiner eigenen Firma. Wechsle unter Einstellungen → Firmen dorthin zurück und ändere sie dort; sie gilt dann für alle deine Firmen."
 }
