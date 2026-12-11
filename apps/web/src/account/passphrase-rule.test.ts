@@ -71,6 +71,20 @@ describe("passphraseWeakness", () => {
       expect([pattern, passphraseWeakness(pattern)]).toEqual([pattern, "passphrase-common"]);
   });
 
+  // Review of #185: the German layout's rows end in ü and in ö, ä; a run along them is a row too
+  it("refuses the rows of the German keyboard run to their end, umlauts and all", () => {
+    for (const pattern of [
+      "qwertzuiopüasdfghjklöä",
+      "QWERTZUIOPÜASDFGHJKLÖÄ",
+      "qwertzuiopü asdfghjklöä",
+      "üpoiuztrewqäölkjhgfdsa",
+      "asdfghjklöäyxcvbnm",
+    ])
+      expect([pattern, passphraseWeakness(pattern)]).toEqual([pattern, "passphrase-common"]);
+    // Umlauts alone make no row: words with them stay a passphrase
+    expect(passphraseWeakness("Tür Öl Äpfel Übung Löwe Bär")).toBeUndefined();
+  });
+
   it("does not take a real passphrase for a pattern because it holds a common word", () => {
     for (const good of [
       "mein passwort ist ziemlich lang",
