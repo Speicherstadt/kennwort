@@ -7,12 +7,19 @@
  */
 import { webAddress } from "@kennwort/client/entries/web-address.ts";
 
-/** Without a scheme only what looks like a host: a single word such as „Notiz“ is no address */
-const looksLikeHost = (host: string) => host.includes(".") || host === "localhost";
+const IPV4 = /^\d{1,3}(?:\.\d{1,3}){3}$/;
+
+/**
+ * Without a scheme only what looks like a host: a single word such as „Notiz“ is no address, and
+ * neither is a number, which the URL parser reads as an IP address ("4711" as 0.0.18.103). An IP
+ * address counts when it was typed as the one the parser made of it.
+ */
+const looksLikeHost = (typed: string, host: string) =>
+  host === "localhost" || (host.includes(".") && (!IPV4.test(host) || typed.includes(host)));
 
 export const openableUrl = (value: string): string | undefined => {
   const address = webAddress(value);
-  return address && (address.explicit || looksLikeHost(address.url.hostname))
+  return address && (address.explicit || looksLikeHost(value, address.url.hostname))
     ? address.url.href
     : undefined;
 };
