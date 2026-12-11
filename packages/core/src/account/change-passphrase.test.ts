@@ -10,6 +10,7 @@ import {
   changePassphrase,
   PASSPHRASE_CHANGE_PURPOSE,
   passphraseChangeFields,
+  passphraseToWire,
 } from "./change-passphrase.ts";
 import { createAccount } from "./create.ts";
 import { isRetiredBox, retiredBoxId } from "./retired-unlock.ts";
@@ -140,6 +141,18 @@ describe("changePassphrase", () => {
     const key = createPublicKey({ key: Buffer.from(spki), format: "der", type: "spki" });
     expect(upload.proof[0]).toBe(0x01);
     expect(nodeVerify(null, message, key, upload.proof.subarray(1))).toBe(true);
+  });
+
+  it("goes over the wire as base64url, the counter as a number", () => {
+    const { upload } = changed();
+    expect(passphraseToWire(upload)).toEqual({
+      accountSalt: encodeBytes(upload.accountSalt),
+      loginPublicKey: encodeBytes(upload.loginPublicKey),
+      unlockPassphrase: encodeBytes(upload.unlockPassphrase),
+      state: encodeBytes(upload.state),
+      stateCounter: 1,
+      proof: encodeBytes(upload.proof),
+    });
   });
 
   it("writes the next account state, with the replaced box remembered", () => {
@@ -302,6 +315,18 @@ describe("the replaced box in the account state", () => {
     );
     const opened = openState(account.accountKey, account.accountId, 0, sealed);
     expect(opened.ok && opened.value.retiredUnlock).toEqual([]);
+  });
+
+  it("takes only names of exactly 43 base64url characters", () => {
+    const id = retiredBoxId(new Uint8Array(73).fill(3));
+    for (const bad of [`x${id}`, `${id}x`, id.slice(1), `${id.slice(1)}+`]) {
+      const state = { ...account.state, retiredUnlock: [bad] };
+      const sealed = sealState(account.accountKey, account.accountId, 2, state);
+      expect(openState(account.accountKey, account.accountId, 2, sealed)).toEqual({
+        ok: false,
+        error: "malformed",
+      });
+    }
   });
 
   it("opens again as the bytes it was sealed with", () => {
