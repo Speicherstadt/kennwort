@@ -10,7 +10,7 @@ export const LogEntryWire = z.object({
   seq: z.number().int().nonnegative(),
   prevHash: bytes(32),
   epoch: z.number().int().nonnegative(),
-  action: z.enum(["create", "add", "remove", "role", "rotate", "rekey"]),
+  action: z.enum(["create", "add", "remove", "role", "rotate", "rekey", "rename", "delete"]),
   accountId: bytes(16),
   fingerprint: bytes(),
   role: z.enum(["read", "edit", "manage", ""]),
@@ -19,6 +19,8 @@ export const LogEntryWire = z.object({
   time: z.number().int().nonnegative(),
   signerId: bytes(16),
   lastSeen: bytes(),
+  /** Only on a rename (kennwort/log/v2): the commitment to the sealed name */
+  nameCommitment: bytes().optional(),
   signature: bytes(65),
 });
 

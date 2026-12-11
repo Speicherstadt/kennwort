@@ -5,10 +5,23 @@
  *   entry = enc("kennwort/log/v1", vault, seq, prevHash, epoch, action, account, fingerprint, role,
  *               validUntil, vkCommitment, time, signer, lastSeen) ‖ F-03(signer, "log", …)
  *   hash  = SHA-512/256(entry)
+ *
+ * A rename and a deletion of the vault (issue #177) are entries of version 2: the same fields under
+ * their own label, followed by the commitment to the sealed name (empty for a deletion).
+ *
+ *   entry = enc("kennwort/log/v2", …the fields of v1…, nameCommitment) ‖ F-03(signer, "log", …)
  */
 import { DIGEST_LENGTH, digest, encode, sign } from "@kennwort/crypto";
 
-export type Action = "create" | "add" | "remove" | "role" | "rotate" | "rekey";
+export type Action =
+  | "create"
+  | "add"
+  | "remove"
+  | "role"
+  | "rotate"
+  | "rekey"
+  | "rename"
+  | "delete";
 export type VaultRole = "read" | "edit" | "manage";
 
 export type LogFields = {
@@ -29,15 +42,22 @@ export type LogFields = {
   signerId: Uint8Array;
   /** Hash of the newest log state the signer had seen, against forks (E-08) */
   lastSeen: Uint8Array;
+  /**
+   * SHA-512/256 of the sealed name a rename gives the vault (vault-life.ts); only entries of
+   * version 2 sign it, so any other action carries none
+   */
+  nameCommitment?: Uint8Array;
 };
 
 export type LogEntry = LogFields & { signature: Uint8Array };
 
 export const GENESIS_HASH = new Uint8Array(DIGEST_LENGTH);
 
-export const entryBytes = (f: LogFields) =>
-  encode(
-    "kennwort/log/v1",
+/** The actions of version 2: what they sign includes the name commitment */
+export const isLifeAction = (action: Action) => action === "rename" || action === "delete";
+
+export const entryBytes = (f: LogFields) => {
+  const fields = [
     f.vaultId,
     f.seq,
     f.prevHash,
@@ -51,7 +71,11 @@ export const entryBytes = (f: LogFields) =>
     f.time,
     f.signerId,
     f.lastSeen,
-  );
+  ];
+  return isLifeAction(f.action)
+    ? encode("kennwort/log/v2", ...fields, f.nameCommitment ?? new Uint8Array())
+    : encode("kennwort/log/v1", ...fields);
+};
 
 export const signEntry = (signerSecretKey: Uint8Array, fields: LogFields): LogEntry => ({
   ...fields,
