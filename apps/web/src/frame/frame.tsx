@@ -88,6 +88,21 @@ const settingsLinks = (props: FrameProps): Omit<SettingsProps, "devices"> => ({
   onPrivacy: props.privacyPage ? () => props.nav.go("/privacy") : undefined,
 });
 
+/** The phone's header, on every page: the bell and the lock, which the desktop has in the rail */
+const PhoneHeader = (props: { bell: JSX.Element; onLock: () => void }) => (
+  <header class="flex h-12 shrink-0 items-center justify-end gap-1 border-b border-border bg-muted px-2 md:hidden">
+    {props.bell}
+    <button
+      type="button"
+      aria-label={m.lock()}
+      class="grid size-11 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-accent"
+      onClick={() => props.onLock()}
+    >
+      <Icon icon={Lock} size={20} />
+    </button>
+  </header>
+);
+
 export const Frame = (props: FrameProps) => {
   const toasts = createToasts();
   const route = () => props.nav.route();
@@ -111,18 +126,7 @@ export const Frame = (props: FrameProps) => {
           {m.ui_skip_to_content()}
         </a>
       </nav>
-      {/* The phone's header, on every page: the rail with bell and lock is the desktop's */}
-      <header class="flex h-12 shrink-0 items-center justify-end gap-1 border-b border-border bg-muted px-2 md:hidden">
-        {props.notifications?.bell("header")}
-        <button
-          type="button"
-          aria-label={m.lock()}
-          class="grid size-11 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-accent"
-          onClick={() => props.onLock()}
-        >
-          <Icon icon={Lock} size={20} />
-        </button>
-      </header>
+      <PhoneHeader bell={props.notifications?.bell("header")} onLock={props.onLock} />
       <Rail
         nav={props.nav}
         onLock={props.onLock}

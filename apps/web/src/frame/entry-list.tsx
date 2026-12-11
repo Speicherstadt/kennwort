@@ -14,6 +14,7 @@ import {
   cn,
   Icon,
   List,
+  type ListItem,
   m,
   SearchInput,
   selectClass,
@@ -139,6 +140,58 @@ const VaultChoice = (props: {
   );
 };
 
+/** A row of the list; under md it names where the entry lies: its vault, or who shared it */
+const rowOf = (entry: ShownEntry, nameOf: (vaultId: string) => string): ListItem => ({
+  id: entry.id,
+  label: entry.title,
+  description: () => (
+    <>
+      <span class="md:hidden">
+        {entry.sharedBy === undefined
+          ? nameOf(entry.vault)
+          : m.detail_shared_by({ name: entry.sharedBy })}
+        {entry.subtitle ? " · " : ""}
+      </span>
+      {entry.subtitle}
+    </>
+  ),
+  leading: () => (
+    <span class="grid size-10 shrink-0 place-items-center rounded-lg border border-border md:size-8">
+      <Icon icon={entryIcon[entry.type]} />
+    </span>
+  ),
+  trailing: toChange(entry) ? () => <Badge tone="warning">{m.badge_change()}</Badge> : undefined,
+});
+
+/** The phone's filters: the chips and the choice of a vault */
+const Filters = (props: {
+  nav: Navigation;
+  filter: ListFilter;
+  chips: ReturnType<typeof chips>;
+  vaults?: ShownVault[] | undefined;
+}) => (
+  <nav aria-label={m.list_filters()} class="flex flex-wrap gap-2 md:hidden">
+    <For each={props.chips}>
+      {(chip) => (
+        <Link
+          nav={props.nav}
+          href={chip.href}
+          current={props.filter.kind === chip.kind}
+          class="flex min-h-11 items-center"
+        >
+          <span
+            class={toggleVariants()}
+            data-state={props.filter.kind === chip.kind ? "on" : "off"}
+          >
+            {chip.label}
+          </span>
+        </Link>
+      )}
+    </For>
+    <VaultChoice nav={props.nav} filter={props.filter} vaults={props.vaults} />
+  </nav>
+);
+
 export const EntryList = (props: {
   nav: Navigation;
   filter: ListFilter;
@@ -157,33 +210,8 @@ export const EntryList = (props: {
   const [search, setSearch] = createSignal("");
   const all = () => props.entries ?? demoEntries;
   const shown = createMemo(() => shownEntries(all(), props.filter, search()));
-  /** Where an entry lies: its vault, or who shared it with this account */
-  const placeOf = (entry: ShownEntry) =>
-    entry.sharedBy === undefined
-      ? (props.vaultName ?? vaultName)(entry.vault)
-      : m.detail_shared_by({ name: entry.sharedBy });
   const items = createMemo(() =>
-    shown().map((entry) => ({
-      id: entry.id,
-      label: entry.title,
-      description: () => (
-        <>
-          <span class="md:hidden">
-            {placeOf(entry)}
-            {entry.subtitle ? " · " : ""}
-          </span>
-          {entry.subtitle}
-        </>
-      ),
-      leading: () => (
-        <span class="grid size-10 shrink-0 place-items-center rounded-lg border border-border md:size-8">
-          <Icon icon={entryIcon[entry.type]} />
-        </span>
-      ),
-      trailing: toChange(entry)
-        ? () => <Badge tone="warning">{m.badge_change()}</Badge>
-        : undefined,
-    })),
+    shown().map((entry) => rowOf(entry, props.vaultName ?? vaultName)),
   );
   return (
     <section
@@ -219,26 +247,12 @@ export const EntryList = (props: {
           value={search()}
           onInput={(event) => setSearch(event.currentTarget.value)}
         />
-        <nav aria-label={m.list_filters()} class="flex flex-wrap gap-2 md:hidden">
-          <For each={chips(all(), props.security === true)}>
-            {(chip) => (
-              <Link
-                nav={props.nav}
-                href={chip.href}
-                current={props.filter.kind === chip.kind}
-                class="flex min-h-11 items-center"
-              >
-                <span
-                  class={toggleVariants()}
-                  data-state={props.filter.kind === chip.kind ? "on" : "off"}
-                >
-                  {chip.label}
-                </span>
-              </Link>
-            )}
-          </For>
-          <VaultChoice nav={props.nav} filter={props.filter} vaults={props.vaults} />
-        </nav>
+        <Filters
+          nav={props.nav}
+          filter={props.filter}
+          chips={chips(all(), props.security === true)}
+          vaults={props.vaults}
+        />
       </div>
       <div class="min-h-0 flex-1 overflow-auto px-2 pb-2">
         <Show
