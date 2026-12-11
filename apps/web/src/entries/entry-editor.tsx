@@ -189,7 +189,7 @@ const FieldsPanel = (props: {
 };
 
 /** The sticky bar at the bottom of the pane: whether something is unsaved, cancel and save */
-const ActionBar = (props: { unsaved: boolean; busy: boolean; onCancel: () => void }) => (
+const ActionBar = (props: { unsaved: boolean; locked: boolean; onCancel: () => void }) => (
   <div class="sticky bottom-0 mt-auto border-t border-border bg-background/95 backdrop-blur">
     <div class={cn(paneGridClass, "py-3 md:py-3")}>
       <div class="flex w-full items-center gap-2">
@@ -199,7 +199,7 @@ const ActionBar = (props: { unsaved: boolean; busy: boolean; onCancel: () => voi
         <Button class="ml-auto h-11 md:h-8" onClick={() => props.onCancel()}>
           {m.entry_editor_cancel()}
         </Button>
-        <Button type="submit" variant="primary" class="h-11 md:h-8" disabled={props.busy}>
+        <Button type="submit" variant="primary" class="h-11 md:h-8" disabled={props.locked}>
           {m.entry_editor_save()}
         </Button>
       </div>
@@ -329,7 +329,7 @@ export const EntryEditor = (props: {
         </div>
         <ActionBar
           unsaved={JSON.stringify(input()) !== started || chosenVault() !== undefined}
-          busy={saving.locked()}
+          locked={saving.locked()}
           onCancel={() => leave(() => close())}
         />
       </form>

@@ -346,8 +346,8 @@ und deiner Tresore. Ist der Server nicht erreichbar – im Keller ohne Netz, im 
 Störung –, entsperrst du trotzdem mit deiner Passphrase und liest deine Einträge. Kennwort zeigt
 dann unten **Offline – nur lesen** mit der Zeit des letzten Abgleichs. Anlegen, Bearbeiten,
 Favoriten und Teilen gehen erst wieder mit Verbindung; sobald der Server antwortet, gleicht
-Kennwort von selbst ab und der Hinweis verschwindet. Der Hinweis kommt, sobald dein Browser keine
-Verbindung mehr meldet oder der Server nicht antwortet. Ein Formular, das gerade offen ist, behält
+Kennwort von selbst ab und der Hinweis verschwindet. Der Hinweis kommt, sobald der Server nicht
+antwortet; meldet dein Browser, dass die Verbindung weg ist, fragt Kennwort gleich nach. Ein Formular, das gerade offen ist, behält
 deine Eingaben und speichert erst wieder mit Verbindung.
 
 - Die Kopie enthält nur Verschlüsseltes, nie deine Passphrase oder einen Eintrag im Klartext.

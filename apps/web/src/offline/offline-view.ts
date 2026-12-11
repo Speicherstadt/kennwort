@@ -1,17 +1,16 @@
 /**
  * What the opened app does with the offline copy (K-308 part b): it reads from it while the server
- * does not answer, the browser has no connection or the account was opened without the server,
- * then offers no change, and tries the server again until it answers (reconnect.ts). Called in the
- * frame's body, so watching stops with the frame.
+ * does not answer or the account was opened without it, then offers no change, and tries the
+ * server again until it answers (reconnect.ts); it asks the server as soon as the browser reports
+ * that its connection is gone. Called in the frame's body, so watching stops with the frame.
  */
-import { createSignal, onSettled } from "solid-js";
+import { onSettled } from "solid-js";
 import type { Session } from "../session/session.ts";
 import type { LocalCopy } from "./local-copy.ts";
 import { watchConnection } from "./reconnect.ts";
 
-/** The part of the window this needs: whether the browser has a connection, and when that changes */
+/** The part of the window this needs: when the browser gains or loses its connection */
 export type ConnectionHost = {
-  navigator: { onLine: boolean };
   addEventListener: (type: "online" | "offline", run: () => void) => void;
   removeEventListener: (type: "online" | "offline", run: () => void) => void;
 };
@@ -22,17 +21,18 @@ export const createOfflineView = (
   reload: () => Promise<void>,
   host: ConnectionHost = window,
 ) => {
-  // `onLine` false is certain (no network at all), true is not: then a failed request tells. Known
-  // at once, a form open when the connection drops locks saving before anyone tries (issue 199)
-  const [connected, setConnected] = createSignal(host.navigator.onLine);
   const offline = () => {
     const kept = copy();
-    return kept !== undefined && (!connected() || !kept.reachable() || !session.opened()?.token);
+    return kept !== undefined && (!kept.reachable() || !session.opened()?.token);
   };
   onSettled(() => {
-    const changed = () => setConnected(host.navigator.onLine);
-    host.addEventListener("online", changed);
-    host.addEventListener("offline", changed);
+    // The browser lost its connection: ask the server at once instead of waiting for a save to
+    // fail, so a form open at that moment locks saving before anyone tries (issue 199). Only the
+    // failed request makes the app offline: a server on the same device still answers.
+    const lost = () => {
+      if (copy() !== undefined && !offline()) void reload();
+    };
+    host.addEventListener("offline", lost);
     const stop = watchConnection({
       offline,
       reconnect: () => session.reconnect(),
@@ -42,8 +42,7 @@ export const createOfflineView = (
       stop: (timer) => clearInterval(timer as number),
     });
     return () => {
-      host.removeEventListener("online", changed);
-      host.removeEventListener("offline", changed);
+      host.removeEventListener("offline", lost);
       stop();
     };
   });

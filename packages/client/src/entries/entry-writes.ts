@@ -36,18 +36,18 @@ export const entryWrites = (
   current: (vaultIdText: string) => VaultState | undefined,
   update: (vaultIdText: string, change: (state: VaultState) => VaultState) => void,
 ) => {
-  /** A new entry (no ID) or a change; `unreached` runs when the server could not be reached */
+  /** A new entry (no ID) or a change; `unsaved` runs when the server did not take it */
   const write = async (
     vaultIdText: string,
     content: EntryContent,
     entryIdText: string | undefined,
-    unreached: (entryId: Uint8Array) => void,
+    unsaved: (entryId: Uint8Array) => void,
   ): Promise<Saved<string>> => {
     const given = entryIdText === undefined ? undefined : bytes(16).safeParse(entryIdText);
     if (given && !given.success) return { ok: false, error: "unreachable" };
     const entryId = given?.data ?? randomBytes(16);
     const saved = await syncChange(vaultIdText, entryId, (d) => edit(d, entryId, content));
-    if (!saved.ok && saved.error === "unreachable") unreached(entryId);
+    if (!saved.ok) unsaved(entryId);
     return saved.ok ? { ok: true, value: encodeBytes(entryId) } : saved;
   };
   return {
@@ -56,10 +56,10 @@ export const entryWrites = (
       write(vaultIdText, content, entryIdText, () => {}),
 
     /**
-     * The same from the entry's form, saved now or not at all: without the server the change
-     * leaves the queue (one that waited before stays as it was). The form keeps what was typed and
-     * says it is not saved, so it must not go out later with another save (docs/plan.md, „Offline
-     * lesbar“: no queue offline).
+     * The same from the entry's form, saved now or not at all: whatever the server did not take
+     * (no answer, or a refusal) leaves the queue, and a change that waited before stays as it was.
+     * The form keeps what was typed and says it is not saved, so it must not go out later with
+     * another save (docs/plan.md, „Offline lesbar“: no queue offline; as the import does).
      */
     saveNow: (vaultIdText: string, content: EntryContent, entryIdText?: string) => {
       const before = current(vaultIdText)?.device.queue ?? [];

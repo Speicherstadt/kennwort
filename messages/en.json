@@ -236,7 +236,7 @@
   "entry_editor_title": "Title",
   "entry_editor_save": "Save",
   "entry_editor_read_only": "You may only read in this vault.",
-  "entry_editor_failed": "The entry could not be saved. It waits on this device until the server answers again.",
+  "entry_editor_failed": "The entry was not saved. What you typed stays here; try again.",
   "entry_editor_unreachable": "The server cannot be reached. The entry is not saved; what you typed stays here until you try again.",
   "entry_editor_generated_options": "How {field} is generated",
   "type_login": "Login",

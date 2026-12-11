@@ -17,7 +17,8 @@ import { createSignal, Show } from "solid-js";
 
 export const createFieldGenerator = (onMade: (value: string) => void) => {
   const storage = typeof localStorage === "undefined" ? undefined : localStorage;
-  // Unset until the wand was used: only then are there options to show
+  // Unset until the wand was used: only then are there options to show. Read back in the handlers
+  // below: each runs in an event of its own, after the batch of the one before went through
   const [settings, setSettings] = createSignal<GeneratorSettings>();
   const makeWith = (next: GeneratorSettings) => {
     setSettings(next);
