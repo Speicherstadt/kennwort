@@ -58,18 +58,20 @@ export const Field = (props: FieldProps) => {
         {(href) => (
           <Tooltip text={m.field_open({ field: props.label })}>
             {(trigger) => (
-              <span {...trigger}>
-                {/* A new tab that gets neither `window.opener` nor the address of the entry */}
-                <a
-                  href={href()}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={m.field_open({ field: props.label })}
-                  class={cn(buttonClass({ variant: "ghost", size: "icon" }), "size-11 md:size-8")}
-                >
-                  <Icon icon={ExternalLink} />
-                </a>
-              </span>
+              // A new tab that gets neither `window.opener` nor the address of the entry. The
+              // trigger is the link itself: `focus` does not bubble to a wrapper
+              <a
+                {...trigger}
+                // The label is the accessible name already; the tooltip only shows it
+                aria-describedby={undefined}
+                href={href()}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={m.field_open({ field: props.label })}
+                class={cn(buttonClass({ variant: "ghost", size: "icon" }), "size-11 md:size-8")}
+              >
+                <Icon icon={ExternalLink} />
+              </a>
             )}
           </Tooltip>
         )}
