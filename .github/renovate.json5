@@ -19,6 +19,8 @@
       depNameTemplate: "bun",
       datasourceTemplate: "npm",
     },
+    // The next two follow Renovate's datasource git-refs (readme: a regex manager that matches
+    // currentDigest and names the tag or branch as currentValue gets the newest commit of that ref)
     {
       // The shared checks ci.yml installs straight from GitHub, at the commit of the tag v1
       customType: "regex",

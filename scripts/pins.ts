@@ -2,7 +2,8 @@
  * The supply chain rule of `bun run lint` (issue 198): what a workflow or an image build takes from
  * elsewhere is named by content, not by a tag someone else can move. An action or a reusable workflow
  * by its full commit, an image by its digest. Renovate raises both (.github/renovate.json5); for a
- * commit it needs the tag or branch in a comment behind it.
+ * commit it needs the tag or branch in a comment behind it (Renovate, manager github-actions,
+ * readme "Digest pinning and updating": a bare commit is left alone).
  */
 export type PinProblem = { path: string; line: number; message: string };
 

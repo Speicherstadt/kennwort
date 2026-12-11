@@ -124,15 +124,20 @@ auf Docker Hub hat denselben Digest und besteht dieselbe Prüfung
 wurde, nicht, dass der Quelltext fehlerfrei ist.
 
 **Was im Image steckt.** Die Stückliste (SBOM, SPDX) liegt als Attestierung neben dem Image, je
-Plattform; sie nennt die Pakete des Images und der Bau-Stufe, also auch die aus `bun.lock`:
+Plattform: ein Dokument für das Image selbst und ein weiteres für die Bau-Stufe, in der Server und
+Web-App entstehen.
 
 ```sh
+# das Image
 docker buildx imagetools inspect ghcr.io/speicherstadt/kennwort:1.2.3 \
   --format '{{ json (index .SBOM "linux/amd64").SPDX }}'
+# die Bau-Stufe
+docker buildx imagetools inspect ghcr.io/speicherstadt/kennwort:1.2.3 \
+  --format '{{ json (index .SBOM "linux/amd64").AdditionalSPDXs }}'
 ```
 
 Die Stückliste ist nicht einzeln signiert; sie gehört zum Manifest, dessen Digest die Provenance
-nennt.
+nennt. Was der Server zur Laufzeit an Paketen enthält, steht verbindlich in `bun.lock` des Commits.
 
 **Dass die Web-App aus dem Quelltext stammt.** Der Build ist reproduzierbar, jeder kann ihn
 nachbauen und mit `release.json` vergleichen:

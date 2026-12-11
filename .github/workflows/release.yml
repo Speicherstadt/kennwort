@@ -251,7 +251,8 @@ jobs:
           docker buildx imagetools create $(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON") \
             $(printf "$IMAGE@sha256:%s " *)
       # The digest of the multi-arch manifest every tag points to; Docker Hub must hold the same one,
-      # or its copy would be an image without provenance
+      # or its copy would be an image without provenance. `{{json .Manifest}}` has the field digest
+      # (docker/buildx, docs/reference/buildx_imagetools_inspect.md, "JSON output")
       - id: digest
         env:
           IMAGE: ${{ needs.prepare.outputs.image }}

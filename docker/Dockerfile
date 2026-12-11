@@ -13,8 +13,9 @@
 # Every image by digest (scripts/pins.ts, issue 198); Renovate raises tag and digest together.
 # The Bun version of package.json (packageManager): the compiled server differs between versions
 FROM oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18 AS build
-# With --sbom the SBOM of a release lists this stage too, so the packages of bun.lock that end up
-# inside the compiled server and the web build (docs.docker.com/build/metadata/attestations/sbom)
+# With --sbom a release gets a second SBOM for this stage, where the server and the web build are
+# made; the final image holds only their compiled results
+# (docs.docker.com/build/metadata/attestations/sbom, "Scan stages")
 ARG BUILDKIT_SBOM_SCAN_STAGE=true
 WORKDIR /src
 ARG SOURCE_DATE_EPOCH=""
