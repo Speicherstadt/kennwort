@@ -261,7 +261,7 @@ describe("attack: forged log lines (#196)", () => {
 });
 
 describe("the fail2ban filter of docs/verwaltung.md (#196)", () => {
-  it("finds the address of each failed, locked and limited sign-in, and of nothing else", async () => {
+  it("finds the address of each failed and limited sign-in, and of nothing else", async () => {
     const w = await weber({ rateLimit: 30 });
     for (let attempt = 0; attempt <= LOCKOUT.failures; attempt++) await w.guess();
     for (let i = 0; i < 40; i++)
@@ -272,8 +272,11 @@ describe("the fail2ban filter of docs/verwaltung.md (#196)", () => {
     const matched = w.lines
       .filter((line) => failregex().test(line))
       .map((line) => JSON.parse(line));
+    // Not a try on a locked account: the person kept out by a stranger's failures writes that
+    // line too (review of #196)
+    expect(w.security().map((line) => line.event)).toContain("sign-in-while-locked");
     expect(new Set(matched.map((line: Line) => line.event))).toEqual(
-      new Set(["sign-in-failed", "sign-in-while-locked", "rate-limited"]),
+      new Set(["sign-in-failed", "rate-limited"]),
     );
     expect(new Set(matched.map((line: Line) => line.address))).toEqual(new Set([ATTACKER]));
     // The owner's own requests from another address are in the log, and match nothing

@@ -80,17 +80,19 @@ stehen in keinem Log. Mit `KENNWORT_LOG_ADDRESSES=false` lässt der Server die A
 Zeilen ganz.
 
 Ein Beispiel für [fail2ban](https://github.com/fail2ban/fail2ban), das eine Adresse nach zehn
-solchen Zeilen in zehn Minuten für eine Stunde sperrt. Der Filter:
+Fehlversuchen oder erreichten Limits in zehn Minuten für eine Stunde sperrt. Der Filter:
 
 ```ini
 # /etc/fail2ban/filter.d/kennwort.conf
 [Definition]
-failregex = ^(?:\S+ \S+ )?\{"time":"[^"]*","level":"warn","message":"security","event":"(?:sign-in-failed|sign-in-while-locked|rate-limited)","address":"<ADDR>"
+failregex = ^(?:\S+ \S+ )?\{"time":"[^"]*","level":"warn","message":"security","event":"(?:sign-in-failed|rate-limited)","address":"<ADDR>"
 ```
 
 Der Anfang `^(?:\S+ \S+ )?` gehört dazu: Der Filter passt nur auf eine Zeile, die mit der
 Sicherheitszeile beginnt (im Journal stehen Rechner und Unit davor), nie auf denselben Text
-mitten in einer anderen Zeile.
+mitten in einer anderen Zeile. `sign-in-while-locked` zählt er mit Absicht nicht: Diese Zeile
+schreibt auch die Person selbst, wenn ein Fremder ihr Konto gesperrt hat, und sie würde mit
+ausgesperrt.
 
 Und das Jail, hier für Podman Quadlet oder Docker mit dem Log-Treiber `journald`:
 
@@ -115,5 +117,5 @@ Passe es an deine Installation an und prüfe es mit `fail2ban-regex`, bevor du d
   `DOCKER-USER` (`chain = DOCKER-USER`), sonst in die Kette für weitergeleitete Pakete.
 - Bei Docker Compose heißt der Container anders (`docker ps`), und ohne den Log-Treiber `journald`
   liest fail2ban stattdessen eine Datei, in die du das Log des Containers schreibst.
-- Teilen sich mehrere Personen eine Adresse, etwa das Büro hinter einem Router, sperrt ein Tippfehler
-  zu viel alle aus: Trag eure eigene Adresse unter `ignoreip` ein.
+- Teilen sich mehrere Personen eine Adresse, etwa das Büro hinter einem Router, zählen ihre
+  Fehlversuche zusammen: Trag eure eigene Adresse unter `ignoreip` ein.
