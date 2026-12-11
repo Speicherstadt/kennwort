@@ -31,6 +31,13 @@ const problems = [
       ...unpinnedPackages(path, read(path)),
       ...parsed(path),
     ]),
+  // The runner takes a folder with a Dockerfile and no action.yml as a container action
+  // (actions/runner, ActionManager.cs); with an action.yml, pins.ts fails on `image: Dockerfile`
+  ...scan(".github/actions/**/{Dockerfile,dockerfile}").map((path) => ({
+    path,
+    line: 1,
+    message: "name the image of a container action in its action.yml (docker://name:tag@sha256:…)",
+  })),
   ...["docker/Dockerfile", "docker/compose.yaml", "docker/quadlet/*.container"]
     .flatMap(scan)
     .flatMap((path) => [
