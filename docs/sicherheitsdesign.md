@@ -850,10 +850,10 @@ Schlüsselblock. Die Abwehr, in der Reihenfolge, in der sie greift:
   trotzdem früher herausgibt, kann es nicht öffnen (kein `r`).
 
 Der Weg von außen bleibt: Der QR-Code ist ein Link, den die Kamera-App des entsperrten Geräts
-öffnet, und einen Scanner in der App gibt es nicht (er bräuchte die Kamera-Berechtigung und einen
-QR-Leser in Web-App, PWA und Tauri-App). Ohne `/link#…` bliebe nur, den Link von Gerät zu Gerät zu
-kopieren. Ohne Passphrase käme nur ein Weg aus, bei dem die App selbst den QR-Code des Geräts
-liest, das vor der Person liegt; den gibt es heute nicht.
+öffnet. „Gerät hinzufügen“ liest ihn nicht selbst; den QR-Scanner der App (K-306,
+`apps/web/src/qr/`) nutzen nur die Einmalcodes und der Import. Ohne `/link#…` bliebe nur, den Link
+von Gerät zu Gerät zu kopieren. Ohne Passphrase käme nur ein Weg aus, bei dem die App selbst den
+QR-Code des Geräts liest, das vor der Person liegt; den gibt es für die Kopplung heute nicht.
 
 Restrisiko: Wer einem Mitglied den Link schickt und es dazu bringt, Gerätecode und Passphrase
 selbst einzugeben und danach den Vergleichscode zu bestätigen, bekommt das Konto – wie jemand, dem
