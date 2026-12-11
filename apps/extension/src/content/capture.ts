@@ -9,6 +9,9 @@
  *   last two are new and confirmation (three fields: current, new, confirmation) or, with two
  *   different values, current and new. A confirmation that differs from the new password reads as
  *   a typo: nothing is captured.
+ *
+ * A field the page marks for a one-time code (#183) is neither: a code typed or filled in the
+ * second step of a sign-in is never offered as a password to save.
  */
 import type { Submitted } from "../save/messages.ts";
 import { saysAutocomplete } from "./autocomplete.ts";
@@ -51,7 +54,11 @@ export const submittedLogin = (
   inputs: readonly HTMLInputElement[],
   shown: Shown = fieldShown,
 ): Submitted | undefined => {
-  const filled = (input: HTMLInputElement) => input.value !== "" && usable(input) && shown(input);
+  const filled = (input: HTMLInputElement) =>
+    input.value !== "" &&
+    usable(input) &&
+    !saysAutocomplete(input, "one-time-code") &&
+    shown(input);
   const passwords = inputs.filter((input) => input.type === "password" && filled(input));
   const first = passwords[0];
   if (!first) return undefined;

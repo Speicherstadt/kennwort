@@ -30,3 +30,17 @@ export const fillLogin = (
   if (password) setValue(password, values.password);
   return true;
 };
+
+/**
+ * Fills a one-time code (#183) into the field the page marked for it, if the page still shows it;
+ * never into a user name or password field
+ */
+export const fillCode = (
+  login: Login,
+  code: string,
+  shown: (input: HTMLInputElement) => boolean = fieldShown,
+) => {
+  if (!login.code || !shown(login.code)) return false;
+  setValue(login.code, code);
+  return true;
+};
