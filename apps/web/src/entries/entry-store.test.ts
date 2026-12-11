@@ -220,4 +220,29 @@ describe("entry store", () => {
     const entry = laptop.entries().find((e) => e.idText === first.value);
     expect([entry?.content.title, entry?.content.favorite]).toEqual(["Sparkasse", true]);
   });
+
+  // Self-check of issue 199: „now or not at all“ also when the server answers and refuses
+  it("leaves nothing queued when the server answers the form's save with a refusal", async () => {
+    const w = await buero();
+    const inner = memoryServer();
+    let refusing = true;
+    const server: SyncServer = {
+      pull: () => inner.pull(),
+      push: (record) => (refusing ? { ok: false, current: undefined } : inner.push(record)),
+    };
+    const store = createEntryStore(() => server, w.c.session);
+    await store.load(w.loaded.vaults, w.loaded.trust);
+    const refused = loginContent({ ...sparkasse, title: "Abgelehnt" }, names);
+    expect(await store.saveNow(w.vaultIdText, refused)).toEqual({ ok: false, error: "not-saved" });
+    expect(await store.saveNow(w.vaultIdText, refused)).toEqual({ ok: false, error: "not-saved" });
+    refusing = false;
+    expect(
+      (await store.saveNow(w.vaultIdText, loginContent({ ...sparkasse, title: "DATEV" }, names)))
+        .ok,
+    ).toBe(true);
+    const laptop = createEntryStore(() => server, w.c.session);
+    await laptop.load(w.loaded.vaults, w.loaded.trust);
+    flush();
+    expect(laptop.entries().map((e) => e.content.title)).toEqual(["DATEV"]);
+  });
 });
