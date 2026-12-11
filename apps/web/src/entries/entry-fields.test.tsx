@@ -46,8 +46,14 @@ describe("the expiry field in the editor", () => {
     expect(values).toEqual(["2027-02-28", ""]);
   });
 
+  // Review of #193: a browser that takes six digits for the year would store a text that is no day
+  it("takes no year beyond 9999, which would be stored without a reminder", () => {
+    expect(inputOf(expiresField()).max).toBe("9999-12-31");
+  });
+
   it("leaves other fields as they are", () => {
     const username = newInput("login").fields[0] as InputField;
     expect(inputOf(username).type).toBe("text");
+    expect(inputOf(username).max).toBe("");
   });
 });
