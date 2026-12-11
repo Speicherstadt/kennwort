@@ -16,6 +16,8 @@ export const launchExtension = async (
   colorScheme: "light" | "dark",
   build: "chrome" | "e2e" = "chrome",
   deviceScaleFactor = 1,
+  /** An X display to show a real window on (":99"), for input the browser itself handles */
+  display?: string,
 ) => {
   const extension = join(dist, build);
   const userDataDir = mkdtempSync(join(tmpdir(), "kennwort-extension-"));
@@ -27,6 +29,7 @@ export const launchExtension = async (
     colorScheme,
     viewport: { width: 360, height: 600 },
     deviceScaleFactor,
+    ...(display ? { headless: false, env: { ...process.env, DISPLAY: display } } : {}),
     args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
   });
   return {
