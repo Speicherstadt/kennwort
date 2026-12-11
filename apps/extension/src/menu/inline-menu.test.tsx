@@ -1,16 +1,7 @@
 import type { StoredEntry } from "@kennwort/client/entries/entries.ts";
 import { createSignal } from "solid-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  cleanUp,
-  entryButton,
-  fills,
-  HOST,
-  login,
-  NONCE,
-  settle,
-  showMenu as show,
-} from "./menu.test-kit.tsx";
+import { cleanUp, fills, HOST, login, NONCE, settle, showMenu as show } from "./menu.test-kit.tsx";
 
 // K-403: the inline menu lists the entries for its frame's exact host and asks the service worker
 // to fill only on a click the browser delivered while the menu was visible. Loading is the web
@@ -36,6 +27,9 @@ beforeEach(() => {
   ];
 });
 afterEach(cleanUp);
+
+const entryButton = (title: string) =>
+  document.querySelector<HTMLButtonElement>(`button[aria-label="${title} ausfüllen"]`);
 
 describe("the inline menu", () => {
   it("lists only the entries for its frame's exact host, under the host", async () => {

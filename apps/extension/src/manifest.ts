@@ -89,7 +89,7 @@ const contentScripts = [
 export const COMMANDS = {
   _execute_action: {
     suggested_key: { default: "Ctrl+Shift+Y", linux: "Ctrl+Shift+U" },
-    description: "__MSG_extension_action__",
+    description: "__MSG_extension_action__", // i18n-ignore: a reference into _locales
   },
 };
 

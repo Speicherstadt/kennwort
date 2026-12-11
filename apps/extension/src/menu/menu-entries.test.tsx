@@ -8,7 +8,6 @@ import {
   button,
   cleanUp,
   codes,
-  entryButton,
   fills,
   HOST,
   login,
@@ -37,6 +36,9 @@ const portalWithCode = () => withTotp("Großhandel Portal", `https://${HOST}/log
 const COPY = "Einmalcode von Großhandel Portal kopieren";
 const FILL_CODE = "Einmalcode von Großhandel Portal ausfüllen";
 afterEach(cleanUp);
+
+const entryButton = (title: string) =>
+  document.querySelector<HTMLButtonElement>(`button[aria-label="${title} ausfüllen"]`);
 
 // #183: the one-time code in the menu. It is treated like the password: it leaves the menu only on
 // a click the browser delivered while the menu was visible, and only through the service worker

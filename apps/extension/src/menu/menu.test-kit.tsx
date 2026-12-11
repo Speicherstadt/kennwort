@@ -123,8 +123,6 @@ export const showMenu = async (
   return { requests, account, answers, copied, order };
 };
 
-export const entryButton = (title: string) =>
-  document.querySelector<HTMLButtonElement>(`button[aria-label="${title} ausfüllen"]`);
 export const fills = (requests: MenuRequest[]) => requests.filter((r) => r.type === "menu-fill");
 
 export const codes = (requests: MenuRequest[]) =>
