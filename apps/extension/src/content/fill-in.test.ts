@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fillLogin } from "./fill-in.ts";
+import { fillCode, fillLogin } from "./fill-in.ts";
 
 /** happy-dom lays out nothing: every element gets the box of an ordinary field */
 const FIELD_BOX = { x: 16, y: 16, width: 240, height: 32 };
@@ -75,5 +75,34 @@ describe("fillLogin", () => {
     const password = input("password");
     password.remove();
     expect(fillLogin({ password }, { username: "a", password: "b" })).toBe(false);
+  });
+});
+
+// #183: a one-time code goes only into the field the page marked for it, and only while shown
+describe("fillCode", () => {
+  it("writes the code and fires input and change", () => {
+    const code = input("text");
+    const events: string[] = [];
+    for (const type of ["input", "change"])
+      document.body.addEventListener(type, () => events.push(type));
+    expect(fillCode({ code }, "287082")).toBe(true);
+    expect(code.value).toBe("287082");
+    expect(events).toEqual(["input", "change"]);
+  });
+
+  it("writes nothing into a login's fields or a code field the page hid meanwhile", () => {
+    const username = input("text");
+    const password = input("password");
+    expect(fillCode({ username, password }, "287082")).toBe(false);
+    expect([username.value, password.value]).toEqual(["", ""]);
+    const code = input("text");
+    expect(fillCode({ code }, "287082", () => false)).toBe(false);
+    expect(code.value).toBe("");
+  });
+
+  it("writes no login into a code field", () => {
+    const code = input("text");
+    expect(fillLogin({ code }, { username: "jonas", password: "Kupfer-17" })).toBe(false);
+    expect(code.value).toBe("");
   });
 });

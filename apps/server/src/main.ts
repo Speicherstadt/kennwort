@@ -12,6 +12,7 @@ import { createLog } from "./log.ts";
 import { PUSH_HOSTS, pushHostAllowed } from "./notifications/push.ts";
 import { loadVapid } from "./notifications/vapid.ts";
 import { createProvider } from "./oidc/provider.ts";
+import { startBackups } from "./operations/auto-backup.ts";
 import { parseCommand, runCommand } from "./operations/command.ts";
 import { PWNED_LIMIT } from "./pwned/routes.ts";
 import { upstreamRanges } from "./pwned/upstream.ts";
@@ -135,6 +136,17 @@ for (const signal of ["SIGTERM", "SIGINT"] as const)
   process.once(signal, () => {
     stop();
     process.exit(0);
+  });
+// Backups the server makes itself and the notice about an old one (#188)
+if (config.value.backup.dir || config.value.backup.maxAgeMs !== undefined)
+  startBackups({
+    db,
+    database,
+    settings: config.value.backup,
+    notify: app.notify,
+    now: Date.now,
+    startedAt: Date.now(),
+    log,
   });
 // The update notice (K-703), unless the operator turned it off
 if (updateCheck)

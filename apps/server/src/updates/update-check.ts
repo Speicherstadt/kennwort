@@ -7,9 +7,9 @@
  */
 import { eq } from "drizzle-orm";
 import type { Db } from "../db/database.ts";
-import { companies, serverKeys } from "../db/schema.ts";
+import { serverKeys } from "../db/schema.ts";
 import type { Notify } from "../notifications/notify.ts";
-import { companyAccounts } from "../notifications/recipients.ts";
+import { notifyOperators } from "../notifications/recipients.ts";
 import { formatVersion, isNewer, parseVersion, type Version } from "./releases.ts";
 
 /** Not at the very start: a server restarted in a loop asks no more than once in a while */
@@ -46,12 +46,7 @@ export const checkForUpdate = async (deps: UpdateCheckDeps) => {
   const before = parseVersion(announced(deps.db) ?? "");
   if (before && !isNewer(latest, before)) return undefined;
   remember(deps.db, version, deps.now());
-  for (const { id } of deps.db.select({ id: companies.id }).from(companies).all())
-    deps.notify({
-      companyId: id,
-      recipients: companyAccounts(deps.db, id, ["owner", "admin"]),
-      kind: "update-available",
-    });
+  notifyOperators(deps.db, deps.notify, "update-available");
   return version;
 };
 
