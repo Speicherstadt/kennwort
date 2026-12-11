@@ -2,11 +2,12 @@
 // he typed, signs the name of a member who has none yet, and changes one; the server's label is
 // never what gets signed.
 import { type Certificate, encodeBytes, isCertified, type MemberView } from "@kennwort/core";
+import { bundleFingerprint, comparisonCode } from "@kennwort/crypto";
 import { m } from "@kennwort/ui";
 import { describe, expect, it } from "vitest";
 import { annaRow, jonasCompany, ownerRow, type Row, server } from "./members.test-kit.ts";
 import { confirm, invite, loadMembers } from "./members.ts";
-import { mayName, signName } from "./naming.ts";
+import { isOwn, mayName, nameCode, ownNameCode, signName } from "./naming.ts";
 import { hasSignedName, isMarkedUnconfirmed, personLabel } from "./person-name.ts";
 
 type Company = Awaited<ReturnType<typeof jonasCompany>>;
@@ -177,6 +178,58 @@ describe("signing a member's name (#190)", () => {
     expect(mayName(c.opened, me, { ...view, leftAt: 1 })).toBe(false);
     const { rootSecretKey: _, ...state } = c.opened.state;
     expect(mayName({ ...c.opened, state }, me, view)).toBe(false);
+  });
+});
+
+// Found in the self-check: naming a member must not sign the server's word for who the account is
+describe("whose account it is (#190)", () => {
+  it("gives the code of the keys the name gets signed with, to compare with the person", async () => {
+    const { c, s, anna } = await oldCompany();
+    const { views } = await listed(c, s.api);
+    const view = viewOf(views, anna.row);
+    expect(nameCode(view)).toBe(
+      comparisonCode(
+        bundleFingerprint(anna.account.upload.xwingPublicKey, anna.account.upload.edPublicKey),
+      ),
+    );
+    // Anna reads the same code off her own device
+    expect(nameCode(view)).not.toBe(ownNameCode(c.opened));
+    const { certificate: _, ...bare } = view;
+    expect(nameCode(bare)).toBeUndefined();
+  });
+
+  it("signs the own name only onto the keys this device holds", async () => {
+    const { c, s, rows, anna } = await oldCompany();
+    const { views, me } = await listed(c, s.api);
+    expect(nameCode(me as MemberView)).toBe(ownNameCode(c.opened));
+    expect(isOwn(c.opened, me as MemberView)).toBe(true);
+    expect(isOwn(c.opened, viewOf(views, anna.row))).toBe(false);
+    expect(isOwn(undefined, me as MemberView)).toBe(false);
+    // A view under Jonas's ID with Anna's certified keys: not his keys, nothing is signed
+    const forged = { ...viewOf(views, anna.row), accountId: c.opened.accountId };
+    expect(await signName(s.api, c.session, views, forged, "Jonas Weber")).toEqual({
+      ok: false,
+      error: "failed",
+    });
+    expect(s.calls).not.toContain("name");
+    expect(rows[1]?.certificate && "name" in rows[1].certificate).toBe(false);
+  });
+
+  it("leaves an invitation's name out when another member has it signed meanwhile", async () => {
+    const c = await jonasCompany();
+    const anna = annaRow(c);
+    const s = server(c, [ownerRow(c), anna.row]);
+    await c.session.updateState(s.api, (state) => ({
+      ...state,
+      invitationNames: { [encodeBytes(anna.invitation.id)]: "Jonas Weber" },
+    }));
+    const first = await listed(c, s.api);
+    await signName(s.api, c.session, first.views, first.me as MemberView, "Jonas Weber");
+    const { views, me } = await listed(c, s.api);
+    expect(await confirm(s.api, c.session, viewOf(views, anna.row), me, views)).toEqual({
+      ok: true,
+    });
+    expect(s.certified[0] && "name" in s.certified[0]).toBe(false);
   });
 });
 

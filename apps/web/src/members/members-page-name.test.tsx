@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { type Certificate, certify, isCertified } from "@kennwort/core";
+import { bundleFingerprint, comparisonCode } from "@kennwort/crypto";
 import { setLocale } from "@kennwort/ui";
 import { render } from "@solidjs/web";
 import { flush } from "solid-js";
@@ -88,8 +89,17 @@ describe("MembersPage names (#190)", () => {
     labelled(page, "Namen von Anna (Name unbestätigt) bestätigen")?.click();
     await settle();
     const dialog = page.querySelector("dialog");
-    expect(dialog?.textContent).toContain("Diesen Namen nennt nur der Server");
-    expect(dialog?.querySelector<HTMLInputElement>("input")?.value).toBe("Anna");
+    // What the server says is shown as its word and never filled in: Jonas compares the code of
+    // the keys the name gets signed with, and types the name of whoever shows him that code
+    expect(dialog?.textContent).toContain("Einen Namen nennt bisher nur der Server");
+    expect(dialog?.textContent).toContain("Der Server nennt das Konto „Anna“");
+    expect(dialog?.querySelector<HTMLInputElement>("input")?.value).toBe("");
+    const anna = list[1] as (typeof list)[number];
+    expect(dialog?.querySelector('[data-testid="name-code"]')?.textContent).toBe(
+      comparisonCode(
+        bundleFingerprint(anna.xwingPublicKey as Uint8Array, anna.edPublicKey as Uint8Array),
+      ),
+    );
     // The server goes on listing another name: it counts for nothing beside the signed one
     list[1] = { ...list[1], name: "Max Kaya" } as (typeof list)[number];
     await signIn(page, "Anna Weber");
@@ -98,15 +108,18 @@ describe("MembersPage names (#190)", () => {
     expect(signed?.name).toBe("Anna Weber");
     expect(signed && isCertified(c.rootPublicKey, signed)).toBe(true);
     expect(page.querySelector("dialog")).toBeNull();
-    const anna = rows(page)[1];
-    expect(anna?.textContent).toContain("Anna Weber");
-    expect(anna?.textContent).not.toContain("Name unbestätigt");
-    expect(anna?.textContent).not.toContain("Max Kaya");
+    const annaRowAfter = rows(page)[1];
+    expect(annaRowAfter?.textContent).toContain("Anna Weber");
+    expect(annaRowAfter?.textContent).not.toContain("Name unbestätigt");
+    expect(annaRowAfter?.textContent).not.toContain("Max Kaya");
     expect(page.querySelector("select")?.getAttribute("aria-label")).toBe("Rolle von Anna Weber");
     // A signed name is changed from the same place
     labelled(page, "Namen von Anna Weber ändern")?.click();
     await settle();
     expect(page.querySelector("dialog")?.textContent).toContain("mit den Schlüsseln dieses Kontos");
+    // A signed name starts the field, and there is no code to compare: the name is on these keys
+    expect(page.querySelector<HTMLInputElement>("dialog input")?.value).toBe("Anna Weber");
+    expect(page.querySelector('[data-testid="name-code"]')).toBeNull();
     await signIn(page, "Anna Kaya");
     expect(rows(page)[1]?.textContent).toContain("Anna Kaya");
   });
@@ -121,6 +134,9 @@ describe("MembersPage names (#190)", () => {
     expect(own?.hasAttribute("aria-label")).toBe(false);
     own?.click();
     await settle();
+    // His own account: this device holds the keys, so there is no code and nothing from the server
+    expect(page.querySelector("dialog")?.textContent).toContain("Das ist dein eigenes Konto");
+    expect(page.querySelector('[data-testid="name-code"]')).toBeNull();
     await signIn(page, "Jonas Weber");
     expect(rows(page)[0]?.textContent).toContain("Jonas Weber");
     labelled(page, "Namen von Anna (Name unbestätigt) bestätigen")?.click();

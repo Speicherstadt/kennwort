@@ -11,12 +11,40 @@ import {
   type MemberView,
   nameMember,
 } from "@kennwort/core";
+import { bundleFingerprint, comparisonCode, constantTimeEqual } from "@kennwort/crypto";
 import type { Opened, Session } from "../session/session.ts";
 import { type MembersDeps, mayConfirm } from "./members.ts";
 
 /** Owners and admins with the root key name a member the root confirms and who is still in */
 export const mayName = (opened: Opened, me: MemberView | undefined, view: MemberView) =>
   mayConfirm(opened, me) && view.status === "certified" && view.leftAt == null;
+
+/**
+ * The code of the keys the name gets signed with: the owner or admin compares it with the one the
+ * person sees on their own device before signing a name nobody signed yet. The certificate says
+ * which keys the account has, not whose account it is; the server's label is no answer to that
+ */
+export const nameCode = (view: MemberView) =>
+  view.certificate
+    ? comparisonCode(
+        bundleFingerprint(view.certificate.xwingPublicKey, view.certificate.edPublicKey),
+      )
+    : undefined;
+
+/** The own account's code, for the person to read out */
+export const ownNameCode = (opened: Opened) =>
+  comparisonCode(bundleFingerprint(opened.keyBlock.xwing.publicKey, opened.keyBlock.ed.publicKey));
+
+export const isOwn = (opened: Opened | undefined, view: MemberView) =>
+  opened !== undefined && encodeBytes(opened.accountId) === encodeBytes(view.accountId);
+
+/** The own name goes only onto the keys this device holds: no code to compare, so it checks itself */
+const ownKeys = (opened: Opened, view: MemberView) =>
+  view.certificate !== undefined &&
+  constantTimeEqual(
+    bundleFingerprint(view.certificate.xwingPublicKey, view.certificate.edPublicKey),
+    bundleFingerprint(opened.keyBlock.xwing.publicKey, opened.keyBlock.ed.publicKey),
+  );
 
 export type NameError = "bad-name" | "taken" | "failed";
 
@@ -39,6 +67,7 @@ export const signName = async (
   if (name === undefined) return { ok: false, error: "bad-name" };
   if (isNameTaken(views, view.accountId, name)) return { ok: false, error: "taken" };
   if (!opened || !root) return { ok: false, error: "failed" };
+  if (isOwn(opened, view) && !ownKeys(opened, view)) return { ok: false, error: "failed" };
   const id = encodeBytes(view.accountId);
   const certificate = nameMember(root, view, name, seconds(), opened.state.certificates[id] ?? 0);
   if (!certificate || !(await api.nameMember(opened.token, certificate)))

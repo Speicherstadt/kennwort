@@ -1,6 +1,6 @@
 import { ed25519KeyPair } from "@kennwort/crypto";
+import vectors from "@kennwort/crypto/vectors/certificate-v2.json" with { type: "json" };
 import { describe, expect, it } from "vitest";
-import vectors from "../../../crypto/vectors/certificate-v2.json" with { type: "json" };
 import { type CompanyRole, certificateMessage, certify, isCertified } from "./certificate.ts";
 
 const hex = (bytes: Uint8Array) => Buffer.from(bytes).toString("hex");

@@ -51,6 +51,8 @@ describe("cleanMemberName", () => {
     ["paragraph separator", "Anna Max"],
     ["private use", "Anna"],
     ["lone surrogate", "Anna\ud800"],
+    ["noncharacter", "Anna Weber\uffff"],
+    ["code point without an assignment", "Anna\u0378"],
   ])("refuses a %s", (_what, name) => {
     expect(cleanMemberName(name)).toBeUndefined();
     expect(isMemberName(name)).toBe(false);

@@ -3,7 +3,7 @@
  * the new bundle with the one the person sees on their own device and certifies it only then. The
  * old keys cannot vouch for the new ones: whoever has the kit has them too.
  */
-import { encodeBytes, type MemberView } from "@kennwort/core";
+import { encodeBytes, isNameTaken, type MemberView } from "@kennwort/core";
 import { Button, Dialog, m } from "@kennwort/ui";
 import { createSignal, Show } from "solid-js";
 import { confirmRenewed, renewedCode } from "../account/renew.ts";
@@ -55,13 +55,18 @@ export const createRenewedCheck = (
 ) => {
   const [checking, ask] = createSignal<MemberView>();
   const [busy, setBusy] = createSignal(false);
-  const confirm = (view: MemberView, me: MemberView | undefined, name?: string) =>
+  const confirm = (
+    view: MemberView,
+    me: MemberView | undefined,
+    name?: string,
+    views: readonly MemberView[] = [],
+  ) =>
     act(async () => {
       setBusy(true);
       const company = me?.certificate?.companyId;
       const enrolled = view.status === "enrolled";
       const done = enrolled
-        ? await confirmEnrolled(deps.api, deps.session, view, company, name)
+        ? await confirmEnrolled(deps.api, deps.session, view, company, name, views)
         : await confirmRenewed(deps.api, deps.session, view, company);
       setBusy(false);
       ask(undefined);
@@ -75,6 +80,7 @@ export const createRenewedCheck = (
 export const RenewedCheck = (props: {
   check: ReturnType<typeof createRenewedCheck>;
   me: MemberView | undefined;
+  views: readonly MemberView[];
   session: Session;
 }) => (
   <Show when={props.check.checking()}>
@@ -99,7 +105,8 @@ export const RenewedCheck = (props: {
           }
           session={props.session}
           busy={props.check.busy()}
-          onConfirm={(name) => void props.check.confirm(view(), props.me, name)}
+          taken={(name) => isNameTaken(props.views, view().accountId, name)}
+          onConfirm={(name) => void props.check.confirm(view(), props.me, name, props.views)}
           onClose={() => props.check.ask(undefined)}
         />
       </Show>

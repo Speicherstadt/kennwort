@@ -14,9 +14,14 @@ export const MEMBER_NAME_LENGTH = 64;
 /**
  * Controls, format characters (bidi marks, embeddings and isolates, zero-width, soft hyphen, tags),
  * private use, lone surrogates, line and paragraph separators, everything a renderer ignores by
- * default (variation selectors, fillers), and the braille blank
+ * default (variation selectors, fillers), and the braille blank: General_Category and
+ * Default_Ignorable_Code_Point of UAX #44 (5.7.1 and DerivedCoreProperties.txt), bidi controls of
+ * UAX #9 (2.1 to 2.6). Code points without an assignment (Cn) too: NFC is stable only for assigned
+ * ones (UAX #15, section 3: an unassigned one "might not be in normalized form according to a
+ * future version of Unicode"), and a later version may make one a format character
  */
-const HIDDEN = /[\p{Cc}\p{Cf}\p{Co}\p{Cs}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}⠀]/u;
+const HIDDEN =
+  /[\p{Cc}\p{Cf}\p{Co}\p{Cs}\p{Cn}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800]/u;
 
 /** The name to sign for what a person typed; undefined when it cannot be one */
 export const cleanMemberName = (typed: string): string | undefined => {

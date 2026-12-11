@@ -20,11 +20,24 @@ export const EnrolledDialog = (props: {
   busy: boolean;
   /** With the name the owner or admin gives the person: the certificate signs it (#190) */
   onConfirm: (name: string) => void;
+  /** Whether another member already has this name signed */
+  taken: (name: string) => boolean;
   onClose: () => void;
 }) => {
   // The provider's name is only a start; read once, the dialog is made anew each time it opens
   const [name, setName] = createSignal(untrack(() => props.view.unconfirmedName ?? ""));
-  const valid = () => cleanMemberName(name()) !== undefined;
+  const clean = () => cleanMemberName(name());
+  const taken = () => {
+    const typed = clean();
+    return typed !== undefined && props.taken(typed);
+  };
+  const valid = () => clean() !== undefined && !taken();
+  const hint = () =>
+    taken()
+      ? m.members_name_taken()
+      : valid() || name() === ""
+        ? m.members_enrolled_name_hint()
+        : m.members_name_invalid();
   return (
     <Dialog
       open
@@ -47,9 +60,7 @@ export const EnrolledDialog = (props: {
         <Show when={!props.mine}>
           <Input
             label={m.members_invite_name()}
-            hint={
-              valid() || name() === "" ? m.members_enrolled_name_hint() : m.members_name_invalid()
-            }
+            hint={hint()}
             value={name()}
             maxlength={MEMBER_NAME_LENGTH}
             required

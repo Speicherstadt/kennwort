@@ -214,9 +214,11 @@ Kryptografie.
   Admin den Namen unter [Team → Mitglieder](team.md#mitglieder) nachträgt. Gleich aussehende
   Buchstaben aus verschiedenen Schriften erkennt Kennwort nicht; unsichtbare Zeichen und Zeichen,
   die die Schreibrichtung ändern, lehnt es ab.
-- **Neue Einträge vorenthalten:** Was ein Gerät nie gesehen hat, kann der Server verschweigen. Das
-  gilt auch für ein neueres Zertifikat: Ein Gerät, das es nie gesehen hat, kann der Server mit dem
-  früheren Namen oder der früheren Rolle eines Kontos täuschen.
+- **Neue Einträge vorenthalten:** Was ein Gerät nie gesehen hat, kann der Server verschweigen.
+- **Früheres Zertifikat zurückgespielt:** Der Server kann einem Gerät das frühere Zertifikat eines
+  Kontos zeigen, also dessen früheren signierten Namen oder die frühere Rolle, nie den Namen eines
+  anderen Kontos ([P-07](sicherheitsdesign.md#p-07-firmen-wurzelschlussel-und-zertifikate),
+  Restrisiken).
 - **Außerhalb des Modells:** Schadsoftware auf dem entsperrten Gerät, ein Angreifer mit dem
   entsperrten Gerät in der Hand, ein kompromittierter Browser oder ein kompromittiertes
   Betriebssystem ([Bedrohungsmodell](sicherheitsdesign.md#bedrohungsmodell)).

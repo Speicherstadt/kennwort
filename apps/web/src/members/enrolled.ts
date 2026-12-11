@@ -10,6 +10,7 @@ import {
   type Certificate,
   certifyEnrolled,
   encodeBytes,
+  isNameTaken,
   type MemberView,
 } from "@kennwort/core";
 import { bundleFingerprint, comparisonCode, constantTimeEqual } from "@kennwort/crypto";
@@ -64,10 +65,13 @@ export const confirmEnrolled = async (
   company: Uint8Array | undefined,
   /** The name the owner or admin gives the person; the certificate signs it (#190) */
   name?: string,
+  /** The checked list: no name another member has signed (#190) */
+  views: readonly MemberView[] = [],
 ) => {
   const opened = session.opened();
   const root = opened?.state.rootSecretKey;
   if (!opened || !root || !company) return false;
+  if (name !== undefined && isNameTaken(views, view.accountId, name)) return false;
   const certificate = certifyEnrolled(root, view, company, seconds(), name);
   if (!certificate) return false;
   let refused = false;

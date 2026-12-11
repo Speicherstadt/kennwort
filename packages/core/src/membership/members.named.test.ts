@@ -99,16 +99,34 @@ describe("the name a client shows for a member", () => {
     });
   });
 
-  it("stays the signed one under a root the company replaced", () => {
+  it("is unconfirmed under a root the company replaced: whoever kept it can backdate any name", () => {
     const retired = [{ publicKey: root.publicKey, until: 100 }];
     const next = ed25519KeyPair(new Uint8Array(32).fill(9));
-    const [view] = checkMembers(
+    // Max's account with a certificate of the old root that calls him Anna Weber
+    const backdated = cert(max, { name: "Anna Weber" });
+    const [former] = checkMembers(
       next.publicKey,
-      [row(anna, { name: "Max Kaya", certificate: annaNamed })],
+      [row(max, { certificate: backdated })],
       {},
       retired,
     );
-    expect(view).toMatchObject({ name: "Anna Weber", unconfirmedName: null, status: "former" });
+    expect(former).toMatchObject({
+      name: null,
+      unconfirmedName: "Anna Weber",
+      status: "former",
+    });
+    // The same as an earlier certificate of a renewed bundle: the new certificate signs no such name
+    const fresh = person(0x31);
+    const [renewed] = checkMembers(
+      next.publicKey,
+      [row(max, { xwingPublicKey: fresh.xwing, edPublicKey: fresh.ed, previous: [backdated] })],
+      {},
+      retired,
+    );
+    expect(renewed).toMatchObject({ name: null, unconfirmedName: "Anna Weber", status: "renewed" });
+    const certificate = renewed && certifyRenewed(next.secretKey, renewed, company, 200, 0);
+    expect(certificate).toBeDefined();
+    expect(certificate && "name" in certificate).toBe(false);
   });
 
   it("is the newest earlier certificate's while a renewed bundle waits for its own", () => {

@@ -66,6 +66,13 @@ describe("confirmEnrolled", () => {
     expect(await confirmEnrolled(s.api, c.session, listed, company, " Sandra  Lange ")).toBe(true);
     expect(s.certified[0]?.name).toBe("Sandra Lange");
     expect(s.certified[0] && isCertified(c.rootPublicKey, s.certified[0])).toBe(true);
+    // Nor does a name another member has signed, however it is written
+    const taken: MemberView[] = [
+      { accountId: c.opened.accountId, name: "Sandra Lange", role: "owner", status: "certified" },
+    ];
+    expect(await confirmEnrolled(s.api, c.session, listed, company, "sandra LANGE", taken)).toBe(
+      false,
+    );
     // A name that cannot be one certifies nothing
     expect(await confirmEnrolled(s.api, c.session, listed, company, "Sandra\u202e")).toBe(false);
     expect(s.certified).toHaveLength(1);

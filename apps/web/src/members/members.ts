@@ -23,6 +23,7 @@ import {
   cleanMemberName,
   encodeBytes,
   grantRecoveryKey,
+  isNameTaken,
   type MemberView,
   newerCertificates,
   newInvitation,
@@ -273,7 +274,13 @@ const certifyAgainst = (
   company: Uint8Array,
   pending: PendingMember,
   state: AccountState,
+  views: readonly MemberView[],
 ): Checked => {
+  // No two members get the same name signed (#190): a name taken meanwhile is left out, and the
+  // member is named afterwards like one from before
+  const invitation = encodeBytes(pending.invitation.id);
+  const typed = state.invitationNames[invitation];
+  const free = typed !== undefined && !isNameTaken(views, pending.accountId, typed);
   const known = state.bundles[encodeBytes(pending.accountId)];
   const fingerprint = bundleFingerprint(pending.xwingPublicKey, pending.edPublicKey);
   if (known && !constantTimeEqual(known, fingerprint)) return { ok: false, error: "other-keys" };
@@ -284,7 +291,7 @@ const certifyAgainst = (
       companyId: company,
       rootSecretKey: state.rootSecretKey,
       certified: state.invitations,
-      names: state.invitationNames,
+      names: free ? { [invitation]: typed } : {},
     },
     pending,
   );
@@ -307,6 +314,8 @@ export const confirm = async (
   session: Session,
   view: MemberView,
   me: MemberView | undefined,
+  /** The checked list, so the invitation's name goes to nobody while another member has it */
+  views: readonly MemberView[] = [],
 ): Promise<{ ok: true } | { ok: false; error: ConfirmError }> => {
   const opened = session.opened();
   const company = me?.certificate?.companyId;
@@ -314,7 +323,7 @@ export const confirm = async (
   if (!opened || !pending || !company) return { ok: false, error: "failed" };
   let checked: Checked | undefined;
   const remembered = await session.updateState(api, (state) => {
-    checked = certifyAgainst(opened, company, pending, state);
+    checked = certifyAgainst(opened, company, pending, state, views);
     return checked.ok ? remembering(state, pending) : undefined;
   });
   if (checked && !checked.ok) return checked;

@@ -21,6 +21,7 @@ import {
   type ConfirmError,
   confirm,
   invite,
+  type Loaded,
   leaveCompany,
   loadMembers,
   type MembersDeps,
@@ -73,29 +74,63 @@ const isAccount = (view: MemberView, opened: Opened | undefined) =>
   encodeBytes(view.accountId) === encodeBytes(opened?.accountId ?? new Uint8Array());
 
 /** The title with the number of people in the company, once the list is there */
-const Header = (props: { count: number | undefined }) => (
-  <div class="mb-5 flex items-start gap-3.5">
-    <span class="hidden size-12 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground md:grid">
-      <Icon icon={Users} size={22} />
-    </span>
-    <div class="grid min-w-0 flex-1 gap-1">
-      <div class="flex flex-wrap items-center gap-2">
-        <h1 id="page-title" class="text-[28px] leading-tight font-semibold md:text-[22px]">
-          {m.members_title()}
-        </h1>
-        <Loading fallback={null}>
-          <Show when={props.count !== undefined}>
-            <Badge variant="secondary">
-              {props.count === 1
-                ? m.vault_access_people_one()
-                : m.vault_access_people_many({ count: String(props.count) })}
-            </Badge>
-          </Show>
-        </Loading>
+const Header = (props: { views: readonly MemberView[] | undefined }) => {
+  const count = () => props.views?.filter((v) => v.leftAt == null).length;
+  return (
+    <div class="mb-5 flex items-start gap-3.5">
+      <span class="hidden size-12 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground md:grid">
+        <Icon icon={Users} size={22} />
+      </span>
+      <div class="grid min-w-0 flex-1 gap-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 id="page-title" class="text-[28px] leading-tight font-semibold md:text-[22px]">
+            {m.members_title()}
+          </h1>
+          <Loading fallback={null}>
+            <Show when={count() !== undefined}>
+              <Badge variant="secondary">
+                {count() === 1
+                  ? m.vault_access_people_one()
+                  : m.vault_access_people_many({ count: String(count()) })}
+              </Badge>
+            </Show>
+          </Loading>
+        </div>
+        <p class={cn(introClass, "mb-0")}>{m.members_intro()}</p>
       </div>
-      <p class={cn(introClass, "mb-0")}>{m.members_intro()}</p>
     </div>
-  </div>
+  );
+};
+
+const roleProblem = (done: boolean) => (done ? undefined : m.members_role_failed());
+
+type Right = (opened: Opened, me: MemberView | undefined) => boolean;
+
+/** A right that needs the open account, such as confirming or giving roles */
+const allowed = (opened: Opened | undefined, right: Right, me: MemberView | undefined) =>
+  opened !== undefined && right(opened, me);
+
+/** The checked list, once it loaded without a problem */
+const listOf = (loaded: Load | undefined) => (loaded?.ok ? loaded.value : undefined);
+
+/** What the rows open: leaving and the exit report, comparing codes, signing a name */
+const Dialogs = (props: {
+  leaving: ReturnType<typeof createLeaving>;
+  renewal: ReturnType<typeof createRenewedCheck>;
+  naming: ReturnType<typeof createNaming>;
+  list: Loaded;
+  session: Session;
+}) => (
+  <>
+    <ExitDialogs leaving={props.leaving} />
+    <RenewedCheck
+      check={props.renewal}
+      me={props.list.me}
+      views={props.list.views}
+      session={props.session}
+    />
+    <Naming naming={props.naming} views={props.list.views} session={props.session} />
+  </>
 );
 
 export const MembersPage = (props: {
@@ -109,11 +144,7 @@ export const MembersPage = (props: {
   const [busy, setBusy] = createSignal(false);
   const [problem, setProblem] = createSignal<string>();
   const opened = () => props.session.opened();
-  /** A right that needs the open account, such as confirming or giving roles */
-  const may = (right: (o: Opened, me: MemberView | undefined) => boolean, me?: MemberView) => {
-    const current = opened();
-    return current !== undefined && right(current, me);
-  };
+  const may = (right: Right, me?: MemberView) => allowed(opened(), right, me);
   // The list as the client checked it, errors as values; null while the account is locked. The
   // account is read with the options, so a load uses the state the page shows
   const members = useQuery(() => {
@@ -136,10 +167,7 @@ export const MembersPage = (props: {
   const firstLoad = resolve(() => members.data);
   // Once on screen; the page lives only while the account is open
   onSettled(() => void adoptAfter(firstLoad, props, setProblem));
-  const ready = () => {
-    const loaded = members.data;
-    return loaded?.ok ? loaded.value : undefined;
-  };
+  const ready = () => listOf(members.data);
   const afterRoot = refreshAfterRoot(client);
   /** A change to the list: busy while it runs, its problem shown, then the list anew */
   const act = async (work: () => Promise<string | undefined>) => {
@@ -152,19 +180,16 @@ export const MembersPage = (props: {
   };
   const doConfirm = (view: MemberView, me: MemberView | undefined) =>
     act(async () => {
-      const done = await confirm(props.api, props.session, view, me);
+      const done = await confirm(props.api, props.session, view, me, ready()?.views);
       return done.ok ? undefined : confirmText(done.error);
     });
   const renewal = createRenewedCheck(props, act);
   const naming = createNaming(props, refresh);
   const doRole = (view: MemberView, role: MemberView["role"]) =>
-    act(async () =>
-      (await setRole(props.api, props.session, view, role)) ? undefined : m.members_role_failed(),
-    );
-  const activeCount = () => ready()?.views.filter((v) => v.leftAt == null).length ?? 0;
+    act(async () => roleProblem(await setRole(props.api, props.session, view, role)));
   return (
     <section aria-labelledby="page-title" class={pageClass("wide")}>
-      <Header count={ready() ? activeCount() : undefined} />
+      <Header views={ready()?.views} />
       <div class="grid gap-6">
         <Loading>
           <LoadProblem
@@ -206,14 +231,19 @@ export const MembersPage = (props: {
                           onRemove={() => leaving.ask(view)}
                           onReport={() => leaving.show(view)}
                           onName={() => naming.ask(view)}
+                          onOwnCode={() => naming.showOwnCode(true)}
                         />
                       )}
                     </For>
                   </ul>
                 </div>
-                <ExitDialogs leaving={leaving} />
-                <RenewedCheck check={renewal} me={list().me} session={props.session} />
-                <Naming naming={naming} views={list().views} />
+                <Dialogs
+                  leaving={leaving}
+                  renewal={renewal}
+                  naming={naming}
+                  list={list()}
+                  session={props.session}
+                />
                 <div class="grid content-start gap-4">
                   <CompanySections
                     session={props.session}

@@ -245,7 +245,7 @@ export const checkMembers = (
       accountId: member.id,
       role: member.role,
       leftAt: member.leftAt ?? null,
-      ...namesOf(view, member.name),
+      ...namesOf(root, view, member.name),
       ...view,
     };
   });
@@ -259,21 +259,25 @@ const newestOf = (certificates: readonly Certificate[]) =>
   );
 
 /**
- * The signed name from the certificate that checked out (while a renewed bundle waits: from the
- * newest earlier one), else the server's word as unconfirmed; an invalid account has neither
+ * The signed name: from the certificate the root in force signs, and while a renewed bundle waits,
+ * from the newest earlier one if that root signed it. A name under a root the company replaced
+ * counts like the server's word: whoever kept that root can backdate a certificate with any name
+ * (P-07). An invalid account has no name at all
  */
 const namesOf = (
+  root: Uint8Array,
   view: Pick<MemberView, "status" | "certificate" | "previous">,
   listed: string | null,
 ): Pick<MemberView, "name" | "unconfirmedName"> => {
   if (view.status === "invalid") return { name: null, unconfirmedName: null };
-  const signed = (view.certificate ?? newestOf(view.previous ?? []))?.name;
-  return signed === undefined
-    ? {
+  const certificate = view.certificate ?? newestOf(view.previous ?? []);
+  const claimed = certificate?.name ?? listed;
+  return certificate?.name !== undefined && isCertified(root, certificate)
+    ? { name: certificate.name, unconfirmedName: null }
+    : {
         name: null,
-        unconfirmedName: (listed === null ? undefined : cleanMemberName(listed)) ?? null,
-      }
-    : { name: signed, unconfirmedName: null };
+        unconfirmedName: (claimed === null ? undefined : cleanMemberName(claimed)) ?? null,
+      };
 };
 
 /**

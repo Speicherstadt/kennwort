@@ -305,7 +305,9 @@ mit seiner eigenen Bezeichnung beginnt; eine Signatur der einen Version gilt nie
 Versteckt heißt: Steuerzeichen, Formatzeichen (Bidi-Marken, -Einbettungen und -Isolate, Zeichen
 ohne Breite, weicher Trennstrich, Tag-Zeichen), private Zeichen, einzelne Surrogate, Zeilen- und
 Absatztrenner, alles, was Unicode als „Default Ignorable“ führt (Variantenselektoren, Füllzeichen),
-und das leere Braille-Muster. Wer signiert, bringt die Eingabe in diese Form oder lehnt sie ab; wer
+das leere Braille-Muster und Codepunkte, die Unicode noch nicht vergeben hat (Kategorien und
+Eigenschaft nach UAX #44, Bidi-Zeichen nach UAX #9; NFC ist nur für vergebene Codepunkte stabil,
+UAX #15, Abschnitt 3). Wer signiert, bringt die Eingabe in diese Form oder lehnt sie ab; wer
 prüft, nimmt einen Namen nur, wenn er schon genau so dasteht. Das ist nötig, weil `enc` jede
 Zeichenkette in NFC schreibt (F-04): Ein Name in anderer Form trüge sonst dieselbe Signatur.
 Umgesetzt in `packages/core/src/membership/member-name.ts` und `certificate.ts`; Testvektoren in
@@ -998,20 +1000,39 @@ durchgelassen hat.
       Wurzelschlüssels, den der Server hält, für dieselben Schlüssel und dieselbe Rolle und später
       als das Zertifikat, das es ersetzt; er schreibt `member-renamed` ins Audit-Log. So trägt ein
       Inhaber oder Admin auch den Namen eines Kontos nach, dessen Zertifikat noch keinen hat
-      (v1, vor dieser Version bestätigt), auch den eigenen. Zwei Mitgliedern, die noch in der Firma
-      sind, signiert ein Client nicht denselben Namen (verglichen ohne Groß- und Kleinschreibung,
-      nach NFKC).
+      (v1, vor dieser Version bestätigt), auch den eigenen.
+    - **Wem das Konto gehört**, sagt das Zertifikat nicht, nur welche Schlüssel es hat. Trägt ein
+      Inhaber oder Admin einen Namen nach, zeigt der Dialog darum den Vergleichscode des Bündels
+      (F-04), an das der Name signiert wird, und er vergleicht ihn mit dem Code, den die Person
+      auf ihrem eigenen Gerät unter „Meinen Code zeigen“ sieht. Was der Server als Namen nennt,
+      steht als dessen Wort daneben und wird nie in das Feld übernommen: Sonst signierte der
+      Firmenschlüssel einen Namen, den der Server vorher vertauscht hat. Beim eigenen Konto entfällt
+      der Vergleich; der Client signiert den eigenen Namen nur an die Schlüssel, die er selbst hält.
+      Ein schon signierter Name lässt sich ohne Vergleich ändern: Er steht bereits an diesen
+      Schlüsseln.
+    - Zwei Mitgliedern, die noch in der Firma sind, signiert ein Client nicht denselben Namen
+      (verglichen nach NFKC und in Kleinbuchstaben): beim Nachtragen und Ändern nicht, beim
+      Anmeldedienst nicht, und eine Einladung, deren Name inzwischen vergeben ist, bestätigt er
+      ohne Namen. Der Server prüft das nicht.
     - Jedes Zertifikat, das ein Client neu ausstellt, übernimmt den Namen aus dem geprüften: bei
       einer neuen Rolle, einem neuen Wurzelschlüssel und nach einer Schlüsselerneuerung
       ([P-12](#p-12-recovery-kit), aus dem neuesten früheren Zertifikat). Der Server nimmt eine
       Rolle oder einen Wurzelwechsel nur mit unverändertem Namen; einen Namen ändert allein der
       Schritt oben.
-    - Restrisiken: Ein Gerät, das das Zertifikat mit dem neueren Namen nie gesehen hat, kann der
-      Server mit dem früheren täuschen, wie bei der Rolle (oben); spielt er ein Zertifikat ohne
-      Namen zurück, steht dort „Name unbestätigt“, kein falscher Name. Buchstaben verschiedener
-      Schriften, die gleich aussehen (lateinisches a, kyrillisches а), bleiben möglich: Einen Namen
-      signiert nur ein Inhaber oder Admin, und er sieht ihn dabei. Ein eigenes signiertes Log der
-      Namensänderungen gibt es so wenig wie eines der Firmenrollen.
+    - Ein Name unter einem Wurzelschlüssel, den die Firma ersetzt hat (Status „Alter
+      Firmenschlüssel“, oder das frühere Zertifikat eines erneuerten Bündels), zählt wie das Wort
+      des Servers: Wer den alten Schlüssel behalten hat, kann ein Zertifikat mit jedem Namen
+      zurückdatieren.
+    - Restrisiken: Spielt der Server ein früheres Zertifikat eines Kontos zurück, zeigt ein Gerät
+      den früheren signierten Namen oder, bei einem Zertifikat ohne Namen, „Name unbestätigt“; nie
+      den Namen eines anderen Kontos. Das neueste gesehene Zertifikat je Konto merkt sich bisher
+      nur das Konto, das selbst signiert (Name, Rolle, Bestätigung); die Geräte der übrigen
+      Mitglieder erkennen das Zurückspielen nicht. Wer einen Namen nachträgt, ohne den Code zu
+      vergleichen, signiert, was er für richtig hält; wie bei jedem Vergleichscode schützt nur der
+      Vergleich. Buchstaben verschiedener Schriften, die gleich aussehen (lateinisches a,
+      kyrillisches а), bleiben möglich: Einen Namen signiert nur ein Inhaber oder Admin, und er
+      sieht ihn dabei. Ein eigenes signiertes Log der Namensänderungen gibt es so wenig wie eines
+      der Firmenrollen.
 - Clients merken sich den Fingerabdruck des Wurzelschlüssels beim ersten Kontakt (TOFU) und zeigen
   ihn zum Vergleich an. Ein anderer Wurzelschlüssel oder ein neues Bündel für ein bekanntes Konto
   löst eine deutliche Warnung aus und wird nicht stillschweigend übernommen.

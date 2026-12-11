@@ -100,8 +100,10 @@ const NameState = (props: {
   /** The person as a label names them, if anything names them at all */
   label: string | undefined;
   canName: boolean;
+  isMe: boolean;
   busy: boolean;
   onName: () => void;
+  onOwnCode: () => void;
 }) => (
   <Show
     when={
@@ -119,6 +121,12 @@ const NameState = (props: {
         onClick={() => props.onName()}
       >
         {m.members_name_confirm()}
+      </Button>
+    </Show>
+    {/* Who waits for their name shows the owner or admin the code of their keys */}
+    <Show when={props.isMe && !props.canName && props.view.status === "certified"}>
+      <Button size="sm" class="h-11 md:h-7" onClick={() => props.onOwnCode()}>
+        {m.members_own_code()}
       </Button>
     </Show>
   </Show>
@@ -141,6 +149,7 @@ export const MemberRow = (props: {
   onRemove: () => void;
   onReport: () => void;
   onName: () => void;
+  onOwnCode: () => void;
 }) => {
   const fallback = () => (props.isMe ? m.members_you() : m.members_unnamed());
   /** As the row shows it: the mark stands beside it as a badge */
