@@ -2,8 +2,8 @@
 title: Browser-Extension
 description: >-
   Die Browser-Extension von Kennwort für Chrome, Edge, Firefox (auch Android) und Safari: verbinden und entsperren, Treffer
-  für die Seite, Suche, Favoriten und Generator im Popup, Ausfüllen über das Inline-Menü, neue und
-  geänderte Logins speichern, vor Phishing warnen, Passkeys für Websites anlegen und damit anmelden,
+  für die Seite, Suche, Favoriten und Generator im Popup, Ausfüllen über das Inline-Menü, Einmalcodes
+  ausfüllen und kopieren, Tastenkürzel, neue und geänderte Logins speichern, vor Phishing warnen, Passkeys für Websites anlegen und damit anmelden,
   wo sie entsperrte Schlüssel ablegt und wie man sie zum Entwickeln entpackt lädt.
 ---
 
@@ -15,8 +15,9 @@ neue Logins speichern, vor Phishing warnen und Passkeys für Websites halten. Ih
 
 !!! info "Was schon geht"
     Das Popup entsperrt, zeigt die Einträge für die offene Seite, sucht, filtert Favoriten, kopiert
-    Benutzername und Passwort und erzeugt Passwörter. Das Inline-Menü unter einem Login-Feld füllt
-    auf Klick oder Enter aus. Nach dem Anmelden bietet die Extension an, ein neues Login zu speichern
+    Benutzername, Passwort und Einmalcode und erzeugt Passwörter. Das Inline-Menü unter einem
+    Login-Feld füllt auf Klick oder Enter aus, auch den Einmalcode im zweiten Schritt einer
+    Anmeldung. Ein Tastenkürzel öffnet das Popup. Nach dem Anmelden bietet die Extension an, ein neues Login zu speichern
     oder ein geändertes Passwort zu aktualisieren. Tippst du ein gespeichertes Passwort auf einer
     anderen Seite ein als der, für die es gespeichert ist, warnt sie dich. Will eine Website einen
     Passkey anlegen oder damit anmelden, bietet Kennwort an, ihn zu speichern oder zu benutzen.
@@ -42,6 +43,9 @@ der Seite aus, das die Passkeys brauchen.
 | Popup: entsperren, Treffer, Suche, Kopieren, Generator | ja | ja | ja | ja |
 | Inline-Menü zeigt Einträge | ja | ja | ja | ja |
 | Inline-Menü füllt aus | ja | nein, verweist aufs Kopieren | nein, verweist aufs Kopieren | nein, verweist aufs Kopieren |
+| Einmalcode: im Popup zeigen und kopieren | ja | ja | ja | ja |
+| Einmalcode: im Inline-Menü ausfüllen und kopieren | ja | nein, das Menü zeigt ihn nur | nein, das Menü zeigt ihn nur | nein, das Menü zeigt ihn nur |
+| Tastenkürzel für das Popup | ja | ja | nein, Firefox für Android kennt keine | ja; auf iOS nicht änderbar |
 | Login speichern, Passkeys signieren | ja | nein, verweist auf Web-App oder anderes Gerät | nein | nein |
 | Phishing-Warnung | ja | ja, bleibt bis zum Verlassen der Seite | ja, bleibt bis zum Verlassen der Seite | ja, bleibt bis zum Verlassen der Seite |
 | Adresse der Seiten von Menü und Leiste | wechselt je Browser-Sitzung | zufällig je Profil | zufällig je Profil | wechselt bei jedem Start |
@@ -102,9 +106,29 @@ Entsperren mit Passkey gibt es bisher nur in der Web-App ([Konto und Entsperren]
 - **Alle** oder **Favoriten**.
 - **Kopieren**: Benutzername und Passwort je mit einem eigenen Knopf. Das Passwort erscheint im Popup
   nie im Klartext. Ausgefüllt wird im Inline-Menü (unten), nicht im Popup.
+- **Einmalcode**: Hat ein Eintrag einen Schlüssel für Einmalcodes, kopiert ein dritter Knopf (Uhr)
+  den Code dieses Augenblicks. Unter **Für <Host>** steht der Code auch da, in zwei Gruppen wie in
+  der Web-App, mit der Zeit, die er noch gilt („noch 25 s“). Den Schlüssel selbst zeigt das Popup
+  nie. Gerechnet wird auf dem Gerät, mit demselben Code wie in der Web-App und der CLI
+  (RFC 6238).
 - **Generator** unten, derselbe wie in der Web-App; seine Einstellungen merkt sich die Extension
   nicht.
 - **Sperren** oben rechts; die Fußzeile nennt die Sperrzeit und verlinkt die Web-App.
+- **Einstellungen** (Zahnrad unten rechts): **Einmalcode nach dem Ausfüllen kopieren** und das
+  Tastenkürzel (beides unten).
+
+### Tastenkürzel
+
+**Strg+Umschalt+Y** öffnet das Popup, auf dem Mac **Befehl+Umschalt+Y**, unter Linux
+**Strg+Umschalt+U** (dort öffnet Firefox mit Strg+Umschalt+Y die Downloads). Das Kürzel öffnet nur das Popup: Ausgefüllt
+wird weiter erst, wenn du im Inline-Menü einen Eintrag wählst. Belegt schon eine andere Erweiterung
+die Tasten, vergibt der Browser das Kürzel nicht; welches gilt, steht im Popup unter
+**Einstellungen**. Ändern kannst du es im Browser:
+
+- **Chrome, Edge**: `chrome://extensions/shortcuts` (Edge: `edge://extensions/shortcuts`).
+- **Firefox**: `about:addons`, Zahnrad, **Tastenkombinationen von Erweiterungen verwalten**.
+- **Safari** (macOS): **Einstellungen → Erweiterungen**. Auf iOS und in Firefox für Android gibt es
+  kein Tastenkürzel zum Ändern.
 
 Was das Popup zeigt, lädt es mit demselben Code wie die Web-App (`packages/client`): Jedes Log ist
 gegen den gemerkten Firmen-Schlüssel geprüft, jeder Eintrag gegen sein Log. Einträge, die jemand
@@ -118,6 +142,35 @@ passt (dieselbe Regel wie im Popup), unten die Tasten. Ein Klick auf einen Eintr
 dann ↑↓ und Enter füllt Benutzername und Passwort ein; Esc oder ein Klick daneben schließt das Menü.
 Ist Kennwort gesperrt, bietet das Menü **Zum Entsperren öffnen** an und öffnet das Popup; danach
 zeigt es die Einträge von selbst.
+
+### Einmalcodes
+
+Viele Anmeldungen fragen in einem zweiten Schritt nach einem Einmalcode. Hat der Eintrag einen
+Schlüssel dafür ([Einträge](eintraege.md)), hilft die Extension in beiden Schritten:
+
+- **Im Menü unter Benutzername oder Passwort** steht unter dem Eintrag sein Code mit der Zeit, die
+  er noch gilt, und daneben **Kopieren**.
+- **Im Feld für den Code** öffnet sich das Menü wie unter einem Passwortfeld und bietet nur die
+  Einträge der Seite an, die einen Einmalcode haben. Ein Klick oder Enter füllt den Code ein.
+  Als Feld für den Code gilt nur eines, das die Seite selbst so auszeichnet
+  (`autocomplete="one-time-code"`); die Extension rät nicht aus Namen oder Platzhaltern. Ein Code,
+  den die Seite auf mehrere Felder mit je einer Ziffer verteilt, wird noch nicht ausgefüllt: dort
+  hilft **Kopieren**.
+- **Einmalcode nach dem Ausfüllen kopieren** (Popup, **Einstellungen**, aus per Vorgabe): Füllst du
+  ein Login mit Einmalcode aus, liegt der Code danach in der Zwischenablage, für Seiten, deren
+  Code-Feld die Extension nicht erkennt. Kopiert wird erst, wenn die Seite das Login angenommen
+  hat, nie nach einem verweigerten Ausfüllen. Die Einstellung gilt, bis du den Browser schließt
+  (unten, „Wo die Schlüssel liegen“).
+
+Der Code wird behandelt wie das Passwort: Alles unter „Was die Extension dabei sicherstellt“ gilt
+für ihn genauso. Er verlässt das Menü nur nach deinem Klick oder Enter, geht nur an den exakten
+Host und nie in einen fremden Frame, und er geht allein auf die Reise: Mit Benutzername und
+Passwort wird nie ein Code mitgeschickt, und in ein Feld für den Code schreibt die Extension nie
+etwas anderes als einen Code. Auch **Kopieren** im Menü zählt nur bei sichtbarem, nicht
+abgedecktem Menü. Einen kopierten Code nimmt die Extension nicht wieder aus der Zwischenablage; er
+gilt ohnehin nur kurz. Verbietet eine Seite sich und ihren Frames die Zwischenablage
+(`Permissions-Policy: clipboard-write=()`), kopiert das Menü trotzdem, über die Auswahl in einem
+eigenen Feld.
 
 Was die Extension dabei sicherstellt:
 
@@ -142,8 +195,8 @@ Was die Extension dabei sicherstellt:
   Popup tut das.
 
 In Firefox und Safari kann die Extension noch nicht prüfen, ob das Menü sichtbar ist (dafür fehlt
-IntersectionObserver v2); dort zeigt das Menü die Einträge, füllt aber nicht aus und verweist aufs
-Kopieren im Popup. Wie die Prüfungen genau laufen, steht im
+IntersectionObserver v2); dort zeigt das Menü die Einträge und ihre Einmalcodes, füllt aber nicht
+aus, kopiert nicht und verweist aufs Kopieren im Popup. Wie die Prüfungen genau laufen, steht im
 [Sicherheitsdesign](sicherheitsdesign.md#p-17-ausfullen).
 
 ## Logins speichern und aktualisieren
@@ -317,6 +370,7 @@ sobald der Browser schließt, und für Skripte auf Websites nicht erreichbar. Do
 | `kennwort-keys` | Account Key und Sitzungs-Token | beim Sperren, nach der Sperrzeit und beim Schließen des Browsers |
 | `kennwort-device` | Server, Konto-ID, Secret Key und die Geräte-ID für die Geräteliste | bei „Anderes Konto“ und beim Schließen des Browsers |
 | `kennwort-state` | der Kontozustand, wie die Extension ihn zuletzt gesehen oder geschrieben hat, verschlüsselt unter dem Account Key | bei „Anderes Konto“ und beim Schließen des Browsers |
+| `kennwort-settings` | deine Einstellung „Einmalcode nach dem Ausfüllen kopieren“; kein Geheimnis | beim Schließen des Browsers |
 | `kennwort-alert` | für die Phishing-Warnung je Passwort ein Hash von vier Byte und Hashes seiner Hosts, unter einem Salt je Entsperren; kein Passwort und kein Host im Klartext | beim Sperren, nach der Sperrzeit und beim Schließen des Browsers |
 
 Öffnest du das Popup wieder, öffnet der Account Key den Schlüsselblock und den Kontozustand neu aus den
@@ -333,7 +387,8 @@ Die Extension legt nichts in einem Speicher ab, der auf die Festplatte geht – 
 `chrome.storage.local` noch `chrome.storage.sync`, `localStorage` oder IndexedDB. Ein Test schlägt
 fehl, sobald ihr Code einen davon benutzt, und jeder Build prüft das fertige Bundle samt der Pakete,
 die es einbindet. Sprache sowie Hell und Dunkel folgen darum Browser und System; eine eigene Wahl
-merkt sich die Extension nicht.
+merkt sich die Extension nicht. Ihre Einstellungen (bisher eine, oben) gelten aus demselben Grund
+nur bis zum Schließen des Browsers.
 
 ## Entpackt laden
 
@@ -391,7 +446,8 @@ nur nach einem echten Klick auf das Symbol frei, und den kann Playwright nicht m
 trägt diese Berechtigung nie. Jeder Build prüft außerdem sein fertiges Manifest
 (`apps/extension/build/manifest-rules.ts`): dieselben Berechtigungen in jedem Browser, kein
 Schlüssel, den nur ein anderer Browser liest (etwa `use_dynamic_url` nur für Chrome,
-`browser_specific_settings.gecko` nur für Firefox), und kein Host, den nur der Test-Build darf. Die Tests des Inline-Menüs (`e2e/extension-fill.spec.ts`) füllen auf
+`browser_specific_settings.gecko` nur für Firefox), kein Host, den nur der Test-Build darf, und genau
+ein Tastenkürzel, das nur das Popup öffnet. Die Tests des Inline-Menüs (`e2e/extension-fill.spec.ts`) füllen auf
 Testseiten aus und spielen die Angriffe nach: Phishing-Domain, fremdes iFrame, verdecktes und
 durchsichtiges Menü. Die Tests zum Speichern (`e2e/extension-save.spec.ts`) melden sich auf
 Testseiten an, speichern und aktualisieren und prüfen, dass dasselbe Passwort, ein verstecktes
@@ -401,7 +457,15 @@ tippen das Passwort des Portals auf einer ähnlich aussehenden Domain ein und pr
 Warnung kommt und sich nicht zudecken lässt, aber nicht auf dem Portal selbst, nicht bei einem
 anderen Passwort, einem versteckten Feld, einem Wert, den die Seite selbst setzt (auch über
 `execCommand`) oder nach dem Tippen austauscht, und nicht gesperrt; auf einer Seite unter
-`s3.amazonaws.com` kommt sie. Die Tests der Passkeys (`e2e/extension-passkey.spec.ts`) legen auf
+`s3.amazonaws.com` kommt sie. Die Tests der Einmalcodes (`e2e/extension-totp.spec.ts`) füllen eine
+Anmeldung in zwei Schritten aus, erst das Login, dann den Code, und prüfen den Code gegen RFC 6238;
+eine Seite, die das Feld selbst fokussiert und Klicks und Tasten vortäuscht, eine ähnlich
+aussehende Domain, eine Subdomain, die übergeordnete Domain, ein fremdes iFrame, die eigene Seite
+in einem fremden Rahmen und ein durchsichtiges Menü bekommen keinen Code; kopiert wird nur auf
+Klick, nach dem Ausfüllen nur mit der Einstellung, und auch auf einer Seite, die sich die
+Zwischenablage verbietet. `e2e/extension-shortcut.spec.ts` drückt das Tastenkürzel wirklich: in
+einem Chromium mit Fenster auf einem eigenen X-Server (Xvfb), weil der Browser ein Kürzel selbst
+behandelt, bevor eine Seite es sieht; ohne Xvfb wird der Test übersprungen. Die Tests der Passkeys (`e2e/extension-passkey.spec.ts`) legen auf
 einer Testseite, die mit dem Server von SimpleWebAuthn prüft, einen Passkey an und melden sich damit
 an; eine ähnlich aussehende Domain, die die rpId des Portals beansprucht, bekommt `SecurityError`,
 ein fremdes iFrame, „Anderes Gerät verwenden“ und ein gesperrtes Kennwort gehen an einen virtuellen
@@ -422,8 +486,10 @@ Playwrights Firefox und WebKit, das für Safari steht, und nehmen jeweils den Bu
   Code des Content Scripts und des Service Workers in der Engine selbst. Das Menü öffnet nur auf
   einen echten Klick, gefüllt wird nur der exakte Host und ein Frame derselben Herkunft, nie ein
   fremder Frame, nichts bei verdecktem oder durchsichtigem Menü und nichts in ein verstecktes Feld.
-  Nur der Weg der Nachrichten zwischen den Frames ist nachgestellt.
+  Dasselbe gilt für den Einmalcode in einem Feld, das die Seite dafür auszeichnet. Nur der Weg der
+  Nachrichten zwischen den Frames ist nachgestellt.
 
 In CI laufen beide Engines nebeneinander. Was nur im echten Browser geht – die Extension
-installieren, Menü und Leiste als echte Extension-Seiten, Firefox auf einem Android-Gerät, Safari
-auf dem Mac –, prüfen diese Tests nicht; das bleibt Handarbeit vor einem Release.
+installieren, Menü und Leiste als echte Extension-Seiten, das Tastenkürzel in Firefox und Safari,
+Firefox auf einem Android-Gerät, Safari auf dem Mac –, prüfen diese Tests nicht; das bleibt
+Handarbeit vor einem Release.

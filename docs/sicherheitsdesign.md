@@ -2155,6 +2155,28 @@ Prüfungen unter „Abhängigkeiten“ oben und ein Audit.
 - Das Popup der Extension (K-402) zeigt Einträge nach derselben Regel und kopiert nur auf Klick;
   ausfüllen kann es nicht. Die Adresse des Tabs sieht es nur über `activeTab`, also nach einem
   Klick auf das Symbol.
+- Der Einmalcode (TOTP) wird behandelt wie das Passwort. Popup und Menü rechnen ihn auf dem Gerät
+  aus dem Schlüssel im entschlüsselten Eintrag, mit derselben Funktion wie Web-App und CLI
+  (RFC 6238); der Schlüssel verlässt diese Seiten in keiner Nachricht, nur der Code des
+  Augenblicks. Ausgefüllt wird er über denselben Weg mit denselben Prüfungen wie das Passwort
+  (Klick oder Enter mit `isTrusted` bei sichtbarem Menü, exakter Host am Frame-Baum im Moment des
+  Ausfüllens, nie ein Frame anderer Herkunft, nur das eine Dokument, Nonce, Menü unverdeckt, Feld
+  sichtbar), aber in einer eigenen Nachricht, die nur sechs bis acht Ziffern trägt: Mit dem Login
+  reist nie ein Code, und in ein Feld für den Code schreibt das Content Script nichts anderes.
+  Als Feld für den Code gilt nur, was die Seite selbst mit `autocomplete="one-time-code"`
+  auszeichnet; geraten wird nicht. „Kopieren“ im Menü zählt nur mit denselben Prüfungen gegen
+  Clickjacking wie das Ausfüllen, damit eine Seite niemanden in ein verdecktes Menü klicken lässt;
+  nach dem Ausfüllen kopiert das Menü den Code nur, wenn der Nutzer das eingeschaltet hat (aus per
+  Vorgabe), und erst, nachdem Service Worker und Content Script das Ausfüllen angenommen haben.
+  Der iFrame des Menüs darf dafür in die Zwischenablage schreiben (`allow="clipboard-write *"`,
+  mit `*`, weil Chrome das Menü unter der wechselnden Adresse lädt und die Herkunft des Dokuments
+  eine andere ist); das gibt einem Dokument in diesem Rahmen nichts, was die Seite nicht selbst
+  hat, und lesen kann das Menü die Zwischenablage nicht. Restrisiko: Ein kopierter Code bleibt in
+  der Zwischenablage, bis etwas anderes kopiert wird; er gilt je nach Dienst 30 bis 90 Sekunden.
+  Die Einstellung liegt in `chrome.storage.session` (`kennwort-settings`) und ist kein Geheimnis.
+- Das Tastenkürzel (`commands`, `_execute_action`) öffnet nur das Popup. Ein eigenes Kommando, das
+  ausfüllt, gibt es nicht und lässt die Build-Regel nicht zu: Ausgefüllt wird weiter nur nach der
+  Wahl eines Eintrags im Menü.
 - Am Handy kopiert Kennwort nur auf Tipp; die App leert die Zwischenablage nach 30 Sekunden und
   markiert sie als sensibel, die PWA kann das nicht zuverlässig.
 
@@ -2331,7 +2353,15 @@ ab; ein fremdes iFrame auf einer passenden Seite bekommt kein Menü und keine Da
 Menü-Seite nicht selbst einbetten; ein abgedecktes Menü (undurchsichtig oder mit
 `pointer-events: none`) und ein fast durchsichtiges (am Element oder an der ganzen Seite) füllen
 nichts aus, derselbe Klick ohne Trick schon; ein Passwortfeld, das die Seite außerhalb der Seite,
-durchsichtig oder ein Pixel groß versteckt, bleibt leer. Zum Speichern (`e2e/extension-save.spec.ts`):
+durchsichtig oder ein Pixel groß versteckt, bleibt leer. Zu Einmalcodes
+(`e2e/extension-totp.spec.ts`): eine Anmeldung in zwei Schritten wird ausgefüllt, der Code stimmt
+mit RFC 6238 überein; eine Seite, die das Code-Feld selbst fokussiert und Klicks und Tasten
+vortäuscht, bekommt nichts, ein verstecktes Code-Feld kein Menü; eine ähnlich aussehende Domain,
+eine Subdomain und die übergeordnete Domain bekommen keine Treffer, und eine erzwungene Anfrage
+lehnt der Service Worker ab; ein fremdes iFrame und die eigene Seite in einem fremden Rahmen
+bekommen kein Menü und keinen Code; ein durchsichtiges Menü füllt nichts; die Zwischenablage
+bleibt nach dem Ausfüllen unberührt, solange die Einstellung aus ist. Das Tastenkürzel öffnet auf
+einen echten Tastendruck das Popup und füllt nichts (`e2e/extension-shortcut.spec.ts`). Zum Speichern (`e2e/extension-save.spec.ts`):
 ein neues Login wird angeboten, gespeichert und im Popup gezeigt, ein geändertes Passwort
 aktualisiert und das alte steht in der Historie; dasselbe Passwort, ein verstecktes Passwortfeld,
 `form.submit()` und `requestSubmit()` eines Skripts, auch nach einem Klick des Nutzers auf ein
@@ -2366,6 +2396,7 @@ durch etwas Gleichwertiges ersetzt; wo nicht, steht das Restrisiko hier.
 | Klick nur bei sichtbarem Menü (IntersectionObserver v2) | ja | fehlt: kein Ausfüllen, Speichern, Signieren | fehlt: kein Ausfüllen, Speichern, Signieren |
 | Exakter Host, kein fremder Frame, nur auf Klick, nur sichtbare Felder | ja | ja | ja |
 | Nur ein Dokument (`documentId`) | ja | ab Firefox 153, davor nur `frameId` | ab Safari 18.4, davor nur `frameId` |
+| Tastenkürzel öffnet nur das Popup (`_execute_action`) | ja | ja; Firefox für Android kennt keine Kommandos | ja |
 
 - **Kein Ausfüllen ohne v2.** Ohne die Bestätigung des Browsers, dass Menü oder Leiste sichtbar
   sind, ist die Prüfung des Content Scripts allein (Deckkraft, Top Layer, Hit-Test) die einzige
