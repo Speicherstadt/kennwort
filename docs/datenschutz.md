@@ -36,7 +36,8 @@ findest du dasselbe unter **Einstellungen → Datenschutz**.
 Neben der Datenbank schreibt der Server ein Log, das der Betreiber liest und nach seiner eigenen
 Frist löscht:
 
-- **Anfragen**: Zeit, Methode, Pfad, Status und Dauer – ohne IP-Adresse, Konto und Inhalt.
+- **Anfragen**: Zeit, Methode, Pfad, Status und Dauer – ohne IP-Adresse und Inhalt und ohne zu
+  nennen, wer anfragt; im Pfad kann die ID eines Kontos oder Tresors stehen, um den es geht.
 - **Sicherheitsereignisse**: fehlgeschlagene Anmeldungen, Sperren und erreichte Limits, mit Zeit,
   der IP-Adresse, von der der Versuch kam, und der Konto-ID, wenn es das Konto gibt. Damit erkennt
   der Betreiber einen Angriff und kann die Adresse sperren
