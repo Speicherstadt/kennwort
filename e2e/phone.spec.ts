@@ -87,6 +87,31 @@ test.describe("the phone", { tag: "@phone" }, () => {
     await expect(options.filter({ hasText: shared })).toBeVisible();
   });
 
+  test("keeps the list inside the screen with a long vault name at 360 and 390 px", async ({
+    page,
+    open,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open("/entries");
+    // A vault's name may have 100 characters; the selection is as wide as its longest option
+    const long = unique("Kunden-Zugänge Heizung Sanitär Lüftung Nord-West");
+    await openVaults(page);
+    await createVault(page, long);
+    await goInApp(page, "/entries");
+    const choice = page.getByRole("navigation", { name: "Filter" }).getByLabel("Tresor");
+    for (const chosen of ["Alle Tresore", long]) {
+      await choice.selectOption({ label: chosen });
+      for (const width of WIDTHS) {
+        await page.setViewportSize({ width, height: 844 });
+        expectInWidth(await boxOf(choice), width);
+        expectInWidth(await boxOf(page.getByRole("button", { name: "Neu", exact: true })), width);
+        expectInWidth(await boxOf(page.getByRole("searchbox")), width);
+        await expectTappable(choice);
+        await expectNoSidewaysScroll(page);
+      }
+    }
+  });
+
   test("locks with one tap from every page, the target at least 44 px", async ({ page, open }) => {
     await page.setViewportSize({ width: 360, height: 780 });
     await open("/entries");

@@ -121,8 +121,7 @@ Einmal-Links, Firmen, Datenschutz, Schlüssel erneuern) markieren „Einstellung
 und haben oben den Link „← Einstellungen“.
 
 **Einstellungen**: Gruppen mit Titel und einem Satz – Allgemein, Firma, Daten, Konto, Geräte und
-Anmeldung. Sperren ist keine Einstellung und nichts Gefährliches: Es steht in der Rail und am Handy
-in der Kopfzeile, nicht in einer roten Gruppe. Jede Gruppe ist eine Karte aus
+Anmeldung. Sperren ist keine Einstellung (Rail, am Handy Kopfzeile). Jede Gruppe ist eine Karte aus
 Zeilen: links Name und Hilfe, rechts die Steuerung; eine Zeile, die eine eigene Seite öffnet, ist
 ganz anklickbar, mit Icon und Chevron; der Knopf darin heißt nur wie die Zeile. Die Gruppen wechseln
 über Tabs (`role="tablist"` mit Pfeiltasten und roving `tabindex`): ab `md` als klebende vertikale
@@ -138,10 +137,10 @@ schmale Kopfzeile mit der Mitteilungen-Glocke (bei offenem Konto; 44 px, Zähler
 daneben dem Schloss zum Sperren (44 px), großer Titel, Suchfeld,
 Filter-Chips („Alle“, „Favoriten“, „Zum Ändern · 3“, „Mit mir geteilt“ wie in der Seitenleiste) und
 daneben die Auswahl „Alle Tresore“ für einen einzelnen Tresor,
-Liste mit 40-px-Icons, jede Zeile mit dem Namen ihres Tresors vor dem Benutzernamen; Eintrag mit Zurück-Link, großem Icon, Feldkarte; unten Tab-Leiste mit 5 Tabs
+Liste mit 40-px-Icons, jede Zeile mit dem Namen ihres Tresors (bei einem mit mir geteilten Eintrag „Geteilt von …“) vor dem Benutzernamen; Eintrag mit Zurück-Link, großem Icon, Feldkarte; unten Tab-Leiste mit 5 Tabs
 (Einträge, Generator, „Links“ für die Einmal-Links, Team, Einstellungen) und Safe-Area-Abstand.
-Berührungsziele mindestens 44 px. Nichts Schwebendes über dem Inhalt: Ein Hinweis, der bleibt (etwa
-„Offline – nur lesen“), ist ein Band über der Tab-Leiste und nimmt sich seinen Platz; eine Tabelle,
+Berührungsziele mindestens 44 px. Der Hinweis „Offline – nur lesen“ schwebt hier nicht: Er ist ein
+Band über der Tab-Leiste und nimmt sich seinen Platz; eine Tabelle,
 deren Spalten nicht passen (Monatsbericht), wird je Zeile eine Karte mit beschrifteten Werten; in
 einer Listenzeile mit Steuerung (Mitglieder) bekommt die Steuerung eine eigene Zeile unter dem Namen.
 
