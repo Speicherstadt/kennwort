@@ -20,6 +20,10 @@ const DIGEST = /@sha256:[0-9a-f]{64}$/;
 const OWN_IMAGE = /^ghcr\.io\/speicherstadt\/kennwort:(?:\$\{KENNWORT_VERSION:-latest\}|latest)$/;
 // These check out their own tools at the input werkbank-ref, main unless the caller names a commit
 const WERKBANK = /^Speicherstadt\/werkbank\/\.github\/workflows\//i;
+// Pulls and starts BuildKit as a privileged container (docker/buildx, driver/docker-container), from
+// the moving tag moby/buildkit:buildx-stable-1 unless driver-opts names an image
+// (docker/setup-buildx-action, src/main.ts, resolveBuildKitImage)
+const BUILDX = /^docker\/setup-buildx-action@/i;
 
 type Scalar = { value: string; comment?: string };
 type Key = { name: string; plain: RegExp; any: RegExp };
@@ -105,6 +109,26 @@ const werkbankProblem = (reference: string, job: string[]): string | undefined =
     : `${reference}: pass werkbank-ref: ${commit}, or its tools come from ${given.find((value) => value !== commit) ?? "main"}`;
 };
 
+/** The lines of a step behind its `uses:`: those indented as deep as its keys */
+const restOfStep = (lines: string[], index: number): string[] => {
+  const keys = (lines[index] ?? "").indexOf("uses");
+  const rest = lines.slice(index + 1);
+  const end = rest.findIndex((line) => {
+    const indent = line.search(/\S/);
+    return indent >= 0 && indent < keys;
+  });
+  return end === -1 ? rest : rest.slice(0, end);
+};
+
+const buildkitProblem = (reference: string, step: string[]): string | undefined => {
+  const images = step.flatMap(
+    (line) => /^\s*(?:driver-opts:\s+)?image=(\S+)\s*$/.exec(line)?.[1] ?? [],
+  );
+  return images.length > 0 && images.every((image) => DIGEST.test(image))
+    ? undefined
+    : `${reference}: pin the BuildKit image it starts (driver-opts: image=moby/buildkit:…@sha256:…)`;
+};
+
 /** What is wrong with the `uses:` of a line, if it has one */
 const usesOf = (lines: string[], index: number): string | undefined => {
   const uses = read(USES, lines[index] ?? "");
@@ -112,7 +136,8 @@ const usesOf = (lines: string[], index: number): string | undefined => {
   if (!uses || uses.value === "") return unreadable(USES);
   return (
     usesProblem(uses.value, uses.comment) ??
-    (WERKBANK.test(uses.value) ? werkbankProblem(uses.value, jobOf(lines, index)) : undefined)
+    (WERKBANK.test(uses.value) ? werkbankProblem(uses.value, jobOf(lines, index)) : undefined) ??
+    (BUILDX.test(uses.value) ? buildkitProblem(uses.value, restOfStep(lines, index)) : undefined)
   );
 };
 

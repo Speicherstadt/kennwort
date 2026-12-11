@@ -5,7 +5,8 @@
 // So does everything in .github/workflows: actions and reusable workflows are pinned by commit with
 // the tag or branch behind it (`@<sha> # v1.2.3`, scripts/pins.ts), Renovate raises commit and
 // comment together, and a person reads what will run with the repository's token before it merges.
-// Images are pinned by digest (Dockerfile, compose.yaml, Quadlet) and come with the monthly updates.
+// Images are pinned by digest (Dockerfile, compose.yaml, Quadlet) and come with the monthly updates;
+// the BuildKit image of docker/setup-buildx-action stands in the workflows and waits with them.
 // Check with `bunx --package renovate renovate-config-validator .github/renovate.json5`.
 {
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
@@ -39,6 +40,14 @@
       depNameTemplate: "Speicherstadt/werkbank",
       packageNameTemplate: "https://github.com/Speicherstadt/werkbank",
       datasourceTemplate: "git-refs",
+    },
+    {
+      // The BuildKit image docker/setup-buildx-action starts as a privileged container
+      // (driver-opts), by digest; the digest follows the tag buildx-stable-1
+      customType: "regex",
+      managerFilePatterns: ["/^\\.github/workflows/[^/]+\\.ya?ml$/"],
+      matchStrings: ["image=(?<depName>moby/buildkit):(?<currentValue>[a-z0-9.-]+)@(?<currentDigest>sha256:[0-9a-f]{64})"],
+      datasourceTemplate: "docker",
     },
   ],
   packageRules: [
