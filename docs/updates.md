@@ -1,33 +1,78 @@
 ---
 title: Updates
 description: >-
-  Kennwort aktualisieren: Releases, das Image auf ghcr.io, der Update-Hinweis für Inhaber und Admins
-  (was der Server dafür fragt und wie man ihn abschaltet) und wie ein Release entsteht.
+  Kennwort aktualisieren und zurück auf die alte Version: feste Versionen des Images auf ghcr.io,
+  die Kopie vor jeder Migration, der Update-Hinweis für Inhaber und Admins und wie ein Release
+  entsteht.
 ---
 
 # Updates
 
 ## Aktualisieren
 
-Vorher ein [Backup](backup.md), dann:
+Die Beispiele nennen eine feste Version des Images, nie `latest`: Ein Update geschieht, wenn du die
+Version anhebst, nicht von selbst.
 
-```sh
-# Docker Compose
-docker compose pull && docker compose up -d
+1. Die Notizen des [Releases](https://github.com/Speicherstadt/kennwort/releases) lesen.
+2. Ein [Backup](backup.md) machen und vom Server holen.
+3. Die neue Version eintragen und starten:
 
-# Podman Quadlet
-podman pull ghcr.io/speicherstadt/kennwort:latest && systemctl restart kennwort
-```
+    ```sh
+    # Docker Compose: KENNWORT_VERSION=1.2.3 in .env, dann
+    docker compose pull && docker compose up -d
 
-Der Server migriert die Datenbank beim Start. Zurück auf eine ältere Version geht nur mit dem
-Backup von davor: Eine neuere Datenbank kennt die ältere Version nicht, und `restore` nimmt kein
-Backup einer neueren Version an. Eine feste Version statt `latest` setzt du in Compose mit
-`KENNWORT_VERSION=1.2.3` in `.env`, bei Quadlet im `Image=` der Unit.
+    # Podman Quadlet: Image=ghcr.io/speicherstadt/kennwort:1.2.3 in
+    # /etc/containers/systemd/kennwort.container, dann
+    systemctl daemon-reload && systemctl restart kennwort
+    ```
+
+4. Prüfen, dass der Server läuft: `docker compose ps` oder `podman ps` zeigt `healthy`.
+
+Der Server migriert die Datenbank beim Start. Bringt die neue Version Migrationen mit, schreibt er
+vorher (ab 0.2.0) selbst eine Kopie des alten Stands neben die Datenbank,
+`/data/kennwort.db.before-migration-<zeit>`, so geprüft wie ein Backup und nur für den Besitzer
+lesbar; die letzten drei bleiben liegen. Den Namen nennt das Log in der Zeile
+`database copied before migrating`. Lässt sich die Kopie nicht schreiben, etwa weil der Platz
+fehlt, migriert er nicht und beendet sich mit einer Meldung; die Datenbank bleibt, wie sie war. Das
+Volume braucht also freien Platz in der Größe der Datenbank, auf Dauer für bis zu drei Kopien. Die
+Kopie liegt im selben Volume und ersetzt deshalb das Backup aus Schritt 2 nicht.
 
 Die Web-App aktualisiert sich danach von selbst, aber nur über das signierte Release-Manifest: Der
 Service Worker nimmt eine neue Version nur mit gültiger Signatur, passenden Hashes und höherer
 Folgenummer an ([Sicherheitsdesign](sicherheitsdesign.md#p-16-ausgelieferter-code)). Ein
 Server kann so keine ältere, signierte Version mit einer bekannten Lücke zurückspielen.
+
+## Zurück auf die alte Version
+
+Eine ältere Version (ab 0.2.0) startet nicht auf einer Datenbank, die eine neuere migriert hat: Sie
+beendet sich mit `the database was migrated by a newer Kennwort` und nennt die Version, die die
+Datenbank braucht. Zurück geht es deshalb nur mit dem Stand von vor dem Update. Was seit dem Update
+gespeichert wurde, ist danach weg ([was die Geräte dann zeigen](backup.md#wiederherstellen)).
+
+1. Den Server stoppen: `docker compose stop kennwort` oder `systemctl stop kennwort-caddy kennwort`.
+2. Die alte Version wieder eintragen (`KENNWORT_VERSION` in `.env` oder `Image=` in der Unit, dann
+   `systemctl daemon-reload`).
+3. Den alten Stand zurückspielen, mit der alten Version; `<zeit>` steht im Log des Updates:
+
+    ```sh
+    # Docker Compose
+    docker compose logs kennwort | grep "copied before migrating"
+    docker compose run --rm kennwort restore /data/kennwort.db.before-migration-<zeit>
+
+    # Podman Quadlet
+    journalctl -u kennwort | grep "copied before migrating"
+    podman run --rm -v kennwort-data:/data ghcr.io/speicherstadt/kennwort:1.2.2 \
+      restore /data/kennwort.db.before-migration-<zeit>
+    ```
+
+    Gab es beim Update keine Migration, gibt es keine Kopie und nichts zurückzuspielen: Die alte
+    Version startet dann wieder. Statt der Kopie geht auch das Backup aus Schritt 2
+    ([Wiederherstellen](backup.md#wiederherstellen)).
+
+4. Starten: `docker compose up -d` oder `systemctl start kennwort-caddy`.
+
+`restore` legt die neuere Datenbank als `kennwort.db.replaced-<zeit>` daneben, statt sie zu
+löschen, und nimmt selbst kein Backup einer neueren Version an.
 
 ## Tags des Images
 
@@ -94,6 +139,10 @@ ihre Version aus derselben `package.json`:
    (`tristanteu/kennwort`) geht. Für dessen Digest stellt der Workflow eine signierte
    Build-Provenance aus: [Ein Release prüfen](#ein-release-pruefen).
 5. Das GitHub-Release bekommt alle Dateien und die Notizen seit dem letzten Release.
+6. Nach einer fertigen Version (kein Release Candidate) hebt ein Pull Request die Version an, die
+   die Beispiele installieren: in `docker/compose.yaml`, `docker/quadlet/kennwort.container` und
+   `docker/kennwort.env.example`. Ein Test hält die drei gleich und lässt sie der Version in
+   `package.json` nie vorauslaufen; der Bump-Workflow hebt sie nicht an.
 
 Bis die echten Signatur-Schlüssel erzeugt sind, signiert der Workflow die Web-App mit dem
 Test-Schlüssel, und das Release sagt das. Die Schlüssel erzeugt und verwahrt ein Mensch; das ist
