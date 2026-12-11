@@ -200,7 +200,9 @@ Rechner und ohne den echten Server anzufassen:
       ghcr.io/speicherstadt/kennwort:<version>
     ```
 
-    Das Verzeichnis `probe` muss dem Benutzer 65532 gehören.
+    Das Verzeichnis `probe` und die Backup-Datei müssen dem Benutzer 65532 gehören: Die Datei darf
+    nur ihr Besitzer lesen (0600), und eine Datei, die der Server nicht lesen kann, meldet er als
+    `damaged-backup`.
 
 3. Unter `http://localhost:8100` anmelden, einen Tresor öffnen, einen Eintrag lesen.
 4. Den Container stoppen und `probe` löschen. Notieren, wie lange es gedauert hat.
