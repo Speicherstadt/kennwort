@@ -716,8 +716,9 @@ Passkey hat kein PRF und endet in der Meldung ohne PRF.
 **Passphrase ändern (#185).** Unter **Einstellungen → Konto → Passphrase ändern** fragt das
 entsperrte Gerät die aktuelle Passphrase und die neue zweimal ab. Die neue muss vier verschiedene
 Wörter mit je drei Zeichen oder 16 Zeichen haben und darf kein häufiges Passwort, keine
-Wiederholung und keine Reihe sein (`apps/web/src/account/passphrase-rule.ts`, mit einer kleinen
-eigenen Liste; dieselbe Regel gilt in P-01, P-12 und P-13).
+Wiederholung und keine Reihe sein (`apps/web/src/account/passphrase-rule.ts`, mit der Liste
+häufiger Passwörter, gegen die auch „Zum Ändern“ prüft, und wenigen deutschen dazu; dieselbe Regel
+gilt überall, wo eine Passphrase entsteht: P-01, Einladung (P-08), P-12, P-13 und P-25).
 
 1. **Das Gerät** (`changePassphrase` in `packages/core/src/account/change-passphrase.ts`) lädt die
    Geheimtexte, öffnet mit der aktuellen Passphrase den verpackten AK des Servers und nimmt ihn nur,
@@ -762,7 +763,9 @@ Offline-Kopie –, öffnet AK ohne jeden Client; davor schützt erst die Erneuer
 dem Server entsperrt hat. Ein Gerät ohne behaltenen Kontozustand, oder eines, das seit dem Wechsel
 nicht entsperrt hat, erkennt einen Server nicht, der Geheimtext, Salt und Kontozustand von vor dem
 Wechsel zusammen zurückspielt. Eine neue Passphrase nach dem Recovery Key (P-12) trägt den
-abgelösten Geheimtext nicht in den Kontozustand ein.
+abgelösten Geheimtext nicht in den Kontozustand ein. Ein Client von vor dieser Version kennt das
+Feld `retiredUnlock` nicht und lässt es weg, wenn er den Kontozustand zurückschreibt; Geräte, die
+ihren Kontozustand behalten haben, führen es wieder ein.
 
 Die Mobile-App entsperrt wie die Web-App; auch für das Ausfüllen unter Android (K-802) legt sie
 keinen Schlüssel hinter Biometrie im Keystore ab ([P-17](#p-17-ausfullen)).

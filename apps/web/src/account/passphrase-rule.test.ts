@@ -48,6 +48,9 @@ describe("passphraseWeakness", () => {
       "password1234567890",
       "ichliebedich123456",
       "ＰＡＳＳＷＯＲＤ password 123",
+      // Words of the list „Zum Ändern“ uses (entries/common-passwords.json), strung together
+      "jordan hunter ranger thomas",
+      "liverpool chelsea arsenal football",
     ])
       expect([common, passphraseWeakness(common)]).toEqual([common, "passphrase-common"]);
   });

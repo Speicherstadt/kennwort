@@ -41,39 +41,47 @@ const ERRORS = {
   "rolled-back": "rolled-back",
 } as const;
 
-export const changeAccountPassphrase = async (
+type Outcome = { ok: true; value: PassphraseDone } | { ok: false; error: PassphraseError };
+
+/** One attempt on top of the state the server holds now, and the next one when it was stale */
+const attempt = async (
   api: PassphraseApi,
   opened: Opened,
   input: PassphraseInput,
-): Promise<{ ok: true; value: PassphraseDone } | { ok: false; error: PassphraseError }> => {
-  for (let tried = 0; tried < ATTEMPTS; tried++) {
-    const stored = await api.keys(opened.token);
-    if (!stored) return { ok: false, error: "unreachable" };
-    const made = changePassphrase(
-      opened,
-      stored,
-      input,
-      input.secretKey,
-      input.derive ? { derive: input.derive } : {},
-    );
-    if (!made.ok) return { ok: false, error: ERRORS[made.error] };
-    const { upload, state } = made.value;
-    const answer = await api.changePassphrase(opened.token, upload);
-    if (answer === "stale") continue;
-    if (answer !== "ok") return { ok: false, error: answer };
-    return {
-      ok: true,
-      value: {
-        opened: { ...opened, state },
-        stored: {
-          ...stored,
-          accountSalt: upload.accountSalt,
-          state: upload.state,
-          stateCounter: upload.stateCounter,
-          unlock: { ...stored.unlock, passphrase: upload.unlockPassphrase },
-        },
+  left: number,
+): Promise<Outcome> => {
+  if (left === 0) return { ok: false, error: "conflict" };
+  const stored = await api.keys(opened.token);
+  if (!stored) return { ok: false, error: "unreachable" };
+  const made = changePassphrase(
+    opened,
+    stored,
+    input,
+    input.secretKey,
+    input.derive ? { derive: input.derive } : {},
+  );
+  if (!made.ok) return { ok: false, error: ERRORS[made.error] };
+  const { upload, state } = made.value;
+  const answer = await api.changePassphrase(opened.token, upload);
+  if (answer === "stale") return attempt(api, opened, input, left - 1);
+  if (answer !== "ok") return { ok: false, error: answer };
+  return {
+    ok: true,
+    value: {
+      opened: { ...opened, state },
+      stored: {
+        ...stored,
+        accountSalt: upload.accountSalt,
+        state: upload.state,
+        stateCounter: upload.stateCounter,
+        unlock: { ...stored.unlock, passphrase: upload.unlockPassphrase },
       },
-    };
-  }
-  return { ok: false, error: "conflict" };
+    },
+  };
 };
+
+export const changeAccountPassphrase = (
+  api: PassphraseApi,
+  opened: Opened,
+  input: PassphraseInput,
+): Promise<Outcome> => attempt(api, opened, input, ATTEMPTS);

@@ -4,8 +4,13 @@
  * first: a common password alone, repeated, strung together or padded with digits, one piece
  * repeated, or a row of the keyboard, the alphabet or the digits. It runs on the device; the
  * passphrase goes nowhere.
+ *
+ * The common passwords are the list „Zum Ändern“ already checks saved passwords against
+ * (entries/password-check.ts: the 1000 most common of Mark Burnett's ten million, from SecLists),
+ * so there is one list. It is English; GERMAN adds the few German ones the tests name, chosen by
+ * hand with no list behind them, and the example every passphrase guide quotes (xkcd 936).
  */
-import { COMMON_PASSWORDS } from "./common-passwords.ts";
+import common from "../entries/common-passwords.json";
 
 export type PassphraseWeakness = "passphrase-short" | "passphrase-common";
 
@@ -43,9 +48,25 @@ const words = (passphrase: string) =>
 const tooShort = (passphrase: string) =>
   words(passphrase).size < MIN_WORDS && [...passphrase.trim()].length < MIN_LENGTH;
 
-// Longest first, so that "password" is not read as "pass" and a rest
+const GERMAN = [
+  "correcthorsebatterystaple",
+  "geheim",
+  "hallo",
+  "ichliebedich",
+  "kennwort",
+  "passwort",
+  "qwertz",
+  "schatz",
+  "sommer",
+];
+
+// Only letters and digits are compared (bare), so only such entries can match; longest first, so
+// that "password" is not read as "pass" and a rest
 const COMMON = new RegExp(
-  `(?:${[...COMMON_PASSWORDS].sort((a, b) => b.length - a.length).join("|")})`,
+  `(?:${[...common, ...GERMAN]
+    .filter((entry) => /^[\p{L}\p{N}]+$/u.test(entry))
+    .sort((a, b) => b.length - a.length)
+    .join("|")})`,
   "g",
 );
 
