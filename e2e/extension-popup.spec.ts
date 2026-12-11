@@ -25,7 +25,10 @@ type Chrome = {
   storage: Record<"session" | "local" | "sync", { get(keys: null): Promise<object> }>;
 };
 
-/** Jonas's company with two logins, made in the web app; what the extension needs to connect */
+/**
+ * Jonas's company with two logins and one he deleted, made in the web app; what the extension
+ * needs to connect
+ */
 const companyWithLogins = async (page: Page) => {
   const owner = await setUpCompany(page);
   await addEntry(page, {
@@ -45,6 +48,17 @@ const companyWithLogins = async (page: Page) => {
     password: BANK_PASSWORD,
     website: "https://sparkasse.test",
   });
+  // Issue 176: a second login for the portal's host lies in the trash; the popup must not offer it
+  await addEntry(page, {
+    title: "Altes Portal",
+    username: "weber-alt",
+    password: "Altes-Rohr-3!",
+    website: PORTAL,
+  });
+  await page.getByRole("button", { name: "Weitere Aktionen" }).click();
+  await page.getByRole("menuitem", { name: "Löschen …" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Löschen", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Papierkorb · 1" })).toBeVisible();
   const { accountId } = JSON.parse(owner.device) as { accountId: string };
   return { accountId, secretKey: owner.secretKey };
 };
