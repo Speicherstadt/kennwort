@@ -85,6 +85,14 @@ Esc bricht ab, Strg/Cmd+Enter speichert, Enter in einem Feld speichert wie gewoh
 verwerfen?“ mit „Weiter bearbeiten“ (Fokus) und „Verwerfen“ in `--danger`; das ist ein echter
 `<dialog>`, wie jede Bestätigung, die etwas zerstört.
 
+**Erster Start** (in der Liste): Solange die Firma keinen Eintrag hat, sieht der Inhaber statt
+„Keine Einträge“ die „Ersten Schritte“: Titel, ein Satz, darunter eine Karte aus drei Zeilen wie in
+den Einstellungen (Icon, Name, ein Satz, Chevron; die ganze Zeile ist anklickbar) – ersten Eintrag
+anlegen, importieren, Team einladen. Wer eine Einladung angenommen hat und noch nicht bestätigt ist,
+liest über der Liste einen Hinweis in `--info-surface` mit Uhr-Icon (`role="status"`): wer noch
+bestätigen muss, und dass Einträge bis dahin warten. Der Name ist der aus der Mitgliederliste, ohne
+Zusatz wie „geprüft“; ohne Namen heißt es „Wer dich eingeladen hat“.
+
 **Seiten neben der Liste** (Mitglieder, Mitteilungen, Sicherheit, Einstellungen und die Seiten
 darunter): `pageClass()` aus `packages/ui` legt alles in eine zentrierte Spalte, nie halb leer an
 den linken Rand gedrückt. `reading` (768 px) für Formulare und Texte, `wide` (1152 px) für Seiten mit

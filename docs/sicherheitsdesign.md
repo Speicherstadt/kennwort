@@ -1102,7 +1102,15 @@ Geheimnis weder in der Adresszeile noch im Verlauf, solange die Seite offen ist 
 Einladung angenommen ist. Der Eingeladene schickt den MAC mit seinen Schlüsseln
 (`PUT /api/account/keys`, Feld `inviteMac`). `GET /api/members` zeigt jedem Mitglied der Firma Rolle,
 öffentliche Schlüssel und Zertifikat jedes Kontos; die versiegelte Hinterlegung und den MAC bekommt
-nur der Verwalter, der die Einladung erstellt hat, solange das Konto kein Zertifikat hat. Sein Client
+nur der Verwalter, der die Einladung erstellt hat, solange das Konto kein Zertifikat hat. Dem
+eingeladenen Konto selbst, und nur ihm, nennt die Liste in seiner eigenen Zeile, wer die Einladung
+erstellt hat (`invitedBy`, eine Konto-ID): Die App sagt damit, wer noch bestätigen muss, mit dem
+Namen aus der Liste. Beides ist das Wort des Servers und bestätigt nichts; ein Server, der hier
+lügt, nennt nur die falsche Person. Ohne Zertifikat signiert das Konto keinen Tresor, auch nicht
+seinen persönlichen ([P-05](#p-05-tresor-anlegen-und-mitglieder-aufnehmen)); weil ihm keine Mitteilung die
+Bestätigung meldet ([P-24](#p-24-mitteilungen-und-web-push)), lädt sein Client die Tresore alle fünf
+Sekunden neu, bis sie da ist, und legt dann den persönlichen Tresor an
+(`apps/web/src/members/own-status.ts`). Sein Client
 öffnet `s`, prüft den MAC und lädt das Zertifikat mit `PUT /api/members/:id/certificate` hoch. Der
 Server nimmt es nur von Inhabern und Admins, nur für dieses Konto, diese Firma, die hochgeladenen
 Schlüssel und die Rolle, die das Konto hat, und nur einmal; er schreibt dazu `member-certified` ins
