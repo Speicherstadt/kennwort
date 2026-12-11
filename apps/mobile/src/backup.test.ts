@@ -20,7 +20,6 @@ const manifest = readFileSync(
   process.env.KENNWORT_ANDROID_MANIFEST ?? join(main, "AndroidManifest.xml"),
   "utf8",
 );
-const android = "http://schemas.android.com/apk/res/android";
 
 // Every domain the documentation lists; "You can't back up files outside these locations."
 const domains = [
@@ -49,7 +48,7 @@ const application = (): Element => {
 
 /** The rules file an attribute like android:dataExtractionRules="@xml/name" points to. */
 const rules = (attribute: string): Document => {
-  const reference = application().getAttributeNS(android, attribute) ?? "";
+  const reference = application().getAttribute(`android:${attribute}`) ?? "";
   const name = /^@xml\/([a-z0-9_]+)$/.exec(reference)?.[1];
   if (!name) throw new Error(`android:${attribute} names no @xml resource: "${reference}"`);
   return parse(readFileSync(join(main, "res/xml", `${name}.xml`), "utf8"));
@@ -67,25 +66,25 @@ const tags = (section: Element | null): string[] => children(section).map((rule)
 
 describe("the Android app's data stays out of backups and device transfers", () => {
   it("switches Auto Backup off", () => {
-    expect(application().getAttributeNS(android, "allowBackup")).toBe("false");
+    expect(application().getAttribute("android:allowBackup")).toBe("false");
   });
 
   it("names no backup agent that could write its own backup", () => {
-    expect(application().hasAttributeNS(android, "backupAgent")).toBe(false);
+    expect(application().hasAttribute("android:backupAgent")).toBe(false);
   });
 
-  it.each([
-    "cloud-backup",
-    "device-transfer",
-  ])("excludes every domain from %s on Android 12 and later", (mode) => {
-    const root = rules("dataExtractionRules").documentElement;
-    expect(root.tagName).toBe("data-extraction-rules");
-    const sections = children(root).filter((section) => section.tagName === mode);
-    expect(sections).toHaveLength(1);
-    expect(excludedWhole(sections[0] ?? null).sort()).toEqual([...domains].sort());
-    // One <include> would not widen the backup (<exclude> wins), but nothing belongs in it
-    expect(new Set(tags(sections[0] ?? null))).toEqual(new Set(["exclude"]));
-  });
+  it.each(["cloud-backup", "device-transfer"])(
+    "excludes every domain from %s on Android 12 and later",
+    (mode) => {
+      const root = rules("dataExtractionRules").documentElement;
+      expect(root.tagName).toBe("data-extraction-rules");
+      const sections = children(root).filter((section) => section.tagName === mode);
+      expect(sections).toHaveLength(1);
+      expect(excludedWhole(sections[0] ?? null).sort()).toEqual([...domains].sort());
+      // One <include> would not widen the backup (<exclude> wins), but nothing belongs in it
+      expect(new Set(tags(sections[0] ?? null))).toEqual(new Set(["exclude"]));
+    },
+  );
 
   it("has no section for a transfer the rules do not exclude", () => {
     const root = rules("dataExtractionRules").documentElement;
