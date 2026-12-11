@@ -12,10 +12,8 @@ import { type EntryType, typeChoices, typeLabel } from "@kennwort/client/entries
 import { encodeBytes } from "@kennwort/core";
 import { randomBytes } from "@kennwort/crypto";
 import { Badge, Button, cn, Icon, Input, m } from "@kennwort/ui";
-import { makePassword } from "@kennwort/ui/generator/make.ts";
-import { readSettings } from "@kennwort/ui/generator/settings.ts";
 import { Plus } from "@kennwort/ui/icons";
-import { createSignal, createUniqueId, For, onSettled, Show } from "solid-js";
+import { createEffect, createSignal, createUniqueId, For, onSettled, Show } from "solid-js";
 import { paneGridClass, paneMainClass, sectionTitleClass } from "../frame/pane-layout.ts";
 import { Choice } from "./choice.tsx";
 import { DiscardDialog } from "./entry-discard.tsx";
@@ -28,18 +26,14 @@ type Saved = { ok: true; value: string } | { ok: false; error: SaveError };
 /** Set before a link leaves the page; returns its removal (Navigation.setGuard) */
 export type EditorGuard = (check: (proceed: () => void) => boolean) => () => void;
 
-/** A password with the options last chosen in the generator, on this device */
-const generated = () =>
-  makePassword(
-    readSettings(typeof localStorage === "undefined" ? undefined : localStorage).password,
-  );
-
 const errorText = (error: SaveError) =>
   error === "read-only"
     ? m.entry_editor_read_only()
     : error === "rotation-due"
       ? m.entry_editor_rotation_due()
-      : m.entry_editor_failed();
+      : error === "unreachable"
+        ? m.entry_editor_unreachable()
+        : m.entry_editor_failed();
 
 const newOwnField = (): InputField => ({
   id: `c-${encodeBytes(randomBytes(9))}`,
@@ -108,6 +102,36 @@ const createLeaving = (opts: {
 };
 
 /**
+ * Saving from the form: one try at a time and none offline, where the app's notice „Offline – nur
+ * lesen“ is the one message (issue 199); the form's own would say the same a second time
+ */
+const createSaving = (opts: {
+  offline: () => boolean;
+  save: () => Promise<Saved>;
+  onSaved: (id: string) => void;
+}) => {
+  const [failed, setFailed] = createSignal<SaveError>();
+  const [busy, setBusy] = createSignal(false);
+  // Back online that try is history: its message must not come up now that the server answers
+  createEffect(opts.offline, (offline) => {
+    if (!offline) setFailed((e) => (e === "unreachable" ? undefined : e));
+  });
+  return {
+    locked: () => busy() || opts.offline(),
+    error: () => (opts.offline() && failed() === "unreachable" ? undefined : failed()),
+    run: async () => {
+      if (busy() || opts.offline()) return;
+      setFailed(undefined);
+      setBusy(true);
+      const saved = await opts.save();
+      setBusy(false);
+      if (saved.ok) opts.onSaved(saved.value);
+      else setFailed(saved.error);
+    },
+  };
+};
+
+/**
  * The body of an editor section: the rows of the entry's cards (frame, dividers, muted labels),
  * so that reading and editing an entry look alike
  */
@@ -142,16 +166,10 @@ const FieldsPanel = (props: {
                   field={field()}
                   label={field().name}
                   onValue={(value) => setField({ ...field(), value })}
-                  generate={generated}
                 />
               }
             >
-              <OwnField
-                field={field()}
-                onChange={setField}
-                onRemove={() => remove(field().id)}
-                generate={generated}
-              />
+              <OwnField field={field()} onChange={setField} onRemove={() => remove(field().id)} />
             </Show>
           )}
         </For>
@@ -171,7 +189,7 @@ const FieldsPanel = (props: {
 };
 
 /** The sticky bar at the bottom of the pane: whether something is unsaved, cancel and save */
-const ActionBar = (props: { unsaved: boolean; busy: boolean; onCancel: () => void }) => (
+const ActionBar = (props: { unsaved: boolean; locked: boolean; onCancel: () => void }) => (
   <div class="sticky bottom-0 mt-auto border-t border-border bg-background/95 backdrop-blur">
     <div class={cn(paneGridClass, "py-3 md:py-3")}>
       <div class="flex w-full items-center gap-2">
@@ -181,7 +199,14 @@ const ActionBar = (props: { unsaved: boolean; busy: boolean; onCancel: () => voi
         <Button class="ml-auto h-11 md:h-8" onClick={() => props.onCancel()}>
           {m.entry_editor_cancel()}
         </Button>
-        <Button type="submit" variant="primary" class="h-11 md:h-8" disabled={props.busy}>
+        {/* Locked it still takes the tap that would hit it: a tap must not fall through to what lies
+            under the bar, and a test can tell that the offline notice does not cover it */}
+        <Button
+          type="submit"
+          variant="primary"
+          class="h-11 disabled:pointer-events-auto! md:h-8"
+          disabled={props.locked}
+        >
           {m.entry_editor_save()}
         </Button>
       </div>
@@ -198,6 +223,11 @@ export const EntryEditor = (props: {
   onClose: (savedId?: string) => void;
   /** Holds a link back while there are unsaved changes */
   guard?: EditorGuard | undefined;
+  /**
+   * The app reads from its offline copy and says so (offline-notice.tsx): nothing is saved until
+   * the server answers again, and what was typed stays (issue 199)
+   */
+  offline?: boolean | undefined;
 }) => {
   const titleId = createUniqueId();
   const [input, setInput] = createSignal(props.initial);
@@ -213,21 +243,19 @@ export const EntryEditor = (props: {
   const [chosenVault, setVault] = createSignal<string>();
   let vaultChosen = false;
   const vault = () => chosenVault() ?? props.vaults?.[0]?.idText ?? "";
-  const [error, setError] = createSignal<SaveError>();
-  const [busy, setBusy] = createSignal(false);
   const { asking, setAsking, leave, close } = createLeaving({
     changed: () => vaultChosen || JSON.stringify(latest) !== started,
     onClose: (savedId) => props.onClose(savedId),
     guard: props.guard,
   });
-  const submit = async (event: SubmitEvent) => {
+  const saving = createSaving({
+    offline: () => props.offline === true,
+    save: () => props.onSave(latest, props.vaults ? vault() : undefined),
+    onSaved: close,
+  });
+  const submit = (event: SubmitEvent) => {
     event.preventDefault();
-    if (busy() || !latest.title.trim()) return;
-    setBusy(true);
-    const saved = await props.onSave(latest, props.vaults ? vault() : undefined);
-    setBusy(false);
-    if (saved.ok) close(saved.value);
-    else setError(saved.error);
+    if (latest.title.trim()) void saving.run();
   };
   return (
     <>
@@ -297,7 +325,7 @@ export const EntryEditor = (props: {
                 onChange={(tags) => update((now) => ({ ...now, tags }))}
               />
             </section>
-            <Show when={error()}>
+            <Show when={saving.error()}>
               {(e) => (
                 <p
                   class="rounded-lg border border-danger px-3 py-2 text-[13px] text-danger"
@@ -311,7 +339,7 @@ export const EntryEditor = (props: {
         </div>
         <ActionBar
           unsaved={JSON.stringify(input()) !== started || chosenVault() !== undefined}
-          busy={busy()}
+          locked={saving.locked()}
           onCancel={() => leave(() => close())}
         />
       </form>

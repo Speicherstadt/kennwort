@@ -126,7 +126,7 @@ const OpenedFrame = (props: {
         onNewEntry={canWrite() ? online(entries.startNew) : undefined}
         onEditEntry={online(entries.startChange)}
         editing={entries.editing}
-        editor={() => <Editor nav={props.nav} vaults={store} />}
+        editor={() => <Editor nav={props.nav} vaults={store} offline={offline()} />}
         onFavoriteEntry={online(entries.toggleFavorite)}
         onShareEntry={online(sharing.start)}
         onLinkEntry={online(links.start)}
