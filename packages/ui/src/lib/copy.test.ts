@@ -157,6 +157,28 @@ describe("detectClipboard", () => {
     expect(writeText).toHaveBeenCalledWith("geheim");
   });
 
+  it("does not say it clears when the native command fails and the webview may not write later (iOS)", async () => {
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const permissions = Object.getOwnPropertyDescriptor(navigator, "permissions");
+    // WebKit does not know clipboard-write: the query rejects
+    Object.defineProperty(navigator, "permissions", {
+      value: { query: async () => Promise.reject(new TypeError("unknown name")) },
+      configurable: true,
+    });
+    try {
+      const invoke = vi.fn(async () => Promise.reject(new Error("no plugin")));
+      const clears = await detectClipboard({ __TAURI_INTERNALS__: { invoke } }).copySecret(
+        "geheim",
+      );
+      expect(writeText).toHaveBeenCalledWith("geheim");
+      expect(clears).toBe(false);
+    } finally {
+      if (permissions) Object.defineProperty(navigator, "permissions", permissions);
+      else Reflect.deleteProperty(navigator, "permissions");
+    }
+  });
+
   it("never calls native code in a browser", async () => {
     const writeText = vi.fn(async () => {});
     Object.defineProperty(navigator, "clipboard", {
