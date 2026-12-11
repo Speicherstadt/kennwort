@@ -93,6 +93,23 @@ describe("a series of failed sign-ins (#196)", () => {
     expect(locks).toHaveLength(2);
   });
 
+  it("attack: failures spread so that each one is the fifth in the window write one audit event per window, not one each", async () => {
+    const w = await weber();
+    // The window slides: once four failures are in it, every further one within it locks anew
+    const step = LOCKOUT.windowMs / LOCKOUT.failures + 1;
+    for (let attempt = 0; attempt < 15; attempt++) {
+      await w.guess();
+      w.setup.clock.advance(step);
+    }
+    const locks = (await w.audit()).events.filter((event) => event.action === "sign-in-locked");
+    // 15 failures over 45 minutes: at most one event in each window of 15 minutes
+    expect(locks.length).toBeGreaterThan(0);
+    expect(locks.length).toBeLessThanOrEqual(3);
+    for (const [index, lock] of locks.entries())
+      if (index > 0)
+        expect(lock.time - (locks[index - 1]?.time ?? 0)).toBeGreaterThanOrEqual(LOCKOUT.windowMs);
+  });
+
   it("puts no address into the audit chain, which nobody can shorten later", async () => {
     const w = await weber();
     for (let attempt = 0; attempt < LOCKOUT.failures; attempt++) await w.guess();
