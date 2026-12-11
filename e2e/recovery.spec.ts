@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
-import { newDevice, setUpCompany, test, unlock } from "./account.ts";
+import { newDevice, PASSPHRASE, setUpCompany, test, unlock } from "./account.ts";
 import { annaJoins, heading, openTeam } from "./company.ts";
 
 // K-307 part c (P-13): Jonas switches company recovery on, Anna deposits; she loses everything and
@@ -58,6 +58,7 @@ test.describe("company recovery", { tag: "@phone" }, () => {
     });
     await axe(device);
     const link = (await device.getByTestId("pairing-link").textContent()) ?? "";
+    const entryCode = (await device.getByTestId("entry-code").textContent()) ?? "";
 
     // Jonas chooses Anna on the add-device page and compares the code with her
     await page
@@ -69,6 +70,13 @@ test.describe("company recovery", { tag: "@phone" }, () => {
     await page.getByRole("button", { name: "Gerät hinzufügen" }).click();
     await page.getByLabel("Link vom neuen Gerät").fill(link);
     await page.getByLabel("Gerät für").selectOption({ label: "Anna wiederherstellen" });
+    await expect(page.getByRole("note")).toContainText("bekommt damit das ganze Konto von Anna");
+    // Only clicking sends nothing: the code off Anna's device is asked for first (issue 175)
+    await page.getByRole("button", { name: "Verbinden" }).click();
+    await expect(page.getByRole("alert")).toContainText("Der Gerätecode stimmt nicht.");
+    await expect(device.getByTestId("pairing-code")).toHaveCount(0);
+    await page.getByLabel("Gerätecode vom neuen Gerät").fill(entryCode);
+    await page.getByLabel("Deine Passphrase").fill(PASSPHRASE);
     await page.getByRole("button", { name: "Verbinden" }).click();
     const shown = page.getByTestId("pairing-code");
     await expect(shown).toBeVisible({ timeout: 20_000 });

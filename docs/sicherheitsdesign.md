@@ -26,6 +26,7 @@ selbst.
 | **Dieb der Datenbank** | alles lesen, was der Server speichert, und offline raten | eine Passphrase ohne den Secret Key raten |
 | **Netzwerk** | mitlesen, wo TLS fehlt | mehr als der Server (TLS ist zusätzlich, nicht tragend) |
 | **Phishing-Seite** | das Ausfüllen erbitten, Menüs überdecken | ausfüllen lassen ohne exakten Host-Treffer und Klick |
+| **Fremder Kopplungs-Link** (jemand meldet selbst eine Kopplung an und schickt ihren Link oder QR-Code) | den Dialog „Gerät hinzufügen“ auf dem echten Origin öffnen und vorausfüllen, den Gerätecode mitschicken | AK oder Secret Key bekommen, ohne dass die Person den Gerätecode und ihre Passphrase selbst eingibt ([P-04](#p-04-neues-gerat)) |
 | **Ehemaliges Mitglied** | behalten, was es schon entschlüsselt hat | neue Einträge und neue Tresor-Schlüssel lesen |
 | **Anmeldedienst (OIDC)** | Konten anlegen | entschlüsseln, Sitzungen ausstellen oder Zugriff geben |
 
@@ -134,7 +135,7 @@ nicht existiert.
 | E-06 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/account-deletion.test.ts`, `packages/core/src/adversary/handover.test.ts` | kein Verwalter, falsche Signatur |
 | E-07 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/exit.test.ts`, `packages/core/src/adversary/account-deletion.test.ts`, `packages/core/src/adversary/handover.test.ts`, `apps/web/src/session/offline-unlock.test.ts`, `apps/extension/src/account/popup-restart.test.ts` | Lücke, Rückfall, neuere oder unbekannte Epoche |
 | E-08 | `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/epoch-order.test.ts`, `packages/core/src/adversary/handover.test.ts`, `packages/core/src/account/merge-fork.test.ts` | Gabelung, ältere Epoche, kein Bearbeiter |
-| E-09 | `packages/core/src/adversary/catalog.test.ts`, `apps/web/src/pairing/pairing.test.ts`, `apps/server/src/auth/pairing.test.ts` | ein Gerät des Servers bekommt kein AK: Fingerabdruck aus dem QR-Code passt nicht, Paket öffnet nicht ohne das Kopplungs-Geheimnis. Kennwort hat keine Geräteschlüssel, an die geteilt würde; geteilt wird nur an zertifizierte Kontoschlüssel (E-05) |
+| E-09 | `packages/core/src/adversary/catalog.test.ts`, `apps/web/src/pairing/pairing.test.ts`, `apps/server/src/auth/pairing.test.ts`, `apps/server/src/adversary/pairing-attacks.test.ts`, `apps/web/src/account/add-device-page.test.tsx`, `apps/web/src/recovery/recovery.test.ts` | ein Gerät des Servers bekommt kein AK: Fingerabdruck aus dem QR-Code passt nicht, Paket öffnet nicht ohne das Kopplungs-Geheimnis. Ein Gerät, dessen Link jemand schickt, bekommt auch keins: Gerätecode stimmt nicht, Passphrase stimmt nicht, vor der Bestätigung kein Paket. Kennwort hat keine Geräteschlüssel, an die geteilt würde; geteilt wird nur an zertifizierte Kontoschlüssel (E-05) |
 | E-10 | `packages/core/src/adversary/eth.test.ts`, `apps/server/src/adversary/root-attacks.test.ts`, `packages/core/src/membership/root-change.test.ts`, `packages/core/src/membership/verify-log.root.test.ts`, `apps/server/src/account/root.test.ts` | nicht zertifizierter Unterzeichner, Gabelung, ersetzter Wurzelschlüssel |
 | E-11 | `packages/core/src/adversary/catalog.test.ts` | falsche Signatur: alle Felder liegen in einem Geheimtext, es gibt kein Feld zum Vertauschen |
 | E-12 | `packages/core/src/adversary/eth.test.ts`, `apps/server/src/adversary/http-attacks.test.ts` | falsche Signatur, anderer Tresor |
@@ -787,24 +788,82 @@ Kontozustand führt sie wie Web-App und Extension in jeden ein, den der Server l
    der Server nur einen Hash behält. Es zeigt einen QR-Code mit Kopplungs-ID, dem Fingerabdruck
    des Schlüssels – `SHA-512/256(enc("kennwort/fp-device/v1", pk))` – und einem zufälligen
    Kopplungs-Geheimnis `r` (32 Byte), das nie zum Server geht. Der Schlüssel selbst (1216 Byte)
-   passt nicht gut in einen QR-Code; der Fingerabdruck bindet ihn ebenso.
+   passt nicht gut in einen QR-Code; der Fingerabdruck bindet ihn ebenso. Unter dem QR-Code steht
+   der **Gerätecode** aus `SHA-512/256(enc("kennwort/device-entry/v1", pk, r))`, die ersten vier
+   Byte als Zahl modulo 10⁶, sechsstellig.
 2. Ein entsperrtes Gerät scannt ihn, lädt den Schlüssel vom Server und nimmt ihn nur, wenn sein
    Fingerabdruck zu dem im QR-Code passt; so kommt der Schlüssel am Server vorbei, ohne dass er ihn
    tauschen kann.
-3. Es verpackt AK, Konto-ID, Secret Key und den Hash seines aktuellen Kontozustands
+3. Bevor es irgendetwas verpackt, verlangt es die Zustimmung der Person: Der Dialog sagt in einem
+   Satz, dass das andere Gerät das ganze Konto bekommt und vor ihr liegen muss, und verlangt den
+   Gerätecode, den sie vom neuen Gerät abliest und eintippt, und ihre Passphrase. Den Code rechnet
+   das entsperrte Gerät aus `pk` und `r` nach. Die Passphrase prüft es selbst: Sie muss mit dem
+   Secret Key des Geräts den versiegelten AK des offenen Kontos öffnen (wie beim Löschen des
+   Kontos, [P-28](#p-28-konto-loschen-und-daten-herunterladen)); weder sie noch ein Schlüssel
+   daraus verlässt das Gerät. Das gilt für jeden Weg, auf dem der Link in den Dialog kommt, ob
+   geöffnet (`/link#…`) oder eingefügt. Ohne beides wird nichts verpackt und nichts gesendet
+   (siehe „Ein fremder Link“ unten).
+4. Dann verpackt es AK, Konto-ID, Secret Key und den Hash seines aktuellen Kontozustands
    (`SHA-512/256` über den versiegelten Kontozustand) an den Einmal-Schlüssel (F-02, Zweck `device`,
-   Kontext `r`) und schickt das Paket über den Server. Weil `r` in Schlüsselableitung und AAD
+   Kontext `r`) und schickt das Paket an den Server. Weil `r` in Schlüsselableitung und AAD
    eingeht, öffnet das neue Gerät kein Paket, das der Server selbst verpackt hat: Er kennt den
    Einmal-Schlüssel, aber nicht `r`, und kann so auch keinen passenden Vergleichscode erzwingen; die erste Antwort gilt, danach ändert sich die Kopplung
    nicht mehr. Der Secret Key reist mit, damit das neue Gerät später wie jedes andere mit der
-   Passphrase entsperrt. Das neue Gerät lädt den Kontozustand und nimmt ihn nur an, wenn sein Hash
-   passt.
-4. Beide zeigen einen Vergleichscode aus `SHA-512/256(enc("kennwort/device/v1", pk, paket))`, die
-   ersten vier Byte als Zahl modulo 10⁶, sechsstellig – eine sichtbare zweite Prüfung neben `r`. Erst wenn das entsperrte Gerät bestätigt
-   (`POST /api/pairings/:id/confirm`, nur das Konto, das geantwortet hat), gibt die nächste Abfrage
-   des neuen Geräts eine Sitzung für dieses Konto heraus, einmal; danach ist die Kopplung gelöscht.
-   Eine Kopplung gilt zehn Minuten; abgelaufene löscht der Server bei der nächsten Anmeldung eines
-   Geräts, und er nimmt nur ein Paket genau der Größe eines Gerätepakets an.
+   Passphrase entsperrt.
+5. Der Server behält das Paket und nennt dem neuen Gerät bei der nächsten Abfrage nur den
+   Vergleichscode (Zustand `answered`): `SHA-512/256(enc("kennwort/device/v1", pk, paket))`, die
+   ersten vier Byte als Zahl modulo 10⁶, sechsstellig. Beide Geräte zeigen ihn – eine sichtbare
+   zweite Prüfung neben `r`, diesmal vom entsperrten zum neuen Gerät. Erst wenn das entsperrte
+   Gerät bestätigt (`POST /api/pairings/:id/confirm`, nur das Konto, das geantwortet hat), gibt die
+   nächste Abfrage des neuen Geräts das Paket und eine Sitzung für dieses Konto heraus, einmal;
+   danach ist die Kopplung gelöscht. Das neue Gerät nimmt das Paket nur, wenn es mit `r` öffnet und
+   denselben Vergleichscode ergibt wie der, dem die Person zugestimmt hat: Den Code vor der
+   Bestätigung hat nur der Server genannt. Es lädt den Kontozustand und nimmt ihn nur an, wenn sein
+   Hash passt. Eine Kopplung gilt zehn Minuten; abgelaufene löscht der Server bei der nächsten
+   Anmeldung eines Geräts, und er nimmt nur ein Paket genau der Größe eines Gerätepakets an.
+
+**Ein fremder Link (Issue #175).** Eine Kopplung meldet jeder ohne Sitzung an; wer das tut, kennt
+Einmal-Schlüssel, `r` und Abfrage-Token. Schickt er den Link oder QR-Code einem Mitglied, öffnet
+sich „Gerät hinzufügen“ auf dem echten Origin, vorausgefüllt. Bis Issue #175 reichte dort ein Klick
+auf „Verbinden“: Das Gerät verpackte AK und Secret Key an den Schlüssel des Angreifers, und der
+Server gab das Paket schon vor der Bestätigung heraus; der Vergleichscode kam zu spät und schützte
+nur noch die Sitzung. Ist der Angreifer der Server, öffnet AK zusätzlich den gespeicherten
+Schlüsselblock. Die Abwehr, in der Reihenfolge, in der sie greift:
+
+- **Gerätecode eintippen (Schritt 3).** Ein Klick reicht nicht mehr; ohne den Code verlässt nichts
+  das Gerät. Das zählt auch gegen den Server als Angreifer, denn geprüft wird im Client, vor dem
+  Verpacken. Der Code folgt aus `pk` und `r`, ist also kein Geheimnis vor dem, der den Link gemacht
+  hat: Er kann ihn in seiner Nachricht mitschicken. Darum allein nicht genug.
+- **Der Satz im Dialog.** Er steht vor dem Versand über dem Formular und nennt, was das andere Gerät
+  bekommt (das ganze Konto), wo es sein muss (vor der Person) und was zu tun ist, wenn Link oder
+  Code von jemand anderem kommen (abbrechen).
+- **Passphrase (Schritt 3).** Wer Link und Code schickt, hat die Passphrase nicht, und ein
+  Mitglied, das sie auf Zuruf eintippt, gäbe sie auch auf einer Phishing-Seite her. Sie wird immer
+  verlangt: Ein eingefügter Link kommt genauso von außen wie ein geklickter, und der mitgeschickte
+  Code hält den Angreifer in beiden Fällen nicht auf. Das Entsperren davor zählt nicht als diese
+  Zustimmung: Es ist Gewohnheit, geschieht ohne den Satz im Dialog und geht auch mit einem
+  Passkey. Wer mit der Kamera-App scannt und dabei auf ein gesperrtes Kennwort trifft, gibt die
+  Passphrase deshalb zweimal ein.
+- **Kein Paket vor `confirm` (Schritt 5).** Gegen jeden Angreifer außer dem Server: Auch wer die
+  Person zu Code und Passphrase bringt, bekommt nichts, bevor sie zusätzlich „Code stimmt“ wählt,
+  und der Dialog fragt dort, ob das neue Gerät denselben Code zeigt. Ein Server, der das Paket
+  trotzdem früher herausgibt, kann es nicht öffnen (kein `r`).
+
+Der Weg von außen bleibt: Der QR-Code ist ein Link, den die Kamera-App des entsperrten Geräts
+öffnet. „Gerät hinzufügen“ liest ihn nicht selbst; den QR-Scanner der App (K-306,
+`apps/web/src/qr/`) nutzen nur die Einmalcodes und der Import. Ohne `/link#…` bliebe nur, den Link
+von Gerät zu Gerät zu kopieren. Ohne Passphrase käme nur ein Weg aus, bei dem die App selbst den
+QR-Code des Geräts liest, das vor der Person liegt; den gibt es für die Kopplung heute nicht.
+
+Restrisiko: Wer einem Mitglied den Link schickt und es dazu bringt, Gerätecode und Passphrase
+selbst einzugeben und danach den Vergleichscode zu bestätigen, bekommt das Konto – wie jemand, dem
+es Passphrase und Secret Key diktiert. Ist der Angreifer der Server, hat er das Paket schon,
+sobald Code und Passphrase eingegeben sind. Die Angriffstests stehen in
+`apps/server/src/adversary/pairing-attacks.test.ts` (kein Paket vor der Bestätigung, über HTTP),
+`apps/web/src/pairing/pairing.test.ts` (ein Server, der jedes Paket sofort herausgibt, bekommt ohne
+Code und Passphrase keins), `apps/web/src/account/add-device-page.test.tsx` und
+`e2e/pairing.spec.ts` (das Opfer öffnet den Link und klickt „Verbinden“; das Opfer fügt Link und
+Code ein).
 
 Ein Gerät, das der Server ohne diesen Ablauf einträgt, hat keinen AK; ein neues Gerät übernimmt
 mit dem Kontozustand auch den geprüften Wurzelschlüssel und muss niemandem beim ersten Kontakt
@@ -828,9 +887,12 @@ TanStack Query (`apps/web/src/queries.ts`): ein Cache je geöffnetem Konto, nur 
 Persister, beim Sperren geleert. Die Schlüssel der Abfragen nennen nur die Daten, nie ein Token,
 einen Schlüssel oder ein Geheimnis; das Token kommt beim Laden aus der Sitzung.
 
-Umgesetzt in `packages/crypto/src/device.ts` (Fingerabdruck, Vergleichscode),
+Umgesetzt in `packages/crypto/src/device.ts` (Fingerabdruck, Gerätecode, Vergleichscode),
 `packages/core/src/account/pairing.ts` (Paket, erste Entsperrung),
-`apps/server/src/auth/pairings.ts` und in der Web-App in `apps/web/src/pairing/`. Der QR-Code ist ein
+`apps/server/src/auth/pairings.ts` und in der Web-App in `apps/web/src/pairing/` (die Zustimmung
+in `consent.ts`). Das Gerätepaket (F-02) und der Vergleichscode sind dieselben wie vor Issue #175;
+neu ist nur die Bezeichnung `kennwort/device-entry/v1` des Gerätecodes mit eigenen Testvektoren
+(`packages/crypto/src/device.test.ts`). Der QR-Code ist ein
 Link auf `/link` des Servers mit ID, Fingerabdruck und `r` im Fragment: Die Kamera-App des
 entsperrten Geräts öffnet ihn, die App liest das Fragment einmal vor dem ersten Rendern und entfernt
 es sofort aus Adresse, Verlauf und dem Zustand des Routers (`takeStartFragment` in
@@ -1725,7 +1787,12 @@ wiederherstellen“) startet eine Kopplung wie in P-04 und zeigt den QR-Code mit
 Fingerabdruck des Einmal-Schlüssels und dem Kopplungs-Geheimnis `r`. Der Inhaber öffnet den Link auf
 „Gerät hinzufügen“ und wählt unter „Gerät für“ das Mitglied. Sein Client
 
-1. nimmt den Einmal-Schlüssel nur mit dem Fingerabdruck aus dem QR-Code,
+1. nimmt den Einmal-Schlüssel nur mit dem Fingerabdruck aus dem QR-Code und verlangt wie in P-04
+   die Zustimmung des Inhabers, bevor er den Recovery-Schlüssel auch nur lädt: den Gerätecode vom
+   Gerät des Mitglieds und die Passphrase des Inhabers; der Satz im Dialog nennt, dass das andere Gerät das ganze Konto des Mitglieds bekommt
+   und bei ihm liegen muss. Geprüft wird die Passphrase gegen das Stammkonto: Ist die Firma eine
+   weitere des Kontos ([P-27](#p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten)), hat
+   ihr Konto eine Passphrase, die das Gerät erzeugt hat und die der Inhaber nie sieht,
 2. öffnet seinen Recovery-Schlüssel (nur mit dem Fingerabdruck der gültigen Richtlinie),
 3. lädt Hinterlegung, versiegelten Schlüsselblock und Kontozustand des Mitglieds
    (`GET /api/members/:id/recovery`, nur für Inhaber) und prüft: Die Signatur stammt vom
@@ -1738,13 +1805,17 @@ Fingerabdruck des Einmal-Schlüssels und dem Kopplungs-Geheimnis `r`. Der Inhabe
    antwortet (`PUT /api/pairings/:id` mit `accountId`; der Server nimmt das nur von einem Inhaber,
    für ein Mitglied seiner Firma mit Hinterlegung und nur in der Größe eines Recovery-Pakets).
 
-Beide Geräte zeigen den Vergleichscode aus P-04. Erst nach „Code stimmt“ auf beiden signiert der
-Inhaber das Ereignis `recovery` ins Audit-Log (P-20, Gegenstand Konto-ID und Kopplungs-ID) und
+Der Server behält das Paket und nennt dem neuen Gerät bis zur Bestätigung nur den Vergleichscode
+aus P-04; beide Geräte zeigen ihn. Die Firmen-Recovery hatte dieselbe Lücke wie P-04 (Issue #175):
+Wer eine Kopplung anmeldete und ihren Link einem Inhaber schickte, bekam den AK des Mitglieds,
+das der Inhaber auswählte, schon nach „Verbinden“ (Angriffstests in
+`apps/server/src/adversary/pairing-attacks.test.ts` und `apps/web/src/recovery/recovery.test.ts`).
+Erst nach „Code stimmt“ auf beiden signiert der Inhaber das Ereignis `recovery` ins Audit-Log (P-20, Gegenstand Konto-ID und Kopplungs-ID) und
 bestätigt; nur wer geantwortet hat, kann bestätigen, nur solange er Inhaber ist und erst, wenn sein
 Ereignis `recovery` für genau diese Kopplung im Log steht (sonst lehnt der Server ab; eine
 Wiederherstellung ohne Spur im Audit-Log gibt es so nicht). Die nächste Abfrage gibt dem neuen Gerät
-eine Sitzung für das Mitglied. Das neue Gerät öffnet nur ein Paket, das an `r` gebunden ist – ein
-AK, den der Server selbst an den Einmal-Schlüssel verpackt, scheitert. Dann prüft es: Konto-ID und
+das Paket und eine Sitzung für das Mitglied. Das neue Gerät öffnet nur ein Paket, das an `r`
+gebunden ist – ein AK, den der Server selbst an den Einmal-Schlüssel verpackt, scheitert. Dann prüft es: Konto-ID und
 Hash des Kontozustands passen zu dem, was der Server liefert, AK öffnet Schlüsselblock und
 Kontozustand, und der Wurzelschlüssel der Firma hat den Fingerabdruck aus dem Schlüsselblock und hat
 genau dessen Schlüssel für dieses Konto zertifiziert (`checkRecovered`). Danach wählt der
@@ -2221,6 +2292,30 @@ Prüfungen unter „Abhängigkeiten“ oben und ein Audit.
 - Das Popup der Extension (K-402) zeigt Einträge nach derselben Regel und kopiert nur auf Klick;
   ausfüllen kann es nicht. Die Adresse des Tabs sieht es nur über `activeTab`, also nach einem
   Klick auf das Symbol.
+- Der Einmalcode (TOTP) wird behandelt wie das Passwort. Popup und Menü rechnen ihn auf dem Gerät
+  aus dem Schlüssel im entschlüsselten Eintrag, mit derselben Funktion wie Web-App und CLI
+  (RFC 6238); der Schlüssel verlässt diese Seiten in keiner Nachricht, nur der Code des
+  Augenblicks. Ausgefüllt wird er über denselben Weg mit denselben Prüfungen wie das Passwort
+  (Klick oder Enter mit `isTrusted` bei sichtbarem Menü, exakter Host am Frame-Baum im Moment des
+  Ausfüllens, nie ein Frame anderer Herkunft, nur das eine Dokument, Nonce, Menü unverdeckt, Feld
+  sichtbar), aber in einer eigenen Nachricht, die nur sechs bis acht Ziffern trägt: Mit dem Login
+  reist nie ein Code, und in ein Feld für den Code schreibt das Content Script nichts anderes.
+  Als Feld für den Code gilt nur, was die Seite selbst mit `autocomplete="one-time-code"`
+  auszeichnet; geraten wird nicht. „Kopieren“ im Menü zählt nur mit denselben Prüfungen gegen
+  Clickjacking wie das Ausfüllen, damit eine Seite niemanden in ein verdecktes Menü klicken lässt;
+  nach dem Ausfüllen kopiert das Menü den Code nur, wenn der Nutzer das eingeschaltet hat (aus per
+  Vorgabe), und erst, nachdem Service Worker und Content Script das Ausfüllen angenommen haben.
+  Der iFrame des Menüs darf dafür in die Zwischenablage schreiben (`allow="clipboard-write *"`,
+  mit `*`, weil Chrome das Menü unter der wechselnden Adresse lädt und die Herkunft des Dokuments
+  eine andere ist); das gibt einem Dokument in diesem Rahmen nichts, was die Seite nicht selbst
+  hat, und lesen kann das Menü die Zwischenablage nicht. Restrisiko: Ein im Menü kopierter Code bleibt
+  in der Zwischenablage, bis etwas anderes kopiert wird (das Menü schließt sich, bevor es ihn
+  leeren könnte); er gilt einen Schritt lang, in der Regel 30 Sekunden (RFC 6238), und so lange
+  darüber hinaus, wie der Dienst nachsieht.
+  Die Einstellung liegt in `chrome.storage.session` (`kennwort-settings`) und ist kein Geheimnis.
+- Das Tastenkürzel (`commands`, `_execute_action`) öffnet nur das Popup. Ein eigenes Kommando, das
+  ausfüllt, gibt es nicht und lässt die Build-Regel nicht zu: Ausgefüllt wird weiter nur nach der
+  Wahl eines Eintrags im Menü.
 - Am Handy kopiert Kennwort nur auf Tipp; die App leert die Zwischenablage nach 30 Sekunden und
   markiert sie als sensibel, die PWA kann das nicht zuverlässig.
 
@@ -2397,7 +2492,15 @@ ab; ein fremdes iFrame auf einer passenden Seite bekommt kein Menü und keine Da
 Menü-Seite nicht selbst einbetten; ein abgedecktes Menü (undurchsichtig oder mit
 `pointer-events: none`) und ein fast durchsichtiges (am Element oder an der ganzen Seite) füllen
 nichts aus, derselbe Klick ohne Trick schon; ein Passwortfeld, das die Seite außerhalb der Seite,
-durchsichtig oder ein Pixel groß versteckt, bleibt leer. Zum Speichern (`e2e/extension-save.spec.ts`):
+durchsichtig oder ein Pixel groß versteckt, bleibt leer. Zu Einmalcodes
+(`e2e/extension-totp.spec.ts`): eine Anmeldung in zwei Schritten wird ausgefüllt, der Code stimmt
+mit RFC 6238 überein; eine Seite, die das Code-Feld selbst fokussiert und Klicks und Tasten
+vortäuscht, bekommt nichts, ein verstecktes Code-Feld kein Menü; eine ähnlich aussehende Domain,
+eine Subdomain und die übergeordnete Domain bekommen keine Treffer, und eine erzwungene Anfrage
+lehnt der Service Worker ab; ein fremdes iFrame und die eigene Seite in einem fremden Rahmen
+bekommen kein Menü und keinen Code; ein durchsichtiges Menü füllt nichts; die Zwischenablage
+bleibt nach dem Ausfüllen unberührt, solange die Einstellung aus ist. Das Tastenkürzel öffnet auf
+einen echten Tastendruck das Popup und füllt nichts (`e2e/extension-shortcut.spec.ts`). Zum Speichern (`e2e/extension-save.spec.ts`):
 ein neues Login wird angeboten, gespeichert und im Popup gezeigt, ein geändertes Passwort
 aktualisiert und das alte steht in der Historie; dasselbe Passwort, ein verstecktes Passwortfeld,
 `form.submit()` und `requestSubmit()` eines Skripts, auch nach einem Klick des Nutzers auf ein
@@ -2433,6 +2536,7 @@ durch etwas Gleichwertiges ersetzt; wo nicht, steht das Restrisiko hier.
 | Klick nur bei sichtbarem Menü (IntersectionObserver v2) | ja | fehlt: kein Ausfüllen, Speichern, Signieren | fehlt: kein Ausfüllen, Speichern, Signieren |
 | Exakter Host, kein fremder Frame, nur auf Klick, nur sichtbare Felder | ja | ja | ja |
 | Nur ein Dokument (`documentId`) | ja | ab Firefox 153, davor nur `frameId` | ab Safari 18.4, davor nur `frameId` |
+| Tastenkürzel öffnet nur das Popup (`_execute_action`) | ja | ja; Firefox für Android kennt keine Kommandos | ja |
 
 - **Kein Ausfüllen ohne v2.** Ohne die Bestätigung des Browsers, dass Menü oder Leiste sichtbar
   sind, ist die Prüfung des Content Scripts allein (Deckkraft, Top Layer, Hit-Test) die einzige
@@ -2963,6 +3067,8 @@ ohnehin bearbeitet, und nur mit dem, was er ohnehin weiß:
 | `link-opened` | wer den Einmal-Link erstellt hat | Link-ID (nicht die Abruf-ID) | – |
 | `security-report` | (reserviert für den Monatsbericht aus [P-23](#p-23-sicherheits-ubersicht-und-datenleck-prufung); den rechnet das Gerät selbst aus, der Server schreibt die Art noch nicht) | – | – |
 | `member-enrolled` | Inhaber und Admins (sie vergleichen den Code, [P-25](#p-25-anmeldung-uber-openid-connect)) | Konto-ID | das neue Konto |
+| `update-available` | Inhaber und Admins jeder Firma auf dem Server, einmal je Release | – | – |
+| `backup-failed`, `backup-old` | Inhaber und Admins jeder Firma auf dem Server, einmal je Störung: das automatische Backup ist gescheitert oder das letzte älter als die Frist | – | – |
 
 Eine Mitteilung ist eine Zeile mit Art, Betreff-ID, Auslöser-ID, Zeit und „gelesen“. Namen von
 Tresoren und Einträgen kennt der Server nicht (sie sind verschlüsselt, P-15), und auch Namen, die er

@@ -173,6 +173,11 @@ export const createMenuFrame = (doc: Document, menuUrl: string, title: string) =
       const iframe = doc.createElement("iframe");
       iframe.src = `${menuUrl}#${nonce}`;
       iframe.title = title;
+      // The menu copies a one-time code on a click inside it (#183) and reads no clipboard. For
+      // whatever origin the frame shows: Chrome serves the menu under an address that changes each
+      // session (use_dynamic_url) and is not the origin of the page it loads, and it grants a
+      // document in this frame nothing the page around it does not have itself
+      iframe.allow = "clipboard-write *";
       iframe.style.cssText = FRAME_STYLE;
       host.attachShadow({ mode: "closed" }).append(iframe);
       const below = new Set(topLayer(doc));

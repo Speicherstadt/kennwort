@@ -79,7 +79,12 @@ des Eintrags, mittig in derselben Spalte wie die Anzeige (nichts springt beim Ö
 am Handy ein eigener Screen ohne Liste. Titel (`h1`, „Neuer Eintrag“ oder „Eintrag
 bearbeiten“) mit dem Tastenhinweis darunter (erst ab `md`, wie das Kürzel der Suche: am Handy gibt es
 keine Tastatur dafür), dann Panels: Allgemein (Tresor und Art beim Anlegen,
-Titel), Felder (mit „Feld hinzufügen“ als Ghost-Knopf), Tags. Unten klebt die Leiste mit dem Badge
+Titel), Felder (mit „Feld hinzufügen“ als Ghost-Knopf), Tags. Ein geheimes Feld ist verdeckt und hat
+rechts ein Auge (Ghost-Icon-Knopf mit `aria-pressed`, „… aufdecken“/„… verdecken“); aufgedeckt steht
+es in Geist Mono. Der Zauberstab daneben erzeugt ein Passwort, deckt es auf und zeigt darunter auf
+`--muted` Länge und Zeichenarten des Generators. Icon-Knöpfe neben Feldern sind am Handy 44 px.
+Offline ist „Speichern“ gesperrt; die eine Meldung ist der Hinweis „Offline – nur lesen“, das
+Formular bleibt mit den Eingaben offen. Unten klebt die Leiste mit dem Badge
 „Nicht gespeichert“, sobald sich etwas geändert hat, „Abbrechen“ und dem Hauptknopf „Speichern“.
 Esc bricht ab, Strg/Cmd+Enter speichert, Enter in einem Feld speichert wie gewohnt. Wer mit
 Änderungen geht (Abbrechen, Esc, ein Link in der App, Schließen des Tabs), wird gefragt: „Änderungen
@@ -147,10 +152,13 @@ Band über der Tab-Leiste und nimmt sich seinen Platz; eine Tabelle,
 deren Spalten nicht passen (Monatsbericht), wird je Zeile eine Karte mit beschrifteten Werten; in
 einer Listenzeile mit Steuerung (Mitglieder) bekommt die Steuerung eine eigene Zeile unter dem Namen.
 
-**Extension-Popup (360 × 600)**: Kopf mit Logo und Sperren, Suche, Filter-Chips „Alle“ und
-„Favoriten“, „Für <Host>“ mit Treffern (Kopieren von Benutzername und Passwort als Icon-Knöpfe; ausgefüllt
-wird im Inline-Menü), darunter alle Einträge, Fußzeile mit „Generator“, Sperrzeit und Link zur
-Web-App. Gesperrt: Schloss, „Kennwort ist gesperrt“, der Server darunter in Geist Mono, die
+**Extension-Popup (360 × 600)**: Kopf mit Logo, Einstellungen (Zahnrad) und Sperren, Suche, Filter-Chips „Alle“ und
+„Favoriten“, „Für <Host>“ mit Treffern (Kopieren von Benutzername, Passwort und Einmalcode als
+Icon-Knöpfe; ausgefüllt wird im Inline-Menü), darunter alle Einträge, Fußzeile mit „Generator“,
+Sperrzeit und Link zur Web-App. Ein Treffer mit Einmalcode zeigt
+ihn als dritte Zeile: Geist Mono 13 px in zwei Gruppen, daneben klein „noch 25 s“. Generator und
+Einstellungen ersetzen die Liste, ihr Knopf ist dann gedrückt; die Einstellungen sind Schalter mit
+Titel und einer Zeile Erklärung, darunter das Tastenkürzel als `kbd`. Gesperrt: Schloss, „Kennwort ist gesperrt“, der Server darunter in Geist Mono, die
 Passphrase mit dem Hauptknopf „Entsperren“, Link „Anderes Konto“; „Mit Passkey entsperren“ wird der
 Hauptknopf, sobald es Entsperren per Passkey gibt. Noch nicht verbunden: „Mit Kennwort verbinden“
 mit Server, Konto-ID, Secret Key und Passphrase.
@@ -158,7 +166,10 @@ mit Server, Konto-ID, Secret Key und Passphrase.
 **Inline-Menü**: schwebt unter dem Feld (über ihm, wenn unten kein Platz ist), 320 px breit, Radius
 12 px mit Schatten; Kopf mit Logo und Host in Geist Mono, Treffer mit Titel und Benutzername, mit
 Tastatur wählbar (↓ im Feld, dann ↑↓, Enter, Esc), Fußzeile mit Tastenhinweis („Neues Login“ ab
-K-404). Gesperrt: „Kennwort ist gesperrt“ und der Hauptknopf „Zum Entsperren öffnen“. Ein
+K-404). Ein Treffer mit Einmalcode zeigt darunter den Code (Geist Mono 13 px, zwei Gruppen, „noch
+25 s“) und rechts den Icon-Knopf „Kopieren“; unter einem Feld für den Einmalcode stehen nur
+Treffer mit Code, der Code an der Stelle des Benutzernamens, und Enter füllt ihn ein. Was das Menü
+gerade getan hat („Einmalcode kopiert“), steht in `--success` über der Liste. Gesperrt: „Kennwort ist gesperrt“ und der Hauptknopf „Zum Entsperren öffnen“. Ein
 verweigertes Ausfüllen nennt den Grund in Rot über der Liste. Es ist ein iFrame der Extension in
 einem geschlossenen Shadow DOM.
 
