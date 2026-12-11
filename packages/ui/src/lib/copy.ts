@@ -1,38 +1,43 @@
 /**
  * Copying a value on a click, with a toast that names what was copied (DESIGN.md, Geheimnisfeld).
- * A copied secret does not stay on the clipboard (K-803): after 30 s it is cleared. The web app
- * never reads the clipboard (Permissions-Policy: clipboard-read=(), P-16), so it cannot compare;
- * it clears without reading, and only where that cannot hit a later copy from Kennwort itself:
- * the page has the focus and nothing was copied from it since. Only Chromium lets a page write
- * without a click; Firefox and Safari ask for one, so there nothing is cleared and the toast does
- * not say so (docs/handy.md). In the Android app the native side copies instead: it marks the clip
- * as sensitive (no preview in the system's clipboard overlay) and clears it itself (apps/mobile,
- * ClipboardPlugin.kt).
+ * A copied secret does not stay on the clipboard (K-803, #182). The web app never reads the
+ * clipboard (Permissions-Policy: clipboard-read=(), P-16), so it cannot compare, and no browser
+ * lets a page write without a gesture: Chromium grants by itself only the write inside one
+ * ("If the write is both sanitized […] and a user gesture is present, use
+ * CLIPBOARD_SANITIZED_WRITE, which Chrome grants by default", blink's
+ * common/permissions/permission_utils.cc; without a gesture it is the read permission, which the
+ * policy denies), Firefox and Safari want one for every write
+ * (https://developer.mozilla.org/en-US/docs/Web/API/Clipboard_API#security_considerations).
+ * So the app clears blind: when the 30 s are over if a gesture is still fresh, otherwise with the
+ * next click or key in Kennwort, unless something else was copied from this page since. What
+ * another program copied in between is cleared with it (docs/handy.md). In the Android app the
+ * native side copies instead: it marks the clip as sensitive (no preview in the system's clipboard
+ * overlay) and clears it itself (apps/mobile, ClipboardPlugin.kt).
  */
 import type { Toasts } from "../components/toast.tsx";
 import { m } from "../paraglide/messages.js";
 
 export const CLEAR_AFTER_MS = 30_000;
 
+/** How a copy leaves the clipboard: by itself when its time is over, or with the next click then */
+export type Clearing = "timed" | "next-click";
+
 /** Where a copy goes: the browser's clipboard, or the app's native one */
 export type SecretClipboard = {
-  /** Copies the text; true when it is set to be cleared after CLEAR_AFTER_MS */
-  copySecret: (text: string) => Promise<boolean>;
+  /** Copies the text and arranges for it to be cleared after CLEAR_AFTER_MS */
+  copySecret: (text: string) => Promise<Clearing>;
 };
 
-type TextClipboard = Pick<Clipboard, "writeText">;
-type Schedule = (run: () => void, ms: number) => unknown;
-
 /**
- * Chromium grants every page `clipboard-write` by default ("sanitized clipboard write is allowed by
- * default", components/permissions/contexts/clipboard_sanitized_write_permission_context.cc), and
- * with the permission a write needs no click; Firefox and Safari do not know the permission (the
- * query throws) and want a click for every write
- * (https://developer.mozilla.org/en-US/docs/Web/API/Clipboard_API#security_considerations).
+ * Whether the page may write when nobody has just clicked. Without allowWithoutGesture Chromium
+ * answers for a write inside a gesture, which is always granted (blink,
+ * clipboard_permission_descriptor.idl and modules/permissions/permission_utils.cc); Firefox and
+ * Safari do not know the permission, the query throws.
  */
 export const writesWithoutClick = async (scope: { permissions?: Permissions } = navigator) => {
   try {
-    const status = await scope.permissions?.query({ name: "clipboard-write" as PermissionName });
+    const wanted = { name: "clipboard-write", allowWithoutGesture: true };
+    const status = await scope.permissions?.query(wanted as PermissionDescriptor);
     return status?.state === "granted";
   } catch {
     return false;
@@ -40,48 +45,116 @@ export const writesWithoutClick = async (scope: { permissions?: Permissions } = 
 };
 
 /**
- * The one copy still to be cleared; any later copy from this page empties the set. Another tab of
- * Kennwort or the extension's popup has a set of its own (docs/handy.md names that limit).
+ * When the latest copy is to be cleared: only the time, never what was copied. The web app hands in
+ * its tab's session storage (resumeClearing), so loading the page anew does not lose the time; the
+ * extension's popup may keep nothing there (apps/extension/build/storage-rules.ts) and remembers
+ * it only while it is open. Another tab of Kennwort keeps a time of its own.
  */
-const pending = new Set<symbol>();
-const forgetPending = () => pending.clear();
+const CLEAR_AT = "kennwort.clipboard.clear-at";
+type TimeStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+const remembered = new Map<string, string>();
+const handedIn: TimeStore[] = [];
 
-type Browser = {
-  clipboard?: TextClipboard;
-  schedule?: Schedule;
-  writesWithoutClick?: () => Promise<boolean>;
-  hasFocus?: () => boolean;
+const clearAt = () => {
+  const kept = handedIn[0]?.getItem(CLEAR_AT) ?? remembered.get(CLEAR_AT);
+  return kept === undefined ? undefined : Number(kept);
 };
 
-/** The web: the async Clipboard API, cleared without reading where the browser allows the write */
-export const browserClipboard = ({
-  clipboard = navigator.clipboard,
-  schedule = (run, ms) => setTimeout(run, ms),
-  writesWithoutClick: canClear = writesWithoutClick,
-  hasFocus = () => document.hasFocus(),
-}: Browser = {}): SecretClipboard => ({
+const forgetClearing = () => {
+  remembered.delete(CLEAR_AT);
+  handedIn[0]?.removeItem(CLEAR_AT);
+};
+
+/** In the storage where there is one and it takes the value, else in memory until the page goes */
+const rememberClearing = (at: number) => {
+  forgetClearing();
+  try {
+    if (handedIn[0]) handedIn[0].setItem(CLEAR_AT, String(at));
+    else remembered.set(CLEAR_AT, String(at));
+  } catch {
+    remembered.set(CLEAR_AT, String(at));
+  }
+};
+
+/**
+ * Clears once the time is over. A refused write (no gesture, no focus) changes nothing: the time
+ * stays and the next gesture tries again.
+ */
+const clearIfDue = () => {
+  const at = clearAt();
+  if (at === undefined || Date.now() < at) return;
+  navigator.clipboard.writeText("").then(
+    // A copy made in the same click has set a time of its own by now
+    () => clearAt() === at && forgetClearing(),
+    () => {},
+  );
+};
+
+/**
+ * Ctrl or Cmd with a key copies, cuts or pastes by itself right after this event; a clear started
+ * here could land after it and take what the person just copied, or what they are about to paste.
+ */
+const clearOnGesture = (event: Event) => {
+  if (event instanceof KeyboardEvent && (event.ctrlKey || event.metaKey)) return;
+  clearIfDue();
+};
+
+const selectionInField = (element: Element | null) =>
+  (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) &&
+  element.selectionStart !== element.selectionEnd;
+
+/**
+ * What the person takes from the page by hand must stay. Browsers fire `copy` and `cut` before
+ * they check whether there is anything to take (blink's clipboard_commands.cc:
+ * DispatchCopyOrCutEvent, then CanCopy/CanCut), so `copy` counts only with a selection, and a cut
+ * only when a field really lost text.
+ */
+const keepHandCopy = () => {
+  if (String(getSelection() ?? "") !== "" || selectionInField(document.activeElement)) {
+    forgetClearing();
+  }
+};
+const keepHandCut = (event: Event) => {
+  if ((event as InputEvent).inputType === "deleteByCut") forgetClearing();
+};
+
+/** Adding the same listener twice adds it once, so every copy may call this */
+const watchPage = () => {
+  document.addEventListener("click", clearOnGesture, true);
+  document.addEventListener("keydown", clearOnGesture, true);
+  document.addEventListener("copy", keepHandCopy);
+  document.addEventListener("input", keepHandCut);
+};
+
+/**
+ * The web app's start: from here on the time outlives the page, and a copy made before the page
+ * was loaded anew is still cleared.
+ */
+export const resumeClearing = (storage: TimeStore) => {
+  handedIn.splice(0, handedIn.length, storage);
+  const at = clearAt();
+  if (at === undefined) return;
+  watchPage();
+  setTimeout(clearIfDue, Math.max(0, at - Date.now()));
+};
+
+/** The web: the async Clipboard API, cleared without reading */
+export const browserClipboard = (
+  writesLater: () => Promise<boolean> = writesWithoutClick,
+): SecretClipboard => ({
   copySecret: async (text) => {
-    await clipboard.writeText(text);
-    forgetPending();
-    if (!(await canClear())) return false;
-    const mine = Symbol("copy");
-    pending.add(mine);
-    // What the person takes from the page by hand (Ctrl+C) must stay as well
-    document.addEventListener("copy", forgetPending);
-    document.addEventListener("cut", forgetPending);
-    schedule(() => {
-      // Without the focus another program may have copied since, and Chromium rejects the write
-      // ("Document is not focused.", RejectIfDocumentNotFocused in blink's clipboard_promise.cc)
-      if (pending.delete(mine) && hasFocus()) clipboard.writeText("").catch(() => {});
-    }, CLEAR_AFTER_MS);
-    return true;
+    await navigator.clipboard.writeText(text);
+    rememberClearing(Date.now() + CLEAR_AFTER_MS);
+    watchPage();
+    setTimeout(clearIfDue, CLEAR_AFTER_MS);
+    return (await writesLater()) ? "timed" : "next-click";
   },
 });
 
 /** Copies what is not cleared (a link to pass on), so a secret's pending clear must not hit it */
-export const copyPlain = async (text: string, clipboard: TextClipboard = navigator.clipboard) => {
-  await clipboard.writeText(text);
-  forgetPending();
+export const copyPlain = async (text: string) => {
+  await navigator.clipboard.writeText(text);
+  forgetClearing();
 };
 
 type TauriInvoke = (command: string, args: Record<string, unknown>) => Promise<unknown>;
@@ -90,7 +163,7 @@ type TauriInvoke = (command: string, args: Record<string, unknown>) => Promise<u
 export const nativeClipboard = (invoke: TauriInvoke): SecretClipboard => ({
   copySecret: async (text) => {
     await invoke("copy_secret", { text });
-    return true;
+    return "timed";
   },
 });
 
@@ -120,8 +193,8 @@ export const copyText = async (
   clipboard: SecretClipboard = detectClipboard(),
 ) => {
   try {
-    const clears = await clipboard.copySecret(text);
-    const copied = clears ? m.field_copied_clearing : m.field_copied;
+    const clearing = await clipboard.copySecret(text);
+    const copied = clearing === "timed" ? m.field_copied_clearing : m.field_copied_clearing_click;
     toasts.show(copied({ field: label }), "success");
   } catch {
     // No clipboard (insecure context or denied): the value stays on screen to copy by hand

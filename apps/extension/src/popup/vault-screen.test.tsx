@@ -159,7 +159,7 @@ describe("the open popup", () => {
     button(root, texts.de.copyPassword.replace("{title}", "Bank")).click();
     await settle();
     expect(writeText).toHaveBeenLastCalledWith("Heizung-Wasser-42");
-    // happy-dom grants clipboard-write as Chromium does, so the toast names the clearing
+    // happy-dom grants clipboard-write even without a gesture, so the toast names the 30 s alone
     expect(toasts.toasts().map((t) => t.text)).toContain(
       "Passwort kopiert. Die Zwischenablage wird nach 30 Sekunden geleert, wenn Kennwort dann im Vordergrund ist.",
     );

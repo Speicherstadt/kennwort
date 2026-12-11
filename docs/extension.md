@@ -101,8 +101,8 @@ Entsperren mit Passkey gibt es bisher nur in der Web-App ([Konto und Entsperren]
   frühere Passwörter und TOTP-Schlüssel durchsucht sie nie.
 - **Alle** oder **Favoriten**.
 - **Kopieren**: Benutzername und Passwort je mit einem eigenen Knopf. Das Passwort erscheint im Popup
-  nie im Klartext. Ob die Kopie nach 30 Sekunden wieder aus der Zwischenablage verschwindet, hängt
-  vom Browser ab und davon, ob das Popup dann noch offen ist
+  nie im Klartext. Nach 30 Sekunden leert das Popup die Zwischenablage mit deinem
+  nächsten Klick darin; schließt es sich vorher, bleibt die Kopie liegen
   ([Zwischenablage](handy.md#zwischenablage-und-bildschirmschutz)). Ausgefüllt wird im Inline-Menü
   (unten), nicht im Popup.
 - **Generator** unten, derselbe wie in der Web-App; seine Einstellungen merkt sich die Extension

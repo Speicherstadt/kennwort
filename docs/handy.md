@@ -47,7 +47,7 @@ den Build der Web-App zeigt, mit derselben Oberfläche und derselben
 | Verbindung zum eigenen Server | da | fehlt, kommt mit dem Bau auf dem Mac |
 | Live-Sync von Mitteilungen und Tresoren | da | – |
 | Ausfüllen in anderen Apps und Browsern | da (Autofill-Dienst) | AutoFill-Erweiterung mit Passkeys folgt |
-| Zwischenablage leeren, Bildschirmschutz | da | leert nicht, kopiert wie die Web-App in Safari |
+| Zwischenablage leeren, Bildschirmschutz | da | kopiert wie die Web-App |
 | Entsperren mit Fingerabdruck oder Gesicht | noch nicht (siehe [unten](#ausfullen-in-anderen-apps)) | noch nicht |
 | Anmeldung über OIDC | noch nicht | noch nicht |
 | Release | noch keins, nur Debug-APKs zum Testen | noch nie gebaut |
@@ -117,8 +117,8 @@ dem Eintrag.
 ### Zwischenablage und Bildschirmschutz
 
 Kopierst du ein Passwort, einen Einmalcode oder ein anderes Feld, leert Kennwort die
-Zwischenablage nach 30 Sekunden wieder, wo das Gerät oder der Browser es zulässt. Der Hinweis nach
-dem Kopieren nennt die 30 Sekunden nur dort.
+Zwischenablage wieder: die App unter Android nach 30 Sekunden, die Web-App nach 30 Sekunden oder
+mit deinem nächsten Klick danach. Der Hinweis nach dem Kopieren sagt, was gilt.
 
 - **App unter Android**: Die App leert nur, wenn in der Zwischenablage noch genau der kopierte
   Wert liegt; hast du inzwischen etwas anderes kopiert, bleibt es unangetastet. Die Kopie ist als
@@ -127,24 +127,26 @@ dem Kopieren nennt die 30 Sekunden nur dort.
   in der Übersicht der zuletzt genutzten Apps erscheint sie leer. Android erlaubt das Lesen der
   Zwischenablage nur der App im Vordergrund: Bist du nach 30 Sekunden in einer anderen App, bleibt
   die Kopie liegen, bis Android sie selbst entfernt.
-- **Web-App in Chrome, Edge und anderen Chromium-Browsern**: Kennwort leert die Zwischenablage
-  nach 30 Sekunden, wenn sein Fenster dann im Vordergrund ist. Die Web-App liest die
-  Zwischenablage nie, sie kann also nicht nachsehen, was darin liegt. Deshalb gilt:
-    - Bist du nach 30 Sekunden in einem anderen Tab oder Programm, etwa weil du das Passwort dort
-      gerade einfügst, bleibt die Kopie liegen. Der Browser lässt eine Seite im Hintergrund nicht
-      in die Zwischenablage schreiben, und später holt Kennwort das Leeren nicht nach.
-    - Kopierst du danach im selben Fenster von Kennwort etwas anderes, bleibt das liegen; ein weiteres Feld mit
-      Kopierknopf wird wieder nach 30 Sekunden geleert, ein Einladungs- oder Einmal-Link nicht.
-    - Kopierst du innerhalb der 30 Sekunden anderswo etwas und kehrst in dieses Fenster zurück,
-      wird auch das geleert. Anderswo heißt: in einem anderen Programm, auf einer anderen Seite,
-      aber auch in einem zweiten Tab oder Fenster von Kennwort oder im Popup der Extension, denn
-      jedes Fenster weiß nur von seinen eigenen Kopien.
-- **Web-App in Firefox und Safari**: Die Kopie bleibt in der Zwischenablage, bis du etwas anderes
-  kopierst. Diese Browser lassen eine Seite nur unmittelbar nach einem Klick in die Zwischenablage
-  schreiben, also nicht 30 Sekunden später.
-- **Popup der Browser-Extension**: wie die Web-App im selben Browser. Das Popup schließt sich,
-  sobald du daneben klickst; dann bleibt die Kopie liegen.
-- **App unter iOS**: kopiert vorerst wie die Web-App in Safari, leert also nicht.
+- **Web-App im Browser**: Kein Browser lässt eine Seite von sich aus in die Zwischenablage
+  schreiben; es braucht einen Klick oder Tastendruck von dir. Deshalb leert Kennwort so:
+    - Sind die 30 Sekunden um und du hast gerade noch in Kennwort geklickt oder getippt, leert es
+      sofort.
+    - Sonst leert es mit deinem nächsten Klick oder Tastendruck in Kennwort, egal wie viel später.
+      Tastenkürzel mit Strg oder Cmd zählen nicht, damit ein Einfügen oder Kopieren nicht leer
+      ausgeht. Kommst du nicht zu Kennwort zurück, bleibt die Kopie liegen.
+    - Die Web-App liest die Zwischenablage nie, sie sieht also nicht, was darin liegt. Hast du
+      inzwischen anderswo etwas kopiert (in einem anderen Programm, auf einer anderen Seite, in
+      einem zweiten Tab von Kennwort oder im Popup der Extension), leert der nächste Klick auch
+      das. Willst du es in Kennwort einfügen, kopiere es nach dem ersten Klick noch einmal.
+    - Was du danach im selben Fenster von Kennwort kopierst, bleibt: ein weiteres Feld mit
+      Kopierknopf bekommt seine eigenen 30 Sekunden, ein Einladungs- oder Einmal-Link und
+      markierter Text (Strg+C, Ausschneiden aus einem Feld) werden nicht geleert.
+    - Lädst du die Seite neu, bleibt das Leeren vorgemerkt. Gemerkt wird nur der Zeitpunkt, nie
+      der kopierte Wert.
+- **Popup der Browser-Extension**: wie die Web-App, solange das Popup offen ist. Es schließt sich,
+  sobald du daneben klickst, etwa um das Passwort einzufügen; dann gibt es keinen nächsten Klick,
+  und die Kopie bleibt liegen, bis du etwas anderes kopierst.
+- **App unter iOS**: kopiert vorerst wie die Web-App im Browser.
 
 ### Updates der App
 

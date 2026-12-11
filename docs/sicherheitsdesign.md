@@ -2016,7 +2016,7 @@ Die übrigen Kopfzeilen, auf jeder Antwort:
 | `Cross-Origin-Opener-Policy` | `same-origin`: ein Fenster, das die App öffnet oder das sie öffnet, bekommt keinen Griff auf sie |
 | `Cross-Origin-Resource-Policy` | `same-origin`: fremde Seiten binden keine Datei der App und keine Antwort des Servers ein; die Extension ruft die API mit CORS, das davon nicht betroffen ist |
 | `X-Frame-Options` | `DENY`, für Browser ohne `frame-ancestors` |
-| `Permissions-Policy` | alles verboten außer `camera=(self)` für den QR-Scanner, `clipboard-write=(self)` zum Kopieren und zum Leeren der Zwischenablage nach 30 Sekunden (`clipboard-read` bleibt verboten, die Web-App leert ohne zu lesen), `autoplay=(self)` für das stumme Kamerabild, das erst nach der Freigabe der Kamera startet, oft lange nach dem Klick, und `publickey-credentials-get=(self)` und `-create=(self)` für das Entsperren mit Passkey (K-707); ein Frame anderer Herkunft bekommt kein WebAuthn |
+| `Permissions-Policy` | alles verboten außer `camera=(self)` für den QR-Scanner, `clipboard-write=(self)` zum Kopieren und zum Leeren der Zwischenablage (`clipboard-read` bleibt verboten, die Web-App leert ohne zu lesen und nur in einer Nutzergeste), `autoplay=(self)` für das stumme Kamerabild, das erst nach der Freigabe der Kamera startet, oft lange nach dem Klick, und `publickey-credentials-get=(self)` und `-create=(self)` für das Entsperren mit Passkey (K-707); ein Frame anderer Herkunft bekommt kein WebAuthn |
 | `Strict-Transport-Security` | `max-age=31536000`, nur wenn `KENNWORT_PUBLIC_URL` mit `https://` beginnt; ohne `includeSubDomains`, weil andere Hosts unter der Domain des Betreibers vielleicht kein https haben |
 
 Antworten des Servers, die der Service Worker bei einer Navigation weitergibt (`/api`, `/auth`,
@@ -2157,10 +2157,12 @@ Prüfungen unter „Abhängigkeiten“ oben und ein Audit.
   Klick auf das Symbol.
 - Am Handy kopiert Kennwort nur auf Tipp; die App leert die Zwischenablage nach 30 Sekunden und
   markiert sie als sensibel. Die Web-App liest die Zwischenablage nie (`clipboard-read=()`,
-  [P-16](#p-16-ausgelieferter-code)); sie leert nach 30 Sekunden ohne Vergleich, nur in Chromium-Browsern und
-  nur, wenn sie dann den Fokus hat und seither im selben Fenster nichts anderes aus ihr kopiert wurde. Firefox und
-  Safari erlauben das Schreiben nur direkt nach einem Klick, dort bleibt die Kopie liegen
-  ([Handy](handy.md#zwischenablage-und-bildschirmschutz)).
+  [P-16](#p-16-ausgelieferter-code)) und darf sie ohne Nutzergeste nicht beschreiben. Sie leert
+  deshalb ohne Vergleich: nach 30 Sekunden, wenn eine Geste noch gilt, sonst mit dem nächsten
+  Klick oder Tastendruck in Kennwort, außer im selben Fenster wurde seither etwas anderes aus ihr
+  kopiert. Das trifft auch eine fremde Kopie aus der Zwischenzeit; ohne Rückkehr zu Kennwort
+  bleibt die Kopie liegen. Gemerkt wird nur der Zeitpunkt (`sessionStorage`, in der Extension
+  nur im Speicher), nie der Wert ([Handy](handy.md#zwischenablage-und-bildschirmschutz)).
 
 **Speichern und Aktualisieren (K-404).** Nach einer Anmeldung bietet die Extension an, ein neues
 Login zu speichern oder ein geändertes Passwort zu aktualisieren:
