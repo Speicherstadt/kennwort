@@ -682,8 +682,9 @@ Den Bereich nennt eine einzige Datei (`apps/extension/src/disk-state.ts`), genau
 herausgibt, nimmt nur diesen Eintrag aus Zähler und Geheimtext an. Die Regel gegen Speicher auf der
 Platte (`apps/extension/build/storage-rules.ts`) lässt genau diese eine Stelle zu, im Quelltext und
 im fertigen Bundle. Anders als der Sitzungsbereich ist `chrome.storage.local` für die Content
-Scripts der Extension von Haus aus offen. Die Extension bittet den Browser bei jedem Schreiben, ihn
-zu schließen (`setAccessLevel`); wo der Browser das für diesen Bereich nicht kann (Firefox, Safari
+Scripts der Extension von Haus aus offen. Die Extension bittet den Browser bei jedem Entsperren und
+jedem Öffnen des Popups, ihn zu schließen (`setAccessLevel`), bevor sie den Eintrag schreibt; wo der
+Browser das für diesen Bereich nicht kann (Firefox, Safari
 und ältere Chrome und Edge, unten „Je Browser“), bleibt er offen, und ein Fehlschlag hält das
 Schreiben nicht auf. Ein Content Script der Extension, oder wer dessen Prozess übernimmt, kann den
 Eintrag dort lesen, löschen oder durch eine ältere Kopie ersetzen; mehr als den Geheimtext bekommt
