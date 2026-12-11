@@ -66,5 +66,6 @@ describe("bytes on the wire", () => {
     expect(bytes(16).safeParse("A".repeat(22)).success).toBe(true);
     expect(bytes(16).safeParse("A".repeat(23)).error?.issues[0]?.code).toBe("too_big");
     expect(bytes(0).safeParse("").success).toBe(true);
+    expect(bytes(0).safeParse("AA").error?.issues[0]?.code).toBe("too_big");
   });
 });

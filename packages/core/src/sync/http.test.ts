@@ -156,6 +156,13 @@ describe("httpServer", () => {
       new Error("push: 403"),
     );
     await expect(pushed("{")).rejects.toEqual(new Error("push: 403"));
+    // Only a 403 names a limit: the same body under another status is no refusal
+    await expect(
+      httpServer(
+        answering(() => Response.json({ error: "limit", limit: "storage" }, { status: 500 })),
+        vaultId,
+      ).push(record()),
+    ).rejects.toEqual(new Error("push: 500"));
   });
 
   it("sends a record of 1 MiB without failing on its size", async () => {
