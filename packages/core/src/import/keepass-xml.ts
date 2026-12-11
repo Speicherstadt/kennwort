@@ -12,7 +12,7 @@
  * keepass2-xml test data.
  */
 
-import { EXPIRES_FIELD, utcDayOf } from "../expiry.ts";
+import { EXPIRES_FIELD, isDay, utcDayOf } from "../expiry.ts";
 import { err, ok } from "../result.ts";
 import { fromBase64 } from "./base64.ts";
 import { custom, type DraftField, known, login } from "./entry.ts";
@@ -63,8 +63,10 @@ const timeOf = (text: string): number => {
 const expiryOf = (entry: XmlElement): DraftField[] => {
   const times = child(entry, "Times");
   const time = timeOf(childText(times, "ExpiryTime"));
-  return TRUE.test(childText(times, "Expires")) && time > 0
-    ? [known(EXPIRES_FIELD, utcDayOf(time))]
+  const day = utcDayOf(time);
+  // A moment past the year 9999, or past what a date can hold, has no day to write
+  return TRUE.test(childText(times, "Expires")) && time > 0 && isDay(day)
+    ? [known(EXPIRES_FIELD, day)]
     : [];
 };
 
