@@ -320,7 +320,9 @@ describe("revoking and what the grantee reads (P-14)", () => {
     if (!state.ok) throw new Error(state.error);
     const signer = { accountId: e.jonas.id, edSecretKey: e.jonas.edSecretKey };
     const gone = deleteVault(signer, state.value, e.buero.ring.vaultId, e.seconds());
-    const posted = await e.request(`/api/vaults/${e.vaultId}/log`, { body: { entry: toWire(gone) } });
+    const posted = await e.request(`/api/vaults/${e.vaultId}/log`, {
+      body: { entry: toWire(gone) },
+    });
     expect(posted.status).toBe(201);
     await e.annaRequests(grant);
     e.w.o.setup.clock.advance(7 * DAY * 1000);
