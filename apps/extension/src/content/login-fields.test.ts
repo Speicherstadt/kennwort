@@ -157,4 +157,22 @@ describe("loginOf and one-time codes", () => {
     </form>`;
     expect(loginOf(byId("pass"))).toEqual({ username: byId("user"), password: byId("pass") });
   });
+
+  // Review of #183: a code field of type password is no password field of the login before it
+  it("never takes a code field for the password of a user name before it", () => {
+    document.body.innerHTML = `<form>
+      <input id="user" type="text" autocomplete="username">
+      <input id="otp" type="password" autocomplete="one-time-code">
+    </form>`;
+    expect(loginOf(byId("user"))).toEqual({ username: byId("user") });
+    expect(loginOf(byId("otp"))).toEqual({ code: byId("otp") });
+  });
+
+  it("skips a code field of type password for the password field after it", () => {
+    document.body.innerHTML = `<form>
+      <input id="user" type="text"><input id="otp" type="password" autocomplete="one-time-code">
+      <input id="pass" type="password">
+    </form>`;
+    expect(loginOf(byId("user"))).toEqual({ username: byId("user"), password: byId("pass") });
+  });
 });
