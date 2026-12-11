@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { migrate, openDatabase } from "./db/database.ts";
 import { startServer } from "./testing/start-server.ts";
+import { SERVER_VERSION } from "./version.ts";
 
 describe("the server process", () => {
   it("starts with an empty database, migrates it and answers /health", async () => {
@@ -36,7 +37,7 @@ describe("the server process", () => {
       timeout: 4000,
       env: {
         ...process.env,
-        KENNWORT_PORT: "28099",
+        KENNWORT_PORT: "28100",
         KENNWORT_DATABASE: database,
         KENNWORT_AUTH_SECRET: "smoke-test-secret-of-at-least-32-chars",
       },
@@ -47,7 +48,8 @@ describe("the server process", () => {
     expect(JSON.parse(lines[0] ?? "")).toMatchObject({
       level: "error",
       message: "the database was migrated by a newer Kennwort: start that version or a newer one",
-      database: "99.1.0",
+      migratedBy: "99.1.0",
+      serverVersion: SERVER_VERSION,
     });
     expect(child.stdout.toString()).not.toContain("listening");
   });

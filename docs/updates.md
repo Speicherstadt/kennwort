@@ -33,7 +33,8 @@ vorher (ab 0.2.0) selbst eine Kopie des alten Stands neben die Datenbank,
 `/data/kennwort.db.before-migration-<zeit>`, so geprüft wie ein Backup und nur für den Besitzer
 lesbar; die letzten drei bleiben liegen. Den Namen nennt das Log in der Zeile
 `database copied before migrating`. Lässt sich die Kopie nicht schreiben, etwa weil der Platz
-fehlt, migriert er nicht und beendet sich mit einer Meldung; die Datenbank bleibt, wie sie war. Die
+fehlt, migriert er nicht und beendet sich mit einer Meldung; die Datenbank bleibt, wie sie war. Das
+Volume braucht also freien Platz in der Größe der Datenbank, auf Dauer für bis zu drei Kopien. Die
 Kopie liegt im selben Volume und ersetzt deshalb das Backup aus Schritt 2 nicht.
 
 Die Web-App aktualisiert sich danach von selbst, aber nur über das signierte Release-Manifest: Der
@@ -134,6 +135,10 @@ ihre Version aus derselben `package.json`:
    `ghcr.io/speicherstadt/kennwort`. Vorher baut der Workflow die Web-App im Image und vergleicht
    `release.json` und `release.sig` Byte für Byte mit den Release-Dateien.
 4. Das GitHub-Release bekommt alle Dateien und die Notizen seit dem letzten Release.
+5. Nach einer fertigen Version (kein Release Candidate) hebt ein Pull Request die Version an, die
+   die Beispiele installieren: in `docker/compose.yaml`, `docker/quadlet/kennwort.container` und
+   `docker/kennwort.env.example`. Ein Test hält die drei gleich und lässt sie der Version in
+   `package.json` nie vorauslaufen; der Bump-Workflow hebt sie nicht an.
 
 Bis die echten Signatur-Schlüssel erzeugt sind, signiert der Workflow mit dem Test-Schlüssel, und
 das Release sagt das. Die Schlüssel erzeugt und verwahrt ein Mensch (Projektplan, „Schritte für

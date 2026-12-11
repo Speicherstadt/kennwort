@@ -69,7 +69,7 @@ docker compose up -d
 # Podman Quadlet
 systemctl stop kennwort-caddy kennwort
 podman run --rm -v kennwort-data:/data -v "$PWD/kennwort-2026-11-23.db:/restore.db:ro,Z" \
-  ghcr.io/speicherstadt/kennwort:0.1.3 restore /restore.db   # die Version aus kennwort.container
+  ghcr.io/speicherstadt/kennwort:<version> restore /restore.db   # die Version aus kennwort.container
 systemctl start kennwort-caddy
 ```
 

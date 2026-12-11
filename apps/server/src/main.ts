@@ -62,7 +62,7 @@ if (!upgraded.ok) {
     newer
       ? "the database was migrated by a newer Kennwort: start that version or a newer one"
       : "no copy of the database could be written before migrating: nothing was changed",
-    { database: newer ? upgraded.migratedBy : undefined, server: SERVER_VERSION },
+    { migratedBy: newer ? upgraded.migratedBy : undefined, serverVersion: SERVER_VERSION },
   );
   process.exit(1);
 }

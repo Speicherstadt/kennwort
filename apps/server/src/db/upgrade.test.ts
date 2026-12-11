@@ -152,6 +152,33 @@ describe("upgradeDatabase", () => {
     expect(applied(path)).toBe(older.length);
   });
 
+  it("does not migrate either when writing the copy throws, as on a full or read-only volume", () => {
+    const path = scratch();
+    expect(start(path, "1.2.0", older).ok).toBe(true);
+    const db = openDatabase(path);
+    const full = () => {
+      throw new Error("ENOSPC: no space left on device");
+    };
+    const deps = { now: () => 9, version: "1.3.0", backup: full };
+    expect(upgradeDatabase(db, path, deps)).toEqual({ ok: false, error: "copy-failed" });
+    db.$client.close();
+    expect(applied(path)).toBe(older.length);
+  });
+
+  it("keeps no more copies than the limit when the migration itself fails on every start", () => {
+    const path = scratch();
+    expect(start(path, "1.2.0", older).ok).toBe(true);
+    const broken = [
+      ...older,
+      { tag: "9999_broken", when: 9_999_999_999_999, breakpoints: true, sql: "NOT SQL AT ALL;" },
+    ];
+    // A container that restarts on failure starts again and again
+    for (const attempt of [1, 2, 3, 4, 5, 6])
+      expect(() => start(path, "1.3.0", broken, 1000 + attempt)).toThrow();
+    expect(copies(path)).toHaveLength(KEPT_COPIES);
+    expect(applied(path)).toBe(older.length);
+  });
+
   it("migrates a database in memory, which has no file to copy", () => {
     const db = openDatabase(":memory:");
     const deps = { now: () => 1, version: "1.2.0" };

@@ -5,6 +5,11 @@
  * names the version that migrated it (kept in server_keys). Before it applies new migrations to a
  * database that already holds some, it writes a whole copy beside it (backup.ts, `VACUUM INTO`),
  * which `restore` of the older version takes back; without the copy it does not migrate.
+ *
+ * drizzle-orm itself compares no hash: it applies every migration newer than the newest row's
+ * created_at (drizzle-orm 0.45.4, sqlite-core/dialect.js, SQLiteSyncDialect.migrate), so an older
+ * server finds nothing to do on a newer database and runs. Hence the check here, by the hashes it
+ * writes (migrator.js: SHA-256 of the migration's SQL).
  */
 import { readdirSync, rmSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -23,7 +28,8 @@ export type UpgradeDeps = {
   /** This server's version, X.Y.Z */
   version: string;
   /** The migrations this server knows; only tests pass others */
-  migrations?: readonly EmbeddedMigration[];
+  migrations?: readonly EmbeddedMigration[] /** Writes the copy; only tests pass another, to let it fail */;
+  backup?: typeof backupDatabase;
 };
 
 export type UpgradeResult =
@@ -66,6 +72,15 @@ const pruneCopies = (database: string) => {
     rmSync(join(dirname(database), `${prefix}${time}`), { force: true });
 };
 
+/** False when the copy was not written, whether the backup says so or throws (no space, no right) */
+const copied = (backup: typeof backupDatabase, database: string, copy: string) => {
+  try {
+    return backup(database, copy).ok;
+  } catch {
+    return false;
+  }
+};
+
 export const upgradeDatabase = (db: Db, database: string, deps: UpgradeDeps): UpgradeResult => {
   const list = deps.migrations ?? migrations;
   const known = new Set(list.map(migrationHash));
@@ -78,9 +93,11 @@ export const upgradeDatabase = (db: Db, database: string, deps: UpgradeDeps): Up
     pending > 0 && before.length > 0 && database !== ":memory:"
       ? `${database}${COPY_INFIX}${deps.now()}`
       : undefined;
-  if (copy && !backupDatabase(database, copy).ok) return { ok: false, error: "copy-failed" };
+  if (copy && !copied(deps.backup ?? backupDatabase, database, copy))
+    return { ok: false, error: "copy-failed" };
+  // Before migrating: a migration that fails on every restart must not pile up copies
+  if (copy) pruneCopies(database);
   migrate(db, [...list]);
   if (pending > 0 || migratedBy(db) === undefined) noteVersion(db, deps.version, deps.now());
-  if (copy) pruneCopies(database);
   return { ok: true, value: { applied: pending, copy } };
 };

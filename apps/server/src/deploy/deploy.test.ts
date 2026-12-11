@@ -231,11 +231,25 @@ describe("the version the examples install (#187)", () => {
       "docs/backup.md",
     ];
     for (const file of files) expect(read(file)).not.toMatch(/kennwort:latest|:-latest/);
+    // The number lives in the three examples a test keeps alike; the docs take placeholders
+    for (const file of files.filter((name) => name.startsWith("docs/")))
+      expect(read(file)).not.toContain(`kennwort:${pinned()}`);
     // docs/updates.md explains the tag in its table; its commands do not use it
     const commands = [...read("docs/updates.md").matchAll(/```sh\n([\s\S]*?)```/g)].map(
       (m) => m[1],
     );
     expect(commands.length).toBeGreaterThan(0);
     for (const command of commands) expect(command).not.toContain("latest");
+  });
+
+  it("is raised by hand after a release, and the docs and the bump workflow say so", () => {
+    const release = read("docs/updates.md").split("## Wie ein Release entsteht")[1] ?? "";
+    for (const file of [
+      "docker/compose.yaml",
+      "docker/quadlet/kennwort.container",
+      "docker/kennwort.env.example",
+    ])
+      expect(release).toContain(file);
+    expect(read(".github/workflows/bump.yml")).not.toContain("nothing else needs raising");
   });
 });
