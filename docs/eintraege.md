@@ -15,7 +15,7 @@ ihn.
 
 Die Liste zeigt die Einträge aller Tresore oder eines einzelnen: Am Desktop wählst du ihn in der
 Seitenleiste, am Handy mit der Auswahl **Alle Tresore** neben den Filtern; dort nennt auch jede Zeile
-ihren Tresor.
+ihren Tresor, bei einem mit dir geteilten Eintrag, wer ihn geteilt hat.
 
 ## Arten von Einträgen
 
