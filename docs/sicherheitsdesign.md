@@ -918,7 +918,10 @@ Die Geräte-ID beweist nichts, und sie ist kein Geheimnis: Sie steht auch im Dat
 von jemandem, der Passphrase und Secret Key oder das Kit hat. Wer einmal angemeldet war, kann
 still wiederkommen: unter der ID eines bekannten Geräts aus dem Export, oder unter der eigenen,
 wenn er sich selbst abgemeldet hat, bevor die Person es tut. Ihn schließt erst die
-[Erneuerung der Schlüssel](konto.md#schlussel-erneuern) aus, zu der die Mitteilung rät. Ein
+[Erneuerung der Schlüssel](konto.md#schlussel-erneuern) aus, zu der die Mitteilung rät. Wer
+angemeldet ist, kann die Mitteilung außerdem mit seiner Sitzung als gelesen markieren oder
+löschen, bevor die Person sie sieht; ihr bleibt dann nur der Push, der bei der Anmeldung
+hinausging. Ein
 bösartiger Server kann die Mitteilung weglassen (Restrisiko von P-24).
 Umgesetzt in `apps/server/src/auth/devices.ts` und `apps/web/src/frame/devices-section.tsx`.
 
