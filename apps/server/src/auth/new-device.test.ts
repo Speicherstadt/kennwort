@@ -148,12 +148,18 @@ describe("the notification of a new device (#196)", () => {
     expect(newDeviceNotes(owner)).toHaveLength(2);
   });
 
-  it("names the devices the account is known by in its data export", async () => {
+  it("names the devices the account is known by in its data export, by the SHA-256 of their IDs", async () => {
     const owner = await ownerWithKeys(CODE, PASSPHRASE);
     const token = await signInFrom(owner, PHONE);
     const exported = (await (
       await owner.setup.request("/api/account/export", { token })
     ).json()) as { knownDevices: unknown[] };
-    expect(exported.knownDevices).toEqual([{ deviceId: PHONE, firstSeenAt: expect.any(Number) }]);
+    // printf '%s' AQEBAQEBAQEBAQEBAQEBAQ | sha256sum
+    expect(exported.knownDevices).toEqual([
+      {
+        deviceIdSha256: "a229eba904bf04d350edb0de3d78df13ddc61b4d65b774f3fb82e03fe928405a",
+        firstSeenAt: expect.any(Number),
+      },
+    ]);
   });
 });

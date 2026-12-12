@@ -134,6 +134,36 @@ describe("the notice of a new device and the device it warns of (#196)", () => {
     expect(unreadNewDevices(await notesOf(owner, laptop))).toHaveLength(2);
   });
 
+  it("attack: the new device finds no known device's ID in the data export to sign in under", async () => {
+    const { owner, laptop } = await jonas();
+    const strange = await strangePhone(owner);
+    owner.setup.clock.advance(MINUTE);
+    // The export is the one answer that told device IDs: under the laptop's, the phone would
+    // count as known before its own notice
+    const exported = await (
+      await owner.setup.request("/api/account/export", { token: strange })
+    ).text();
+    expect(exported).not.toContain(LAPTOP);
+    expect(exported).not.toContain(STRANGE_PHONE);
+    const told = JSON.parse(exported) as Record<"knownDevices" | "devices", { deviceId?: string }[]>;
+    const copied = [...told.knownDevices, ...told.devices]
+      .map((device) => device.deviceId)
+      .find((id) => id !== undefined && id !== STRANGE_PHONE);
+    // With whatever it found, or its own ID, it signs in again and tries all three routes
+    const disguised = await signInFrom(owner, {
+      id: copied ?? STRANGE_PHONE,
+      name: "Firefox · Linux",
+    });
+    owner.setup.clock.advance(MINUTE);
+    for (const note of unreadNewDevices(await notesOf(owner, disguised))) {
+      await post(owner, `/api/notifications/${note.id}/read`, disguised);
+      await remove(owner, note.id, disguised);
+    }
+    await post(owner, "/api/notifications/read", disguised);
+    // Jonas's laptop is still signed in, and the notice about the phone is still unread
+    expect(unreadNewDevices(await notesOf(owner, laptop))).toHaveLength(1);
+  });
+
   it("tells the new device that it holds the notice, and the known one that it does not", async () => {
     const { owner, laptop } = await jonas();
     const strange = await strangePhone(owner);
