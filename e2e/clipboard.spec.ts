@@ -6,7 +6,9 @@ import { addEntry, goInApp } from "./entries.ts";
 // (Permissions-Policy: clipboard-read=()), and no browser lets a page write to it without a gesture.
 // So a copied secret is cleared when its 30 s are over if a gesture is still fresh, otherwise with
 // the next click or key in Kennwort.
-test.use({ locale: "de-DE" });
+// The full Chromium, as people run it: the bundled headless shell does not grant a write inside a
+// gesture by itself (its permission stays "prompt", the write is refused), so nothing would copy
+test.use({ locale: "de-DE", ...(process.env.CHROMIUM_PATH ? {} : { channel: "chromium" }) });
 
 const PASSWORD = "Kupfer-Rohr-17!";
 const COPIED =
