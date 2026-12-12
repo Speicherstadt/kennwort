@@ -31,8 +31,8 @@ anlegt, verwaltet ihn.
 Wählst du einen Tresor in der Liste, siehst du rechts seine Mitglieder, geordnet nach ihrer Rolle:
 
 - **Verwalten**: Mitglieder hinzufügen, Rollen und Befristungen ändern, entfernen sowie Einträge
-  anlegen und ändern.
-- **Bearbeiten**: Einträge anlegen, ändern und kopieren.
+  anlegen, ändern und löschen.
+- **Bearbeiten**: Einträge anlegen, ändern, löschen und kopieren.
 - **Lesen**: Einträge ansehen und kopieren.
 
 Wer den Tresor verwaltet, kann direkt dort:

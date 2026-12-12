@@ -196,3 +196,9 @@ describe("the expiry field in the editor", () => {
     expect(inputOf(username).max).toBe("");
   });
 });
+
+it("keeps a shown secret from the browser's autocorrect", () => {
+  const f = shownField(field({ value: "Rohr-Ventil-2026!" }));
+  f.press("Passwort aufdecken");
+  expect(f.input().getAttribute("autocorrect")).toBe("off");
+});

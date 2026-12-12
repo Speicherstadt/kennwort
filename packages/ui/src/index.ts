@@ -15,6 +15,7 @@ export {
   SearchInput,
   TextArea,
   type TextAreaProps,
+  verbatim,
 } from "./components/input.tsx";
 export { List, type ListItem, type ListProps } from "./components/list.tsx";
 export { Menu, type MenuItem, type MenuProps } from "./components/menu.tsx";

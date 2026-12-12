@@ -12,6 +12,7 @@ import {
   Input,
   m,
   selectClass,
+  verbatim,
 } from "@kennwort/ui";
 import { Copy } from "@kennwort/ui/icons";
 import type { JSX } from "@solidjs/web";
@@ -131,6 +132,7 @@ export const MadeLinkView = (props: { made: MadeLink; onDone: () => void }) => {
         label={m.link_address()}
         readonly
         value={props.made.address}
+        {...verbatim}
         class="font-mono"
         onFocus={(event) => event.currentTarget.select()}
       />
