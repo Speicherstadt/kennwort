@@ -69,7 +69,9 @@ führt), Suche (`/`) und Einträgen · Detail mit
 Kopfzeile in einer Reihe (Icon, Titel, darunter Art, Tresor und letzte Änderung; rechts Stern,
 „Bearbeiten“ als einzige Hauptaktion und „⋯“ mit Teilen, Einmal-Link und Etikett als Menü auf der
 Popover-API), Feldkarte (höchstens `max-w-2xl`, Zeilen mindestens 56 px hoch, Kopieren und Aufdecken
-als Ghost-Icon-Knöpfe mit Tooltip)
+als Ghost-Icon-Knöpfe mit Tooltip; eine Adresse, die sich mit `http`/`https` öffnen lässt (auch
+`sparkasse.de` ohne Angabe davor), hat davor „Öffnen“ als Link im selben Aussehen, neuer Tab mit
+`noopener noreferrer`)
 und – sobald der Bereich mindestens 768 px breit ist (Container-Query, nicht die Fensterbreite) –
 rechts Zugriff und Verlauf.
 
@@ -91,6 +93,15 @@ Esc bricht ab, Strg/Cmd+Enter speichert, Enter in einem Feld speichert wie gewoh
 verwerfen?“ mit „Weiter bearbeiten“ (Fokus) und „Verwerfen“ in `--danger`; das ist ein echter
 `<dialog>`, wie jede Bestätigung, die etwas zerstört.
 
+**Erster Start** (in der Liste): Solange der Inhaber keinen Eintrag sieht, steht bei ihm statt
+„Keine Einträge“ „Erste Schritte“: Titel, ein Satz, darunter eine Karte aus drei Zeilen wie in
+den Einstellungen (`LinkRow`: Icon, Name, ein Satz, Chevron; die ganze Zeile ist anklickbar) – ersten Eintrag
+anlegen (nur, wenn das Konto gerade einen anlegen kann, also nicht ohne Verbindung), importieren,
+Team einladen. Wer eine Einladung angenommen hat und noch nicht bestätigt ist,
+liest über der Liste einen Hinweis in `--info-surface` mit Uhr-Icon (`role="status"`): wer noch
+bestätigen muss, und dass Einträge bis dahin warten. Der Name ist der aus der Mitgliederliste, ohne
+Zusatz wie „geprüft“; ohne Namen heißt es „Wer dich eingeladen hat“.
+
 **Seiten neben der Liste** (Mitglieder, Mitteilungen, Sicherheit, Einstellungen und die Seiten
 darunter): `pageClass()` aus `packages/ui` legt alles in eine zentrierte Spalte, nie halb leer an
 den linken Rand gedrückt. `reading` (768 px) für Formulare und Texte, `wide` (1152 px) für Seiten mit
@@ -105,6 +116,12 @@ Rahmen statt als loser Satz.
 **Tresore** (`/members` und `/vaults`; `/team` öffnet die Mitglieder, `/groups` leitet auf `/vaults`
 weiter). Rail und Tab-Leiste markieren „Team“ auf beiden.
 
+**Team → Mitglieder**: unter „Jemanden einladen“ das Panel „Offene Einladungen“ (nur wenn es welche
+gibt): je Zeile Name, „Eingeladen am … · gültig bis …“, „Link kopieren“ nur auf dem Gerät, das den
+Link noch hat, und „Zurücknehmen“. „Inhaber“ in der Rollen-Auswahl fragt mit einem Dialog nach
+(`sm`, nicht destruktiv: Hauptknopf „Zum Inhaber machen“); bis zur Antwort zeigt die Auswahl die
+bisherige Rolle.
+
 **Team → Tresore**: zweispaltig ohne Dialog für Mitglieder (links 264 px Liste der geteilten Tresore
 mit Zähler für offene Anfragen, „Neuer Tresor“ als Modal und darunter „Nur für dich“; rechts das
 Detail mit Kopf, Hinzufügen-Leiste für mehrere Personen mit Rolle und Befristung, offenen Anfragen
@@ -116,7 +133,7 @@ Liste und Detail nacheinander, mit Zurück-Knopf und einem Bottom Sheet für „
 **Im Fluss bleiben**: Sicherheit behält die Seitenleiste, der Punkt dort ist
 markiert, und in der Rail bleibt „Einträge“ aktiv; „Sicherheit“ ist am Handy ein Filter-Chip neben
 „Zum Ändern“. Die Seiten unter den Einstellungen (Import, Export, Notfallzugriff,
-Einmal-Links, Firmen, Datenschutz, Schlüssel erneuern) markieren „Einstellungen“ in Rail und Tab-Leiste
+Einmal-Links, Firmen, Datenschutz, Passphrase ändern, Schlüssel erneuern) markieren „Einstellungen“ in Rail und Tab-Leiste
 und haben oben den Link „← Einstellungen“.
 
 **Einstellungen**: Gruppen mit Titel und einem Satz – Allgemein, Firma, Daten, Konto, Geräte und
@@ -206,7 +223,7 @@ Eigene Komponenten in `packages/ui`, ohne Bibliothek, auf nativen Elementen:
 | Menü, Popover, Tooltip | Popover-API, CSS Anchor Positioning | Tastatur selbst: Pfeile, Home/End, Esc; `aria-expanded` am Auslöser |
 | Combobox | `<input>` + Popover | Rolle `combobox`, `aria-activedescendant`, Auswahl auf `click` |
 | Toast | eigener Bereich mit `aria-live="polite"` | verschwindet nicht, solange Fokus darin ist; Fehler-Toasts mit `role="alert"` |
-| Badge | `<span>` mit `badgeVariants` | wie shadcn: `rounded-md`, `px-2.5 py-0.5`, 12 px halbfett; `default`, `secondary`, `outline`, `destructive`, dazu `warning` („ändern“: dezent umrandet mit einem Punkt in `--warning`, keine gefüllte Pille; in den letzten 7 Tagen vor dem Ablauf eines Eintrags und danach `destructive`) und `success` („Bestätigt“). Jedes Etikett, jede Rolle, jeder Status und jeder Zähler (in der Seitenleiste `outline`) nutzt sie |
+| Badge | `<span>` mit `badgeVariants` | wie shadcn: `rounded-md`, `px-2.5 py-0.5`, 12 px halbfett; `default`, `secondary`, `outline`, `destructive`, dazu `warning` („ändern“: dezent umrandet mit einem Punkt in `--warning`, keine gefüllte Pille; in den letzten 7 Tagen vor dem Ablauf eines Eintrags und danach `destructive`) und `success` („Bestätigt“). Jedes Etikett, jede Rolle, jeder Status und jeder Zähler (in der Seitenleiste `outline`) nutzt sie; der Zähler an „Zum Ändern“ fehlt, solange er 0 wäre |
 | Filter-Chip | `toggleVariants` (wie shadcn Toggle/ToggleGroup) | `h-8`, `rounded-md`, Rahmen, `px-3`, 14 px; ausgewählt `bg-accent`, gelesen aus `aria-pressed` (Knopf), `aria-current="page"` (Link) oder `data-state="on"`. Am Handy im 44-px-Link, im Popup als Knopf mit `aria-pressed` |
 | Zähler an der Glocke | `CountDot` | kleiner runder Punkt in `--primary`, „99+“ ab 100; nur Anzeige, den Namen trägt der Link |
 | Geheimnisfeld | Text + Aufdecken + Kopieren | Punkte in Geist Mono (`translate="no"`), 44-px-Knöpfe am Handy |

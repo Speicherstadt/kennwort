@@ -6,6 +6,7 @@ import {
   expiresSoon,
   expiresUrgently,
   markToChange,
+  sharingPassword,
   toChange,
 } from "./to-change.ts";
 
@@ -73,6 +74,21 @@ describe("Zum Ändern", () => {
     expect(toChange({ ...base, marks: [] })).toBe(false);
     const mark = { account: "bWF4", at: 1_800_000_000, fields: ["Passwort"] };
     expect(toChange({ ...base, marks: [mark] })).toBe(true);
+  });
+
+  // Issue 199: the note names the other entries, so someone can go and change them
+  it("finds the other entries a password stands in, by title, never the entry itself", () => {
+    const strong = "Heizung-Wasser-Licht-42";
+    const bank = entry("bank", "login", [secret("password", strong)]);
+    const all = [
+      entry("wifi", "wifi", [secret("password", strong)]),
+      bank,
+      entry("ssh", "ssh-key", [secret("passphrase", strong)]),
+      entry("own", "login", [secret("c-x", strong)]),
+      entry("mail", "login", [secret("password", "sommer2019")]),
+    ];
+    expect(sharingPassword(bank, all).map((e) => e.id)).toEqual(["ssh", "wifi"]);
+    expect(sharingPassword(all[4] as ShownEntry, all)).toEqual([]);
   });
 });
 
