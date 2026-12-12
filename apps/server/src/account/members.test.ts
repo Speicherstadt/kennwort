@@ -29,6 +29,7 @@ type Member = {
   edPublicKey: string | null;
   certificate: unknown;
   invitation: { id: string; sealedSecret: string; mac: string } | null;
+  invitedBy: string | null;
 };
 
 const keysOf = (account: ReturnType<typeof createAccount>, inviteMac?: Uint8Array) => {
@@ -247,6 +248,20 @@ describe("members (K-304, P-08)", () => {
     );
     expect(seenByAnna?.invitation).toBeNull();
     expect(seenByAnna?.xwingPublicKey).toBe(encodeBytes(anna.upload.xwingPublicKey));
+  });
+
+  it("tells an invited account who invited it, in its own row only (#179)", async () => {
+    const o = await ownerWithKeys(CODE, PASSPHRASE);
+    const { anna, annaToken } = await invite(o);
+    const jonasId = encodeBytes(o.owner.accountId);
+    const annaId = encodeBytes(anna.accountId);
+    // Anna reads who has to confirm her; Jonas, who has no invitation, reads nobody
+    const seenByAnna = await members(o, annaToken);
+    expect(seenByAnna.find((m) => m.id === annaId)?.invitedBy).toBe(jonasId);
+    expect(seenByAnna.find((m) => m.id === jonasId)?.invitedBy).toBeNull();
+    // Nobody else learns who invited whom
+    const seenByJonas = await members(o);
+    expect(seenByJonas.map((m) => m.invitedBy)).toEqual([null, null]);
   });
 
   it("refuses an invitation without ID or sealed secret, and an ID twice", async () => {

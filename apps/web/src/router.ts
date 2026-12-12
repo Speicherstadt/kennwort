@@ -31,6 +31,7 @@ const simplePages = [
   "notifications",
   "security",
   "renew",
+  "passphrase",
   "companies",
   "privacy",
   "setup",
