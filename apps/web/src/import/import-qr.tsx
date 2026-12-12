@@ -4,7 +4,7 @@
  * step says how many of how many codes it has and hands all links on as text. Nothing of them
  * goes to the server.
  */
-import { Button, m, panelClass, panelTitleClass, TextArea } from "@kennwort/ui";
+import { Button, m, panelClass, panelTitleClass, TextArea, verbatim } from "@kennwort/ui";
 import { createSignal, createUniqueId, Show } from "solid-js";
 import { type QrKind, QrScanDialog } from "../qr/qr-scan-dialog.tsx";
 import { Alert } from "./import-steps.tsx";
@@ -71,8 +71,8 @@ export const QrStep = (props: {
         <TextArea
           label={m.import_qr_paste()}
           value={pasted()}
-          spellcheck={false}
           autocomplete="off"
+          {...verbatim}
           class="font-mono text-xs"
           onInput={(event) => {
             setPasted(event.currentTarget.value);
