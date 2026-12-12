@@ -161,11 +161,13 @@ mit deinem nächsten Klick danach. Der Hinweis nach dem Kopieren sagt, was gilt.
     - Was du danach im selben Fenster von Kennwort kopierst, bleibt: ein weiteres Feld mit
       Kopierknopf bekommt seine eigenen 30 Sekunden, ein Einladungs- oder Einmal-Link und
       markierter Text (Strg+C, Ausschneiden aus einem Feld) werden nicht geleert.
-    - Lädst du die Seite neu, bleibt das Leeren vorgemerkt. Gemerkt wird nur der Zeitpunkt, nie
-      der kopierte Wert.
-- **Popup der Browser-Extension**: wie die Web-App, solange das Popup offen ist. Es schließt sich,
-  sobald du daneben klickst, etwa um das Passwort einzufügen; dann gibt es keinen nächsten Klick,
-  und die Kopie bleibt liegen, bis du etwas anderes kopierst.
+    - Lädst du die Seite neu, bleibt das Leeren vorgemerkt, aber nur in dem Tab, in dem du kopiert
+      hast: Schließt du ihn oder die installierte Web-App, bleibt die Kopie liegen. Gemerkt wird
+      nur der Zeitpunkt, nie der kopierte Wert.
+- **Popup der Browser-Extension**: wie die Web-App, solange das Popup offen ist; in Chrome und
+  anderen Chromium-Browsern leert es nach 30 Sekunden auch ohne Klick. Es schließt sich, sobald du
+  daneben klickst, etwa um das Passwort einzufügen; dann leert nichts mehr, und die Kopie bleibt
+  liegen, bis du etwas anderes kopierst.
 - **Inline-Menü der Browser-Extension**: Einen Einmalcode, den das Menü kopiert (**Kopieren** oder
   „Einmalcode nach dem Ausfüllen kopieren“), nimmt die Extension nicht wieder aus der
   Zwischenablage ([Extension](extension.md#einmalcodes)).

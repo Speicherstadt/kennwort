@@ -10,7 +10,10 @@
  * (https://developer.mozilla.org/en-US/docs/Web/API/Clipboard_API#security_considerations).
  * So the app clears blind: when the 30 s are over if a gesture is still fresh, otherwise with the
  * next click or key in Kennwort, unless something else was copied from this page since. What
- * another program copied in between is cleared with it (docs/handy.md). In the Android app the
+ * another program copied in between is cleared with it (docs/handy.md). The extension's popup in
+ * Chromium is no such page: its timer's write goes through ("All blessed extension pages could
+ * historically write to the clipboard", chrome/renderer/chrome_content_settings_agent_delegate.cc;
+ * seen in Chromium 158), though the permission query says "prompt". In the Android app the
  * native side copies instead: it marks the clip as sensitive (no preview in the system's clipboard
  * overlay) and clears it itself (apps/mobile, ClipboardPlugin.kt).
  */
