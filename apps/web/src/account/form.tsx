@@ -7,7 +7,12 @@ import type { SessionError } from "../session/session.ts";
 import { type PassphraseWeakness, passphraseWeakness } from "./passphrase-rule.ts";
 
 export const errorText = (
-  error: SessionError | "passphrase-mismatch" | PassphraseWeakness,
+  error:
+    | SessionError
+    | "passphrase-mismatch"
+    | PassphraseWeakness
+    | "passphrase-missing"
+    | "code-missing",
 ): string =>
   ({
     "wrong-code": m.error_wrong_code(),
@@ -21,12 +26,19 @@ export const errorText = (
     "passphrase-mismatch": m.error_passphrase_mismatch(),
     "passphrase-short": m.error_passphrase_short(),
     "passphrase-common": m.error_passphrase_common(),
+    "passphrase-missing": m.error_passphrase_missing(),
+    "code-missing": m.error_code_missing(),
   })[error];
 
-/** What is wrong with a new passphrase typed twice: its weakness (passphrase-rule.ts) first */
+/**
+ * What is wrong with a new passphrase typed twice: that it is missing, then its weakness
+ * (passphrase-rule.ts), then that the two differ
+ */
 export const passphraseProblem = (passphrase: string, repeated: string) =>
-  passphraseWeakness(passphrase) ??
-  (passphrase !== repeated ? ("passphrase-mismatch" as const) : undefined);
+  passphrase.trim() === ""
+    ? ("passphrase-missing" as const)
+    : (passphraseWeakness(passphrase) ??
+      (passphrase !== repeated ? ("passphrase-mismatch" as const) : undefined));
 
 /** The brand mark above every account card: the lock that Kennwort stands for */
 const Mark = () => (

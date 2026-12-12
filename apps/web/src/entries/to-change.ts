@@ -76,3 +76,17 @@ export const markToChange = (
  */
 export const toChange = (entry: ShownEntry) =>
   entry.weak || entry.reused > 1 || (entry.marks?.length ?? 0) > 0 || expiresSoon(entry);
+
+/**
+ * The other entries one of the entry's checked passwords stands in, by title: the note „Zum
+ * Ändern“ links them, so each can be changed (issue 199)
+ */
+export const sharingPassword = (
+  entry: ShownEntry,
+  entries: readonly ShownEntry[],
+): ShownEntry[] => {
+  const mine = new Set(checkedPasswords(entry));
+  return entries
+    .filter((other) => other.id !== entry.id && checkedPasswords(other).some((v) => mine.has(v)))
+    .sort((a, b) => a.title.localeCompare(b.title));
+};
