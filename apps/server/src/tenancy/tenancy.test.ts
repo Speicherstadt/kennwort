@@ -1,5 +1,12 @@
-import { bytes, encodeBytes, rekeyToWire } from "@kennwort/core";
-import { ed25519KeyPair, signRekey } from "@kennwort/crypto";
+import {
+  bytes,
+  encodeBytes,
+  PASSPHRASE_CHANGE_PURPOSE,
+  passphraseChangeFields,
+  passphraseToWire,
+  rekeyToWire,
+} from "@kennwort/core";
+import { ed25519KeyPair, sign, signRekey } from "@kennwort/crypto";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../app.ts";
@@ -144,20 +151,21 @@ const maxPasskey = () => {
     .run();
 };
 
+/** An account's keys as placeholders: the cases only ask whose row changed */
+const keysRow = {
+  xwingPublicKey: Buffer.alloc(1216),
+  edPublicKey: Buffer.alloc(32),
+  keyBlock: Buffer.alloc(8),
+  unlockPassphrase: Buffer.alloc(8),
+  unlockRecovery: Buffer.alloc(8),
+  state: Buffer.alloc(8),
+  stateCounter: 0,
+  updatedAt: 1,
+};
 const maxKeys = () =>
   app.db
     .insert(accountKeys)
-    .values({
-      accountId: "max",
-      xwingPublicKey: Buffer.alloc(1216),
-      edPublicKey: Buffer.alloc(32),
-      keyBlock: Buffer.alloc(8),
-      unlockPassphrase: Buffer.alloc(8),
-      unlockRecovery: Buffer.alloc(8),
-      state: Buffer.alloc(8),
-      stateCounter: 0,
-      updatedAt: 1,
-    })
+    .values({ ...keysRow, accountId: "max" })
     .onConflictDoNothing()
     .run();
 
@@ -633,6 +641,51 @@ const cases: Record<string, () => Promise<void>> = {
     expect(
       app.db.select().from(authSession).where(eq(authSession.id, "max-session")).get(),
     ).toBeDefined();
+  },
+  "PUT /api/account/passphrase": async () => {
+    // Jonas changes his passphrase (issue #185): Max's sign-in key and box of AK stay
+    maxKeys();
+    const login = ed25519KeyPair(new Uint8Array(32).fill(0x11));
+    const max = { publicKey: "max-key", accountSalt: "max-salt" };
+    const mine = { publicKey: encodeBytes(login.publicKey), accountSalt: "jonas-salt" };
+    for (const [accountId, keys] of [
+      ["jonas", mine],
+      ["max", max],
+    ] as const)
+      app.db
+        .insert(loginKeys)
+        .values({ accountId, ...keys, createdAt: 1 })
+        .onConflictDoUpdate({ target: loginKeys.accountId, set: keys })
+        .run();
+    app.db
+      .insert(accountKeys)
+      .values({ ...keysRow, accountId: "jonas" })
+      .onConflictDoNothing()
+      .run();
+    const keysOf = (accountId: string) =>
+      app.db.select().from(accountKeys).where(eq(accountKeys.accountId, accountId)).get();
+    const values = {
+      accountSalt: new Uint8Array(16).fill(1),
+      loginPublicKey: new Uint8Array(32).fill(1),
+      unlockPassphrase: new Uint8Array(73).fill(1),
+      state: new Uint8Array(8).fill(1),
+      stateCounter: (keysOf("jonas")?.stateCounter ?? 0) + 1,
+    };
+    const proof = sign(
+      login.secretKey,
+      PASSPHRASE_CHANGE_PURPOSE,
+      ...passphraseChangeFields("jonas", values),
+    );
+    const answer = await jonasSends(
+      "PUT",
+      "/api/account/passphrase",
+      passphraseToWire({ ...values, proof }),
+    );
+    expect(answer.status).toBe(200);
+    expect(keysOf("jonas")?.unlockPassphrase).toEqual(Buffer.alloc(73, 1));
+    expect(keysOf("max")?.unlockPassphrase).toEqual(Buffer.alloc(8));
+    const kept = app.db.select().from(loginKeys).where(eq(loginKeys.accountId, "max")).get();
+    expect([kept?.publicKey, kept?.accountSalt]).toEqual(["max-key", "max-salt"]);
   },
   "PUT /api/account/unlock-passkeys": async () => {
     // Jonas cannot hang a sealed AK on Max's passkey (K-707)

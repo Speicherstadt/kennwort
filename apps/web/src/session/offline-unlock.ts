@@ -95,7 +95,9 @@ export const unlockFromCopy = async (
   keys.unlock.fill(0);
   if (!unlocked.ok) {
     keys.login.fill(0);
-    return { ok: false, error: unlocked.error === "wrong-key" ? "wrong-passphrase" : "unexpected" };
+    // "rolled-back": the copy's box is one its state saw replaced, and the new one never reached
+    // this device (issue #185). No server lied here: the passphrase typed is the old one
+    return { ok: false, error: unlocked.error === "damaged" ? "unexpected" : "wrong-passphrase" };
   }
   const loginKey = ed25519KeyPair(keys.login).secretKey;
   return { ok: true, value: { ...unlocked.value, accountId, token: "", loginKey } };

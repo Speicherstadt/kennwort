@@ -17,7 +17,11 @@ const toEvent = (row: Row): AuditEvent => ({
   hash: new Uint8Array(row.hash),
 });
 
-export const recordAudit = (db: Db, fields: Omit<AuditFields, "seq">): AuditEvent =>
+/** Also inside a transaction of the caller's, so an event is stored with what it records or not at all */
+export const recordAudit = (
+  db: Pick<Db, "transaction">,
+  fields: Omit<AuditFields, "seq">,
+): AuditEvent =>
   db.transaction((tx) => {
     const last = tx
       .select()

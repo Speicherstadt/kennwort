@@ -43,7 +43,10 @@ test.describe("company recovery", { tag: "@phone" }, () => {
     await expect(hers.getByText("Dein Zugang ist hinterlegt.")).toBeVisible({ timeout: 20_000 });
     await expect(hers.getByRole("button")).toHaveCount(0);
 
-    // Passphrase, kit and device are gone: a new device asks the company
+    // Passphrase, kit and device are gone: a new device asks the company. Her old device is
+    // closed, as lost: left open it would write her account state once it finds her confirmed (her
+    // personal vault, #179), and the new device takes only the state the owner saw (P-13)
+    await anna.context().close();
     const device = await newDevice(browser);
     await device.goto("/");
     await device

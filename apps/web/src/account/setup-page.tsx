@@ -8,13 +8,15 @@ import { Kit } from "./kit.tsx";
 
 export const PassphraseFields = (props: {
   onInput: (passphrase: string, repeated: string) => void;
+  /** Beside the current passphrase (Passphrase ändern): the labels say which one is new */
+  fresh?: boolean;
 }) => {
   let passphrase = "";
   let repeated = "";
   return (
     <>
       <Input
-        label={m.passphrase()}
+        label={props.fresh ? m.passphrase_new() : m.passphrase()}
         hint={m.passphrase_hint()}
         type="password"
         autocomplete="new-password"
@@ -24,7 +26,7 @@ export const PassphraseFields = (props: {
         }}
       />
       <Input
-        label={m.passphrase_repeat()}
+        label={props.fresh ? m.passphrase_new_repeat() : m.passphrase_repeat()}
         type="password"
         autocomplete="new-password"
         onInput={(event) => {
