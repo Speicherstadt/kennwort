@@ -236,7 +236,7 @@ export const acceptInvitationRoute = ({
       subject: open.id,
       actor: user.id,
     });
-    const session = await startSession(db, auth, user.id, c.req.raw);
+    const session = await startSession({ db, auth, now }, user.id, c.req.raw, true);
     return session
       ? c.json({ accountId: user.id, token: session.token }, 201)
       : c.json({ error: "internal" }, 500);

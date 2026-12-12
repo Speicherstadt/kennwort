@@ -36,6 +36,7 @@ import { withPulled, withSynced } from "./device-merge.ts";
 import type { StoredEntry } from "./entries.ts";
 import { entryImport } from "./entry-import.ts";
 import { entryLive } from "./entry-live.ts";
+import { entryMove } from "./entry-move.ts";
 import { entryResave } from "./entry-resave.ts";
 import { entryRotation } from "./entry-rotation.ts";
 import { entryTrash, isExpired, isTrashed } from "./entry-trash.ts";
@@ -347,6 +348,7 @@ export const createEntryStore = (serverFor: ServerFor, session: Session, copy?: 
     ...entryRotation({ current, states, pullNow, syncDevice }),
     ...entryResave({ current, pullNow, syncDevice, serverNow }),
     ...entryLive({ states: () => all, current, pullNow }),
+    ...entryMove(syncEntries, current, update),
     entries,
     refused,
   };

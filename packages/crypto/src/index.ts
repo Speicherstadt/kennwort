@@ -2,6 +2,7 @@
 
 export {
   ACCOUNT_KEY_LENGTH,
+  assertNotOverwritten,
   type KeyBlock,
   type KeyBlockError,
   keyBlockFingerprint,
@@ -10,6 +11,7 @@ export {
   newRecoveryKey,
   openAccountKey,
   openKeyBlock,
+  overwritten,
   passkeyUnlockKey,
   recoveryLoginSeed,
   sealAccountKey,

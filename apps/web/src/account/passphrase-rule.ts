@@ -41,6 +41,9 @@ const bare = (passphrase: string) =>
 const dense = (passphrase: string) =>
   passphrase.normalize("NFKC").toLowerCase().replace(/\s+/gu, "");
 
+/** As typed: one form of each character, lower case, the spaces kept */
+const whole = (passphrase: string) => passphrase.normalize("NFKC").toLowerCase();
+
 const words = (passphrase: string) =>
   new Set(
     passphrase
@@ -97,7 +100,10 @@ const row = (text: string) => {
 export const passphraseWeakness = (passphrase: string): PassphraseWeakness | undefined => {
   if (tooShort(passphrase)) return "passphrase-short";
   const text = bare(passphrase);
-  // A piece of signs repeated ("!!!!…", "?!?!…") leaves nothing in `text` to be seen
-  const patterned = repeated(text) || repeated(dense(passphrase)) || row(text);
+  // A piece of signs repeated ("!!!!…", "?!?!…") or one sign run with a letter beside it
+  // ("!!!!…a") leaves nothing in `text` to be seen; a run of spaces none in `dense`
+  const patterned = [text, dense(passphrase), whole(passphrase)].some(
+    (form) => repeated(form) || row(form),
+  );
   return onlyCommon(text) || patterned ? "passphrase-common" : undefined;
 };

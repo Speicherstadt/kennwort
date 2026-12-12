@@ -35,6 +35,7 @@ const shownIn = (
   found: ShownEntry,
   onShare: (e: ShownEntry) => void,
   onDelete?: (e: ShownEntry) => void,
+  onMove?: (e: ShownEntry) => void,
 ) => {
   setLocale("de", { reload: false });
   const root = document.createElement("div");
@@ -51,6 +52,7 @@ const shownIn = (
         vaultName={() => "Büro"}
         onShare={onShare}
         onDelete={onDelete}
+        onMove={onMove}
       />
     ),
     root,
@@ -136,5 +138,30 @@ describe("entry detail: deleting", () => {
   it("shows no „Löschen“ where the app cannot delete (offline, the demo)", () => {
     shownIn(entry("edit"), () => {});
     expect(deleteItem()).toBeUndefined();
+  });
+});
+
+describe("entry detail: moving", () => {
+  const moveItem = () =>
+    [...document.querySelectorAll("button")].find((b) => b.textContent?.includes("Verschieben"));
+  const nothing = () => {};
+
+  it("asks where to move an entry of a vault this account may edit", () => {
+    const asked: string[] = [];
+    shownIn(entry("edit"), nothing, nothing, (e) => asked.push(e.id));
+    openMore();
+    moveItem()?.click();
+    expect(asked).toEqual(["e1"]);
+  });
+
+  it("shows no „Verschieben“ to a reader, on a shared entry, or without a vault to move to", () => {
+    shownIn(entry("read"), nothing, nothing, nothing);
+    expect(moveItem()).toBeUndefined();
+    dispose();
+    shownIn({ ...entry("edit"), sharedBy: "Jonas" }, nothing, nothing, nothing);
+    expect(moveItem()).toBeUndefined();
+    dispose();
+    shownIn(entry("edit"), nothing, nothing);
+    expect(moveItem()).toBeUndefined();
   });
 });

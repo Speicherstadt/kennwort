@@ -16,6 +16,7 @@ import type { ListFilter } from "../routes.ts";
 import { EntryDetail } from "./entry-detail.tsx";
 import type { Saved } from "./entry-detail-parts.tsx";
 import { EntryList, type ShownVault } from "./entry-list.tsx";
+import type { Bulk } from "./entry-select.tsx";
 import { GeneratorPage, NotFoundPage } from "./pages.tsx";
 import { Rail } from "./rail.tsx";
 import { SettingsChild, SettingsPage, type SettingsProps } from "./settings-page.tsx";
@@ -75,6 +76,9 @@ type FrameProps = {
   onFavoriteEntry?: ((entry: ShownEntry) => Promise<Saved>) | undefined;
   /** Deleting an entry and the trash of a list (issue 176, entry-trash.tsx) */
   onDeleteEntry?: ((entry: ShownEntry) => void) | undefined;
+  /** Moving an entry to another vault, and what the list does with several entries at once */
+  onMoveEntry?: ((entry: ShownEntry) => void) | undefined;
+  bulk?: Bulk | undefined;
   trash?: { count: (filter: ListFilter) => number; open: (filter: ListFilter) => void } | undefined;
   /** A vault link this account cannot open: what shows instead of its entries (K-305) */
   noAccess?: ((vaultId: string) => JSX.Element | undefined) | undefined;
@@ -172,6 +176,7 @@ export const Frame = (props: FrameProps) => {
                       vaults={props.vaults?.()}
                       vaultName={props.vaultName}
                       security={Boolean(props.securityPage)}
+                      bulk={props.bulk}
                       trash={
                         props.trash && {
                           count: props.trash.count(entries().filter),
@@ -188,6 +193,7 @@ export const Frame = (props: FrameProps) => {
                       onLabel={props.onLabelEntry}
                       onFavorite={props.onFavoriteEntry}
                       onDelete={props.onDeleteEntry}
+                      onMove={props.onMoveEntry}
                       nav={props.nav}
                       filter={entries().filter}
                       selected={entries().entry}

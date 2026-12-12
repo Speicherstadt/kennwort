@@ -6,6 +6,7 @@
  * (apps/cli/src/state-file.ts); all three merge it the same way.
  */
 import { type AccountState, mergeStates, openState, sealState } from "@kennwort/core";
+import { overwritten } from "@kennwort/crypto";
 import type { KeptState } from "./state-sync.ts";
 
 /**
@@ -19,12 +20,6 @@ export const mergedState = (mine: AccountState, served: AccountState) => {
 };
 
 type Holder = { accountKey: Uint8Array; accountId: Uint8Array; state: AccountState };
-
-/**
- * Locking overwrites AK with zeros (P-03), and a write to the device may still be under way then.
- * Under that key nothing is sealed, and nothing it opens is kept: zeros are a key anyone knows.
- */
-const overwritten = (key: Uint8Array) => key.every((byte) => byte === 0);
 
 /**
  * The served state with the kept one merged in, sealed again under the higher counter to be kept;

@@ -94,3 +94,30 @@ describe("AK opened from a box of the server", () => {
     expect(account.accountKey.some((byte) => byte !== 0)).toBe(true);
   });
 });
+
+// Follow-up to #185: a box that opens while key block or state do not leaves no AK behind either
+describe("AK opened from a box whose key block or state does not open", () => {
+  const damaged = { ...before, stateCounter: 7 };
+
+  it("is overwritten by the unlock", () => {
+    expect(unlockWithPassphrase(damaged, OLD, account.secretKey, quick)).toEqual({
+      ok: false,
+      error: "damaged",
+    });
+    expect(zeroed(lastOpened())).toBe(true);
+  });
+
+  it("is overwritten by a change of the passphrase", () => {
+    expect(
+      changePassphrase(
+        { accountKey: account.accountKey, accountId: account.accountId, state: account.state },
+        damaged,
+        { current: OLD, next: NEW },
+        account.secretKey,
+        { derive: quick },
+      ),
+    ).toEqual({ ok: false, error: "damaged" });
+    expect(zeroed(lastOpened())).toBe(true);
+    expect(account.accountKey.some((byte) => byte !== 0)).toBe(true);
+  });
+});

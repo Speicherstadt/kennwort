@@ -68,7 +68,7 @@ Hinweis zur Verschlüsselung · Liste (340 px) mit Titel (bei einem geteilten Tr
 führt), Suche (`/`) und Einträgen · Detail mit
 Kopfzeile in einer Reihe (Icon, Titel, darunter Art, Tresor und letzte Änderung; rechts Stern,
 „Bearbeiten“ als einzige Hauptaktion und „⋯“ mit Teilen, Einmal-Link, Etikett und, nur für wer
-bearbeiten darf, zuletzt „Löschen …“ in `--danger` als Menü auf der Popover-API), Feldkarte (höchstens `max-w-2xl`, Zeilen mindestens 56 px hoch, Kopieren und Aufdecken
+bearbeiten darf, zuletzt „Verschieben …“ und „Löschen …“, nur dieses in `--danger`, als Menü auf der Popover-API), Feldkarte (höchstens `max-w-2xl`, Zeilen mindestens 56 px hoch, Kopieren und Aufdecken
 als Ghost-Icon-Knöpfe mit Tooltip; eine Adresse, die sich mit `http`/`https` öffnen lässt (auch
 `sparkasse.de` ohne Angabe davor), hat davor „Öffnen“ als Link im selben Aussehen, neuer Tab mit
 `noopener noreferrer`)
@@ -81,6 +81,17 @@ unter „Alle Einträge“ steht dann, als Ghost-Knopf in `--muted-foreground` m
 „Papierkorb · N“; er öffnet einen Dialog mit einer Zeile je Eintrag (Titel, darunter Tresor und
 letzter Tag, rechts „Wiederherstellen“ und ein Icon-Knopf in `--danger` für „endgültig löschen“, der
 noch einmal fragt). Wer nur liest, sieht auch den Papierkorb nicht.
+
+**Eintrag verschieben**: ein Dialog `md` mit dem Titel des Eintrags (oder „N Einträge
+verschieben“), einem Satz dazu, was Verschieben heißt, der Auswahl „Ziel-Tresor“ und „Verschieben“
+als Hauptaktion; nicht `destructive`, der Eintrag bleibt erhalten. Gelingt nur ein Teil, nennt der
+Dialog statt der Auswahl die Einträge, die jetzt in beiden Tresoren stehen oder nicht verschoben
+sind (`role="status"`), mit „Schließen“; gelingt nichts, bleibt die Auswahl mit dem Grund darunter.
+
+**Mehrere Einträge**: „Auswählen“ (Ghost-Knopf neben „Neu“, mit `aria-pressed`, dann „Fertig“)
+macht aus der Liste eine Liste von Checkboxen; was die Person nicht ändern darf, ist ausgegraut.
+Darunter klebt eine umrandete Leiste mit „N ausgewählt“, „Verschieben …“ und „Löschen …“ (`danger`),
+beide erst mit einer Auswahl benutzbar.
 
 **Eintrag bearbeiten und anlegen**: kein Dialog, sondern ein Formular an Ort und Stelle im Bereich
 des Eintrags, mittig in derselben Spalte wie die Anzeige (nichts springt beim Öffnen; zwei Spalten nur, wenn der Eintrag Zugriff und Verlauf zeigt), mit demselben Kopf

@@ -74,7 +74,7 @@ Kurz je Bereich; die Details stehen auf der verlinkten Seite der [Dokumentation]
 | Bereich | Was Kennwort kann |
 |---|---|
 | 🔑 [Konto und Entsperren](https://kennwort.app/konto.html) | Firma mit Einrichtungs-Code anlegen, Mitglieder per Einladungslink einladen und bestätigen, offene Einladungen zurücknehmen, Rollen (Inhaber, Admin, Mitarbeiter), signierte Firmen-Richtlinien; entsperren mit Passphrase und Secret Key oder mit Passkey, Passphrase in den Einstellungen ändern; Recovery-Kit als PDF, Firmen-Recovery über einen Inhaber, Notfallzugriff mit Wartezeit, alle Schlüssel erneuern, wenn das Kit in fremde Hände geraten ist; neues Gerät per QR-Code und Gerätecode, Geräteliste, automatisches Sperren, ohne Verbindung lesen |
-| 🔐 [Tresore](https://kennwort.app/tresore.html) · [Einträge](https://kennwort.app/eintraege.html) | Logins, Notizen, WLAN, Karten, SSH- und API-Schlüssel, TOTP, Passkeys; Generator für Passwörter und Passphrasen; frühere Passwörter, Ablaufdatum mit Erinnerung, Favoriten, Tags und Suche über alles; Papierkorb mit Wiederherstellen; Live-Sync zwischen allen Geräten |
+| 🔐 [Tresore](https://kennwort.app/tresore.html) · [Einträge](https://kennwort.app/eintraege.html) | Logins, Notizen, WLAN, Karten, SSH- und API-Schlüssel, TOTP, Passkeys; Generator für Passwörter und Passphrasen; frühere Passwörter, Ablaufdatum mit Erinnerung, Favoriten, Tags und Suche über alles; Papierkorb mit Wiederherstellen, Verschieben zwischen Tresoren; Live-Sync zwischen allen Geräten |
 | 👥 [Team](https://kennwort.app/team.html) | Rollen, Zugriff anfragen, Zugriff auf Zeit, Tresore umbenennen und löschen, einzelnen Eintrag teilen, aus Tresor oder Firma entfernen mit Schlüsselwechsel, „Zum Ändern“ für alles, was die Person lesen konnte, und ein neuer Firmenschlüssel, wenn ein Inhaber oder Admin geht |
 | 🛠️ [Handwerk und IT-Dienstleister](https://kennwort.app/handwerk.html) | QR-Etiketten für Geräte und Anlagen (der Code führt nur zum Eintrag, nie zu einem Passwort), mehrere Firmen in einem Konto, strikt getrennt; Übergabe eines Tresors an die Firma des Kunden, neu verschlüsselt auf dem Gerät |
 | 🪪 [Anmeldedienst und Deep Links](https://kennwort.app/anmeldedienst.html) | Optional OpenID Connect mit Keycloak, Authentik, Entra ID oder Kontext; der Anmeldedienst bekommt nie einen Schlüssel. Deep Links auf Tresor und Eintrag (`web+kennwort:`) |
@@ -85,9 +85,12 @@ Kurz je Bereich; die Details stehen auf der verlinkten Seite der [Dokumentation]
 | 🔁 [Import und Export](https://kennwort.app/import-export.html) | Import aus Bitwarden (auch passwortgeschützt), LastPass, 1Password, KeePass (KDBX), Team Password Manager, Passbolt, FIDO CXF (auch Passkeys), den Browsern, Tabellen und Authenticator-Apps, alles auf dem Gerät; Export als verschlüsseltes JSON, KDBX 4 oder CSV, im Audit-Log |
 | 🛡️ [Sicherheits-Übersicht](https://kennwort.app/sicherheit.html) | Schwache, mehrfach verwendete und geleakte Passwörter mit „Jetzt ändern“; Prüfung gegen Datenlecks nur auf Wunsch, per k-Anonymität; Monatsbericht für Inhaber und Admins |
 
-Außerdem: [Mitteilungen](https://kennwort.app/mitteilungen.html) für alles, was auf dich wartet, live in der App und
-auf Wunsch als Push, der nur „Neue Mitteilung in Kennwort“ sagt; [Datenschutz](https://kennwort.app/datenschutz.html):
-was der Server sieht, gespeicherte Daten als JSON herunterladen, Konto löschen mit der Passphrase.
+Außerdem: [Mitteilungen](https://kennwort.app/mitteilungen.html) für alles, was auf dich wartet, und wenn sich ein
+neues Gerät bei deinem Konto anmeldet, live in der App und auf Wunsch als Push, der nur „Neue Mitteilung in Kennwort“
+sagt; [Datenschutz](https://kennwort.app/datenschutz.html): was der Server sieht, gespeicherte Daten als JSON
+herunterladen, Konto löschen mit der Passphrase; für Betreiber ein
+[Sicherheits-Log](https://kennwort.app/verwaltung.html#sicherheits-log) mit fehlgeschlagenen Anmeldungen und Sperren,
+samt Beispiel für fail2ban.
 
 ## Screenshots
 

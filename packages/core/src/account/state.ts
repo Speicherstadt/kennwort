@@ -3,7 +3,7 @@
  * check the server, sealed under AK with the account ID and a counter (purpose account-state).
  * Every device merges it with its own: the higher state wins, another root key is an attack.
  */
-import { constantTimeEqual, open, seal } from "@kennwort/crypto";
+import { assertNotOverwritten, constantTimeEqual, open, overwritten, seal } from "@kennwort/crypto";
 import { z } from "zod";
 import { type RetiredRoot, successorOf } from "../membership/root-change.ts";
 import { err, ok, type Result } from "../result.ts";
@@ -131,7 +131,10 @@ export const sealState = (
   accountId: Uint8Array,
   counter: number,
   state: AccountState,
-) => seal(accountKey, new TextEncoder().encode(toJson(state)), place(accountId, counter));
+) => {
+  assertNotOverwritten(accountKey);
+  return seal(accountKey, new TextEncoder().encode(toJson(state)), place(accountId, counter));
+};
 
 export type StateError = "not-authentic" | "malformed";
 
@@ -142,6 +145,8 @@ export const openState = (
   counter: number,
   sealed: Uint8Array,
 ): Result<AccountState, StateError> => {
+  // A state that opens under an overwritten AK is the server's, sealed under zeros (P-03)
+  if (overwritten(accountKey)) return err("not-authentic");
   const opened = open(accountKey, sealed, place(accountId, counter));
   if (!opened.ok) return err("not-authentic");
   const parsed = z

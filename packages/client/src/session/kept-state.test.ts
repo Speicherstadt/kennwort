@@ -1,4 +1,5 @@
 import { emptyState, openState, sealState } from "@kennwort/core";
+import { open, seal } from "@kennwort/crypto";
 import { describe, expect, it } from "vitest";
 import { keptWith, mergedState, withKeptState } from "./kept-state.ts";
 
@@ -73,7 +74,11 @@ describe("a state just written, kept", () => {
   // Whatever was sealed after the lock is sealed under the overwritten key, zeros anyone knows
   it("is not kept once AK is overwritten, even if it opens with the overwritten key", () => {
     const locked = { accountKey: new Uint8Array(32), accountId };
-    const written = { counter: 5, sealed: sealState(locked.accountKey, accountId, 5, base) };
+    // core seals nothing under zeros any more: sealed as the server could, the same bytes
+    const where = { purpose: "account-state", context: [accountId, 5] };
+    const plain = open(accountKey, sealState(accountKey, accountId, 5, base), where);
+    if (!plain.ok) throw new Error(plain.error);
+    const written = { counter: 5, sealed: seal(locked.accountKey, plain.value, where) };
     const known = { counter: 4, sealed: sealed(4, { ...base, policy: 9 }) };
     expect(keptWith(locked, known, written)).toBe(known);
     expect(keptWith(locked, undefined, written)).toBeUndefined();

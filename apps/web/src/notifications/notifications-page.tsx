@@ -52,7 +52,7 @@ const NotificationRow = (props: RowProps) => {
             !props.note.read && "font-medium",
           )}
           onClick={(event) => {
-            if (!props.note.read) props.onRead();
+            if (!props.note.read && !props.note.held) props.onRead();
             if (!isPlainClick(event)) return;
             event.preventDefault();
             props.nav.go(shown().href);
@@ -61,20 +61,31 @@ const NotificationRow = (props: RowProps) => {
           {shown().text}
         </a>
         <span class="text-xs text-muted-foreground">{timeText(props.note.createdAt)}</span>
+        {/* The server refuses this device both (issue #196): say why instead of failing */}
+        <Show when={props.note.held}>
+          <span class="text-xs text-muted-foreground">{m.notifications_held()}</span>
+        </Show>
       </div>
-      <Show when={!props.note.read}>
-        <Button size="sm" class="h-11 md:h-7" disabled={props.busy} onClick={() => props.onRead()}>
-          {m.notifications_mark_read()}
-        </Button>
+      <Show when={!props.note.held}>
+        <Show when={!props.note.read}>
+          <Button
+            size="sm"
+            class="h-11 md:h-7"
+            disabled={props.busy}
+            onClick={() => props.onRead()}
+          >
+            {m.notifications_mark_read()}
+          </Button>
+        </Show>
+        <IconButton
+          label={m.notifications_delete()}
+          class="size-11 md:size-8"
+          disabled={props.busy}
+          onClick={() => props.onDelete()}
+        >
+          <Icon icon={Trash2} size={16} />
+        </IconButton>
       </Show>
-      <IconButton
-        label={m.notifications_delete()}
-        class="size-11 md:size-8"
-        disabled={props.busy}
-        onClick={() => props.onDelete()}
-      >
-        <Icon icon={Trash2} size={16} />
-      </IconButton>
     </li>
   );
 };
@@ -100,6 +111,9 @@ export const NotificationsPage = (props: {
     setBusy(false);
   };
   const api = props.deps.api;
+  /** Unread notices this device cannot mark read: "read all" would leave them as they are */
+  const heldUnread = () =>
+    (list.data?.notifications ?? []).filter((note) => note.held && !note.read).length;
   return (
     <section aria-labelledby="page-title" class={pageClass("wide")}>
       <div class="mb-1 flex flex-wrap items-center gap-2">
@@ -107,7 +121,7 @@ export const NotificationsPage = (props: {
           {m.notifications_title()}
         </h1>
         <Loading fallback={null}>
-          <Show when={(list.data?.unread ?? 0) > 0}>
+          <Show when={(list.data?.unread ?? 0) > heldUnread()}>
             <Button
               class="h-11 md:h-8"
               disabled={busy()}
