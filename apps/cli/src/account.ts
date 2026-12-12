@@ -22,7 +22,7 @@ import { playedBack, type SessionError, signInAndUnlock } from "@kennwort/client
 import { loadVaults } from "@kennwort/client/vaults/vaults.ts";
 import { type Derive, encodeBytes } from "@kennwort/core";
 import type { Device } from "./device-file.ts";
-import type { StateKeeper } from "./state-file.ts";
+import { keeperFor, type StateKeeper } from "./state-file.ts";
 
 export type Connection = {
   send: Send;
@@ -110,7 +110,7 @@ export const withAccount = async (
   }
   const { opened, stored } = unlocked.value;
   const merged = withKeptState(opened, connection.kept.read(), stored.stateCounter);
-  connection.kept.keep(merged.kept);
+  if (merged.kept) connection.kept.keep(merged.kept);
   // A box of AK the kept state saw replaced by a new passphrase is played back (issue #185)
   if (playedBack(merged.state, stored)) {
     opened.accountKey.fill(0);
@@ -125,7 +125,7 @@ export const withAccount = async (
       (value) => {
         current = value;
       },
-      { keepState: async (_accountId, kept) => connection.kept.keep(kept) },
+      keeperFor(connection.kept),
     ),
   };
   try {

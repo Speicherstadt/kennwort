@@ -84,6 +84,7 @@ export const noAccessFor =
     const known =
       shown.state !== "ready" ||
       shown.vaults.some((v) => v.idText === vaultId) ||
+      shown.deleted.some((d) => d.idText === vaultId) ||
       shown.refused.some((r) => r.idText === vaultId && r.error !== "expired");
     const id = vaultIdOf(vaultId);
     if (known || !id) return undefined;

@@ -12,6 +12,7 @@
  * Nothing unlocked goes in: no AK, no key, no passphrase, no plaintext of an entry.
  */
 
+import { keptExclusively } from "@kennwort/client/session/kept-state.ts";
 import type { KeptState } from "@kennwort/client/session/state-sync.ts";
 import {
   bytes,
@@ -89,21 +90,23 @@ const accountPart = (store: KeyValue, scope: ReturnType<typeof createCopyScope>)
       ),
     state: (id: string) => scope.forAccount(id, keptState, undefined),
     /**
-     * Keeps a state unless the one kept has a higher counter: only the device seals what is kept,
-     * each under the counter of a state that opened under AK, so a lower one is older – an unlock
-     * whose keeping ends after a newer write, or a server that serves an older state (E-07)
+     * Keeps what `merged` makes of the kept state (packages/client, keptWith: the higher of each,
+     * under the higher counter), one tab at a time: an unlock whose keeping ends after a newer
+     * write, a server that serves an older state, or another tab that kept meanwhile cannot take
+     * back what this device saw (E-07)
      */
-    keepState: (id: string, kept: KeptState) =>
+    keepState: (id: string, merged: (known: KeptState | undefined) => KeptState | undefined) =>
       scope.forAccount(
         id,
-        async () => {
-          const known = await keptState();
-          if (known && known.counter > kept.counter) return;
-          await store.set(
-            "state",
-            JSON.stringify({ counter: kept.counter, sealed: encodeBytes(kept.sealed) }),
-          );
-        },
+        () =>
+          keptExclusively(async () => {
+            const kept = merged(await keptState());
+            if (!kept) return;
+            await store.set(
+              "state",
+              JSON.stringify({ counter: kept.counter, sealed: encodeBytes(kept.sealed) }),
+            );
+          }),
         undefined,
       ),
   };
@@ -141,6 +144,16 @@ const recordsPart = (store: KeyValue, scope: ReturnType<typeof createCopyScope>)
         changed = true;
       }
       if (changed) await store.set(key, JSON.stringify([...kept.values()].map(recordToWire)));
+    }, undefined),
+  /**
+   * A vault a manager deleted (issue #177), by the checked log that ends with the deletion: its
+   * records and the kept answer with its wrapped keys go from this device too. The log stays, as
+   * the server serves it: the proof of the deletion
+   */
+  forgetVault: (vaultIdText: string) =>
+    scope.forCurrent(async () => {
+      await store.set(`records:${vaultIdText}`, "[]");
+      await store.set(`read:/api/vaults/${vaultIdText}/keys`, JSON.stringify({ keys: [] }));
     }, undefined),
 });
 

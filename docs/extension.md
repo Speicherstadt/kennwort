@@ -105,7 +105,10 @@ Entsperren mit Passkey gibt es bisher nur in der Web-App ([Konto und Entsperren]
   frühere Passwörter und TOTP-Schlüssel durchsucht sie nie.
 - **Alle** oder **Favoriten**.
 - **Kopieren**: Benutzername und Passwort je mit einem eigenen Knopf. Das Passwort erscheint im Popup
-  nie im Klartext. Ausgefüllt wird im Inline-Menü (unten), nicht im Popup.
+  nie im Klartext. Nach 30 Sekunden leert das Popup die Zwischenablage, wenn es dann noch offen
+  ist; schließt es sich vorher, bleibt die Kopie liegen
+  ([Zwischenablage](handy.md#zwischenablage-und-bildschirmschutz)). Ausgefüllt wird im Inline-Menü
+  (unten), nicht im Popup.
 - **Einmalcode**: Hat ein Eintrag einen Schlüssel für Einmalcodes, kopiert ein dritter Knopf (Uhr)
   den Code dieses Augenblicks. Unter **Für <Host>** steht der Code auch da, in zwei Gruppen wie in
   der Web-App, mit der Zeit, die er noch gilt („noch 25 s“). Den Schlüssel selbst zeigt das Popup

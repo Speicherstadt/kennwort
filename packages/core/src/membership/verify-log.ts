@@ -6,7 +6,15 @@
 import { constantTimeEqual, verify } from "@kennwort/crypto";
 import { err, ok, type Result } from "../result.ts";
 import { type Certificate, certificateFingerprint, isCertified } from "./certificate.ts";
-import { entryBytes, entryHash, GENESIS_HASH, type LogEntry, type VaultRole } from "./log-entry.ts";
+import {
+  entryBytes,
+  entryHash,
+  GENESIS_HASH,
+  isLifeAction,
+  type LogEntry,
+  type VaultRole,
+} from "./log-entry.ts";
+import { applyLife, type NameBinding } from "./vault-life.ts";
 
 export type Member = {
   role: VaultRole;
@@ -37,6 +45,10 @@ export type LogState = {
    * written until a `rekey` entry names the new bundle and a rotation follows
    */
   superseded: string[];
+  /** The name the newest rename bound (vault-life.ts); none in a log from before names were signed */
+  name?: NameBinding;
+  /** A manager deleted the vault: the log ends here, and no client opens it any more */
+  deleted: boolean;
 };
 export type Remembered = { seq: number; hash: Uint8Array };
 
@@ -185,6 +197,7 @@ const genesisState = (): Chain => ({
   members: new Map(),
   commitments: new Map(),
   rotationDue: false,
+  deleted: false,
 });
 
 /** The state after one entry, or what is wrong with the entry's meaning */
@@ -249,6 +262,9 @@ const apply = (state: Chain, entry: LogEntry, trust: Trust): Result<Chain, LogEr
     }
     case "rekey":
       return applyRekey(next, entry, trust);
+    case "rename":
+    case "delete":
+      return applyLife(next, entry);
   }
 };
 
@@ -307,6 +323,9 @@ const step = (
   trust: Trust,
 ): Result<Chain, LogError> => {
   if (!constantTimeEqual(entry.vaultId, vaultId)) return err("wrong-vault");
+  // A deletion ends the log; and only version 2 signs a name commitment (log-entry.ts)
+  if (state.deleted) return err("bad-action");
+  if (!isLifeAction(entry.action) && entry.nameCommitment?.length) return err("bad-action");
   if (entry.seq !== state.seq + 1 || !constantTimeEqual(entry.prevHash, state.hash))
     return err(state.seq === -1 ? "bad-genesis" : "gap");
   const signer = signerOf(state, entry, trust);

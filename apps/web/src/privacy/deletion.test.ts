@@ -59,7 +59,7 @@ const loadedWith = (withAnna: boolean): Loaded => {
     log: state.value,
     entries,
   } as Vault;
-  return { vaults: [vault], refused: [], people: [], trust, left: new Set() };
+  return { vaults: [vault], refused: [], deleted: [], people: [], trust, left: new Set() };
 };
 
 const homeOf = (loaded?: Loaded): Home => ({
