@@ -102,7 +102,7 @@ describe("invite", () => {
     const c = await jonasCompany();
     const sent: { label: string; id: Uint8Array }[] = [];
     const { api } = server(c, []);
-    const link = await invite(
+    const invited = await invite(
       {
         ...api,
         invite: async (_t, invitation, label) => {
@@ -115,7 +115,9 @@ describe("invite", () => {
       "https://kennwort.weber-haustechnik.test",
     );
     expect(sent.map((s) => s.label)).toEqual(["Anna"]);
-    const url = new URL(link ?? "");
+    // The ID comes with the link, for the open invitation it belongs to
+    expect(invited?.id).toEqual(sent[0]?.id);
+    const url = new URL(invited?.link ?? "");
     expect(url.origin).toBe("https://kennwort.weber-haustechnik.test");
     expect(url.pathname).toBe(`/invite/${encodeBytes(sent[0]?.id ?? new Uint8Array())}`);
     const read = readInvitation(url.hash);

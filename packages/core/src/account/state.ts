@@ -12,6 +12,7 @@ import { parseJson } from "../sync/record.ts";
 import { EmergencySeen, mergeEmergency } from "./emergency-seen.ts";
 import { LinkedCompanies, linkedToJson, mergeLinked } from "./linked.ts";
 import { mergePasskeys, passkeysToJson, UnlockPasskeys } from "./passkeys.ts";
+import { mergeRetiredUnlock, RetiredUnlock } from "./retired-unlock.ts";
 import { LeakCheckChoice, mergeSecurityPrefs, ReportMonth } from "./security-prefs.ts";
 
 const Remembered = z.object({ seq: z.number().int().nonnegative(), hash: bytes(32) });
@@ -89,6 +90,11 @@ export const AccountState = z.object({
    * keeps a tombstone (passkeys.ts)
    */
   passkeys: UnlockPasskeys.default({}),
+  /**
+   * The boxes of AK a new passphrase replaced (issue #185, P-03), by name: a server that serves
+   * one again plays it back (retired-unlock.ts)
+   */
+  retiredUnlock: RetiredUnlock.default([]),
 });
 export type AccountState = z.infer<typeof AccountState>;
 
@@ -267,6 +273,7 @@ export const mergeStates = (
     ...mergeSecurityPrefs(mine, theirs),
     linked: mergeLinked(mine.linked, theirs.linked),
     passkeys: mergePasskeys(mine.passkeys, theirs.passkeys),
+    retiredUnlock: mergeRetiredUnlock(mine.retiredUnlock, theirs.retiredUnlock),
   });
 };
 
@@ -294,4 +301,5 @@ export const emptyState = (
   retiredRoots: [],
   linked: {},
   passkeys: {},
+  retiredUnlock: [],
 });

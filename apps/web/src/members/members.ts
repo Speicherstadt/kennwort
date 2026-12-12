@@ -231,7 +231,9 @@ export const invitationLink = (
 
 /**
  * The name typed for the person is remembered in the account state before the invitation exists
- * on the server (#190): the certificate of whoever accepts signs this name, not the server's label
+ * on the server (#190): the certificate of whoever accepts signs this name, not the server's label.
+ * Returns the invitation's ID with its link, so the page can offer the link again beside the open
+ * invitation
  */
 export const invite = async (api: MembersDeps, session: Session, label: string, origin: string) => {
   const opened = session.opened();
@@ -244,13 +246,16 @@ export const invite = async (api: MembersDeps, session: Session, label: string, 
   }));
   const made = remembered.ok ? await api.invite(opened.token, invitation, name) : undefined;
   return made
-    ? invitationLink(
-        origin,
-        invitation.id,
-        made.token,
-        invitation.secret,
-        opened.state.rootFingerprint,
-      )
+    ? {
+        id: invitation.id,
+        link: invitationLink(
+          origin,
+          invitation.id,
+          made.token,
+          invitation.secret,
+          opened.state.rootFingerprint,
+        ),
+      }
     : undefined;
 };
 

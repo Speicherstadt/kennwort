@@ -1,14 +1,15 @@
 /**
  * What the server binary does besides serving (K-703): `health` for the container's healthcheck
  * (the image has no shell and no curl), `status` for the operator (#197), `backup <file>` while the
- * server runs, `restore <file>` while it is stopped. Each reads only the settings it needs, so a
+ * server runs, `verify <file>` for a backup at any time (#188), `restore <file>` while the server
+ * is stopped. Each reads only the settings it needs, so a
  * backup needs no auth secret.
  */
 import { z } from "zod";
 import type { Log } from "../log.ts";
 import { backupDatabase } from "./backup.ts";
 import { recordBackup } from "./last-backup.ts";
-import { restoreDatabase } from "./restore.ts";
+import { checkBackup, restoreDatabase } from "./restore.ts";
 
 export type Command =
   | { kind: "serve" }
@@ -16,13 +17,14 @@ export type Command =
   | { kind: "status" }
   | { kind: "backup"; file: string }
   | { kind: "restore"; file: string }
+  | { kind: "verify"; file: string }
   | { kind: "usage" };
 
 export const parseCommand = (args: readonly string[]): Command => {
   const [name, file, ...rest] = args;
   if (name === undefined) return { kind: "serve" };
   if ((name === "health" || name === "status") && file === undefined) return { kind: name };
-  if ((name === "backup" || name === "restore") && file && rest.length === 0)
+  if ((name === "backup" || name === "restore" || name === "verify") && file && rest.length === 0)
     return { kind: name, file };
   return { kind: "usage" };
 };
@@ -111,6 +113,19 @@ const backup = (database: string, file: string, deps: OperationDeps) => {
   return result.ok ? 0 : 1;
 };
 
+/**
+ * Says whether a backup could be restored, without touching it or the database (#188): the file's
+ * structure by SQLite's integrity_check ("a low-level formatting and consistency check",
+ * https://sqlite.org/pragma.html#pragma_integrity_check) and its schema. A changed byte inside a
+ * value it does not see; a checksum taken before a transfer does (docs/backup.md).
+ */
+const verify = (file: string, deps: OperationDeps) => {
+  const result = checkBackup(file);
+  if (!result.ok) deps.log("error", "backup not usable", { file, reason: result.error });
+  else deps.log("info", "backup intact", { file, migrations: result.value });
+  return result.ok ? 0 : 1;
+};
+
 /** The exit code, or undefined when the server is to start */
 export const runCommand = async (
   command: Command,
@@ -119,13 +134,17 @@ export const runCommand = async (
   if (command.kind === "serve") return undefined;
   const settings = Settings.safeParse(deps.env);
   if (command.kind === "usage" || !settings.success) {
-    deps.log("error", "usage: kennwort-server [health | status | backup <file> | restore <file>]");
+    deps.log(
+      "error",
+      "usage: kennwort-server [health | status | backup <file> | restore <file> | verify <file>]",
+    );
     return 2;
   }
   const { KENNWORT_PORT: port, KENNWORT_DATABASE: database } = settings.data;
   if (command.kind === "health") return health(port, deps);
   if (command.kind === "status") return status(port, settings.data.KENNWORT_OPERATOR_TOKEN, deps);
   if (command.kind === "backup") return backup(database, command.file, deps);
+  if (command.kind === "verify") return verify(command.file, deps);
   const result = restoreDatabase(command.file, database, { now: deps.now });
   if (!result.ok) deps.log("error", "restore failed", { reason: result.error });
   else deps.log("info", "backup restored", { database, replaced: result.value.replaced });

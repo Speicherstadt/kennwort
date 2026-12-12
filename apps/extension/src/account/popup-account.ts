@@ -133,10 +133,10 @@ export const createPopupAccount = (deps: PopupAccountDeps) => {
     if (!result.ok) return result;
     const { opened: value, stored } = result.value;
     const kept = await store.keep(record, value, stored, now());
-    if (!kept) {
+    if (!kept || kept === "rolled-back") {
       value.accountKey.fill(0);
       await Promise.all([store.clearKeys(), timer.stop()]);
-      return { ok: false, error: "storage-failed" };
+      return { ok: false, error: kept ?? "storage-failed" };
     }
     setDevice(record);
     open(kept);

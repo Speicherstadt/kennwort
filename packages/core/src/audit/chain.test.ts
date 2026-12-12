@@ -6,7 +6,7 @@ import { anna, jonas } from "../sync/test/fixtures.ts";
 import { toWire } from "../sync/wire.ts";
 import {
   AUDIT_GENESIS,
-  type AuditAction,
+  AuditAction,
   type AuditEvent,
   AuditExport,
   type AuditFields,
@@ -281,6 +281,12 @@ describe("AuditExport", () => {
 });
 
 describe("server actions", () => {
+  it("name taking an invitation back, which the server records and no client signs (P-08)", () => {
+    expect(SERVER_ACTIONS).toContain("invitation-revoked");
+    expect(isClientAction("invitation-revoked")).toBe(false);
+    expect(AuditAction.safeParse("invitation-revoked").success).toBe(true);
+  });
+
   it("name the steps of a one-time link the server records (K-601)", () => {
     for (const action of ["link-created", "link-opened", "link-revoked"])
       expect(SERVER_ACTIONS).toContain(action);
@@ -291,5 +297,10 @@ describe("server actions", () => {
       expect(SERVER_ACTIONS).toContain(action);
       expect(isClientAction(action as AuditAction)).toBe(false);
     }
+  });
+
+  it("name a changed passphrase, recorded with the swap and not signed by a client (issue #185)", () => {
+    expect(SERVER_ACTIONS).toContain("passphrase-changed");
+    expect(isClientAction("passphrase-changed")).toBe(false);
   });
 });

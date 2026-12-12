@@ -100,6 +100,15 @@ describe("checkMembers", () => {
     expect(views.map((view) => view.leftAt)).toEqual([null, 1_800_000_000_000, null]);
   });
 
+  it("passes on who invited an account, as the server says; nobody where it names none (#179)", () => {
+    const views = checkMembers(root.publicKey, [
+      row(jonas),
+      row(anna, { invitedBy: jonas.id }),
+      row(person(0x30), { invitedBy: null }),
+    ]);
+    expect(views.map((view) => view.invitedBy)).toEqual([null, jonas.id, null]);
+  });
+
   it("calls a certificate invalid when it does not fit what is listed", () => {
     const mallory = ed25519KeyPair(new Uint8Array(32).fill(0x66));
     const cases = [
@@ -189,6 +198,16 @@ describe("checkMembers", () => {
       invitation: { id: "AQEBAQEBAQEBAQEBAQEBAQ", sealedSecret: "AAAA", mac: "A".repeat(86) },
     };
     expect(MembersWire.parse({ members: [pending] }).members[0]?.invitation?.mac).toHaveLength(64);
+    // Who invited the account: an account ID, or none (#179)
+    const invited = { ...wire.members[0], invitedBy: "EBAQEBAQEBAQEBAQEBAQEA" };
+    expect(MembersWire.parse({ members: [invited] }).members[0]?.invitedBy).toEqual(jonas.id);
+    expect(MembersWire.parse(wire).members[0]?.invitedBy).toBeUndefined();
+    expect(
+      MembersWire.parse({ members: [{ ...invited, invitedBy: null }] }).members[0]?.invitedBy,
+    ).toBeNull();
+    expect(MembersWire.safeParse({ members: [{ ...invited, invitedBy: "AAAA" }] }).success).toBe(
+      false,
+    );
     const short = { ...pending, invitation: { ...pending.invitation, mac: "AAAA" } };
     expect(MembersWire.safeParse({ members: [short] }).success).toBe(false);
     for (const role of ["owner", "admin", "member"])

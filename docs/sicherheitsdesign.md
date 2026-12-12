@@ -26,6 +26,7 @@ selbst.
 | **Dieb der Datenbank** | alles lesen, was der Server speichert, und offline raten | eine Passphrase ohne den Secret Key raten |
 | **Netzwerk** | mitlesen, wo TLS fehlt | mehr als der Server (TLS ist zusätzlich, nicht tragend) |
 | **Phishing-Seite** | das Ausfüllen erbitten, Menüs überdecken | ausfüllen lassen ohne exakten Host-Treffer und Klick |
+| **Fremder Kopplungs-Link** (jemand meldet selbst eine Kopplung an und schickt ihren Link oder QR-Code) | den Dialog „Gerät hinzufügen“ auf dem echten Origin öffnen und vorausfüllen, den Gerätecode mitschicken | AK oder Secret Key bekommen, ohne dass die Person den Gerätecode und ihre Passphrase selbst eingibt ([P-04](#p-04-neues-gerat)) |
 | **Ehemaliges Mitglied** | behalten, was es schon entschlüsselt hat | neue Einträge und neue Tresor-Schlüssel lesen |
 | **Anmeldedienst (OIDC)** | Konten anlegen | entschlüsseln, Sitzungen ausstellen oder Zugriff geben |
 
@@ -132,9 +133,9 @@ nicht existiert.
 | E-04 | `packages/core/src/adversary/emergency.test.ts`, `packages/client/src/emergency/emergency.test.ts` | Wartezeit läuft, widersprochen, nicht die eigene Anfrage, wiederholt |
 | E-05 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/root-check.test.ts`, `packages/core/src/adversary/emergency.test.ts`, `apps/server/src/account/emergency.test.ts`, `packages/core/src/adversary/name-swap.test.ts`, `apps/server/src/adversary/name-attacks.test.ts` | nicht zertifizierter Autor, nicht für mich; vertauschte Namen: der signierte Name bleibt beim Schlüssel, ein nur behaupteter heißt „Name unbestätigt“ |
 | E-06 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/account-deletion.test.ts`, `packages/core/src/adversary/handover.test.ts` | kein Verwalter, falsche Signatur |
-| E-07 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/exit.test.ts`, `packages/core/src/adversary/account-deletion.test.ts`, `packages/core/src/adversary/handover.test.ts`, `apps/web/src/session/offline-unlock.test.ts`, `apps/extension/src/account/popup-restart.test.ts` | Lücke, Rückfall, neuere oder unbekannte Epoche |
+| E-07 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/exit.test.ts`, `packages/core/src/adversary/account-deletion.test.ts`, `packages/core/src/adversary/handover.test.ts`, `apps/web/src/session/offline-unlock.test.ts`, `apps/extension/src/account/popup-restart.test.ts`, `apps/server/src/adversary/passphrase-attacks.test.ts`, `apps/web/src/session/session-passphrase.test.ts`, `packages/core/src/account/change-passphrase.test.ts`, `apps/extension/src/account/popup-account.test.ts`, `apps/cli/src/account.test.ts` | Lücke, Rückfall, neuere oder unbekannte Epoche; ein abgelöster verpackter AK nach einer neuen Passphrase: abgelöst, bleibt gesperrt |
 | E-08 | `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/epoch-order.test.ts`, `packages/core/src/adversary/handover.test.ts`, `packages/core/src/account/merge-fork.test.ts` | Gabelung, ältere Epoche, kein Bearbeiter |
-| E-09 | `packages/core/src/adversary/catalog.test.ts`, `apps/web/src/pairing/pairing.test.ts`, `apps/server/src/auth/pairing.test.ts` | ein Gerät des Servers bekommt kein AK: Fingerabdruck aus dem QR-Code passt nicht, Paket öffnet nicht ohne das Kopplungs-Geheimnis. Kennwort hat keine Geräteschlüssel, an die geteilt würde; geteilt wird nur an zertifizierte Kontoschlüssel (E-05) |
+| E-09 | `packages/core/src/adversary/catalog.test.ts`, `apps/web/src/pairing/pairing.test.ts`, `apps/server/src/auth/pairing.test.ts`, `apps/server/src/adversary/pairing-attacks.test.ts`, `apps/web/src/account/add-device-page.test.tsx`, `apps/web/src/recovery/recovery.test.ts` | ein Gerät des Servers bekommt kein AK: Fingerabdruck aus dem QR-Code passt nicht, Paket öffnet nicht ohne das Kopplungs-Geheimnis. Ein Gerät, dessen Link jemand schickt, bekommt auch keins: Gerätecode stimmt nicht, Passphrase stimmt nicht, vor der Bestätigung kein Paket. Kennwort hat keine Geräteschlüssel, an die geteilt würde; geteilt wird nur an zertifizierte Kontoschlüssel (E-05) |
 | E-10 | `packages/core/src/adversary/eth.test.ts`, `apps/server/src/adversary/root-attacks.test.ts`, `packages/core/src/membership/root-change.test.ts`, `packages/core/src/membership/verify-log.root.test.ts`, `apps/server/src/account/root.test.ts` | nicht zertifizierter Unterzeichner, Gabelung, ersetzter Wurzelschlüssel |
 | E-11 | `packages/core/src/adversary/catalog.test.ts` | falsche Signatur: alle Felder liegen in einem Geheimtext, es gibt kein Feld zum Vertauschen |
 | E-12 | `packages/core/src/adversary/eth.test.ts`, `apps/server/src/adversary/http-attacks.test.ts` | falsche Signatur, anderer Tresor |
@@ -557,7 +558,8 @@ Firmen-Wurzelschlüssels, bekannte Schlüsselbündel, der letzte Stand jedes Mit
 die höchste Version jedes Eintrags, die Einladungen, die das Konto zertifiziert hat, mit dem Konto
 dazu, je Konto das Ausstellungsdatum des neuesten Zertifikats, das es gesehen hat, und die
 höchste Version der Firmen-Richtlinie mit ihrer Sperrzeit und die bestätigten Wechsel des
-Wurzelschlüssels (`retiredRoots`, P-07); dazu die Zugänge zu den weiteren Firmen des Kontos
+Wurzelschlüssels (`retiredRoots`, P-07), dazu der Name jedes verpackten AK, den eine in den
+Einstellungen geänderte Passphrase abgelöst hat (`retiredUnlock`, [P-03](#p-03-entsperren)); dazu die Zugänge zu den weiteren Firmen des Kontos
 (`linked`, [P-27](#p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten)); dazu, keine Prüfung, sondern eine
 Einstellung, die auf keinem Gerät im Klartext auf die Festplatte soll: die Hosts, für die die Extension nie das
 Speichern anbietet (K-404, P-17). Er ist ein F-01-Geheimtext unter AK (Zweck `account-state`,
@@ -625,7 +627,9 @@ Geheimtexten.
   Sitzung.
 - **Notweg Passphrase**: Aus `anmelden` (F-05) wird ein Ed25519-Schlüssel; der Server kennt nur
   dessen öffentlichen Teil und schickt eine Herausforderung. Die Passphrase und `p₁` verlassen nie
-  das Gerät; was der Server speichert, lässt sich ohne den Secret Key nicht raten.
+  das Gerät; was der Server speichert, lässt sich ohne den Secret Key nicht raten. Eine neue
+  Passphrase ([P-03](#p-03-entsperren)) tauscht Salt und öffentlichen Teil; der alte Schlüssel
+  meldet danach nicht mehr an.
 - **Notweg Recovery Key** ([P-12](#p-12-recovery-kit)): Wer die Passphrase vergessen hat, hat auch
   den Schlüssel aus `anmelden` nicht. Darum gibt der Recovery Key einen eigenen Ed25519-Schlüssel:
   `kdf(recoveryKey, salt = leer, "kennwort/login-recovery/v1", konto-ID)`. Der Server kennt seinen
@@ -770,8 +774,8 @@ gesperrt und vergisst den Passkey (E-01, E-03, E-07). Passphrase und Secret Key 
 - **Entfernen:** zuerst aus dem Kontozustand, dann auf dem Server mit dem versiegelten AK
   (`DELETE /api/account/unlock-passkeys/:credentialId`, löscht den Passkey bei Better Auth und über
   `ON DELETE CASCADE` den versiegelten AK).
-- **Passphrase und AK:** AK bleibt bei einer neuen Passphrase nach dem Recovery Key (P-12) derselbe,
-  der Passkey entsperrt weiter. Neue Schlüssel (P-12, `PUT /api/account/rekey`) löschen alle Passkeys
+- **Passphrase und AK:** AK bleibt bei einer neuen Passphrase, ob in den Einstellungen geändert
+  (unten) oder nach dem Recovery Key (P-12), derselbe, der Passkey entsperrt weiter. Neue Schlüssel (P-12, `PUT /api/account/rekey`) löschen alle Passkeys
   des Kontos und damit jeden versiegelten AK; das erneuernde Gerät vergisst seinen Passkey, die
   anderen spätestens beim nächsten Versuch.
 - **Herkunft:** Die Web-App erlaubt WebAuthn nur sich selbst (`Permissions-Policy`), und Better Auth
@@ -788,6 +792,72 @@ kennt, das Konto mit diesem Passkey – mit dem echten AK, nicht mit einem unter
 das nach neuen Schlüsseln nicht neu gekoppelt wurde, sieht wie bei der Passphrase alte Stände. Die
 Extension kann sich als Passkey-Anbieter vor die Zeremonie stellen (K-406); ein dort gespeicherter
 Passkey hat kein PRF und endet in der Meldung ohne PRF.
+
+**Passphrase ändern (#185).** Unter **Einstellungen → Konto → Passphrase ändern** fragt das
+entsperrte Gerät die aktuelle Passphrase und die neue zweimal ab. Für die neue gilt die Regel jeder
+neuen Passphrase ([Konto und Entsperren](konto.md#passphrase-andern);
+`apps/web/src/account/passphrase-rule.ts`, mit der Liste häufiger Passwörter, gegen die auch „Zum
+Ändern“ prüft, und wenigen deutschen dazu), überall, wo eine Passphrase entsteht: P-01, Einladung
+(P-08), P-12, P-13 und P-25.
+
+1. **Das Gerät** (`changePassphrase` in `packages/core/src/account/change-passphrase.ts`) lädt die
+   Geheimtexte, öffnet mit der aktuellen Passphrase den verpackten AK des Servers und nimmt ihn nur,
+   wenn es der AK des offenen Kontos ist. Es erzeugt ein neues Konto-Salt, leitet aus der neuen
+   Passphrase und dem bisherigen Secret Key `entsperren` und `anmelden` ab (F-05), verpackt AK neu
+   (F-01, Weg `passphrase`) und schreibt in den Kontozustand, zusammengeführt mit dem des Servers
+   und mit dem nächsten Zähler, den Namen des abgelösten Geheimtexts:
+   `SHA-512/256(enc("kennwort/retired-unlock/v1", verpackter AK))`.
+2. **Der Beweis:** Der Ed25519-Schlüssel aus `anmelden` der *aktuellen* Passphrase signiert
+   `sign("passphrase-change", konto-ID, salt, anmelde-pk, verpackter AK, kontozustand, zähler)`
+   (F-03). Eine Sitzung allein, etwa ein gestohlenes Token, tauscht nichts; der Zweck trennt die
+   Signatur von jeder Anmeldung, und nach dem Tausch gilt sie nicht noch einmal, weil der Server
+   dann den neuen Anmelde-Schlüssel hält.
+3. **Der Server** (`PUT /api/account/passphrase`, `apps/server/src/account/passphrase.ts`) prüft den
+   Beweis gegen den Anmelde-Schlüssel, den er hält, und ersetzt in einer Transaktion verpackten AK,
+   Salt, Anmelde-Schlüssel und Kontozustand, nur auf dem Zähler, den er hält (sonst `409`, das
+   Gerät führt zusammen und beginnt neu), und schreibt in derselben Transaktion `passphrase-changed`
+   ins Audit-Log (P-20). Der Geheimtext unter dem Recovery Key, der Schlüsselblock, die Passkeys
+   und die Sitzungen des Kontos bleiben: AK ist derselbe.
+4. **Die Geräte:** Das ändernde Gerät ersetzt den verpackten AK in seiner Offline-Kopie (P-22). Die
+   anderen behalten ihre Sitzung; beim nächsten Entsperren lehnt der Server den alten
+   Anmelde-Schlüssel ab, und sie fragen nach der neuen Passphrase. Ein Gerät, das offen blieb,
+   erfährt den Wechsel mit dem nächsten Kontozustand, den es schreibt, und holt die Geheimtexte
+   für seine Offline-Kopie neu (`followingPassphrase` in `apps/web/src/session/state-changes.ts`):
+   Sonst läge dort der abgelöste verpackte AK neben einem Kontozustand, der ihn ablehnt.
+5. **Ohne Antwort:** Bleibt die Antwort des Servers auf den Tausch aus, fragt das ändernde Gerät,
+   was er hält: Der neue verpackte AK heißt geändert, ein anderer nicht. Antwortet er auch darauf
+   nicht, sagt das Gerät, dass offen ist, welche Passphrase gilt
+   (`packages/client/src/account/passphrase.ts`).
+
+**Rollback-Schutz.** Ein Server, der nach dem Wechsel wieder den abgelösten verpackten AK mit dem
+alten Salt ausliefert und die alte Anmeldung annimmt, ließe die alte Passphrase weiter öffnen. Darum
+öffnet `unlockWithPassphrase` nichts, wenn der Kontozustand den Geheimtext, aus dem AK kam, als
+abgelöst nennt (`rolled-back`), und jeder Client fragt nach dem Zusammenführen mit dem Kontozustand,
+den das Gerät behalten hat, noch einmal (`playedBack` in `packages/client/src/session/unlock.ts`;
+Web-App, Extension und Kommandozeile): Spielt der Server auch den alten Kontozustand zurück, nennt
+der behaltene den Geheimtext weiter. Ebenso fragt `changePassphrase`, bevor es die zurückgespielte
+Passphrase als aktuelle nimmt. Die Namen wachsen nur; zwei Stände werden als Vereinigung
+zusammengeführt. Das Gerät bleibt gesperrt und sagt, dass die Passphrase abgelöst wurde (E-07). Den
+AK aus einem zurückgespielten Geheimtext überschreibt es im Speicher.
+
+Kein Format der Geheimtexte ändert sich: Der verpackte AK ist F-01 mit F-05. Neu sind das
+Feld `retiredUnlock` im Kontozustand (fehlt es, ist es leer), der Name eines abgelösten Geheimtexts
+und der Zweck `passphrase-change`; ihre Tests rechnen Hash und Signatur mit `node:crypto` nach
+(`packages/core/src/account/change-passphrase.test.ts`).
+
+**Restrisiko der Passphrase-Änderung:** Weil AK derselbe bleibt, öffnet ihn ohne jeden Client, wer
+die alte Passphrase und den Secret Key kennt und den abgelösten Geheimtext hat – der Server, ein
+Dieb der Datenbank von vorher, eine Offline-Kopie; davor schützt erst die Erneuerung der Schlüssel
+(P-12). Ein anderes Gerät, das seit dem Wechsel keine Verbindung hatte, öffnet seine Offline-Kopie
+mit der alten Passphrase, bis es wieder mit dem Server entsperrt hat. Eines, das offen blieb und
+den Wechsel erfahren hat, öffnet sie nur mit der neuen; bricht seine Verbindung ab, bevor es die
+Geheimtexte neu geholt hat, öffnet sie mit keiner, bis es wieder mit dem Server entsperrt. Ein
+Gerät ohne behaltenen Kontozustand, oder eines, das seit dem Wechsel weder entsperrt noch den
+Kontozustand geschrieben hat, erkennt einen Server nicht, der Geheimtext, Salt und Kontozustand von vor dem
+Wechsel zusammen zurückspielt. Eine neue Passphrase nach dem Recovery Key (P-12) trägt den
+abgelösten Geheimtext nicht in den Kontozustand ein. Ein Client von vor dieser Version kennt das
+Feld `retiredUnlock` nicht und lässt es weg, wenn er den Kontozustand zurückschreibt; Geräte, die
+ihren Kontozustand behalten haben, führen es wieder ein.
 
 Die Mobile-App entsperrt wie die Web-App; auch für das Ausfüllen unter Android (K-802) legt sie
 keinen Schlüssel hinter Biometrie im Keystore ab ([P-17](#p-17-ausfullen)).
@@ -809,24 +879,82 @@ Kontozustand führt sie wie Web-App und Extension in jeden ein, den der Server l
    der Server nur einen Hash behält. Es zeigt einen QR-Code mit Kopplungs-ID, dem Fingerabdruck
    des Schlüssels – `SHA-512/256(enc("kennwort/fp-device/v1", pk))` – und einem zufälligen
    Kopplungs-Geheimnis `r` (32 Byte), das nie zum Server geht. Der Schlüssel selbst (1216 Byte)
-   passt nicht gut in einen QR-Code; der Fingerabdruck bindet ihn ebenso.
+   passt nicht gut in einen QR-Code; der Fingerabdruck bindet ihn ebenso. Unter dem QR-Code steht
+   der **Gerätecode** aus `SHA-512/256(enc("kennwort/device-entry/v1", pk, r))`, die ersten vier
+   Byte als Zahl modulo 10⁶, sechsstellig.
 2. Ein entsperrtes Gerät scannt ihn, lädt den Schlüssel vom Server und nimmt ihn nur, wenn sein
    Fingerabdruck zu dem im QR-Code passt; so kommt der Schlüssel am Server vorbei, ohne dass er ihn
    tauschen kann.
-3. Es verpackt AK, Konto-ID, Secret Key und den Hash seines aktuellen Kontozustands
+3. Bevor es irgendetwas verpackt, verlangt es die Zustimmung der Person: Der Dialog sagt in einem
+   Satz, dass das andere Gerät das ganze Konto bekommt und vor ihr liegen muss, und verlangt den
+   Gerätecode, den sie vom neuen Gerät abliest und eintippt, und ihre Passphrase. Den Code rechnet
+   das entsperrte Gerät aus `pk` und `r` nach. Die Passphrase prüft es selbst: Sie muss mit dem
+   Secret Key des Geräts den versiegelten AK des offenen Kontos öffnen (wie beim Löschen des
+   Kontos, [P-28](#p-28-konto-loschen-und-daten-herunterladen)); weder sie noch ein Schlüssel
+   daraus verlässt das Gerät. Das gilt für jeden Weg, auf dem der Link in den Dialog kommt, ob
+   geöffnet (`/link#…`) oder eingefügt. Ohne beides wird nichts verpackt und nichts gesendet
+   (siehe „Ein fremder Link“ unten).
+4. Dann verpackt es AK, Konto-ID, Secret Key und den Hash seines aktuellen Kontozustands
    (`SHA-512/256` über den versiegelten Kontozustand) an den Einmal-Schlüssel (F-02, Zweck `device`,
-   Kontext `r`) und schickt das Paket über den Server. Weil `r` in Schlüsselableitung und AAD
+   Kontext `r`) und schickt das Paket an den Server. Weil `r` in Schlüsselableitung und AAD
    eingeht, öffnet das neue Gerät kein Paket, das der Server selbst verpackt hat: Er kennt den
    Einmal-Schlüssel, aber nicht `r`, und kann so auch keinen passenden Vergleichscode erzwingen; die erste Antwort gilt, danach ändert sich die Kopplung
    nicht mehr. Der Secret Key reist mit, damit das neue Gerät später wie jedes andere mit der
-   Passphrase entsperrt. Das neue Gerät lädt den Kontozustand und nimmt ihn nur an, wenn sein Hash
-   passt.
-4. Beide zeigen einen Vergleichscode aus `SHA-512/256(enc("kennwort/device/v1", pk, paket))`, die
-   ersten vier Byte als Zahl modulo 10⁶, sechsstellig – eine sichtbare zweite Prüfung neben `r`. Erst wenn das entsperrte Gerät bestätigt
-   (`POST /api/pairings/:id/confirm`, nur das Konto, das geantwortet hat), gibt die nächste Abfrage
-   des neuen Geräts eine Sitzung für dieses Konto heraus, einmal; danach ist die Kopplung gelöscht.
-   Eine Kopplung gilt zehn Minuten; abgelaufene löscht der Server bei der nächsten Anmeldung eines
-   Geräts, und er nimmt nur ein Paket genau der Größe eines Gerätepakets an.
+   Passphrase entsperrt.
+5. Der Server behält das Paket und nennt dem neuen Gerät bei der nächsten Abfrage nur den
+   Vergleichscode (Zustand `answered`): `SHA-512/256(enc("kennwort/device/v1", pk, paket))`, die
+   ersten vier Byte als Zahl modulo 10⁶, sechsstellig. Beide Geräte zeigen ihn – eine sichtbare
+   zweite Prüfung neben `r`, diesmal vom entsperrten zum neuen Gerät. Erst wenn das entsperrte
+   Gerät bestätigt (`POST /api/pairings/:id/confirm`, nur das Konto, das geantwortet hat), gibt die
+   nächste Abfrage des neuen Geräts das Paket und eine Sitzung für dieses Konto heraus, einmal;
+   danach ist die Kopplung gelöscht. Das neue Gerät nimmt das Paket nur, wenn es mit `r` öffnet und
+   denselben Vergleichscode ergibt wie der, dem die Person zugestimmt hat: Den Code vor der
+   Bestätigung hat nur der Server genannt. Es lädt den Kontozustand und nimmt ihn nur an, wenn sein
+   Hash passt. Eine Kopplung gilt zehn Minuten; abgelaufene löscht der Server bei der nächsten
+   Anmeldung eines Geräts, und er nimmt nur ein Paket genau der Größe eines Gerätepakets an.
+
+**Ein fremder Link (Issue #175).** Eine Kopplung meldet jeder ohne Sitzung an; wer das tut, kennt
+Einmal-Schlüssel, `r` und Abfrage-Token. Schickt er den Link oder QR-Code einem Mitglied, öffnet
+sich „Gerät hinzufügen“ auf dem echten Origin, vorausgefüllt. Bis Issue #175 reichte dort ein Klick
+auf „Verbinden“: Das Gerät verpackte AK und Secret Key an den Schlüssel des Angreifers, und der
+Server gab das Paket schon vor der Bestätigung heraus; der Vergleichscode kam zu spät und schützte
+nur noch die Sitzung. Ist der Angreifer der Server, öffnet AK zusätzlich den gespeicherten
+Schlüsselblock. Die Abwehr, in der Reihenfolge, in der sie greift:
+
+- **Gerätecode eintippen (Schritt 3).** Ein Klick reicht nicht mehr; ohne den Code verlässt nichts
+  das Gerät. Das zählt auch gegen den Server als Angreifer, denn geprüft wird im Client, vor dem
+  Verpacken. Der Code folgt aus `pk` und `r`, ist also kein Geheimnis vor dem, der den Link gemacht
+  hat: Er kann ihn in seiner Nachricht mitschicken. Darum allein nicht genug.
+- **Der Satz im Dialog.** Er steht vor dem Versand über dem Formular und nennt, was das andere Gerät
+  bekommt (das ganze Konto), wo es sein muss (vor der Person) und was zu tun ist, wenn Link oder
+  Code von jemand anderem kommen (abbrechen).
+- **Passphrase (Schritt 3).** Wer Link und Code schickt, hat die Passphrase nicht, und ein
+  Mitglied, das sie auf Zuruf eintippt, gäbe sie auch auf einer Phishing-Seite her. Sie wird immer
+  verlangt: Ein eingefügter Link kommt genauso von außen wie ein geklickter, und der mitgeschickte
+  Code hält den Angreifer in beiden Fällen nicht auf. Das Entsperren davor zählt nicht als diese
+  Zustimmung: Es ist Gewohnheit, geschieht ohne den Satz im Dialog und geht auch mit einem
+  Passkey. Wer mit der Kamera-App scannt und dabei auf ein gesperrtes Kennwort trifft, gibt die
+  Passphrase deshalb zweimal ein.
+- **Kein Paket vor `confirm` (Schritt 5).** Gegen jeden Angreifer außer dem Server: Auch wer die
+  Person zu Code und Passphrase bringt, bekommt nichts, bevor sie zusätzlich „Code stimmt“ wählt,
+  und der Dialog fragt dort, ob das neue Gerät denselben Code zeigt. Ein Server, der das Paket
+  trotzdem früher herausgibt, kann es nicht öffnen (kein `r`).
+
+Der Weg von außen bleibt: Der QR-Code ist ein Link, den die Kamera-App des entsperrten Geräts
+öffnet. „Gerät hinzufügen“ liest ihn nicht selbst; den QR-Scanner der App (K-306,
+`apps/web/src/qr/`) nutzen nur die Einmalcodes und der Import. Ohne `/link#…` bliebe nur, den Link
+von Gerät zu Gerät zu kopieren. Ohne Passphrase käme nur ein Weg aus, bei dem die App selbst den
+QR-Code des Geräts liest, das vor der Person liegt; den gibt es für die Kopplung heute nicht.
+
+Restrisiko: Wer einem Mitglied den Link schickt und es dazu bringt, Gerätecode und Passphrase
+selbst einzugeben und danach den Vergleichscode zu bestätigen, bekommt das Konto – wie jemand, dem
+es Passphrase und Secret Key diktiert. Ist der Angreifer der Server, hat er das Paket schon,
+sobald Code und Passphrase eingegeben sind. Die Angriffstests stehen in
+`apps/server/src/adversary/pairing-attacks.test.ts` (kein Paket vor der Bestätigung, über HTTP),
+`apps/web/src/pairing/pairing.test.ts` (ein Server, der jedes Paket sofort herausgibt, bekommt ohne
+Code und Passphrase keins), `apps/web/src/account/add-device-page.test.tsx` und
+`e2e/pairing.spec.ts` (das Opfer öffnet den Link und klickt „Verbinden“; das Opfer fügt Link und
+Code ein).
 
 Ein Gerät, das der Server ohne diesen Ablauf einträgt, hat keinen AK; ein neues Gerät übernimmt
 mit dem Kontozustand auch den geprüften Wurzelschlüssel und muss niemandem beim ersten Kontakt
@@ -850,9 +978,12 @@ TanStack Query (`apps/web/src/queries.ts`): ein Cache je geöffnetem Konto, nur 
 Persister, beim Sperren geleert. Die Schlüssel der Abfragen nennen nur die Daten, nie ein Token,
 einen Schlüssel oder ein Geheimnis; das Token kommt beim Laden aus der Sitzung.
 
-Umgesetzt in `packages/crypto/src/device.ts` (Fingerabdruck, Vergleichscode),
+Umgesetzt in `packages/crypto/src/device.ts` (Fingerabdruck, Gerätecode, Vergleichscode),
 `packages/core/src/account/pairing.ts` (Paket, erste Entsperrung),
-`apps/server/src/auth/pairings.ts` und in der Web-App in `apps/web/src/pairing/`. Der QR-Code ist ein
+`apps/server/src/auth/pairings.ts` und in der Web-App in `apps/web/src/pairing/` (die Zustimmung
+in `consent.ts`). Das Gerätepaket (F-02) und der Vergleichscode sind dieselben wie vor Issue #175;
+neu ist nur die Bezeichnung `kennwort/device-entry/v1` des Gerätecodes mit eigenen Testvektoren
+(`packages/crypto/src/device.test.ts`). Der QR-Code ist ein
 Link auf `/link` des Servers mit ID, Fingerabdruck und `r` im Fragment: Die Kamera-App des
 entsperrten Geräts öffnet ihn, die App liest das Fragment einmal vor dem ersten Rendern und entfernt
 es sofort aus Adresse, Verlauf und dem Zustand des Routers (`takeStartFragment` in
@@ -1237,13 +1368,32 @@ Geheimnis weder in der Adresszeile noch im Verlauf, solange die Seite offen ist 
 Einladung angenommen ist. Der Eingeladene schickt den MAC mit seinen Schlüsseln
 (`PUT /api/account/keys`, Feld `inviteMac`). `GET /api/members` zeigt jedem Mitglied der Firma Rolle,
 öffentliche Schlüssel und Zertifikat jedes Kontos; die versiegelte Hinterlegung und den MAC bekommt
-nur der Verwalter, der die Einladung erstellt hat, solange das Konto kein Zertifikat hat. Sein Client
-öffnet `s`, prüft den MAC und lädt das Zertifikat mit `PUT /api/members/:id/certificate` hoch. Der
+nur der Verwalter, der die Einladung erstellt hat, solange das Konto kein Zertifikat hat. Dem
+eingeladenen Konto selbst, und nur ihm, nennt die Liste in seiner eigenen Zeile, wer die Einladung
+erstellt hat (`invitedBy`, eine Konto-ID): Die App sagt damit, wer noch bestätigen muss, mit dem
+Namen aus der Liste. Beides ist das Wort des Servers und bestätigt nichts; ein Server, der hier
+lügt, nennt nur die falsche Person. Ohne Zertifikat legt der Client keinen Tresor an, auch nicht
+den persönlichen: Ein Log, dessen Unterzeichner kein Zertifikat hat, nimmt kein Client
+(`newVault` in `packages/client/src/vaults/vaults.ts`, [P-06](#p-06-mitgliedschafts-log)). Weil ihm keine Mitteilung die
+Bestätigung meldet ([P-24](#p-24-mitteilungen-und-web-push)), lädt sein Client die Tresore alle zehn
+Sekunden neu (nicht, solange der Tab verborgen ist; `apps/web/src/members/own-status.ts`), bis sie
+da ist; dieses Laden legt dann den persönlichen Tresor an (`apps/web/src/vaults/vault-store.ts`).
+Der Client des Verwalters öffnet `s`, prüft den MAC und lädt das Zertifikat mit `PUT /api/members/:id/certificate` hoch. Der
 Server nimmt es nur von Inhabern und Admins, nur für dieses Konto, diese Firma, die hochgeladenen
 Schlüssel und die Rolle, die das Konto hat, und nur einmal; er schreibt dazu `member-certified` ins
 Audit-Log. Mit den eigenen Schlüsseln (`PUT /api/account/keys`) nimmt er ein Zertifikat nur vom ersten
 Inhaber, der die Firma mit dem Einrichtungs-Code angelegt hat, und nur mit der Rolle `owner`; ein
-Eingeladener kann sich so kein eigenes Zertifikat ablegen. Eine Einladung macht immer einen Mitarbeiter: Der Client zertifiziert die Rolle `member`,
+Eingeladener kann sich so kein eigenes Zertifikat ablegen. Offene Einladungen (nicht angenommen, nicht
+abgelaufen) zeigt `GET /api/invitations` den Inhabern und Admins der Firma mit Beschriftung, Tag und
+Ablauf, nie mit Token-Hash oder versiegeltem Geheimnis. `DELETE /api/invitations/:id` nimmt eine
+offene Einladung zurück: Der Server löscht die Zeile in einer Anweisung, nur solange sie offen ist
+und nur für Inhaber und Admins derselben Firma, und schreibt `invitation-revoked` ins Audit-Log; der
+Token des Links passt danach zu nichts mehr, und von Zurücknehmen und Annehmen im selben Moment
+gewinnt genau eines. Den fertigen Link hat nur das Gerät, das ihn erzeugt hat, im Arbeitsspeicher
+bis zum Sperren; es legt ihn nirgends ab. Den Token kennt sonst niemand (der Server nur seinen
+Hash), darum lässt sich der Link später nicht noch einmal bilden, auch wenn `s` versiegelt beim
+Server liegt. Für den Weg über den Link gibt es keinen Vergleichscode: Der MAC unter `s` ist die
+Prüfung (Schritt 4). Eine Einladung macht immer einen Mitarbeiter: Der Client zertifiziert die Rolle `member`,
 gleich was der Server behauptet. Eine höhere Rolle vergibt nur ein Inhaber in einem eigenen Schritt.
 Zertifizieren kann nur, wer den Wurzelschlüssel hat. Eine Einladung zertifiziert genau ein Konto:
 Bevor der Client das Zertifikat hochlädt, merkt er sich Einladung und Konto im Kontozustand (und
@@ -1279,6 +1429,11 @@ signatur  = F-03(autor, "entry", tresor-ID, eintrags-ID, version, epoche, SHA-51
 - **Alle Felder in einem Geheimtext**: Titel, URLs, Benutzername, Passwort, TOTP, Notizen, eigene
   Felder, Tags, Favorit und frühere Passwörter. Unverschlüsselt sind nur IDs, Version, Epoche und
   Zeitpunkte. Kein Feld lässt sich einzeln tauschen oder lesen (E-11, E-14).
+- **Ablaufdatum**: „Läuft ab am“ ist ein Feld des Inhalts wie jedes andere, mit der festen ID
+  `expires`, der Art `text` und einem Kalendertag als `JJJJ-MM-TT`; ohne Tag fehlt das Feld. Das
+  Format ändert sich dadurch nicht: Ein älterer Client zeigt es als Textfeld und behält es. Die
+  Tage bis dahin zählt das Gerät (`packages/core/src/expiry.ts`); der Server sieht das Datum nicht
+  und kann deshalb auch nicht daran erinnern.
 - **AAD** mit Tresor-ID, Eintrags-ID und Version (E-12, E-13).
 - **Versionszähler**: Der Client merkt sich die höchste Version je Eintrag und lehnt kleinere ab
   (E-13).
@@ -1798,7 +1953,12 @@ wiederherstellen“) startet eine Kopplung wie in P-04 und zeigt den QR-Code mit
 Fingerabdruck des Einmal-Schlüssels und dem Kopplungs-Geheimnis `r`. Der Inhaber öffnet den Link auf
 „Gerät hinzufügen“ und wählt unter „Gerät für“ das Mitglied. Sein Client
 
-1. nimmt den Einmal-Schlüssel nur mit dem Fingerabdruck aus dem QR-Code,
+1. nimmt den Einmal-Schlüssel nur mit dem Fingerabdruck aus dem QR-Code und verlangt wie in P-04
+   die Zustimmung des Inhabers, bevor er den Recovery-Schlüssel auch nur lädt: den Gerätecode vom
+   Gerät des Mitglieds und die Passphrase des Inhabers; der Satz im Dialog nennt, dass das andere Gerät das ganze Konto des Mitglieds bekommt
+   und bei ihm liegen muss. Geprüft wird die Passphrase gegen das Stammkonto: Ist die Firma eine
+   weitere des Kontos ([P-27](#p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten)), hat
+   ihr Konto eine Passphrase, die das Gerät erzeugt hat und die der Inhaber nie sieht,
 2. öffnet seinen Recovery-Schlüssel (nur mit dem Fingerabdruck der gültigen Richtlinie),
 3. lädt Hinterlegung, versiegelten Schlüsselblock und Kontozustand des Mitglieds
    (`GET /api/members/:id/recovery`, nur für Inhaber) und prüft: Die Signatur stammt vom
@@ -1811,13 +1971,17 @@ Fingerabdruck des Einmal-Schlüssels und dem Kopplungs-Geheimnis `r`. Der Inhabe
    antwortet (`PUT /api/pairings/:id` mit `accountId`; der Server nimmt das nur von einem Inhaber,
    für ein Mitglied seiner Firma mit Hinterlegung und nur in der Größe eines Recovery-Pakets).
 
-Beide Geräte zeigen den Vergleichscode aus P-04. Erst nach „Code stimmt“ auf beiden signiert der
-Inhaber das Ereignis `recovery` ins Audit-Log (P-20, Gegenstand Konto-ID und Kopplungs-ID) und
+Der Server behält das Paket und nennt dem neuen Gerät bis zur Bestätigung nur den Vergleichscode
+aus P-04; beide Geräte zeigen ihn. Die Firmen-Recovery hatte dieselbe Lücke wie P-04 (Issue #175):
+Wer eine Kopplung anmeldete und ihren Link einem Inhaber schickte, bekam den AK des Mitglieds,
+das der Inhaber auswählte, schon nach „Verbinden“ (Angriffstests in
+`apps/server/src/adversary/pairing-attacks.test.ts` und `apps/web/src/recovery/recovery.test.ts`).
+Erst nach „Code stimmt“ auf beiden signiert der Inhaber das Ereignis `recovery` ins Audit-Log (P-20, Gegenstand Konto-ID und Kopplungs-ID) und
 bestätigt; nur wer geantwortet hat, kann bestätigen, nur solange er Inhaber ist und erst, wenn sein
 Ereignis `recovery` für genau diese Kopplung im Log steht (sonst lehnt der Server ab; eine
 Wiederherstellung ohne Spur im Audit-Log gibt es so nicht). Die nächste Abfrage gibt dem neuen Gerät
-eine Sitzung für das Mitglied. Das neue Gerät öffnet nur ein Paket, das an `r` gebunden ist – ein
-AK, den der Server selbst an den Einmal-Schlüssel verpackt, scheitert. Dann prüft es: Konto-ID und
+das Paket und eine Sitzung für das Mitglied. Das neue Gerät öffnet nur ein Paket, das an `r`
+gebunden ist – ein AK, den der Server selbst an den Einmal-Schlüssel verpackt, scheitert. Dann prüft es: Konto-ID und
 Hash des Kontozustands passen zu dem, was der Server liefert, AK öffnet Schlüsselblock und
 Kontozustand, und der Wurzelschlüssel der Firma hat den Fingerabdruck aus dem Schlüsselblock und hat
 genau dessen Schlüssel für dieses Konto zertifiziert (`checkRecovered`). Danach wählt der
@@ -2782,8 +2946,9 @@ eingeschobene Zeile.
 
 Ein Ereignis ist `enc("kennwort/audit-event/v1", firma, nr, zeit, wer, was, worum, signatur)`; die
 Kette beginnt bei 32 Null-Bytes und hat je Firma eigene Nummern ab 0. Der Server schreibt selbst:
-Anmeldung (jede neue Sitzung), Einladung erstellt und angenommen, Tresor angelegt und die Schritte
-des Notfallzugriffs (P-14). Ein Client signiert `sign("audit", firma, wer, was, worum)` mit seinem
+Anmeldung (jede neue Sitzung), Einladung erstellt und angenommen, Tresor angelegt, eine geänderte
+Passphrase (`passphrase-changed`, [P-03](#p-03-entsperren)) und die Schritte des Notfallzugriffs
+(P-14). Ein Client signiert `sign("audit", firma, wer, was, worum)` mit seinem
 Ed25519-Schlüssel (Handlungen: `export`, `recovery`, `key-rotation`, `emergency-access` und seit
 K-307 Teil e `account-rekey`); nach einer Erneuerung der Schlüssel (P-12) prüft `verifyAudit` eine
 Handlung gegen jeden Schlüssel, den das Konto hatte; `worum` ist eine ID, die er einmal wählt, dieselbe Handlung mit derselben ID
@@ -2883,7 +3048,7 @@ Server sowieso hat:
 | Schlüssel in der Kopie | Inhalt | Geschrieben |
 | --- | --- | --- |
 | `account` | Konto-ID, zu der die Kopie gehört | beim Öffnen eines Kontos |
-| `keys` | Konto-Salt, AK verpackt unter Passphrase und Recovery Key, Schlüsselblock, Kontozustand (alles F-01 unter AK bzw. den Entsperr-Schlüsseln) | nach jedem Entsperren mit Server, wenn der Kontozustand mit diesem AK aufgeht |
+| `keys` | Konto-Salt, AK verpackt unter Passphrase und Recovery Key, Schlüsselblock, Kontozustand (alles F-01 unter AK bzw. den Entsperr-Schlüsseln) | nach jedem Entsperren mit Server, nach einer neuen Passphrase auf diesem Gerät und sobald ein offenes Gerät von einer auf einem anderen erfährt ([P-03](#p-03-entsperren)); nur, wenn der Kontozustand mit diesem AK aufgeht |
 | `state` | der Kontozustand, wie dieses Gerät ihn zuletzt kannte (F-01 unter AK, Zweck `account-state`, mit Zähler) | nach dem Entsperren und nach jedem Schreiben des Kontozustands |
 | `read:<pfad>` | die Antworten des Servers auf Tresorliste, Log und verpackte Tresor-Schlüssel je Tresor, Firma, Mitglieder (ohne Namen) und Freigaben | bei jeder Antwort 200 auf diese Abrufe |
 | `records:<tresor>` | je Eintrag der Datensatz mit der höchsten Version, die die Prüfung nach P-09 bestanden hat, so verschlüsselt, wie der Server ihn schickt | nach jedem Abruf und Schreiben |
@@ -2906,6 +3071,8 @@ Ablauf:
 2. **Entsperren ohne Server**: Bekommt die Anmeldung gar keine Antwort (nicht: eine Ablehnung), leitet
    das Gerät aus Passphrase und Secret Key wie in F-05 ab, öffnet AK aus `keys`, den Schlüsselblock
    und den Kontozustand aus `state`. Eine falsche Passphrase scheitert wie online an der AAD.
+   Nennt `state` den verpackten AK aus `keys` als abgelöst ([P-03](#p-03-entsperren)), öffnet er
+   ebenfalls nicht, und das Gerät meldet eine falsche Passphrase.
    Aus derselben Ableitung behält es den Anmelde-Schlüssel ([P-02](#p-02-anmelden)) im Speicher, nie
    die Passphrase; beim Sperren überschreibt es ihn wie AK. Ein Token gibt es bis dahin nicht.
 3. **Lesen ohne Server**: Die Tresore lädt die App aus `read:<pfad>` und prüft sie genau wie die
@@ -2971,9 +3138,10 @@ und `packages/core/src/auth/sign-in.ts` (`signInWithLoginKey`, „unreachable“
 
 ### P-23 Sicherheits-Übersicht und Datenleck-Prüfung
 
-Die Seite „Sicherheit“ (K-603) zeigt schwache, mehrfach verwendete und geleakte Passwörter und die
-Einträge mit Änderungs-Markierung (P-11), dazu für Inhaber und Admins einen Monatsbericht.
-Schwach und mehrfach rechnet das Gerät wie unter „Zum Ändern“ aus den entschlüsselten Einträgen im
+Die Seite „Sicherheit“ (K-603) zeigt schwache, mehrfach verwendete und geleakte Passwörter, die
+Einträge mit Änderungs-Markierung (P-11) und die Einträge, die in höchstens 30 Tagen ablaufen
+(P-09, Ablaufdatum), dazu für Inhaber und Admins einen Monatsbericht.
+Schwach, mehrfach und bald ablaufend rechnet das Gerät wie unter „Zum Ändern“ aus den entschlüsselten Einträgen im
 Speicher aus (`apps/web/src/entries/to-change.ts`); dafür geht nichts hinaus. Geprüft werden die
 Passwörter der eigenen Tresore, nicht die mit dem Konto geteilten Einträge.
 
@@ -3069,6 +3237,8 @@ ohnehin bearbeitet, und nur mit dem, was er ohnehin weiß:
 | `link-opened` | wer den Einmal-Link erstellt hat | Link-ID (nicht die Abruf-ID) | – |
 | `security-report` | (reserviert für den Monatsbericht aus [P-23](#p-23-sicherheits-ubersicht-und-datenleck-prufung); den rechnet das Gerät selbst aus, der Server schreibt die Art noch nicht) | – | – |
 | `member-enrolled` | Inhaber und Admins (sie vergleichen den Code, [P-25](#p-25-anmeldung-uber-openid-connect)) | Konto-ID | das neue Konto |
+| `update-available` | Inhaber und Admins jeder Firma auf dem Server, einmal je Release | – | – |
+| `backup-failed`, `backup-old` | Inhaber und Admins jeder Firma auf dem Server, einmal je Störung: das automatische Backup ist gescheitert oder das letzte älter als die Frist | – | – |
 
 Eine Mitteilung ist eine Zeile mit Art, Betreff-ID, Auslöser-ID, Zeit und „gelesen“. Namen von
 Tresoren und Einträgen kennt der Server nicht (sie sind verschlüsselt, P-15), und auch Namen, die er

@@ -9,13 +9,14 @@ import type { MemberView } from "@kennwort/core";
 import { encodeBytes } from "@kennwort/core";
 import { Badge, cn, Icon, introClass, m, pageClass } from "@kennwort/ui";
 import { Users } from "@kennwort/ui/icons";
-import { useQuery, useQueryClient } from "@tanstack/solid-query";
+import { type QueryClient, useQuery, useQueryClient } from "@tanstack/solid-query";
 import { createSignal, For, Loading, onSettled, resolve, Show } from "solid-js";
 import { queryKeys } from "../queries.ts";
 import type { Opened, Session } from "../session/session.ts";
+import { type InvitationLinks, linksOr } from "./invitation-links.ts";
 import { InviteForm } from "./invite-form.tsx";
 import { createLeaving, ExitDialogs, type MemberExits } from "./member-exit.tsx";
-import { MemberRow } from "./member-row.tsx";
+import { createPromotion, MemberRow } from "./member-row.tsx";
 import {
   adoptRoot,
   type ConfirmError,
@@ -35,6 +36,7 @@ import {
 import { CompanySections, type Load, LoadProblem, refreshAfterRoot } from "./members-load.tsx";
 import { createNaming, Naming } from "./name-dialog.tsx";
 import { mayName } from "./naming.ts";
+import { OpenInvitations } from "./open-invitations.tsx";
 import { createRenewedCheck, RenewedCheck } from "./renewed-dialog.tsx";
 
 const confirmText = (error: ConfirmError) =>
@@ -48,10 +50,23 @@ const confirmText = (error: ConfirmError) =>
 
 const alertClass = "rounded-lg border border-danger px-3 py-2 text-[13px] text-danger";
 
-/** An invitation link from the open account, none while it is locked */
+/**
+ * An invitation link from the open account, none while it is locked; the device keeps the link
+ * for the list of open invitations, which then loads anew
+ */
 const inviting =
-  (props: { session: Session; api: MembersDeps; origin: string }) => (label: string) =>
-    invite(props.api, props.session, label, props.origin);
+  (
+    props: { session: Session; api: MembersDeps; origin: string },
+    links: InvitationLinks,
+    made: () => Promise<unknown>,
+  ) =>
+  async (label: string) => {
+    const invited = await invite(props.api, props.session, label, props.origin);
+    if (!invited) return undefined;
+    links.keep(encodeBytes(invited.id), invited.link);
+    await made();
+    return invited.link;
+  };
 
 /** After the first load, an owner or admin without the root key takes one an owner wrapped to it */
 const adoptAfter = async (
@@ -68,6 +83,14 @@ const adoptAfter = async (
     adopted.error === "failed" ? m.members_root_adopt_failed() : m.members_root_grant_invalid(),
   );
 };
+
+/** Someone who accepted is a member now and no open invitation any more: both lists load anew */
+const refreshLists = (client: QueryClient) => () =>
+  Promise.all(
+    [queryKeys.members, queryKeys.invitations].map((queryKey) =>
+      client.invalidateQueries({ queryKey }),
+    ),
+  );
 
 /** Whether the row is the open account's own */
 const isAccount = (view: MemberView, opened: Opened | undefined) =>
@@ -113,11 +136,15 @@ const allowed = (opened: Opened | undefined, right: Right, me: MemberView | unde
 /** The checked list, once it loaded without a problem */
 const listOf = (loaded: Load | undefined) => (loaded?.ok ? loaded.value : undefined);
 
-/** What the rows open: leaving and the exit report, comparing codes, signing a name */
+/**
+ * What the rows open: leaving and the exit report, comparing codes, signing a name, the question
+ * before someone becomes an owner
+ */
 const Dialogs = (props: {
   leaving: ReturnType<typeof createLeaving>;
   renewal: ReturnType<typeof createRenewedCheck>;
   naming: ReturnType<typeof createNaming>;
+  promotion: ReturnType<typeof createPromotion>;
   list: Loaded;
   session: Session;
 }) => (
@@ -130,6 +157,7 @@ const Dialogs = (props: {
       session={props.session}
     />
     <Naming naming={props.naming} views={props.list.views} session={props.session} />
+    {props.promotion.dialog()}
   </>
 );
 
@@ -139,8 +167,11 @@ export const MembersPage = (props: {
   origin: string;
   /** Catching up the vaults after someone left, and the exit report; without, neither */
   exits?: MemberExits;
+  /** The invitation links this device made since it unlocked; the page's own while none are given */
+  links?: InvitationLinks | undefined;
 }) => {
   const client = useQueryClient();
+  const links = linksOr(() => props.links);
   const [busy, setBusy] = createSignal(false);
   const [problem, setProblem] = createSignal<string>();
   const opened = () => props.session.opened();
@@ -154,7 +185,7 @@ export const MembersPage = (props: {
       queryFn: async () => (current ? loadMembers(props.api, current) : null),
     };
   });
-  const refresh = () => client.invalidateQueries({ queryKey: queryKeys.members });
+  const refresh = refreshLists(client);
   const leaving = createLeaving({
     exits: () => props.exits,
     leave: (accountId) => leaveCompany(props.api, props.session, accountId, ready()?.views ?? []),
@@ -187,6 +218,7 @@ export const MembersPage = (props: {
   const naming = createNaming(props, refresh);
   const doRole = (view: MemberView, role: MemberView["role"]) =>
     act(async () => roleProblem(await setRole(props.api, props.session, view, role)));
+  const promotion = createPromotion(doRole);
   return (
     <section aria-labelledby="page-title" class={pageClass("wide")}>
       <Header views={ready()?.views} />
@@ -203,7 +235,8 @@ export const MembersPage = (props: {
               <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start">
                 <div class="grid content-start gap-6">
                   <Show when={mayInvite(list().me)}>
-                    <InviteForm onInvite={inviting(props)} />
+                    <InviteForm onInvite={inviting(props, links, refresh)} />
+                    <OpenInvitations session={props.session} api={props.api} links={links} />
                   </Show>
                   <Show when={problem()}>
                     <p role="alert" class={alertClass}>
@@ -227,7 +260,7 @@ export const MembersPage = (props: {
                           busy={busy()}
                           onConfirm={() => doConfirm(view, list().me)}
                           onCheck={() => renewal.ask(view)}
-                          onRole={(role) => doRole(view, role)}
+                          onRole={(role) => promotion.choose(view, role)}
                           onRemove={() => leaving.ask(view)}
                           onReport={() => leaving.show(view)}
                           onName={() => naming.ask(view)}
@@ -241,6 +274,7 @@ export const MembersPage = (props: {
                   leaving={leaving}
                   renewal={renewal}
                   naming={naming}
+                  promotion={promotion}
                   list={list()}
                   session={props.session}
                 />

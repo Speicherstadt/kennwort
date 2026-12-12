@@ -99,7 +99,7 @@ describe("NotificationsPage", () => {
     ));
     const items = () => [...root.querySelectorAll("ul[aria-label='Mitteilungen'] > li")];
     expect(items().map((li) => li.querySelector("a")?.textContent)).toEqual([
-      "Anna hat deine Einladung angenommen. Vergleiche den Code und bestätige die Person.",
+      "Anna hat deine Einladung angenommen. Bestätige sie unter „Mitglieder“.",
       "Einer deiner Einmal-Links wurde abgerufen.",
     ]);
     expect(items()[0]?.querySelector("a")?.getAttribute("href")).toBe("/members");
@@ -142,7 +142,7 @@ describe("NotificationsPage", () => {
     ));
     expect(root.textContent).toContain("Keine Mitteilungen.");
     const boxes = [...root.querySelectorAll<HTMLInputElement>("input[type=checkbox]")];
-    expect(boxes).toHaveLength(14);
+    expect(boxes).toHaveLength(16);
     expect(boxes.every((b) => b.getAttribute("role") === "switch")).toBe(true);
     expect(boxes.filter((b) => b.checked)).toHaveLength(1);
     expect(root.textContent).toContain("Neuer Firmenschlüssel");

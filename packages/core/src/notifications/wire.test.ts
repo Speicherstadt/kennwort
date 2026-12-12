@@ -39,6 +39,8 @@ describe("kinds", () => {
       "security-report",
       "member-enrolled",
       "update-available",
+      "backup-failed",
+      "backup-old",
     ]);
     expect(Object.isFrozen(NOTIFICATION_KINDS)).toBe(true);
   });

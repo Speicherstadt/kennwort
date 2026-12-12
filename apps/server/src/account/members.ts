@@ -88,6 +88,8 @@ const membersOf = (db: Db, companyId: string, me: string) => {
       edPublicKey: key ? encodeBytes(key.edPublicKey) : null,
       certificate: key?.certificate ? JSON.parse(key.certificate) : null,
       invitation: pending(me, key, invited.get(row.id)),
+      // Whom to ask for the confirmation, told to the invited account only (#179)
+      invitedBy: row.id === me ? (invited.get(row.id)?.createdBy ?? null) : null,
       leftAt: row.leftAt,
       previous: previous.get(row.id) ?? [],
       oidc: linked.has(row.id),

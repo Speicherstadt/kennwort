@@ -2,11 +2,13 @@
  * One member on the members page (K-304): the name, what the client could check, the role and what
  * an owner or admin may do with the account. A name shows as the person's only when the root
  * signed it; anything else carries "Name unbestätigt", and an owner or admin signs it here (#190).
+ * „Inhaber“ is given only after a question (OwnerDialog): an owner can do everything, also remove
+ * whoever made them one.
  */
 import type { MemberView } from "@kennwort/core";
-import { Badge, Button, cn, Icon, m, selectClass, TooltipIconButton } from "@kennwort/ui";
+import { Badge, Button, cn, Dialog, Icon, m, selectClass, TooltipIconButton } from "@kennwort/ui";
 import { Pencil, ShieldCheck, UserMinus } from "@kennwort/ui/icons";
-import { For, Match, Show, Switch } from "solid-js";
+import { createSignal, For, Match, Show, Switch } from "solid-js";
 import { hasSignedName, personLabel } from "./person-name.ts";
 
 const roleText = (role: MemberView["role"]) =>
@@ -78,7 +80,12 @@ const Role = (props: {
       class={cn(selectClass, "w-full")}
       disabled={props.busy}
       value={props.view.role}
-      onChange={(event) => props.onRole(event.currentTarget.value as MemberView["role"])}
+      onChange={(event) => {
+        const role = event.currentTarget.value as MemberView["role"];
+        // „Inhaber“ is asked about first: until then the selection shows the role the person has
+        if (role === "owner") event.currentTarget.value = props.view.role;
+        props.onRole(role);
+      }}
     >
       <For each={ROLES}>
         {(role) => (
@@ -224,4 +231,50 @@ export const MemberRow = (props: {
       </Show>
     </li>
   );
+};
+
+/** The question before a member becomes an owner */
+const OwnerDialog = (props: { name: string; onConfirm: () => void; onClose: () => void }) => (
+  <Dialog
+    open
+    onClose={props.onClose}
+    title={m.members_owner_title({ name: props.name })}
+    description={m.members_owner_text()}
+    size="sm"
+    footer={
+      <>
+        <Button onClick={() => props.onClose()}>{m.ui_cancel()}</Button>
+        <Button variant="primary" onClick={() => props.onConfirm()}>
+          {m.members_owner_confirm()}
+        </Button>
+      </>
+    }
+  />
+);
+
+/**
+ * Giving a role from the list: at once, except „Inhaber“, which waits for the answer to the
+ * question; `dialog` shows it while it is open
+ */
+export const createPromotion = (give: (view: MemberView, role: MemberView["role"]) => unknown) => {
+  const [asked, ask] = createSignal<MemberView>();
+  return {
+    choose: (view: MemberView, role: MemberView["role"]) =>
+      role === "owner" ? ask(view) : give(view, role),
+    dialog: () => (
+      <Show when={asked()}>
+        {(view) => (
+          <OwnerDialog
+            name={view().name ?? m.members_unnamed()}
+            onClose={() => ask(undefined)}
+            onConfirm={() => {
+              const chosen = view();
+              ask(undefined);
+              give(chosen, "owner");
+            }}
+          />
+        )}
+      </Show>
+    ),
+  };
 };
