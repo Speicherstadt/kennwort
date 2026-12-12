@@ -8,7 +8,7 @@
  * would have the link for one person copied for the other, whose account then gets the first name.
  */
 import { cleanMemberName, encodeBytes, type OpenInvitation } from "@kennwort/core";
-import { Button, getLocale, Icon, m, panelClass, panelTitleClass } from "@kennwort/ui";
+import { Button, copyPlain, getLocale, Icon, m, panelClass, panelTitleClass } from "@kennwort/ui";
 import { Copy } from "@kennwort/ui/icons";
 import { useQuery, useQueryClient } from "@tanstack/solid-query";
 import { createSignal, For, Show } from "solid-js";
@@ -20,10 +20,13 @@ import type { MembersDeps } from "./members.ts";
 const day = (time: number) =>
   new Intl.DateTimeFormat(getLocale(), { dateStyle: "medium" }).format(time);
 
-/** Whether the text is on the clipboard now; false where the browser has none or refuses */
+/**
+ * Whether the text is on the clipboard now; false where the browser has none or refuses. A link is
+ * passed on: the clear of a secret copied before must not take it (copyPlain, #182)
+ */
 const copy = async (text: string) => {
   try {
-    await navigator.clipboard.writeText(text);
+    await copyPlain(text);
     return true;
   } catch {
     return false;

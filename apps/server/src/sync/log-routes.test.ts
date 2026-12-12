@@ -6,9 +6,7 @@ import {
   changeAccess,
   encodeBytes,
   idKey,
-  openVaultName,
   removeMember,
-  sealVaultName,
   toWire,
   verifyLog,
 } from "@kennwort/core";
@@ -383,70 +381,6 @@ describe("signed times against the server's clock", () => {
       status: 400,
       ok: true,
     });
-  });
-});
-
-describe("the vault's name, sealed with its key (K-305 part 2)", () => {
-  const rename = (w: Weber, vaultId: string, body: unknown, token = w.o.token) =>
-    w.o.setup.request(`/api/vaults/${vaultId}/name`, { method: "PUT", token, body });
-  const listOf = async (w: Weber, token: string) =>
-    ((await (await w.o.setup.request("/api/vaults", { token })).json()) as { vaults: Listed[] })
-      .vaults;
-
-  it("keeps the name a manager sealed and lists it to every member, who opens it", async () => {
-    const w = await weber();
-    const { vault, vaultId } = await createBuero(w);
-    const name = encodeBytes(sealVaultName(vault.ring, "Büro"));
-    expect((await rename(w, vaultId, { epoch: 0, name })).status).toBe(200);
-    const s0 = stateOf(w, vault.ring.vaultId, [vault.genesis]);
-    if (!s0.ok) throw new Error(s0.error);
-    const added = addMember(
-      w.jonas.signer,
-      s0.value,
-      vault.ring,
-      w.annaCert,
-      { role: "read", validUntil: 0 },
-      NOW + 1,
-    );
-    await post(w, vaultId, {
-      entry: toWire(added.entry),
-      wrappedKey: encodeBytes(added.wrappedKey),
-    });
-    const [listed] = await listOf(w, w.annaToken);
-    expect(listed).toEqual({ id: vaultId, name, nameEpoch: 0 });
-    expect(openVaultName(vault.ring, Buffer.from(name, "base64url"))).toEqual({
-      ok: true,
-      value: "Büro",
-    });
-    // Anna only reads: she does not rename
-    expect((await rename(w, vaultId, { epoch: 0, name }, w.annaToken)).status).toBe(403);
-  });
-
-  it("takes only the current epoch and a sealed name of a possible length", async () => {
-    const w = await weber();
-    const { vault, vaultId } = await createBuero(w);
-    const name = encodeBytes(sealVaultName(vault.ring, "Büro"));
-    expect((await rename(w, vaultId, { epoch: 1, name })).status).toBe(400);
-    expect(
-      (await rename(w, vaultId, { epoch: 0, name: encodeBytes(new Uint8Array(41)) })).status,
-    ).toBe(400);
-    expect(
-      (await rename(w, vaultId, { epoch: 0, name: encodeBytes(new Uint8Array(442)) })).status,
-    ).toBe(400);
-    expect(
-      (await rename(w, vaultId, { epoch: 0, name: encodeBytes(new Uint8Array(42)) })).status,
-    ).toBe(200);
-    expect(
-      (await rename(w, vaultId, { epoch: 0, name: encodeBytes(new Uint8Array(441)) })).status,
-    ).toBe(200);
-    expect((await rename(w, vaultId, { epoch: 0 })).status).toBe(400);
-  });
-
-  it("is no business of a non-member", async () => {
-    const w = await weber();
-    const { vault, vaultId } = await createBuero(w);
-    const name = encodeBytes(sealVaultName(vault.ring, "Büro"));
-    expect((await rename(w, vaultId, { epoch: 0, name }, w.annaToken)).status).toBe(404);
   });
 });
 

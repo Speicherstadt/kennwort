@@ -81,6 +81,7 @@ export {
   entryBytes,
   entryHash,
   GENESIS_HASH,
+  isLifeAction,
   type LogEntry,
   type LogFields,
   signEntry,
@@ -186,6 +187,14 @@ export {
   rotateVaultKey,
   type WrappedKey,
 } from "./rotation.ts";
+export {
+  boundName,
+  deleteVault,
+  type NameBinding,
+  nameCommitment,
+  renameVault,
+  type ServedName,
+} from "./vault-life.ts";
 export { NAME_LENGTH, openVaultName, sealVaultName } from "./vault-name.ts";
 export {
   type Access,

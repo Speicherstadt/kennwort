@@ -6,6 +6,7 @@
  * entries read, read-only, and the access signed into the audit log.
  */
 import {
+  boundName,
   type Certificate,
   certificateFingerprint,
   checkRelease,
@@ -19,7 +20,6 @@ import {
   openEmergencyVault,
   openRecord,
   openRings,
-  openVaultName,
   type Release,
   signAudit,
   type Trust,
@@ -58,8 +58,10 @@ type RingsOf = (
 
 const readVault = (served: Served, log: LogState, rings: Rings, trust: Trust): OpenedVault => {
   const all = [rings.current, ...rings.older];
-  const nameRing = all.find((r) => r.epoch === served.nameEpoch);
-  const name = served.name && nameRing ? openVaultName(nameRing, served.name) : undefined;
+  // Only the name the log binds (issue #177): an earlier one played back keeps the vault closed
+  const name = boundName(log, all, served);
+  if (!name.ok)
+    return { idText: encodeBytes(served.id), name: undefined, entries: [], error: name.error };
   const entries = served.records.flatMap((record) => {
     const ring = all.find((r) => r.epoch === record.epoch);
     const content = ring ? openRecord(record, ring, log, trust, 0) : undefined;
@@ -68,7 +70,7 @@ const readVault = (served: Served, log: LogState, rings: Rings, trust: Trust): O
       ? [{ id: encodeBytes(record.entryId), content: content.value }]
       : [];
   });
-  return { idText: encodeBytes(served.id), name: name?.ok ? name.value : undefined, entries };
+  return { idText: encodeBytes(served.id), name: name.value, entries };
 };
 
 /** View: the one key per vault that grant and log both bind */
@@ -99,6 +101,9 @@ const openVaults = (
     const idText = encodeBytes(served.id);
     const log = verifyLog(served.id, served.log, trust);
     if (!log.ok) return { idText, name: undefined, entries: [], error: log.error };
+    // A manager's signed deletion ends the vault for every client (issue #177, P-06): a server
+    // that kept its records gets none of them opened here either
+    if (log.value.deleted) return { idText, name: undefined, entries: [], error: "deleted" };
     const rings = ringsOf(served, log.value);
     if (!rings.ok) return { idText, name: undefined, entries: [], error: rings.error };
     return readVault(served, log.value, rings.value, trust);

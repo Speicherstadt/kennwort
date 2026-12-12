@@ -237,6 +237,26 @@ describe("the kept records", () => {
     expect(await copy.records("other")).toEqual([]);
   });
 
+  it("forgets a deleted vault: its records and wrapped keys go, its log stays (issue #177)", async () => {
+    const { store, copy } = await copyFor();
+    const path = `/api/vaults/${VAULT}`;
+    const net = network({
+      [`${path}/keys`]: { keys: [{ epoch: 0, wrapped: "AAAA" }] },
+      [`${path}/log`]: { entries: [] },
+    });
+    const send = copy.fetch(net.send);
+    await send(`${path}/keys`);
+    await send(`${path}/log`);
+    await copy.keepRecords(VAULT, [record(1, 1)], () => true);
+    await copy.keepRecords("other", [record(2, 1)], () => true);
+    await copy.forgetVault(VAULT);
+    expect(await copy.records(VAULT)).toEqual([]);
+    expect(store.data.get(`records:${VAULT}`)).toBe("[]");
+    expect(store.data.get(`read:${path}/keys`)).toBe('{"keys":[]}');
+    expect(store.data.get(`read:${path}/log`)).toBe('{"entries":[]}');
+    expect(await copy.records("other")).toHaveLength(1);
+  });
+
   it("never replaces a record of a later epoch with a newer version of an earlier one (P-11)", async () => {
     const { copy } = await copyFor();
     const inEpoch = (entry: number, version: number, epoch: number) => ({
