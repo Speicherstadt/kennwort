@@ -145,7 +145,10 @@ describe("the notice of a new device and the device it warns of (#196)", () => {
     ).text();
     expect(exported).not.toContain(LAPTOP);
     expect(exported).not.toContain(STRANGE_PHONE);
-    const told = JSON.parse(exported) as Record<"knownDevices" | "devices", { deviceId?: string }[]>;
+    const told = JSON.parse(exported) as Record<
+      "knownDevices" | "devices",
+      { deviceId?: string }[]
+    >;
     const copied = [...told.knownDevices, ...told.devices]
       .map((device) => device.deviceId)
       .find((id) => id !== undefined && id !== STRANGE_PHONE);

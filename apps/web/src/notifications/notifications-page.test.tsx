@@ -136,7 +136,9 @@ describe("NotificationsPage", () => {
   });
 
   it("says on a new device why the notice about it stays, and offers neither reading nor deleting it (#196)", async () => {
-    const server = fakeServer([note("n1", { kind: "new-device", subject: null, actor: null, held: true })]);
+    const server = fakeServer([
+      note("n1", { kind: "new-device", subject: null, actor: null, held: true }),
+    ]);
     const go = vi.fn();
     const root = await mount(() => (
       <NotificationsPage nav={nav(go)} deps={{ api: server.api, session }} names={names} />
@@ -164,7 +166,9 @@ describe("NotificationsPage", () => {
       <NotificationsPage nav={nav()} deps={{ api: server.api, session }} names={names} />
     ));
     expect(button(root, "Alle gelesen")).toBeDefined();
-    expect([...root.querySelectorAll("button")].filter((b) => b.textContent === "Gelesen")).toHaveLength(1);
+    expect(
+      [...root.querySelectorAll("button")].filter((b) => b.textContent === "Gelesen"),
+    ).toHaveLength(1);
   });
 
   it("says when there is nothing, and offers the push kinds with the account's choice", async () => {
