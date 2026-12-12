@@ -32,7 +32,6 @@ it("writes nothing when the account locks before the server answers", async () =
   };
   const holder = { accountKey, accountId, token: "t", state: mine };
   const saved = await saveState(api, holder, (state) => ({ ...state, policy: 9 }));
-  expect(sent.filter((s) => open(zeros, s.sealed, where(s.counter)).ok)).toEqual([]);
   expect(sent).toEqual([]);
   expect(saved).toEqual({ ok: false, error: "locked" });
 });
