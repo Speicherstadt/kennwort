@@ -10,7 +10,7 @@ import {
   type FieldKindChoice,
   kindLabel,
 } from "@kennwort/client/entries/entry-types.ts";
-import { parseTotp } from "@kennwort/core";
+import { EXPIRES_FIELD, parseTotp } from "@kennwort/core";
 import { Icon, IconButton, Input, m, TextArea } from "@kennwort/ui";
 import { Eye, EyeOff, ScanQrCode, Trash2, WandSparkles } from "@kennwort/ui/icons";
 import { createSignal, Show } from "solid-js";
@@ -27,6 +27,9 @@ const totpHint = (value: string) =>
 // A TOTP key is as secret as a password; the detail shows its codes, never the key
 const SECRETS = new Set(["secret", "totp"]);
 const inputType = { url: "url", email: "email" } as const;
+/** „Läuft ab am“ (#193) is picked as a date, which the browser hands over as YYYY-MM-DD */
+const plainType = (field: InputField) =>
+  field.id === EXPIRES_FIELD ? "date" : (inputType[field.kind as keyof typeof inputType] ?? "text");
 
 /** A touch target of 44 px on a phone (DESIGN.md), the size of the fields beside it */
 const sideButtonClass = "size-11 md:size-8";
@@ -87,13 +90,9 @@ export const FieldValue = (props: {
           <div class="grid flex-1">
             <Input
               label={props.label}
-              type={
-                secret()
-                  ? revealed()
-                    ? "text"
-                    : "password"
-                  : (inputType[props.field.kind as keyof typeof inputType] ?? "text")
-              }
+              type={secret() ? (revealed() ? "text" : "password") : plainType(props.field)}
+              // A longer year would be no day (isDay) and stored without a reminder
+              max={props.field.id === EXPIRES_FIELD ? "9999-12-31" : undefined}
               autocomplete={secret() ? "new-password" : "off"}
               // The string: Solid leaves the attribute out for `false`, and a shown secret is a text field
               // the browser would check the spelling of

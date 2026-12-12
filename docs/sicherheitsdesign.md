@@ -1268,6 +1268,11 @@ signatur  = F-03(autor, "entry", tresor-ID, eintrags-ID, version, epoche, SHA-51
 - **Alle Felder in einem Geheimtext**: Titel, URLs, Benutzername, Passwort, TOTP, Notizen, eigene
   Felder, Tags, Favorit und frühere Passwörter. Unverschlüsselt sind nur IDs, Version, Epoche und
   Zeitpunkte. Kein Feld lässt sich einzeln tauschen oder lesen (E-11, E-14).
+- **Ablaufdatum**: „Läuft ab am“ ist ein Feld des Inhalts wie jedes andere, mit der festen ID
+  `expires`, der Art `text` und einem Kalendertag als `JJJJ-MM-TT`; ohne Tag fehlt das Feld. Das
+  Format ändert sich dadurch nicht: Ein älterer Client zeigt es als Textfeld und behält es. Die
+  Tage bis dahin zählt das Gerät (`packages/core/src/expiry.ts`); der Server sieht das Datum nicht
+  und kann deshalb auch nicht daran erinnern.
 - **AAD** mit Tresor-ID, Eintrags-ID und Version (E-12, E-13).
 - **Versionszähler**: Der Client merkt sich die höchste Version je Eintrag und lehnt kleinere ab
   (E-13).
@@ -2969,9 +2974,10 @@ und `packages/core/src/auth/sign-in.ts` (`signInWithLoginKey`, „unreachable“
 
 ### P-23 Sicherheits-Übersicht und Datenleck-Prüfung
 
-Die Seite „Sicherheit“ (K-603) zeigt schwache, mehrfach verwendete und geleakte Passwörter und die
-Einträge mit Änderungs-Markierung (P-11), dazu für Inhaber und Admins einen Monatsbericht.
-Schwach und mehrfach rechnet das Gerät wie unter „Zum Ändern“ aus den entschlüsselten Einträgen im
+Die Seite „Sicherheit“ (K-603) zeigt schwache, mehrfach verwendete und geleakte Passwörter, die
+Einträge mit Änderungs-Markierung (P-11) und die Einträge, die in höchstens 30 Tagen ablaufen
+(P-09, Ablaufdatum), dazu für Inhaber und Admins einen Monatsbericht.
+Schwach, mehrfach und bald ablaufend rechnet das Gerät wie unter „Zum Ändern“ aus den entschlüsselten Einträgen im
 Speicher aus (`apps/web/src/entries/to-change.ts`); dafür geht nichts hinaus. Geprüft werden die
 Passwörter der eigenen Tresore, nicht die mit dem Konto geteilten Einträge.
 

@@ -25,6 +25,7 @@ import { CompaniesPage } from "./companies/companies-page.tsx";
 import { type CompanySwitcher, createCompanySwitch } from "./companies/company-switch.ts";
 import { EmergencyNotice } from "./emergency/emergency-notice.tsx";
 import { markToChange } from "./entries/to-change.ts";
+import { createToday } from "./entries/today.ts";
 import { ExportPage } from "./export/export-page.tsx";
 import { Frame } from "./frame/frame.tsx";
 import { createHandover } from "./handover/handover-wiring.tsx";
@@ -80,9 +81,16 @@ const OpenedFrame = (props: {
   const { offline, online } = createOfflineView(() => props.copy, props.session, reload);
   const { canWrite, vaultName, shownVaults } = vaultViews(store);
   const own = createOwnStatus(store, () => props.session.opened()?.accountId, entriesLoaded);
-  /** Every entry this account sees, marked „Zum Ändern“ against all of them (K-306 part 5) */
+  const today = createToday();
+  /**
+   * Every entry this account sees, marked „Zum Ändern“ against all of them (K-306 part 5) and
+   * against the device's calendar day (#193)
+   */
   const allEntries = createMemo(() =>
-    markToChange(namedMarks([...entries.entries(), ...sharing.entries()], peopleOf(store))),
+    markToChange(
+      namedMarks([...entries.entries(), ...sharing.entries()], peopleOf(store)),
+      today(),
+    ),
   );
   const security = createSecurity({ ...props, store, entries: allEntries, vaultName });
   const memberExits: MemberExits = {
