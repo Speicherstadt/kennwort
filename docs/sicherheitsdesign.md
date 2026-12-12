@@ -994,8 +994,11 @@ erst die [Erneuerung der Schlüssel](konto.md#schlussel-erneuern) aus, zu der di
 Das Gerät, vor dem die Mitteilung warnt, hat im selben Augenblick eine Sitzung des Kontos. Damit
 es die Mitteilung nicht selbst entfernt, darf sie sieben Tage lang nur ein Gerät als gelesen
 markieren oder löschen, das das Konto schon vor ihr kannte: nicht das neue Gerät, kein weiteres
-neues nach ihm und keine Sitzung ohne Geräte-ID; „Alle gelesen“ lässt sie aus. Der Server schreibt
-die Mitteilung, bevor er sich das Gerät merkt, damit „vorher“ eindeutig ist. Das neue Gerät zeigt
+neues nach ihm und keine Sitzung ohne Geräte-ID; „Alle gelesen“ lässt sie aus. Mitteilung und
+Gerät tragen denselben Zeitpunkt, damit ein Gerät nie vor seiner eigenen Mitteilung bekannt ist.
+Solange sie gehalten ist, verdrängt sie auch nichts: Die Obergrenze von 200 Mitteilungen je Konto
+und die Länge der Liste zählen solche Mitteilungen für sich, sonst begrübe das neue Gerät sie unter
+Mitteilungen, die es selbst auslöst (etwa durch Abrufe eigener Einmal-Links). Das neue Gerät zeigt
 die Mitteilung mit dem Grund, warum sie bleibt. Nach sieben Tagen darf jede Sitzung sie entfernen,
 sonst bliebe sie für immer bei jemandem, der nur noch ein neues Gerät hat. Ein
 bösartiger Server kann die Mitteilung weglassen (Restrisiko von P-24).

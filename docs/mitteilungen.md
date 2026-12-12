@@ -24,7 +24,7 @@ gelesen. **Gelesen** und **Alle gelesen** tun das, ohne die Seite zu wechseln; d
 löscht eine Mitteilung. Kennwort hebt für jedes Konto die neuesten 200 auf. Die Mitteilung über ein
 neues Gerät bleibt auf diesem Gerät sieben Tage lang stehen, wie sie ist: Als gelesen markieren
 oder löschen kann sie bis dahin nur ein Gerät, das dein Konto schon vorher kannte
-([Konto](konto.md#gerate)).
+([Konto](konto.md#gerate)), und neuere Mitteilungen verdrängen sie in dieser Zeit nicht.
 
 | Mitteilung | Bekommst du, wenn … |
 | --- | --- |
