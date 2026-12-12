@@ -20,7 +20,7 @@ pub const BURST: u32 = 200;
 pub const PER_SECOND: u32 = 20;
 
 /// The events the two streams send (apps/server: sync/routes.ts, notifications/routes.ts)
-const EVENTS: [&str; 4] = ["ready", "record", "notification", "ping"];
+const EVENTS: [&str; 5] = ["ready", "record", "notification", "vault", "ping"];
 /// The only headers a stream needs (sync/http.ts watchVault, notifications-api.ts)
 const HEADERS: [&str; 2] = ["accept", "authorization"];
 const NOTIFICATIONS: &str = "/api/notifications/events";
