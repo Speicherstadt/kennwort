@@ -166,6 +166,9 @@ mit deinem nächsten Klick danach. Der Hinweis nach dem Kopieren sagt, was gilt.
 - **Popup der Browser-Extension**: wie die Web-App, solange das Popup offen ist. Es schließt sich,
   sobald du daneben klickst, etwa um das Passwort einzufügen; dann gibt es keinen nächsten Klick,
   und die Kopie bleibt liegen, bis du etwas anderes kopierst.
+- **Inline-Menü der Browser-Extension**: Einen Einmalcode, den das Menü kopiert (**Kopieren** oder
+  „Einmalcode nach dem Ausfüllen kopieren“), nimmt die Extension nicht wieder aus der
+  Zwischenablage ([Extension](extension.md#einmalcodes)).
 - **App unter iOS**: kopiert vorerst wie die Web-App im Browser.
 
 ### Updates der App

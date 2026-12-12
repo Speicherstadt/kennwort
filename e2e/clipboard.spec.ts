@@ -10,7 +10,7 @@ test.use({ locale: "de-DE" });
 
 const PASSWORD = "Kupfer-Rohr-17!";
 const COPIED =
-  "Passwort kopiert. Kennwort leert die Zwischenablage nach 30 Sekunden, spätestens mit deinem nächsten Klick in Kennwort, auch wenn dann etwas anderes darin liegt.";
+  "Passwort kopiert. Kennwort leert die Zwischenablage nach 30 Sekunden oder mit deinem ersten Klick in Kennwort danach, auch wenn dann etwas anderes darin liegt.";
 const READER = "/__e2e-clipboard-reader";
 
 /**
