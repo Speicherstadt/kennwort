@@ -69,4 +69,54 @@ test.describe("generator", { tag: "@phone" }, () => {
     await dialog.getByRole("button", { name: "Passwort erzeugen" }).click();
     await expect(field).not.toHaveValue(first);
   });
+
+  // Issue 199: no more typing blind, and what the wand made is there to see
+  test("a password typed or generated in the form can be seen, with the generator's options", async ({
+    page,
+  }) => {
+    await setUpCompany(page);
+    await page
+      .getByRole("button", { name: "Neu", exact: true })
+      .filter({ visible: true })
+      .first()
+      .click();
+    const dialog = page.getByRole("form", { name: "Neuer Eintrag" });
+    const field = dialog.getByLabel("Passwort", { exact: true });
+    await dialog.getByLabel("Titel").fill("Sparkasse");
+    await field.fill("Rohr-Ventil-2026!");
+    await expect(field).toHaveAttribute("type", "password");
+
+    // With the keyboard: the eye is the next stop after the field
+    await field.press("Tab");
+    const reveal = dialog.getByRole("button", { name: "Passwort aufdecken" });
+    await expect(reveal).toBeFocused();
+    await expect(reveal).toHaveAttribute("aria-pressed", "false");
+    await page.keyboard.press("Enter");
+    await expect(field).toHaveAttribute("type", "text");
+    await expect(field).toHaveValue("Rohr-Ventil-2026!");
+    const hide = dialog.getByRole("button", { name: "Passwort verdecken" });
+    await expect(hide).toBeFocused();
+    await expect(hide).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("Space");
+    await expect(field).toHaveAttribute("type", "password");
+    // Enter on the eye did not save the form
+    await expect(dialog).toBeVisible();
+
+    await dialog.getByRole("button", { name: "Passwort erzeugen" }).click();
+    await expect(field).toHaveAttribute("type", "text");
+    await expect(field).toHaveValue(/^.{20}$/);
+    await dialog.getByLabel("Länge: 20 Zeichen").fill("12");
+    await expect(dialog.getByText("Länge: 12 Zeichen")).toBeVisible();
+    await expect(field).toHaveValue(/^.{12}$/);
+    await dialog.getByRole("checkbox", { name: /^Sonderzeichen/ }).uncheck();
+    await expect(field).toHaveValue(/^[a-zA-Z0-9]{12}$/);
+    const { violations } = await new AxeBuilder({ page }).include("form:has(h1)").analyze();
+    expect(violations.map((v) => v.id)).toEqual([]);
+
+    const made = await field.inputValue();
+    await dialog.getByRole("button", { name: "Speichern" }).click();
+    await expect(dialog).toBeHidden();
+    await page.getByRole("button", { name: "Passwort aufdecken" }).click();
+    await expect(page.getByText(made, { exact: true })).toBeVisible();
+  });
 });

@@ -88,7 +88,11 @@ describe("company recovery attacks over HTTP", () => {
       accountId: w.anna.accountId,
       stateHash: new Uint8Array(32),
     });
-    const lying = lyingFetch(fetch, () => ({ state: "package", package: encodeBytes(forged) }));
+    const lying = lyingFetch(fetch, () => ({
+      state: "confirmed",
+      package: encodeBytes(forged),
+      token: "none",
+    }));
     const answer = (await (
       await lying(`${base}/auth/pairings/${announced.id}/poll`, {
         method: "POST",

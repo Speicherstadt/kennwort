@@ -150,6 +150,15 @@ export {
   signInWithPassphrase,
   signInWithRecoveryKey,
 } from "./auth/sign-in.ts";
+export {
+  dayOf,
+  daysUntil,
+  EXPIRES_FIELD,
+  expiryOf,
+  isDay,
+  utcDayOf,
+  utcSecondsOf,
+} from "./expiry.ts";
 export * from "./export/index.ts";
 export {
   AMBIGUOUS,

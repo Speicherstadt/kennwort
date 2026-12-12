@@ -1,5 +1,6 @@
 // K-303, part 4 (P-04): a new device announces a one-time key, the unlocked device answers with the
-// wrapped package, both see the same code, the unlocked device confirms; only then a session
+// wrapped package, both see the same code, the unlocked device confirms; only then the package and
+// a session (issue 175: before that the poll names the code alone)
 import { describe, expect, it } from "bun:test";
 import {
   bytes,
@@ -91,20 +92,12 @@ describe("adding a device", () => {
       device.secret,
     );
     expect(sent.status).toBe(200);
+    // Both screens show the same code; the package stays with the server until the confirmation
     const waiting = await device.poll();
-    expect(waiting.json.state).toBe("package");
-    expect(waiting.json.token).toBeUndefined();
-    const pkg = bytes().parse(waiting.json.package);
-    const opened = openDevicePackage(
-      device.keys.secretKey,
-      device.keys.publicKey,
-      device.secret,
-      pkg,
-    );
-    if (!opened.ok) throw new Error(opened.error);
-    expect(opened.value.secretKey).toEqual(owner.owner.secretKey);
-    // Both screens show the same code
-    expect(deviceCode(device.keys.publicKey, pkg)).toBe(deviceCode(sent.publicKey, sent.pkg));
+    expect(waiting.json).toEqual({
+      state: "answered",
+      code: deviceCode(sent.publicKey, sent.pkg),
+    });
 
     const confirmed = await owner.setup.request(`/api/pairings/${device.id}/confirm`, {
       method: "POST",
@@ -114,6 +107,16 @@ describe("adding a device", () => {
     const done = await device.poll();
     expect(done.json.state).toBe("confirmed");
     expect(done.json.accountId).toBe(encodeBytes(owner.owner.accountId));
+    const pkg = bytes().parse(done.json.package);
+    expect(waiting.json.code).toBe(deviceCode(device.keys.publicKey, pkg));
+    const opened = openDevicePackage(
+      device.keys.secretKey,
+      device.keys.publicKey,
+      device.secret,
+      pkg,
+    );
+    if (!opened.ok) throw new Error(opened.error);
+    expect(opened.value.secretKey).toEqual(owner.owner.secretKey);
     const unlocked = unlockWithDevicePackage(
       await storedOf(owner, done.json.token ?? ""),
       opened.value,
@@ -142,7 +145,7 @@ describe("adding a device", () => {
       (await owner.setup.request(`/api/pairings/${device.id}`, { token: anna.token })).status,
     ).toBe(404);
     expect((await confirm(anna.token)).status).toBe(404);
-    expect((await device.poll()).json.state).toBe("package");
+    expect((await device.poll()).json.state).toBe("answered");
     expect((await confirm(owner.token)).status).toBe(200);
   });
 

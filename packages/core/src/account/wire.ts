@@ -19,9 +19,14 @@ export const SessionWire = z.object({ accountId: z.string(), token: z.string().m
 
 /** Adding a device (P-04): what the server answers the new device and the unlocked one */
 export const AnnouncedWire = z.object({ id: z.string().min(1), pollToken: z.string().min(1) });
+/**
+ * Before the unlocked device confirmed, the new device hears only that an answer is there and the
+ * comparison code the server computed over it; the package itself comes with the confirmation
+ * (issue 175): a pairing someone announced to fish for a package gets none on a mere answer.
+ */
 export const PollWire = z.discriminatedUnion("state", [
   z.object({ state: z.literal("waiting") }),
-  z.object({ state: z.literal("package"), package: bytes() }),
+  z.object({ state: z.literal("answered"), code: z.string().regex(/^\d{6}$/) }),
   z.object({ state: z.literal("confirmed"), package: bytes(), token: z.string().min(1) }),
 ]);
 export type PollAnswer = z.infer<typeof PollWire>;

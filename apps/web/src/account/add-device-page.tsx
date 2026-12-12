@@ -1,16 +1,20 @@
 /**
- * The unlocked device (P-04): takes the pairing link (opened from the QR code or pasted), answers
- * with the package, shows the comparison code and admits the device only after the user confirms.
+ * The unlocked device (P-04): takes the pairing link (opened from the QR code or pasted), says what
+ * the other device gets, asks for the entry code that device shows and for the passphrase
+ * (issue 175), answers with the package, shows the comparison
+ * code and admits the device only after the user confirms.
  * An owner may instead choose a certified member and recover that member's access to the device
  * (K-307 part c, P-13): the member lost passphrase and Recovery Key, the owner answers with the
  * member's deposited AK.
  */
-import { encodeBytes, type MemberView } from "@kennwort/core";
-import { Button, Input, m } from "@kennwort/ui";
+import { type Derive, encodeBytes, type MemberView } from "@kennwort/core";
+import { Button, Icon, Input, m } from "@kennwort/ui";
+import { TriangleExclamationPoint } from "@kennwort/ui/icons";
 import { createSignal, Match, onSettled, Show, Switch } from "solid-js";
 import { Choice } from "../entries/choice.tsx";
 import { loadMembers, type MembersDeps } from "../members/members.ts";
 import type { Navigation } from "../navigation.ts";
+import type { Consent } from "../pairing/consent.ts";
 import { type PairingLink, readPairingLink } from "../pairing/link.ts";
 import { type AnswerError, answerPairing } from "../pairing/pairing.ts";
 import { type ApproveError, approveMember, confirmRecovery } from "../recovery/approve.ts";
@@ -26,6 +30,8 @@ const answerError = (error: AnswerError | ApproveError) =>
     "no-key": m.add_error_no_key(),
     "no-deposit": m.add_error_no_deposit(),
     refused: m.add_error_refused(),
+    "wrong-code": m.add_error_code(),
+    "wrong-passphrase": m.add_error_passphrase(),
   })[error];
 
 export type AddDeviceDeps = PairDeps & MembersDeps;
@@ -41,21 +47,122 @@ const recoverable = (views: MemberView[], me: MemberView | undefined) =>
       )
     : [];
 
+const memberName = (member: MemberView) => member.name ?? encodeBytes(member.accountId);
+
+type Answered = { link: PairingLink; code: string; member?: MemberView };
+type Typed = { text: string; member: MemberView | undefined; consent: Consent };
+
+/** What the other device gets, said before anything is sent (issue 175) */
+const Stakes = (props: { member: MemberView | undefined }) => (
+  <p
+    role="note"
+    class="flex items-start gap-2 rounded-xl border border-warning px-3.5 py-2.5 text-[13px]"
+  >
+    <span class="mt-0.5 text-warning" aria-hidden="true">
+      <Icon icon={TriangleExclamationPoint} />
+    </span>
+    <span>
+      {props.member ? m.add_recovery_stakes({ name: memberName(props.member) }) : m.add_stakes()}
+    </span>
+  </p>
+);
+
+/** The link, whose device it is, the code off that device and the passphrase */
+const ConnectForm = (props: {
+  link: string | undefined;
+  members: MemberView[];
+  busy: boolean;
+  onConnect: (typed: Typed) => void;
+}) => {
+  const [text, setText] = createSignal(() => props.link ?? "");
+  // Empty for this account's own new device, else the member's ID to recover
+  const [target, setTarget] = createSignal("");
+  const [code, setCode] = createSignal("");
+  const [passphrase, setPassphrase] = createSignal("");
+  const chosen = () => props.members.find((v) => encodeBytes(v.accountId) === target());
+  const submit = (event: SubmitEvent) => {
+    event.preventDefault();
+    const consent = { code: code(), passphrase: passphrase() };
+    props.onConnect({ text: text(), member: chosen(), consent });
+  };
+  return (
+    <>
+      <p class="text-[13px] text-muted-foreground">{m.add_text()}</p>
+      <Stakes member={chosen()} />
+      <form class="grid gap-4" onSubmit={submit}>
+        <Input
+          label={m.add_link()}
+          value={text()}
+          autocomplete="off"
+          onInput={(event) => setText(event.currentTarget.value)}
+        />
+        <Show when={props.members.length > 0}>
+          <Choice
+            label={m.add_for()}
+            value={target()}
+            options={[
+              { value: "", label: m.add_for_me() },
+              ...props.members.map((v) => ({
+                value: encodeBytes(v.accountId),
+                label: m.add_for_member({ name: memberName(v) }),
+              })),
+            ]}
+            onChange={setTarget}
+          />
+        </Show>
+        <Input
+          label={m.add_code()}
+          hint={m.add_code_hint()}
+          value={code()}
+          inputmode="numeric"
+          autocomplete="off"
+          class="font-mono tracking-widest"
+          onInput={(event) => setCode(event.currentTarget.value)}
+        />
+        <Input
+          label={m.add_passphrase()}
+          hint={m.add_passphrase_hint()}
+          type="password"
+          value={passphrase()}
+          autocomplete="current-password"
+          onInput={(event) => setPassphrase(event.currentTarget.value)}
+        />
+        <Button type="submit" variant="primary" disabled={props.busy}>
+          {props.busy ? m.working() : m.add_connect()}
+        </Button>
+      </form>
+    </>
+  );
+};
+
+/** The comparison code both devices show; only the user's word admits the device */
+const CompareStep = (props: { shown: Answered; onConfirm: () => void; onCancel: () => void }) => (
+  <>
+    <p class="text-[13px]">
+      {props.shown.member ? m.add_recovery_code_question() : m.add_code_question()}
+    </p>
+    <p class="text-center font-mono text-3xl tracking-widest" data-testid="pairing-code">
+      {`${props.shown.code.slice(0, 3)} ${props.shown.code.slice(3)}`}
+    </p>
+    <div class="flex flex-wrap gap-2">
+      <Button variant="primary" onClick={() => props.onConfirm()}>
+        {props.shown.member ? m.add_recovery_confirm() : m.add_confirm()}
+      </Button>
+      <Button onClick={() => props.onCancel()}>{m.pair_cancel()}</Button>
+    </div>
+  </>
+);
+
 export const AddDevicePage = (props: {
   nav: Navigation;
   session: Session;
   api: AddDeviceDeps;
   link?: string | undefined;
+  /** Argon2id as F-05 fixes it; only tests pass a lighter one */
+  derive?: Derive;
 }) => {
-  const [text, setText] = createSignal(props.link ?? "");
   const [members, setMembers] = createSignal<MemberView[]>([]);
-  // Empty for this account's own new device, else the member's ID to recover
-  const [target, setTarget] = createSignal("");
-  const [answered, setAnswered] = createSignal<{
-    link: PairingLink;
-    code: string;
-    member?: MemberView;
-  }>();
+  const [answered, setAnswered] = createSignal<Answered>();
   const [done, setDone] = createSignal(false);
   const [error, setError] = createSignal<string>();
   const [busy, setBusy] = createSignal(false);
@@ -67,26 +174,29 @@ export const AddDevicePage = (props: {
       if (loaded.ok) setMembers(recoverable(loaded.value.views, loaded.value.me));
     });
   });
-  const chosen = () => members().find((v) => encodeBytes(v.accountId) === target());
 
-  const connect = async (event: SubmitEvent) => {
-    event.preventDefault();
-    const link = readPairingLink(text());
+  const connect = async ({ text, member, consent }: Typed) => {
+    const link = readPairingLink(text);
     if (!link) return setError(m.add_error_link());
     const opened = props.session.opened();
     const secretKey = props.session.device()?.secretKey;
     if (!opened || !secretKey) return setError(m.error_unexpected());
-    const member = chosen();
     setBusy(true);
     const result = member
-      ? await approveMember(props.api, opened, member, link)
-      : await answerPairing(props.api, opened, secretKey, link);
+      ? await approveMember(props.api, opened, member, link, {
+          ...consent,
+          secretKey,
+          // The passphrase is the home's, whichever company is on screen (K-605)
+          home: props.session.companies.home(),
+          ...(props.derive ? { derive: props.derive } : {}),
+        })
+      : await answerPairing(props.api, opened, secretKey, link, consent, props.derive);
     setBusy(false);
     if (!result.ok) return setError(answerError(result.error));
     setError(undefined);
     setAnswered({ link, code: result.code, ...(member ? { member } : {}) });
   };
-  const confirm = async (shown: { link: PairingLink; member?: MemberView }) => {
+  const confirm = async (shown: Answered) => {
     const opened = props.session.opened();
     const confirmed =
       opened !== undefined &&
@@ -108,49 +218,20 @@ export const AddDevicePage = (props: {
         </Match>
         <Match when={answered()}>
           {(shown) => (
-            <>
-              <p class="text-[13px]">
-                {shown().member ? m.add_recovery_code_question() : m.add_code_question()}
-              </p>
-              <p class="text-center font-mono text-3xl tracking-widest" data-testid="pairing-code">
-                {`${shown().code.slice(0, 3)} ${shown().code.slice(3)}`}
-              </p>
-              <div class="flex flex-wrap gap-2">
-                <Button variant="primary" onClick={() => confirm(shown())}>
-                  {shown().member ? m.add_recovery_confirm() : m.add_confirm()}
-                </Button>
-                <Button onClick={() => props.nav.go("/settings")}>{m.pair_cancel()}</Button>
-              </div>
-            </>
+            <CompareStep
+              shown={shown()}
+              onConfirm={() => confirm(shown())}
+              onCancel={() => props.nav.go("/settings")}
+            />
           )}
         </Match>
         <Match when={true}>
-          <p class="text-[13px] text-muted-foreground">{m.add_text()}</p>
-          <form class="grid gap-4" onSubmit={connect}>
-            <Input
-              label={m.add_link()}
-              value={text()}
-              autocomplete="off"
-              onInput={(event) => setText(event.currentTarget.value)}
-            />
-            <Show when={members().length > 0}>
-              <Choice
-                label={m.add_for()}
-                value={target()}
-                options={[
-                  { value: "", label: m.add_for_me() },
-                  ...members().map((v) => ({
-                    value: encodeBytes(v.accountId),
-                    label: m.add_for_member({ name: v.name ?? encodeBytes(v.accountId) }),
-                  })),
-                ]}
-                onChange={setTarget}
-              />
-            </Show>
-            <Button type="submit" variant="primary" disabled={busy()}>
-              {busy() ? m.working() : m.add_connect()}
-            </Button>
-          </form>
+          <ConnectForm
+            link={props.link}
+            members={members()}
+            busy={busy()}
+            onConnect={(typed) => void connect(typed)}
+          />
         </Match>
       </Switch>
     </Card>
