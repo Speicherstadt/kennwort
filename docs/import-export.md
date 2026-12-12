@@ -386,7 +386,7 @@ Unter **Einstellungen → Exportieren** nimmst du einen Tresor oder alle Tresore
 
 | Format | Für | Was drin ist | Schutz |
 | --- | --- | --- | --- |
-| Verschlüsseltes JSON (empfohlen) | Kennwort selbst, als Sicherung oder für eine andere Installation | jeder Eintrag, wie er gespeichert ist: alle Arten und Felder, Verlauf, Tags, Favoriten, Einmalcodes und Passkeys; je Tresor sein Name | Argon2id und XChaCha20-Poly1305 ([F-13](sicherheitsdesign.md#f-13-verschlusselter-export-v1)) |
+| Verschlüsseltes JSON (empfohlen) | Kennwort selbst, als Sicherung oder für eine andere Installation | jeder Eintrag außerhalb des Papierkorbs, wie er gespeichert ist: alle Arten und Felder, Verlauf, Tags, Favoriten, Einmalcodes und Passkeys; je Tresor sein Name | Argon2id und XChaCha20-Poly1305 ([F-13](sicherheitsdesign.md#f-13-verschlusselter-export-v1)) |
 | KeePass (KDBX 4) | KeePass 2, KeePassXC und alles, was KDBX liest | eine Gruppe je Tresor; Titel, Benutzername, Passwort, Adresse, Notizen, Einmalcode (`otp`), weitere Adressen (`KP2A_URL`), jedes andere Feld unter seinem Namen, geheime Felder geschützt, Tags und frühere Passwörter | Argon2id (64 MiB, 3 Durchläufe) und ChaCha20 |
 | CSV im Bitwarden-Format | andere Passwortmanager (Bitwarden, Vaultwarden, Proton Pass und alle, die Bitwardens CSV lesen) | Spalten `folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp`; der Ordner ist der Tresor, eigene Felder stehen als `Name: Wert` in `fields` | **keiner** |
 

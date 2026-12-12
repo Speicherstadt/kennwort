@@ -78,7 +78,7 @@ Fokus) und legt den Eintrag in den Papierkorb seines Tresors. Unter der Liste ei
 unter „Alle Einträge“ steht dann, als Ghost-Knopf in `--muted-foreground` mit Papierkorb-Icon,
 „Papierkorb · N“; er öffnet einen Dialog mit einer Zeile je Eintrag (Titel, darunter Tresor und
 letzter Tag, rechts „Wiederherstellen“ und ein Icon-Knopf in `--danger` für „endgültig löschen“, der
-noch einmal fragt). Wer nur liest, sieht weder den Menüpunkt noch den Papierkorb.
+noch einmal fragt). Wer nur liest, sieht auch den Papierkorb nicht.
 
 **Eintrag bearbeiten und anlegen**: kein Dialog, sondern ein Formular an Ort und Stelle im Bereich
 des Eintrags, mittig in derselben Spalte wie die Anzeige (nichts springt beim Öffnen; zwei Spalten nur, wenn der Eintrag Zugriff und Verlauf zeigt), mit demselben Kopf

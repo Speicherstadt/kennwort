@@ -117,8 +117,9 @@ liegt. Darin stehen die gelöschten Einträge mit ihrem Tresor und dem letzten T
   Geräten, und der Server wirft alle Versionen des Eintrags und seine Freigaben weg. Das lässt sich
   nicht zurücknehmen.
 
-Nach 30 Tagen im Papierkorb wird ein Eintrag endgültig gelöscht: Kein Gerät zeigt ihn mehr, und das
-nächste Gerät von jemandem, der im Tresor bearbeiten darf, löscht ihn auch auf dem Server.
+Nach 30 Tagen im Papierkorb wird ein Eintrag endgültig gelöscht: Kein Gerät zeigt ihn mehr, und die
+Web-App oder Handy-App der nächsten Person, die im Tresor bearbeiten darf, löscht ihn beim Öffnen
+auch auf dem Server.
 
 Löschen, wiederherstellen und endgültig löschen darf, wer im Tresor bearbeiten oder verwalten darf.
 Wer nur liest, sieht weder **Löschen …** noch den Papierkorb, und der Server nimmt es von ihm nicht
@@ -250,8 +251,9 @@ Bevor Kennwort einen Eintrag zeigt, prüft dein Gerät, dass ihn ein Mitglied mi
 bearbeiten signiert hat, dass er zu diesem Tresor und dieser Stelle gehört und dass er nicht
 älter ist als eine Version, die das Gerät schon kannte. Einen Eintrag, der nicht passt, zeigt es
 nicht. Auch dass ein Eintrag endgültig gelöscht ist, glaubt es nur einem Mitglied, das bearbeiten
-darf, und nicht dem Server: Verschwindet ein Eintrag einfach, oder taucht ein gelöschter wieder auf,
-meldet das Gerät es. Wie das im Einzelnen geschützt ist, steht im
+darf, und nicht dem Server: Verschwindet ein Eintrag ohne eine solche Löschung, zeigt dein Gerät ihn
+weiter, wie es ihn kannte; taucht ein endgültig gelöschter wieder auf, zeigt es ihn nicht. Wie das
+im Einzelnen geschützt ist, steht im
 [Sicherheitsdesign](sicherheitsdesign.md#p-09-eintrage-speichern-und-lesen).
 
 Der Server bekommt nur Geheimtexte: Er sieht, dass es einen Eintrag gibt, wie groß er ist, wann
