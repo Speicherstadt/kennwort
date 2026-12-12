@@ -4,7 +4,7 @@
  * Cancel and the delete button dead until the vault's name is typed.
  */
 import { cleanName, confirmsName, type LifeError } from "@kennwort/client/vaults/vault-life.ts";
-import { Button, Dialog, DialogFooter, Input, m } from "@kennwort/ui";
+import { Button, Dialog, DialogFooter, Input, m, verbatim } from "@kennwort/ui";
 import { createEffect, createSignal, Show } from "solid-js";
 
 const alertClass = "rounded-lg border border-danger px-3 py-2 text-[13px] text-danger";
@@ -133,8 +133,7 @@ export const DeleteVaultDialog = (props: {
           label={m.vault_delete_type_label({ vault: props.name })}
           value={typed()}
           autocomplete="off"
-          autocapitalize="off"
-          spellcheck={false}
+          {...verbatim}
           onInput={(event) => setTyped(event.currentTarget.value)}
         />
         <Show when={props.error}>

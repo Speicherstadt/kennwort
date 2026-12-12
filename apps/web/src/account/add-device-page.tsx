@@ -8,7 +8,7 @@
  * member's deposited AK.
  */
 import { type Derive, encodeBytes, type MemberView } from "@kennwort/core";
-import { Button, Icon, Input, m } from "@kennwort/ui";
+import { Button, Icon, Input, m, verbatim } from "@kennwort/ui";
 import { TriangleExclamationPoint } from "@kennwort/ui/icons";
 import { createSignal, Match, onSettled, Show, Switch } from "solid-js";
 import { Choice } from "../entries/choice.tsx";
@@ -94,6 +94,7 @@ const ConnectForm = (props: {
           label={m.add_link()}
           value={text()}
           autocomplete="off"
+          {...verbatim}
           onInput={(event) => setText(event.currentTarget.value)}
         />
         <Show when={props.members.length > 0}>
@@ -116,6 +117,7 @@ const ConnectForm = (props: {
           value={code()}
           inputmode="numeric"
           autocomplete="off"
+          {...verbatim}
           class="font-mono tracking-widest"
           onInput={(event) => setCode(event.currentTarget.value)}
         />

@@ -15,6 +15,7 @@ import {
   pageClass,
   panelClass,
   panelTitleClass,
+  verbatim,
 } from "@kennwort/ui";
 import { Building2 } from "@kennwort/ui/icons";
 import type { JSX } from "@solidjs/web";
@@ -38,7 +39,7 @@ const linkErrorText = (error: LinkError | "link") =>
 type Done = { ok: true; value: string } | { ok: false; error: LinkError | "link" };
 
 /** A form that links a company: its name and one more field, then the switch to it */
-const LinkForm = (props: {
+export const LinkForm = (props: {
   title: string;
   field: string;
   hint: string;
@@ -73,6 +74,7 @@ const LinkForm = (props: {
         label={props.field}
         hint={props.hint}
         autocomplete="off"
+        {...verbatim}
         required
         onInput={(event) => setValue(event.currentTarget.value)}
       />
