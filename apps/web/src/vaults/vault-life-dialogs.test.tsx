@@ -51,6 +51,16 @@ describe("DeleteVaultDialog", () => {
       />
     ));
 
+  it("takes the name as typed: no spell check, no capital, no autocorrect on the field", () => {
+    // Solid 2 leaves an enumerated attribute out for `false` (#241): the autocorrect of a phone
+    // would change the very name the person has to type
+    const input = dialog().querySelector("input");
+    expect(input?.getAttribute("spellcheck")).toBe("false");
+    expect(input?.getAttribute("autocapitalize")).toBe("off");
+    expect(input?.getAttribute("autocorrect")).toBe("off");
+    expect(input?.getAttribute("autocomplete")).toBe("off");
+  });
+
   it("says how many entries and people it concerns, and that it is for good", () => {
     const root = dialog();
     expect(root.querySelector("[role=alertdialog]")).not.toBeNull();
