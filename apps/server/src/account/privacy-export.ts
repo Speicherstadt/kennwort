@@ -6,6 +6,7 @@
  * not go out; other accounts appear by ID only, as the server knows them. The entries of the
  * vaults are in the encrypted export of the app (K-504), which only a device can make.
  */
+import { createHash } from "node:crypto";
 import { encodeBytes } from "@kennwort/core";
 import { and, asc, eq, isNull, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
@@ -36,8 +37,20 @@ import {
 import { membersOf, storedEntries } from "../sync/vault-chain.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
 
-/** The format of the download; a new field keeps the version, a changed meaning raises it */
-export const PRIVACY_EXPORT_VERSION = 1;
+/**
+ * The format of the download; a new field keeps the version, a changed meaning raises it.
+ * Version 2: a device is named by the SHA-256 of its ID (`deviceIdSha256`), no longer by the ID.
+ */
+export const PRIVACY_EXPORT_VERSION = 2;
+
+/**
+ * A device's ID as the export names it. The ID is all that tells a device the account knows from
+ * a new one (auth/devices.ts), and this download was the one answer that gave it out: any session
+ * of the account could read a known device's ID here and sign in under it, as that device. The
+ * SHA-256 of 16 random bytes still tells the person's devices apart and cannot be turned back
+ * (review of #196).
+ */
+const deviceIdSha256 = (deviceId: string) => createHash("sha256").update(deviceId).digest("hex");
 
 const bytesOf = (value: Uint8Array | null | undefined) =>
   value && value.length > 0 ? encodeBytes(new Uint8Array(value)) : null;
@@ -86,7 +99,11 @@ const devicesOf = (db: Db, id: string) =>
     .innerJoin(authSession, eq(authSession.id, deviceSessions.sessionId))
     .where(eq(deviceSessions.accountId, id))
     .all()
-    .map((row) => ({ ...row, expiresAt: row.expiresAt.getTime() }));
+    .map(({ deviceId, ...row }) => ({
+      deviceIdSha256: deviceIdSha256(deviceId),
+      ...row,
+      expiresAt: row.expiresAt.getTime(),
+    }));
 
 const passkeysOf = (db: Db, id: string) =>
   db
@@ -267,12 +284,16 @@ export const privacyExport = (db: Db, companyId: string, id: string, at: number)
     },
     keys: keysOf(db, id),
     devices: devicesOf(db, id),
-    // Every device the account ever signed in from, by its random ID (issue #196)
+    // Every device the account knows, by the SHA-256 of its random ID (issue #196)
     knownDevices: db
       .select({ deviceId: knownDevices.deviceId, firstSeenAt: knownDevices.firstSeenAt })
       .from(knownDevices)
       .where(eq(knownDevices.accountId, id))
-      .all(),
+      .all()
+      .map(({ deviceId, firstSeenAt }) => ({
+        deviceIdSha256: deviceIdSha256(deviceId),
+        firstSeenAt,
+      })),
     passkeys: passkeysOf(db, id),
     identityProvider: oidc
       ? { issuer: oidc.issuer, subject: oidc.subject, name: oidc.name, linkedAt: oidc.linkedAt }
