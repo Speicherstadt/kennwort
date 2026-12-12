@@ -12,11 +12,11 @@ import {
   NotificationPrefs,
   wantsPush,
 } from "@kennwort/core";
-import { and, desc, eq, inArray, isNull, lt, not, type SQL } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, lt, not, type SQL } from "drizzle-orm";
 import type { Db } from "../db/database.ts";
 import { accounts, notificationPrefs, notifications } from "../db/schema.ts";
 import type { createHub } from "../sync/hub.ts";
-import { withinHold } from "./held.ts";
+import { oldestHeld, withinHold } from "./held.ts";
 
 /** Enough for months of a busy team; older ones go when a new one comes */
 export const MAX_NOTIFICATIONS = 200;
@@ -69,24 +69,36 @@ const currentRecipients = (db: Db, event: NotifyEvent) => {
 /**
  * Drops all but the newest MAX_NOTIFICATIONS rows of the account. Notices of a new device within
  * their hold are counted apart, with the same bound: no number of other notices pushes one out
- * (the device it warns of can make those itself, review of #196), and sign-ins alone cannot fill
- * the table either.
+ * (the device it warns of can make those itself, review of #196). Of the held ones the oldest
+ * always stays, with the newest up to the bound: who may take a held notice away hangs on the
+ * oldest (held.ts), and sign-ins alone must neither drop it nor fill the table.
  */
 const prune = (db: Db, accountId: string, at: number) => {
-  const young = withinHold(at) as SQL;
-  for (const group of [young, not(young)]) {
-    const inGroup = and(eq(notifications.accountId, accountId), group);
+  const held = withinHold(at) as SQL;
+  const oldest = oldestHeld(db, accountId, at);
+  const groups = [
+    { rows: held, keep: MAX_NOTIFICATIONS - 1, after: oldest },
+    { rows: not(held), keep: MAX_NOTIFICATIONS, after: undefined },
+  ];
+  for (const { rows, keep, after } of groups) {
+    const inGroup = and(eq(notifications.accountId, accountId), rows);
     const oldestKept = db
       .select({ createdAt: notifications.createdAt })
       .from(notifications)
       .where(inGroup)
       .orderBy(desc(notifications.createdAt))
       .limit(1)
-      .offset(MAX_NOTIFICATIONS - 1)
+      .offset(keep - 1)
       .get();
     if (oldestKept)
       db.delete(notifications)
-        .where(and(inGroup, lt(notifications.createdAt, oldestKept.createdAt)))
+        .where(
+          and(
+            inGroup,
+            lt(notifications.createdAt, oldestKept.createdAt),
+            after === undefined ? undefined : gt(notifications.createdAt, after),
+          ),
+        )
         .run();
   }
 };

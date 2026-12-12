@@ -145,7 +145,7 @@ describe("createNotifier", () => {
       .map((row) => row.createdAt)
       .sort((a, b) => a - b);
     // The first one, then a gap of the six that went, then the newest
-    expect(times.slice(0, 2)).toEqual([1_001, 1_008]);
+    expect(times.slice(0, 2)).toEqual([1_001, 1_007]);
     expect(times.at(-1)).toBe(1_000 + MAX_NOTIFICATIONS + 5);
   });
 

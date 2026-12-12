@@ -3,7 +3,8 @@
 // of them away, and that oldest one outlives every bound (held.ts, notify.ts).
 import { describe, expect, it } from "bun:test";
 import { encodeBytes } from "@kennwort/core";
-import { notifications } from "../db/schema.ts";
+import { eq } from "drizzle-orm";
+import { deviceSessions, notifications } from "../db/schema.ts";
 import {
   clearAll,
   DAY,
@@ -12,6 +13,8 @@ import {
   notesOf,
   type Owner,
   remove,
+  STRANGE_PHONE,
+  STRANGE_TABLET,
   signInFrom,
   strangePhone,
   strangeTablet,
@@ -25,7 +28,11 @@ import { LISTED } from "./routes.ts";
 const flood = async (owner: Owner, minutes: number, perMinute: number) => {
   for (let minute = 0; minute < minutes; minute++) {
     owner.setup.clock.advance(MINUTE);
-    for (let n = 0; n < perMinute; n++) await signInFrom(owner);
+    for (let n = 0; n < perMinute; n++) {
+      // A millisecond apart, as on a real clock: pruning goes by the time of a notice
+      owner.setup.clock.advance(1);
+      await signInFrom(owner);
+    }
   }
   owner.setup.clock.advance(MINUTE);
 };
@@ -74,27 +81,31 @@ describe("the first notice of a new device against more of them (#196)", () => {
     let tablet = await strangeTablet(owner);
     owner.setup.clock.advance(MINUTE);
     const [aboutPhone] = unreadNewDevices(await notesOf(owner, laptop)).slice(-1);
-    const sessionOf = async (token: string) => {
-      const listed = await owner.setup.request("/api/devices", { token });
-      const { devices } = (await listed.json()) as { devices: { id: string; current: boolean }[] };
-      return devices.find((device) => device.current)?.id ?? "";
-    };
+    // The device list goes by the real clock; the session of a device, straight from the table
+    const sessionOf = (deviceId: string) =>
+      owner.setup.db
+        .select()
+        .from(deviceSessions)
+        .where(eq(deviceSessions.deviceId, deviceId))
+        .all()
+        .at(-1)?.sessionId ?? "";
+    const signOut = async (deviceId: string, token: string) =>
+      expect(
+        (
+          await owner.setup.request(`/api/devices/${sessionOf(deviceId)}`, {
+            method: "DELETE",
+            token,
+          })
+        ).status,
+      ).toBe(200);
     for (let round = 0; round < 3; round++) {
       await clearAll(owner, phone, 1);
       await clearAll(owner, tablet, 1);
       // Each signs the other out, which forgets it, and both come back
-      const tabletSession = await sessionOf(tablet);
-      await owner.setup.request(`/api/devices/${tabletSession}`, {
-        method: "DELETE",
-        token: phone,
-      });
+      await signOut(STRANGE_TABLET, phone);
       owner.setup.clock.advance(MINUTE);
       tablet = await strangeTablet(owner);
-      const phoneSession = await sessionOf(phone);
-      await owner.setup.request(`/api/devices/${phoneSession}`, {
-        method: "DELETE",
-        token: tablet,
-      });
+      await signOut(STRANGE_PHONE, tablet);
       owner.setup.clock.advance(MINUTE);
       phone = await strangePhone(owner);
       owner.setup.clock.advance(MINUTE);
@@ -116,7 +127,7 @@ describe("the first notice of a new device against more of them (#196)", () => {
     await clearAll(owner, strange);
     expect(unreadNewDevices(await notesOf(owner, laptop))).toHaveLength(21);
     // One millisecond before the first notice is seven days old
-    owner.setup.clock.advance(NEW_DEVICE_HOLD_MS - 6 * DAY - 2 * MINUTE - 1);
+    owner.setup.clock.advance(NEW_DEVICE_HOLD_MS - 6 * DAY - 2 * MINUTE - 20 - 1);
     await clearAll(owner, strange);
     expect(unreadNewDevices(await notesOf(owner, laptop))).toHaveLength(21);
     // Seven days: the person had the week the hold gives. The phone now counts as a device the
@@ -177,6 +188,11 @@ describe("the first notice of a new device against more of them (#196)", () => {
     owner.setup.clock.advance(MINUTE);
     const mine = await notesOf(owner, laptop);
     expect(mine.notifications.map((note) => note.id)).toContain(first?.id ?? "");
-    expect(mine.notifications.at(-1)?.id).toBe(first?.id ?? "");
+    // The oldest and the newest of them, up to the list's limit
+    const heldOnList = mine.notifications.filter(
+      (note) => note.kind === "new-device" && !note.read,
+    );
+    expect(heldOnList).toHaveLength(LISTED);
+    expect(heldOnList.at(-1)?.id).toBe(first?.id ?? "");
   });
 });

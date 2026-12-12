@@ -6,7 +6,7 @@
  * it warns of (held.ts): that one sees it, but cannot mark it read or delete it.
  */
 import { encodeBytes, NotificationPrefs, PushSubscriptionWire } from "@kennwort/core";
-import { and, count, desc, eq, isNull, not, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNull, not, type SQL } from "drizzle-orm";
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import type { Db } from "../db/database.ts";
@@ -41,18 +41,23 @@ const own = (accountId: string, id?: string) =>
 const listOf = (db: Db, session: TenantEnv["Variables"]["session"], at: number) => {
   const { accountId } = session;
   const { holds } = newDeviceHold(db, session, at);
-  const newest = (group: SQL) =>
+  const some = (group: SQL, order: SQL, limit: number) =>
     db
       .select()
       .from(notifications)
       .where(and(own(accountId), group))
-      .orderBy(desc(notifications.createdAt))
-      .limit(LISTED)
+      .orderBy(order)
+      .limit(limit)
       .all();
-  // Notices of a new device within their hold are always on the list, whatever came after them
-  // (held.ts); the others up to the limit, as before
-  const young = withinHold(at) as SQL;
-  const rows = [...newest(young), ...newest(not(young))].sort((a, b) => b.createdAt - a.createdAt);
+  // Held notices of a new device are on the list whatever came after them (held.ts): the oldest
+  // always, with the newest of them; the others up to the limit, as before
+  const held = withinHold(at) as SQL;
+  const [oldest] = some(held, asc(notifications.createdAt), 1);
+  const rows = [
+    ...some(held, desc(notifications.createdAt), LISTED - 1).filter((row) => row.id !== oldest?.id),
+    ...(oldest ? [oldest] : []),
+    ...some(not(held), desc(notifications.createdAt), LISTED),
+  ].sort((a, b) => b.createdAt - a.createdAt);
   const unread =
     db
       .select({ value: count() })
