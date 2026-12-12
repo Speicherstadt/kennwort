@@ -66,8 +66,9 @@ const byPollToken = (db: Db, id: string, token: string, at: number) => {
 };
 
 /** Public: the new device announces itself, polls and may cancel; the poll token is its proof */
-export const pairingPublicRoutes = ({ db, auth, now, random, allow, address }: PairingDeps) =>
-  new Hono()
+export const pairingPublicRoutes = (deps: PairingDeps) => {
+  const { db, now, random, allow, address } = deps;
+  return new Hono()
     .post("/", async (c) => {
       if (!allow(`pairing:${address(c.req.raw, c.env as ClientEnv)}`))
         return c.json({ error: "too-many-requests" }, 429);
@@ -102,7 +103,7 @@ export const pairingPublicRoutes = ({ db, auth, now, random, allow, address }: P
       // Confirmed: one session, once; the pairing is gone with it
       const taken = db.delete(pairings).where(eq(pairings.id, row.id)).returning().get();
       if (!taken) return c.json({ error: "unknown-pairing" }, 404);
-      const session = await startSession(db, auth, row.accountId, c.req.raw);
+      const session = await startSession(deps, row.accountId, c.req.raw);
       return session
         ? c.json({
             state: "confirmed",
@@ -120,6 +121,7 @@ export const pairingPublicRoutes = ({ db, auth, now, random, allow, address }: P
       db.delete(pairings).where(eq(pairings.id, row.id)).run();
       return c.json({ cancelled: true });
     });
+};
 
 type Refusal = { error: string; status: 400 | 403 | 404 };
 

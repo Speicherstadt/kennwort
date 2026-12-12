@@ -45,6 +45,7 @@ const {
   publicUrl,
   authSecret,
   behindProxy,
+  logAddresses,
   setupCode,
   pwnedUrl,
   webRoot,
@@ -77,6 +78,7 @@ const auth = createAuth(db, {
   baseURL: origin,
   rpID: new URL(publicUrl).hostname,
   origin,
+  log,
 });
 const signIn = {
   auth,
@@ -118,6 +120,7 @@ const app = createApp({
   pwned,
   webRoot,
   secure,
+  logAddresses,
   operator: operatorToken
     ? { token: operatorToken, database, version: SERVER_VERSION, startedAt: Date.now() }
     : undefined,

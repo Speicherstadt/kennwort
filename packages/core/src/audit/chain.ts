@@ -42,6 +42,8 @@ export const SERVER_ACTIONS = [
   "oidc-linked",
   // A new passphrase (issue #185, P-03): recorded in the transaction that swaps the box of AK
   "passphrase-changed",
+  // A series of failed sign-ins locked the account (P-02); the subject is the way that was tried
+  "sign-in-locked",
 ] as const;
 export const CLIENT_ACTIONS = [
   "export",

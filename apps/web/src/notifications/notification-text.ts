@@ -46,6 +46,7 @@ const texts: Record<NotificationKind, (name: string, vault: string, known?: stri
   "update-available": () => m.notifications_update_available(),
   "backup-failed": () => m.notifications_backup_failed(),
   "backup-old": () => m.notifications_backup_old(),
+  "new-device": () => m.notifications_new_device(),
 };
 
 /** The page where the person checks and acts; a vault's own page where it has one */
@@ -79,6 +80,9 @@ const hrefOf = (note: Notification): string => {
     case "backup-failed":
     case "backup-old":
       return "/notifications";
+    // The device list, where the person signs out a device that is not theirs (issue #196)
+    case "new-device":
+      return "/settings#settings-devices";
   }
 };
 
@@ -118,4 +122,5 @@ export const kindLabels: Record<NotificationKind, () => string> = {
   "update-available": () => m.push_kind_update_available(),
   "backup-failed": () => m.push_kind_backup_failed(),
   "backup-old": () => m.push_kind_backup_old(),
+  "new-device": () => m.push_kind_new_device(),
 };

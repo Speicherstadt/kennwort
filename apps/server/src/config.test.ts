@@ -16,6 +16,7 @@ describe("readConfig", () => {
         publicUrl: "http://localhost:8100",
         authSecret: SECRET,
         behindProxy: false,
+        logAddresses: true,
         secure: false,
         push: { subject: "http://localhost:8100", extraHosts: [] },
         pwnedUrl: "https://api.pwnedpasswords.com/range/",
@@ -43,6 +44,7 @@ describe("readConfig", () => {
         publicUrl: "https://kennwort.weber-haustechnik.test",
         authSecret: SECRET,
         behindProxy: true,
+        logAddresses: true,
         secure: true,
         push: { subject: "https://kennwort.weber-haustechnik.test", extraHosts: [] },
         pwnedUrl: "https://api.pwnedpasswords.com/range/",
@@ -182,6 +184,17 @@ describe("readConfig", () => {
         ok: false,
         error: [name],
       });
+  });
+
+  it("lets the operator keep addresses out of the security log (#196)", () => {
+    const off = readConfig({ ...base, KENNWORT_LOG_ADDRESSES: "false" });
+    expect(off.ok && off.value.logAddresses).toBe(false);
+    const on = readConfig({ ...base, KENNWORT_LOG_ADDRESSES: "true" });
+    expect(on.ok && on.value.logAddresses).toBe(true);
+    expect(readConfig({ ...base, KENNWORT_LOG_ADDRESSES: "kurz" })).toEqual({
+      ok: false,
+      error: ["KENNWORT_LOG_ADDRESSES"],
+    });
   });
 
   it("takes a token for the operator's status of at least 32 characters, never the session secret (#197)", () => {

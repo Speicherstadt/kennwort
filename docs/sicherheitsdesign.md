@@ -625,13 +625,34 @@ Geheimtexten.
   Schlüssel. Ein unbekanntes Konto bekommt eine Herausforderung mit einem gleichbleibenden
   Schein-Salt, sodass sich Konten nicht erfragen lassen. Auch eine Einladung verrät nichts über
   Konten: Erst das gültige Token, dann die Frage, ob die Konto-ID schon vergeben ist.
+- **Sichtbar** für den Betreiber: Jeder Fehlversuch (`sign-in-failed`), die Sperre
+  (`sign-in-locked`), jeder Versuch auf ein gesperrtes Konto (`sign-in-while-locked`) und jedes
+  erreichte Limit einer Route unter `/auth` (`rate-limited`, auch Better Auths eigenes) ist eine
+  Log-Zeile `security` mit dieser Adresse, für fail2ban
+  ([Verwaltung](verwaltung.md#sicherheits-log)); `KENNWORT_LOG_ADDRESSES=false` lässt die Adresse
+  weg. Die Zeile nennt nur, was der Server selbst gewählt oder geprüft hat: einen festen
+  Ereignisnamen, die Adresse aus der Regel oben (nie ein fremdes `X-Forwarded-For`), die ID eines
+  Kontos, das es gibt, und den Pfad der Route. Was jemand als Kontonamen schickt, steht nie darin:
+  Es könnte eine vertippte Passphrase sein oder eine gefälschte Zeile. Jede Log-Zeile ist eine
+  Zeile JSON, auch die Fehlermeldungen von Better Auth, die einen `Origin` oder eine `callbackURL`
+  aus der Anfrage nennen; Zeilenumbrüche in einem Wert, auch U+0085, U+2028 und U+2029, werden
+  maskiert, und Ereignis und Adresse stehen vor allem, was ein Client beeinflusst. So kann niemand
+  eine fremde Adresse ins Log schreiben und sperren lassen. Die Anmeldung nimmt nur JSON an
+  (`Content-Type: application/json`); das schickt ein Browser nicht ungefragt an eine fremde Seite,
+  sodass keine Webseite den Browser ihrer Besucher einen Fehlversuch unter deren Adresse schreiben
+  lassen kann. Ein erreichtes Limit kann sie so auslösen, deshalb zählt der Filter in
+  [Verwaltung](verwaltung.md#sicherheits-log) nur `sign-in-failed`.
+- **Sichtbar** für Inhaber und Admins: Die Sperre steht als `sign-in-locked` im Audit-Log
+  ([P-20](#p-20-audit-log)), höchstens einmal je Konto in 15 Minuten und ohne Adresse, denn die
+  Kette lässt sich später nicht kürzen. Das Fenster der Sperre gleitet: Sind vier Fehlversuche
+  darin, sperrt jeder weitere neu; ohne die Grenze schriebe dann jeder Versuch einen Eintrag. Auch eine falsche Passphrase beim Löschen des Kontos zählt mit.
 
 Umgesetzt in `apps/server/src/auth/` und `apps/server/src/app.ts` (Better Auth mit Passkeys,
 Bearer-Sitzungen und den gemeinsamen Grundwerten aus `@speicherstadt/auth-baseline` – 20/min
 Ratenbegrenzung, gesperrtes `/update-user` und `/change-email`, keine implizite Kontoverknüpfung,
 keine gespeicherten Anbieter-Tokens –, `@speicherstadt/auth-security` für Client-IP,
-Einrichtungs-Code und Origin-Prüfung, Anmelde-Schlüssel, Einladungen) und
-`packages/core/src/auth/sign-in.ts` (die Seite des Geräts).
+Einrichtungs-Code und Origin-Prüfung, Anmelde-Schlüssel, Einladungen; `security-events.ts` für
+Log und Audit-Eintrag) und `packages/core/src/auth/sign-in.ts` (die Seite des Geräts).
 
 **Wehrt ab:** E-24, E-27, E-03.
 
@@ -970,7 +991,56 @@ Sitzung schiebt sie weiter) und der eigenen markiert;
 Abmelden widerruft nur die Sitzung: Das Gerät kennt Konto-ID und Secret Key weiter und kann sich mit
 der Passphrase neu anmelden. Den Zugang ganz entziehen erst Austritt und Schlüsselwechsel (K-307).
 „Dieses Gerät abmelden“ löscht dazu Konto-ID und Secret Key vom Gerät.
-Umgesetzt in `apps/server/src/auth/devices.ts` und `apps/web/src/frame/devices-section.tsx`.
+
+Der Server merkt sich je Konto die Geräte-IDs, von denen es sich angemeldet hat (`known_devices`),
+auch über das Ende der Sitzung hinaus. Meldet sich eine an, die er für das Konto nicht kennt – mit
+Passphrase, Recovery Key, Passkey oder über eine Kopplung –, schreibt er der Person genau eine
+Mitteilung `new-device` ([P-24](#p-24-mitteilungen-und-web-push)). Eine Anmeldung ohne oder mit
+fehlerhafter Geräte-ID gilt jedes Mal als neu, sonst bliebe still, wer die Kopfzeile weglässt. Das
+erste Gerät eines neuen Kontos (Firma anlegen, Einladung, Anmeldedienst) wird nur gemerkt. Meldet
+ein anderes Gerät des Kontos eines ab, vergisst der Server dessen Geräte-ID wieder, gleich wie es
+sich angemeldet hatte: Sonst bliebe jede weitere Anmeldung still, nachdem die Person ein fremdes
+Gerät abgewiesen hat. Meldet ein Gerät sich selbst oder eine ältere eigene Sitzung ab, bleibt es
+bekannt.
+
+Die Geräte-ID wählt das Gerät selbst, und sie ist alles, woran der Server ein bekanntes erkennt:
+Wer die ID eines bekannten Geräts hat, meldet sich als dieses an. Der Server gibt sie deshalb in
+keiner Antwort heraus; der Datenexport des Kontos
+([P-28](#p-28-konto-loschen-und-daten-herunterladen)) nennt nur ihre SHA-256-Prüfsumme. Die
+Mitteilung meldet verlässlich nur die **erste** Anmeldung eines fremden Geräts, von jemandem, der
+Passphrase und Secret Key oder das Kit hat. Wer einmal angemeldet war, kann still wiederkommen,
+unter der eigenen ID, wenn er sich selbst abgemeldet hat, bevor die Person es tut. Ihn schließt
+erst die [Erneuerung der Schlüssel](konto.md#schlussel-erneuern) aus, zu der die Mitteilung rät.
+
+Das Gerät, vor dem die Mitteilung warnt, hat im selben Augenblick eine Sitzung des Kontos und
+könnte die Mitteilung sonst selbst entfernen. Eine Mitteilung `new-device` ist deshalb sieben Tage
+lang **gehalten**. Wer in dieser Zeit eine gehaltene als gelesen markieren oder löschen darf, hängt
+an der **ältesten** gehaltenen Mitteilung des Kontos:
+
+| Sitzung | darf eine gehaltene Mitteilung entfernen |
+| --- | --- |
+| eines Geräts, das das Konto schon vor der ältesten gehaltenen Mitteilung kannte | ja, jede |
+| eines Geräts, vor dem eine gehaltene Mitteilung warnt, oder das nach der ältesten bekannt wurde – auch eines, das von einem anderen abgemeldet wurde und sich neu angemeldet hat | nein, keine, auch nicht die über spätere Geräte |
+| ohne Geräte-ID | nein, keine |
+| jede, wenn die Mitteilung älter als sieben Tage ist | ja: Sie ist nicht mehr gehalten |
+
+Die älteste gehaltene Mitteilung endet auf zwei Wegen: nach sieben Tagen, damit niemand, dem nur
+ein neues Gerät geblieben ist, sie für immer behält, oder wenn ein Gerät aus der ersten Zeile sie
+löscht – das ist das Wort der Person, dass das neue Gerät ihres ist; als gelesen markieren genügt
+dafür nicht. Danach ist die nächste die älteste. Ein neues Gerät zählt also erst als bekannt, wenn
+seine eigene Mitteilung und jede ältere sieben Tage alt oder so gelöscht ist; bis dahin räumt es
+auch die Mitteilungen späterer Anmeldungen nicht ab, die es selbst auslösen kann. Mitteilung und
+Gerät tragen denselben Zeitpunkt, damit ein Gerät nie vor seiner eigenen Mitteilung bekannt ist.
+
+Auch sonst entfernt nichts eine gehaltene Mitteilung: Die Obergrenze von 200 Mitteilungen je Konto
+zählt gehaltene für sich und löscht von ihnen nie die älteste, nur die mittleren; die Liste zeigt
+die älteste immer, dazu die neuesten. Sonst begrübe das neue Gerät die Mitteilung unter solchen,
+die es selbst auslöst (Abrufe eigener Einmal-Links, weitere Anmeldungen). „Alle gelesen“ lässt
+gehaltene aus, und das Gerät zeigt sie mit dem Grund, warum sie bleiben. Jede Anmeldung eines
+unbekannten Geräts schreibt weiter ihre eigene Mitteilung; zusammengefasst werden sie nicht. Ein
+bösartiger Server kann die Mitteilung weglassen (Restrisiko von P-24).
+Umgesetzt in `apps/server/src/auth/devices.ts`, `apps/server/src/notifications/held.ts` und
+`apps/web/src/frame/devices-section.tsx`.
 
 Was die Seiten der Web-App vom Server laden (Geräte, Mitglieder, Richtlinie), hält
 TanStack Query (`apps/web/src/queries.ts`): ein Cache je geöffnetem Konto, nur im Speicher, ohne
@@ -1482,6 +1552,25 @@ signatur  = F-03(autor, "entry", tresor-ID, eintrags-ID, version, epoche, SHA-51
   (das ist ein neues Löschen mit eigener Frist). Weil auch ein Grabstein nur zählt, solange
   sein Autor bearbeiten darf, schreibt ein Schlüsselwechsel ([P-11](#p-11-austritt-und-schlusselwechsel))
   und das Herabstufen auf „lesen“ ihn neu wie jeden Eintrag.
+- **Verschieben** in einen anderen Tresor ist ein neuer Eintrag dort und ein Grabstein hier, in
+  dieser Reihenfolge (`packages/client/src/entries/entry-move.ts`): Der Client versiegelt den
+  Inhalt, den der nächste Abgleich im alten Tresor schriebe (eine wartende Änderung, sonst die
+  bekannte Version; `leaving` in `packages/core/src/sync/move.ts`), unter einem neuen EK und dem
+  VKₑ des Ziels, mit einer **neuen Eintrags-ID** (eine ID kommt nach ihrem Grabstein nicht zurück,
+  also könnte ein Eintrag sonst nie zurückwandern), und schreibt erst, wenn der Server des Ziels
+  ihn genommen hat, den Grabstein im alten Tresor. Die Änderungsmarken nach
+  [P-11](#p-11-austritt-und-schlusselwechsel) wandern mit (`moveIn`), und wie beim nächsten
+  Schreiben im alten Tresor markiert `leaving` die geheimen Felder für jeden, der ihn verlassen hat
+  und die Epoche der bekannten Version lesen konnte: Was er lesen konnte, bleibt „Zum Ändern“.
+  Freigaben fallen mit dem Grabstein weg. Beide Schritte sind gewöhnliche Schreibvorgänge: Der
+  Server verlangt im Ziel wie in der Quelle die Rolle „bearbeiten“, den Grabstein nimmt er nur mit
+  der Signatur seines Autors. Was einer der Server nicht nimmt, bleibt nicht in der Warteschlange
+  (wie beim Löschen): Scheitert der erste Schritt, wird nichts gelöscht und im Ziel kommt später
+  nichts an; scheitert der zweite, nennt der Client die Einträge, die jetzt in beiden Tresoren
+  stehen, und schreibt den Grabstein nicht später von selbst. Ein Eintrag, den ein anderes Gerät
+  im alten Tresor ändert, während dieses ihn verschiebt, endet mit dem Grabstein samt dieser
+  Änderung. Wer den Eintrag im alten Tresor lesen konnte, kennt seinen Inhalt weiter; der Wechsel
+  in einen kleineren Kreis ändert kein Passwort.
 - **Frist im Papierkorb**: 30 Tage nach `trashedAt` zeigt kein Client den Eintrag mehr; die Web-App
   (auch als Handy-App) eines Mitglieds, das bearbeiten darf, schreibt den Grabstein, sobald sie die
   Tresore das nächste Mal lädt (`apps/web/src/app-stores.ts`,
@@ -2989,10 +3078,12 @@ eingeschobene Zeile.
 
 Ein Ereignis ist `enc("kennwort/audit-event/v1", firma, nr, zeit, wer, was, worum, signatur)`; die
 Kette beginnt bei 32 Null-Bytes und hat je Firma eigene Nummern ab 0. Der Server schreibt selbst:
-Anmeldung (jede neue Sitzung), Einladung erstellt und angenommen, Tresor angelegt und gelöscht
-(`vault-deleted`, wenn er das signierte `löschen` eines Verwalters speichert, P-06), eine geänderte
-Passphrase (`passphrase-changed`, [P-03](#p-03-entsperren)) und die Schritte des Notfallzugriffs
-(P-14). Ein Client signiert `sign("audit", firma, wer, was, worum)` mit seinem
+Anmeldung (jede neue Sitzung), die Sperre eines Kontos nach einer Serie falscher Anmeldungen
+(`sign-in-locked`; `wer` ist das Konto, `worum` der Weg: `passphrase`, `recovery` oder `delete`),
+Einladung erstellt und angenommen, Tresor angelegt und gelöscht (`vault-deleted`, wenn er das
+signierte `löschen` eines Verwalters speichert, P-06), eine geänderte Passphrase
+(`passphrase-changed`, [P-03](#p-03-entsperren)) und die Schritte des Notfallzugriffs (P-14). Ein
+Client signiert `sign("audit", firma, wer, was, worum)` mit seinem
 Ed25519-Schlüssel (Handlungen: `export`, `recovery`, `key-rotation`, `emergency-access` und seit
 K-307 Teil e `account-rekey`); nach einer Erneuerung der Schlüssel (P-12) prüft `verifyAudit` eine
 Handlung gegen jeden Schlüssel, den das Konto hatte; `worum` ist eine ID, die er einmal wählt, dieselbe Handlung mit derselben ID
@@ -3301,6 +3392,7 @@ ohnehin bearbeitet, und nur mit dem, was er ohnehin weiß:
 | `member-enrolled` | Inhaber und Admins (sie vergleichen den Code, [P-25](#p-25-anmeldung-uber-openid-connect)) | Konto-ID | das neue Konto |
 | `update-available` | Inhaber und Admins jeder Firma auf dem Server, einmal je Release | – | – |
 | `backup-failed`, `backup-old` | Inhaber und Admins jeder Firma auf dem Server, einmal je Störung: das automatische Backup ist gescheitert oder das letzte älter als die Frist | – | – |
+| `new-device` | die Person selbst, einmal je Gerät, das ihr Konto noch nicht kannte ([P-04](#p-04-neues-gerat)) | – | – |
 
 Eine Mitteilung ist eine Zeile mit Art, Betreff-ID, Auslöser-ID, Zeit und „gelesen“. Namen von
 Tresoren und Einträgen kennt der Server nicht (sie sind verschlüsselt, P-15), und auch Namen, die er
@@ -3621,8 +3713,9 @@ das Löschen über dieselben signierten Mitgliedschaftsänderungen wie ein Austr
    mit dessen eigener Passphrase und zuletzt das Stammkonto, damit nie ein Konto übrig bleibt, dessen
    Zugang nur das gelöschte Stammkonto kannte. Danach vergisst das Gerät das Konto samt Offline-Kopie.
 6. **Daten herunterladen**: `GET /api/account/export` liefert als JSON (`kennwort-privacy-export`,
-   Version 1) Konto, öffentliche Schlüssel und Zertifikate, die versiegelten Daten so, wie sie liegen,
-   Geräte mit Adresse und Browser, Passkeys, die Person beim Anmeldedienst, Fehlversuche,
+   Version 2) Konto, öffentliche Schlüssel und Zertifikate, die versiegelten Daten so, wie sie liegen,
+   Geräte mit Adresse und Browser (statt der Geräte-ID ihre SHA-256-Prüfsumme `deviceIdSha256`, seit
+   Version 2, [P-04](#p-04-neues-gerat)), Passkeys, die Person beim Anmeldedienst, Fehlversuche,
    Mitteilungen, Push-Adressen, die Tresore, deren Log die Person nennt, mit ihrer Rolle,
    Anfragen, Freigaben, Notfallzugriffe, Einmal-Links, Einladungen und die Audit-Ereignisse, in denen
    sie handelt oder betroffen ist. Nicht darin sind Sitzungs-Token und Daten anderer Personen; die

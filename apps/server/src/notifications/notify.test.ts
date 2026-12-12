@@ -113,6 +113,54 @@ describe("createNotifier", () => {
     expect(s.rows().filter((id) => id === "jonas")).toHaveLength(MAX_NOTIFICATIONS);
   });
 
+  it("keeps a notice of a new device of the last seven days whatever comes after it (#196)", () => {
+    const s = setup();
+    s.notify({ companyId: "weber", recipients: ["anna"], kind: "new-device" });
+    for (let index = 0; index < MAX_NOTIFICATIONS + 5; index++)
+      s.notify({
+        companyId: "weber",
+        recipients: ["anna"],
+        kind: "link-opened",
+        subject: `l${index}`,
+      });
+    const kinds = s.db
+      .select()
+      .from(notifications)
+      .all()
+      .map((row) => row.kind);
+    expect(kinds.filter((kind) => kind === "new-device")).toHaveLength(1);
+    // The others keep their own bound
+    expect(kinds.filter((kind) => kind === "link-opened")).toHaveLength(MAX_NOTIFICATIONS);
+  });
+
+  it("bounds the notices of new devices among themselves, and keeps the oldest of them (#196)", () => {
+    const s = setup();
+    for (let index = 0; index < MAX_NOTIFICATIONS + 5; index++)
+      s.notify({ companyId: "weber", recipients: ["anna"], kind: "new-device" });
+    expect(s.rows()).toHaveLength(MAX_NOTIFICATIONS);
+    const times = s.db
+      .select()
+      .from(notifications)
+      .all()
+      .map((row) => row.createdAt)
+      .sort((a, b) => a - b);
+    // The first one, then a gap of the six that went, then the newest
+    expect(times.slice(0, 2)).toEqual([1_001, 1_007]);
+    expect(times.at(-1)).toBe(1_000 + MAX_NOTIFICATIONS + 5);
+  });
+
+  it("writes the time the event names, where it names one (#196)", () => {
+    const s = setup();
+    s.notify({ companyId: "weber", recipients: ["anna"], kind: "new-device", at: 777 });
+    expect(
+      s.db
+        .select()
+        .from(notifications)
+        .all()
+        .map((row) => row.createdAt),
+    ).toEqual([777]);
+  });
+
   it("keeps working when a push fails", async () => {
     const db = openDatabase(":memory:");
     migrate(db);

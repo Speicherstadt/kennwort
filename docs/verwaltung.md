@@ -38,7 +38,10 @@ danach wechselt Kennwort den Tresor-Schlüssel und setzt alles, was die Person l
 ## Nachvollziehen und prüfen
 
 - **Audit-Log**: wer wann was getan hat, als Hash-Kette, die sich nicht stellenweise ändern lässt;
-  Exporte, Einmal-Links und Wiederherstellungen stehen darin.
+  Exporte, Einmal-Links und Wiederherstellungen stehen darin, ebenso die Sperre eines Kontos nach
+  einer Serie falscher Anmeldungen (`sign-in-locked`, höchstens ein Eintrag je Konto in 15 Minuten).
+- **Neues Gerät**: Meldet sich ein Gerät an, das ein Konto noch nicht kannte, bekommt die Person
+  eine [Mitteilung](mitteilungen.md) mit Link zu ihrer Geräteliste.
 - **Sicherheits-Übersicht und Monatsbericht**: schwache, mehrfach verwendete und geleakte
   Passwörter, für Inhaber und Admins jeden Monat als Bericht ([Sicherheits-Übersicht](sicherheit.md)).
 - **Export**: Inhaber und Admins exportieren Tresore verschlüsselt, als KeePass-Datei oder CSV
@@ -102,3 +105,76 @@ Monitoring im selben Container-Netz kann das genauso.
   beide gesetzt, in beiden). Das Token verlässt den Server so nicht.
 - **Keine Geheimnisse, keine Namen.** Die Antwort enthält nur die Felder oben; das Token steht
   in keinem Log.
+
+### Angriffe erkennen: Sicherheits-Log und fail2ban { #sicherheits-log }
+
+Der Server schreibt für jeden Angriffsversuch auf eine Anmeldung eine eigene Log-Zeile (JSON, Stufe
+`warn`, `"message":"security"`), getrennt vom Anfrage-Log:
+
+| `event` | Wann |
+| --- | --- |
+| `sign-in-failed` | eine Anmeldung mit falscher Passphrase oder falschem Recovery Key, auch die falsche Passphrase beim Löschen des Kontos |
+| `sign-in-locked` | der Fehlversuch, der das Konto sperrt (fünf in 15 Minuten); dazu ein Eintrag im Audit-Log, höchstens einer je Konto in 15 Minuten |
+| `sign-in-while-locked` | ein weiterer Versuch auf ein gesperrtes Konto |
+| `rate-limited` | eine Adresse hat das Limit einer Anmelde-Route erreicht (Antwort 429), mit `path` |
+
+```json
+{"time":"2026-12-11T09:14:03.512Z","level":"warn","message":"security","event":"sign-in-failed","address":"203.0.113.7","account":"3q2-7wAAAAAAAAAAAAAAAA"}
+```
+
+`address` ist die Adresse der Verbindung, hinter einem Reverse Proxy (`KENNWORT_BEHIND_PROXY=true`)
+die, die der Proxy selbst angehängt hat; was ein Fremder in `X-Forwarded-For` schreibt, kommt nie
+ins Log. Das gilt nur, solange niemand außer dem Proxy den Port des Servers erreicht – wie in
+`docker/compose.yaml` und den Quadlet-Units. `account` steht nur da, wenn es das Konto gibt; was
+jemand als Kontonamen eintippt, schreibt der Server nicht mit. Token, Schlüssel und Passphrasen
+stehen in keinem Log. Mit `KENNWORT_LOG_ADDRESSES=false` lässt der Server die Adresse weg
+([Datenschutz](datenschutz.md#das-log-des-servers)); mit `KENNWORT_LOG_LEVEL=error` fehlen die
+Zeilen ganz.
+
+Ein Beispiel für [fail2ban](https://github.com/fail2ban/fail2ban), das eine Adresse nach zehn
+Fehlversuchen in zehn Minuten für eine Stunde sperrt. Der Filter:
+
+```ini
+# /etc/fail2ban/filter.d/kennwort.conf
+[Definition]
+failregex = ^(?:\S+ \S+ )?\{"time":"[^"]*","level":"warn","message":"security","event":"sign-in-failed","address":"<ADDR>"
+```
+
+Der Anfang `^(?:\S+ \S+ )?` gehört dazu: Der Filter passt nur auf eine Zeile, die mit der
+Sicherheitszeile beginnt (im Journal stehen Rechner und Unit davor), nie auf denselben Text
+mitten in einer anderen Zeile. Er zählt mit Absicht nur `sign-in-failed`, denn die beiden anderen
+Zeilen entstehen auch bei Unbeteiligten, und die würden mit ausgesperrt:
+
+- `sign-in-while-locked` schreibt auch die Person selbst, wenn ein Fremder ihr Konto gesperrt hat.
+- `rate-limited` kann eine fremde Webseite auslösen: Sie lässt den Browser ihrer Besucher Anfragen
+  an deinen Server schicken, und die kommen von deren Adresse. Einen Fehlversuch bringt sie so
+  nicht zustande; die Anmeldung nimmt nur JSON an, und das schickt ein Browser nicht ungefragt an
+  eine fremde Seite.
+
+Und das Jail, hier für Podman Quadlet oder Docker mit dem Log-Treiber `journald`:
+
+```ini
+# /etc/fail2ban/jail.d/kennwort.conf
+[kennwort]
+enabled = true
+filter = kennwort
+backend = systemd
+journalmatch = CONTAINER_NAME=kennwort
+port = http,https
+maxretry = 10
+findtime = 10m
+bantime = 1h
+```
+
+Passe es an deine Installation an und prüfe es mit `fail2ban-regex`, bevor du dich darauf verlässt:
+
+- Sieh zuerst im Log nach, dass `address` die Adresse des Clients zeigt und nicht die des Proxys;
+  sonst stimmt `KENNWORT_BEHIND_PROXY` nicht, und fail2ban sperrte den Proxy.
+- Pakete an einen Container laufen nicht durch die Kette `INPUT`. Bei Docker gehört die Sperre in
+  `DOCKER-USER` (`chain = DOCKER-USER`), sonst in die Kette für weitergeleitete Pakete.
+- Das mitgelieferte `compose.yaml` schreibt die Logs mit dem Treiber `json-file`, nicht ins
+  Journal, und der Container heißt dort anders (`docker ps`). Stell dafür den Treiber des Dienstes
+  `kennwort` auf `journald` um, oder lass fail2ban eine Datei lesen, in die du das Log des
+  Containers schreibst: eine Zeile des Servers je Zeile, ohne Präfix davor.
+- Teilen sich mehrere Personen eine Adresse, etwa das Büro hinter einem Router, zählen ihre
+  Fehlversuche zusammen: Trag eure eigene Adresse unter `ignoreip` ein.
