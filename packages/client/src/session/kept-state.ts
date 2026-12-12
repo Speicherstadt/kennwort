@@ -40,7 +40,8 @@ export const withKeptState = (
  * A state just written, merged with the one kept meanwhile (by another tab, or by the popup and the
  * inline menu), as withKeptState merges: the higher of each, under the higher counter. Keeping it
  * replaced nothing another page saw first. A written state that does not open with these keys (the
- * account was locked meanwhile) is kept as it is.
+ * account was locked meanwhile, AK overwritten) cannot be merged: the kept one stays, which may
+ * hold what this write never saw; the server has the written one, and the next unlock merges it.
  */
 export const keptWith = (
   holder: Omit<Holder, "state">,
@@ -49,7 +50,7 @@ export const keptWith = (
 ): KeptState => {
   if (!known) return written;
   const state = openState(holder.accountKey, holder.accountId, written.counter, written.sealed);
-  if (!state.ok) return written;
+  if (!state.ok) return known;
   return withKeptState({ ...holder, state: state.value }, known, written.counter).kept;
 };
 
