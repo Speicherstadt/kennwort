@@ -265,6 +265,15 @@ mod tests {
   }
 
   #[test]
+  fn passes_the_vault_the_accounts_stream_names() {
+    // P-21: the account's stream says which vault has a new version; the stream stays open
+    let id = "AAECAwQFBgcICQoLDA0ODw";
+    let (gate, out) = pass(Gate::Open(Bucket::full(0)), event("vault", id), 0);
+    assert_eq!(out, Some(StreamMessage::Event { event: "vault".into(), data: id.into() }));
+    assert!(matches!(gate, Gate::Open(_)));
+  }
+
+  #[test]
   fn ends_on_an_unknown_event_or_a_line_break() {
     for message in [
       event("open", ""),
