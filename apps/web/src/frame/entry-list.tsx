@@ -100,7 +100,11 @@ const chips = (entries: readonly ShownEntry[], security: boolean) => [
   {
     href: "/to-change",
     kind: "to-change",
-    label: m.chip_to_change({ count: toChangeCount(entries) }),
+    // The same number as in the sidebar, and like there none while it is 0 (issue 199)
+    label:
+      toChangeCount(entries) > 0
+        ? m.chip_to_change({ count: toChangeCount(entries) })
+        : m.nav_to_change(),
   },
   ...(entries.some((e) => e.sharedBy !== undefined)
     ? [{ href: "/shared", kind: "shared", label: m.nav_shared() }]
@@ -261,6 +265,13 @@ export const EntryList = (props: {
           shortcut="/"
           value={search()}
           onInput={(event) => setSearch(event.currentTarget.value)}
+          onKeyDown={(event) => {
+            // Enter or ArrowDown from the search opens the first hit (issue 199)
+            const first = shown()[0];
+            if ((event.key !== "Enter" && event.key !== "ArrowDown") || !first) return;
+            event.preventDefault();
+            props.nav.go(routePath({ page: "entries", filter: props.filter, entry: first.id }));
+          }}
         />
         <Filters
           nav={props.nav}

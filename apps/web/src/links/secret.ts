@@ -10,6 +10,8 @@ import { isLinkId, type LinkContent, openLinkContent, readLinkSecret } from "@ke
 export type SecretView =
   /** The address lacks a valid ID or secret: no fetch would help, so none is offered */
   | { state: "broken" }
+  /** No secret in the address, but this tab opened the link before: loaded anew (issue 199) */
+  | { state: "reloaded" }
   | { state: "ready" }
   | { state: "loading" }
   | { state: "gone" }
@@ -61,4 +63,41 @@ export const fetchSecret = async (
     : error === "too-many-requests"
       ? { state: "too-many" }
       : { state: "unreachable" };
+};
+
+const OPENED_KEY = "kennwort-link-opened";
+type TabStorage = Pick<Storage, "getItem" | "setItem">;
+const tabStorage = (): TabStorage | undefined => {
+  try {
+    return sessionStorage;
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * Remembers for this tab that the link was fetched: the app takes the secret out of the address
+ * when the page opens, so a reload finds none, and that is not an incomplete link. Only the fetch
+ * ID is kept (it is in the address anyway), never the secret; it goes with the tab.
+ */
+export const rememberOpened = (fetchId: string, storage = tabStorage()) => {
+  try {
+    storage?.setItem(OPENED_KEY, fetchId);
+  } catch {
+    // Not remembered: a reload then says the link is incomplete, as before
+  }
+};
+
+/** What the page starts with: ready to fetch, opened here before the reload, or incomplete */
+export const startView = (
+  fetchId: string,
+  link: SecretLink | undefined,
+  storage = tabStorage(),
+): SecretView => {
+  if (link) return { state: "ready" };
+  try {
+    return storage?.getItem(OPENED_KEY) === fetchId ? { state: "reloaded" } : { state: "broken" };
+  } catch {
+    return { state: "broken" };
+  }
 };

@@ -98,6 +98,7 @@ export const FieldValue = (props: {
               // the browser would check the spelling of
               spellcheck={verbatim() ? "false" : undefined}
               autocapitalize={verbatim() ? "off" : undefined}
+              autocorrect={verbatim() ? "off" : undefined}
               translate={secret() ? "no" : undefined}
               class={secret() && revealed() ? "font-mono" : undefined}
               value={props.field.value}

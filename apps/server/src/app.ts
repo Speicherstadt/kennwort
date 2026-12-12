@@ -117,6 +117,10 @@ const mountSignIn = (
     const oidc = { ...deps, ...signIn.oidc, log };
     app.route("/auth", oidcPublicRoutes(oidc));
     api.route("/", oidcApiRoutes(oidc));
+  } else {
+    // The app asks on every load whether there is a provider: without one that is an answer, not
+    // a 404 in the browser's console (issue 199)
+    app.get("/auth/oidc", (c) => c.body(null, 204));
   }
   app.on(["GET", "POST"], "/auth/*", (c) => {
     // Better Auth's rate limit reads the client address from this header only; any value a

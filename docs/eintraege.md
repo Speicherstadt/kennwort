@@ -33,7 +33,11 @@ Jede Art bringt ihre Felder mit:
 
 Geheime Felder – Passwort, Kartennummer, Prüfnummer, PIN, Schlüssel – zeigt Kennwort als Punkte,
 bis du sie aufdeckst. In der Liste steht unter dem Titel das erste ausgefüllte Feld, das nicht
-geheim ist, etwa der Benutzername oder der Netzwerkname.
+geheim ist, etwa der Benutzername oder der Netzwerkname. Neben einer Adresse wie **Website** öffnet
+**Öffnen** die Seite in einem neuen Tab, aber nur Adressen mit `http` oder `https`; eine Adresse
+ohne Angabe davor wie `sparkasse.de` öffnet Kennwort mit `https`. Alles andere bleibt Text zum
+Kopieren, auch eine Adresse mit Benutzername vor dem `@` (`sparkasse.de@beispiel.de` führt zu
+`beispiel.de`).
 
 **Eigene Felder:** Mit **Feld hinzufügen** bekommt ein Eintrag weitere Felder mit eigenem Namen
 und einer Art: Text, Geheim, Adresse (URL), E-Mail, mehrzeiliger Text oder Einmalcode (TOTP). Ein eigenes Feld
@@ -171,16 +175,18 @@ Tags und den Inhalt jedes Felds, das nicht geheim ist: Benutzername, Website, E-
 eigene Textfelder. Groß- und Kleinschreibung und Akzente zählen nicht, „buro“ findet „Büro“ und
 „strasse“ findet „Straße“. Passwörter, andere geheime Felder, frühere Passwörter und Schlüssel von
 Einmalcodes durchsucht Kennwort nie; wer ein Passwort eintippt, erfährt so nicht, in welchem
-Eintrag es steht. Die Suche läuft auf deinem Gerät, der Server sieht sie nicht.
+Eintrag es steht. Die Suche läuft auf deinem Gerät, der Server sieht sie nicht. Enter oder die
+Pfeiltaste nach unten öffnet aus dem Suchfeld den ersten Treffer.
 
 ## Zum Ändern
 
 **Zum Ändern** sammelt Einträge, deren Passwort schwach ist oder in mehr als einem Eintrag steht,
 den du sehen kannst, Einträge, deren geheime Felder jemand lesen konnte, der den Tresor
 verlassen hat, und Einträge, die in höchstens 30 Tagen [ablaufen](#ablaufdatum) oder abgelaufen
-sind; die Seitenleiste zeigt, wie viele es sind, am Handy der Filter „Zum Ändern · N“. In
+sind; die Seitenleiste zeigt, wie viele es sind, am Handy der Filter „Zum Ändern · N“
+(ohne Zahl, solange es keine gibt). In
 der Liste tragen sie den Hinweis „ändern“, und im Eintrag steht, warum: „Das Passwort ist schwach
-…“, „Dasselbe Passwort steht in N Einträgen.“, „Anna hatte Zugriff bis 20.11.2026. Ändere:
+…“, „Dasselbe Passwort steht in N Einträgen.“ mit Links zu den anderen Einträgen, „Anna hatte Zugriff bis 20.11.2026. Ändere:
 Passwort.“ oder „Läuft in 12 Tagen ab, am 31.12.2026.“ Sobald du das Passwort änderst oder das
 Ablaufdatum verlängerst, verschwindet der Eintrag aus der Liste.
 
