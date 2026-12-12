@@ -182,6 +182,11 @@ nimmt keinen älteren an und zeigt, was er betrifft, nicht an, statt ihm zu trau
 [Sicherheitsdesign](sicherheitsdesign.md)). Nimm deshalb immer das jüngste Backup, und mach eins
 vor jedem Update.
 
+Hat jemand nach dem Backup seine [Passphrase geändert](konto.md#passphrase-andern), kennt der
+Server wieder nur die alte: Die neue lehnt er ab, und die alte nehmen die Geräte nicht mehr, die
+von der Änderung wissen. Die Person entsperrt mit ihrem Passkey oder über **Passphrase vergessen?**
+mit dem Recovery-Kit und wählt dabei eine neue Passphrase.
+
 ## Die Wiederherstellung proben
 
 Ein Backup, das nie zurückgespielt wurde, ist eine Hoffnung. Zweimal im Jahr, auf einem anderen
