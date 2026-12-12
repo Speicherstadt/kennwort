@@ -151,6 +151,8 @@ export const openReleased = async (
       },
     );
     if (!account.ok) return account;
+    // Only the key block was wanted: the grantor's AK does not stay in memory
+    account.value.accountKey.fill(0);
     ringsOf = fullRings(grant.grantor, account.value.keyBlock);
   }
   const vaults = await api.emergencyVaults(opened.token, grant.grantor);
