@@ -68,9 +68,16 @@ describe("a state just written, kept", () => {
   it("is kept as it is when there is none kept", () => {
     const written = { counter: 3, sealed: sealed(3, base) };
     expect(keptWith(opened, undefined, written)).toBe(written);
-    expect(keptWith({ accountKey: new Uint8Array(32), accountId }, undefined, written)).toBe(
-      written,
-    );
+  });
+
+  // Whatever was sealed after the lock is sealed under the overwritten key, zeros anyone knows
+  it("is not kept once AK is overwritten, even if it opens with the overwritten key", () => {
+    const locked = { accountKey: new Uint8Array(32), accountId };
+    const written = { counter: 5, sealed: sealState(locked.accountKey, accountId, 5, base) };
+    const known = { counter: 4, sealed: sealed(4, { ...base, policy: 9 }) };
+    expect(keptWith(locked, known, written)).toBe(known);
+    expect(keptWith(locked, undefined, written)).toBeUndefined();
+    expect(withKeptState({ ...locked, state: base }, known, 5).kept).toBeUndefined();
   });
 
   // Locking overwrites AK (P-03): a write the server answers only after that cannot be merged, and
