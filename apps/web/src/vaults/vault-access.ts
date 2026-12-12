@@ -89,7 +89,7 @@ export const formatWhen = (seconds: number, nowMs = Date.now()) => {
   return dateText(seconds);
 };
 
-export type HistoryKind = "add" | "remove" | "rotate" | "role" | "create" | "rekey";
+export type HistoryKind = LogEntry["action"];
 
 export type HistoryItem = {
   seq: number;
@@ -103,6 +103,8 @@ const historyLine = (
   entry: LogEntry,
   vaultName: string,
   people: readonly MemberView[],
+  /** The rename that gave the vault the name it has now: older names went with their ciphertext */
+  newestRename: boolean,
 ): { text: string; role?: string } => {
   const signer = firstNameOf(personName(people, entry.signerId));
   const person = firstNameOf(personName(people, entry.accountId));
@@ -136,6 +138,14 @@ const historyLine = (
       return { text: m.vault_access_log_rotate() };
     case "rekey":
       return { text: m.vault_access_log_rekey({ person }) };
+    case "rename":
+      return {
+        text: newestRename
+          ? m.vault_access_log_rename({ signer, vault: vaultName })
+          : m.vault_access_log_rename_earlier({ signer }),
+      };
+    case "delete":
+      return { text: m.vault_access_log_delete({ signer }) };
   }
 };
 
@@ -146,10 +156,11 @@ export const historyItems = (
   nowMs = Date.now(),
 ): HistoryItem[] => {
   const vaultName = vault.name ?? m.vaults_unnamed();
+  const named = vault.entries.findLast((entry) => entry.action === "rename")?.seq;
   return [...vault.entries].reverse().map((entry) => ({
     seq: entry.seq,
     kind: entry.action,
-    ...historyLine(entry, vaultName, people),
+    ...historyLine(entry, vaultName, people, entry.seq === named && vault.name !== undefined),
     when: formatWhen(entry.time, nowMs),
   }));
 };

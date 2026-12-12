@@ -175,5 +175,11 @@ export const migrations: EmbeddedMigration[] = [
     "when": 1795808904895,
     "breakpoints": true,
     "sql": "DROP TABLE `group_members`;--> statement-breakpoint\nDROP TABLE `vault_groups`;--> statement-breakpoint\nDROP TABLE `groups`;--> statement-breakpoint\nALTER TABLE `oidc_tickets` DROP COLUMN `groups`;--> statement-breakpoint\nALTER TABLE `vault_requests` DROP COLUMN `via_group`;--> statement-breakpoint\nDELETE FROM `notifications` WHERE `kind` = 'group-left';--> statement-breakpoint\nUPDATE `notification_prefs` SET `prefs` = json_object('push', json(COALESCE((SELECT json_group_array(value) FROM json_each(json_extract(`prefs`, '$.push')) WHERE value != 'group-left'), '[]'))) WHERE `prefs` LIKE '%group-left%';"
+  },
+  {
+    "tag": "0029_vault_deleted",
+    "when": 1797002859508,
+    "breakpoints": true,
+    "sql": "ALTER TABLE `vaults` ADD `deleted_at` integer;"
   }
 ];

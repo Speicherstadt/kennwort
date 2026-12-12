@@ -17,7 +17,7 @@ describe("vaults against a lying server (review of K-305 part 2)", () => {
     expect(loaded.ok && loaded.value.refused.map((r) => r.idText)).toEqual([made.value]);
   });
 
-  it("shows no name for a malformed sealed name instead of throwing", async () => {
+  it("keeps a vault shut whose name the server replaced by malformed bytes, without throwing", async () => {
     const { c, api, store } = await jonasWithVaults();
     const made = await newVault(api, c.session, "Büro");
     if (!made.ok) throw new Error(made.error);
@@ -25,7 +25,11 @@ describe("vaults against a lying server (review of K-305 part 2)", () => {
     if (!vault) throw new Error("no vault");
     vault.name = new Uint8Array(2);
     const loaded = await loadVaults(api, c.session);
-    expect(loaded.ok && loaded.value.vaults.map((v) => v.name)).toEqual([undefined]);
+    // The log binds the name since issue #177: anything else than the bound one is refused
+    expect(loaded.ok && [loaded.value.vaults, loaded.value.refused]).toEqual([
+      [],
+      [{ idText: made.value, error: "name-rollback" }],
+    ]);
   });
 
   it("does not open a vault whose access for this account ran out (isMember)", async () => {

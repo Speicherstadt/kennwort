@@ -102,6 +102,7 @@ describe("createOwnStatus", () => {
     state: "ready",
     vaults: [],
     refused: [],
+    deleted: [],
     people,
     trust: {} as never,
     left: new Set(),

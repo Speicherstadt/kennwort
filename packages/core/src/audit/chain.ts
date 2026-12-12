@@ -25,6 +25,8 @@ export const SERVER_ACTIONS = [
   "root-changed",
   "signed-in",
   "vault-created",
+  // A manager's signed log entry deleted the vault (issue #177); the subject is the vault's ID
+  "vault-deleted",
   // Emergency access (K-307 part d, P-14): the server records each step it takes
   "emergency-granted",
   "emergency-revoked",

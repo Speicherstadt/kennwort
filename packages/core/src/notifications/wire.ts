@@ -12,6 +12,9 @@ import { bytes } from "../sync/bytes.ts";
 export const NOTIFICATION_KINDS = Object.freeze([
   "access-requested",
   "vault-added",
+  // To the vault's other members (issue #177): a manager renamed or deleted it
+  "vault-renamed",
+  "vault-deleted",
   "share-received",
   "invitation-accepted",
   "member-renewed",

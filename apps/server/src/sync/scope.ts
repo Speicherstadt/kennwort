@@ -109,7 +109,10 @@ export const syncScope = (db: Db, companyId: string) => {
      */
     append: (record: EntryRecord, storedAt: number, epoch: number): Appended | undefined => {
       const vaultId = encodeBytes(record.vaultId);
-      if (!vault(vaultId)) return undefined;
+      // A deleted vault keeps no ciphertext, whenever the upload began (issue #177): the route
+      // checked the writer's role before it read the body
+      const row = vault(vaultId);
+      if (!row || row.deletedAt != null) return undefined;
       return db.transaction((tx) => {
         const current = latestOf(vaultId, encodeBytes(record.entryId));
         if (record.epoch !== epoch) return { stored: false, current, epoch: true as const };

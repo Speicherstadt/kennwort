@@ -42,9 +42,11 @@ describe("removing someone from a vault (P-11)", () => {
     ]);
     expect(done).toEqual({ ok: true });
     const log = w.vaultServer.vaults.get(w.vault.idText)?.entries ?? [];
-    expect(log.slice(-2).map((e) => [e.action, e.epoch])).toEqual([
+    // The name follows under the new key, bound by its own entry (issue #177)
+    expect(log.slice(-3).map((e) => [e.action, e.epoch])).toEqual([
       ["remove", 0],
       ["rotate", 1],
+      ["rename", 1],
     ]);
     expect(keyHolders(w, 1)).toEqual(accounts(w.c.opened.accountId));
     expect(keyHolders(w, 0)).toEqual(accounts(w.c.opened.accountId));
@@ -65,7 +67,9 @@ describe("removing someone from a vault (P-11)", () => {
 
   it("still names a vault whose name is under an older key", async () => {
     const w = await annaInBuero();
-    const keepsName = { ...w.deps, api: { ...w.deps.api, renameVault: async () => false } };
+    const appendLog: typeof w.deps.api.appendLog = async (token, entry, ...rest) =>
+      entry.action === "rename" ? "refused" : w.deps.api.appendLog(token, entry, ...rest);
+    const keepsName = { ...w.deps, api: { ...w.deps.api, appendLog } };
     await exitVault(keepsName, w.exits, w.vaultOf(), w.loaded.trust, [w.anna.account.accountId]);
     expect(w.vaultServer.vaults.get(w.vault.idText)?.nameEpoch).toBe(0);
     expect(w.vaultOf(await w.reload()).name).toBe("Büro");
@@ -144,7 +148,12 @@ describe("removing someone from a vault (P-11)", () => {
       w.max.account.accountId,
     ]);
     expect(done).toEqual({ ok: false, error: "not-member" });
-    expect(w.vaultServer.vaults.get(w.vault.idText)?.entries).toHaveLength(2);
+    // As before: the genesis, the name and Anna's add
+    expect(w.vaultServer.vaults.get(w.vault.idText)?.entries.map((e) => e.action)).toEqual([
+      "create",
+      "rename",
+      "add",
+    ]);
   });
 
   it("stops at an entry the server does not take: the rotation is still due", async () => {

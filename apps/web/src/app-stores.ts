@@ -66,6 +66,8 @@ export const createStores = (props: {
   // Until the first load of the entries ended, an empty list says nothing (the first steps, #179)
   const [entriesLoaded, setEntriesLoaded] = createSignal(false);
   const store: VaultStore = createVaultStore(props.api, props.session, async (loaded) => {
+    // What a manager deleted goes from this device's offline copy as well (issue #177)
+    for (const gone of loaded.deleted) void props.copy?.forgetVault(gone.idText);
     await Promise.all([entries.load(loaded.vaults, loaded.trust), sharing.load(loaded)]);
     setEntriesLoaded(true);
     // Not awaited: what lay in the trash for its thirty days is deleted for good (issue 176)
