@@ -36,7 +36,11 @@ const setup = (route: Route = { page: "entries", filter: { kind: "all" }, entry:
   setLocale("de", { reload: false });
   const moveEntries = vi.fn(async (_from: string, ids: string[], _to: string) => ({
     ok: true as const,
-    value: { moved: ids.map((id) => ({ from: id, to: `${id}-neu` })), pending: [] as string[] },
+    value: {
+      moved: ids.map((id) => ({ from: id, to: `${id}-neu` })),
+      notMoved: [] as string[],
+      notDeleted: [] as string[],
+    },
   }));
   const deps = { targets: () => vaults, moveEntries } satisfies MoveDeps;
   const went: string[] = [];
@@ -76,9 +80,19 @@ describe("where entries can move to", () => {
     const s = setup();
     const done = await moveAll(s.deps, [bank, datev, telekom], "v2");
     expect(s.deps.moveEntries.mock.calls).toEqual([["v1", ["e1", "e2"], "v2"]]);
-    expect(done).toMatchObject({ ok: true, value: { moved: [{ from: "e1" }, { from: "e2" }] } });
+    expect(done).toMatchObject({ moved: [{ from: "e1" }, { from: "e2" }], notMoved: [] });
+    expect(done.error).toBeUndefined();
+  });
+
+  it("goes on with the next vault when one fails, and keeps what moved before", async () => {
+    const s = setup();
     s.deps.moveEntries.mockResolvedValueOnce({ ok: false, error: "read-only" } as never);
-    expect(await moveAll(s.deps, [bank, datev], "v3")).toEqual({ ok: false, error: "read-only" });
+    expect(await moveAll(s.deps, [bank, datev, telekom], "v3")).toEqual({
+      moved: [{ from: "e3", to: "e3-neu" }],
+      notMoved: ["e1", "e2"],
+      notDeleted: [],
+      error: "read-only",
+    });
     expect(s.deps.moveEntries).toHaveBeenCalledTimes(2);
   });
 });
@@ -86,7 +100,6 @@ describe("where entries can move to", () => {
 describe("„Verschieben …“", () => {
   it("names the entry, says what a move means, offers the other vaults and follows the entry", async () => {
     const s = setup();
-    expect(s.move.possible([bank])).toBe(true);
     s.move.start([bank]);
     flush();
     expect(s.dialog()).toContain("„Sparkasse“ verschieben");
@@ -130,13 +143,51 @@ describe("„Verschieben …“", () => {
     const s = setup();
     s.deps.moveEntries.mockResolvedValueOnce({
       ok: true,
-      value: { moved: [{ from: "e1", to: "neu" }], pending: ["e1"] },
+      value: { moved: [{ from: "e1", to: "neu" }], notMoved: [], notDeleted: ["e1"] },
     });
     s.move.start([bank]);
     flush();
     await s.click("Verschieben");
-    expect(document.querySelector('[role="status"]')?.textContent).toContain("in beiden Tresoren");
+    const status = document.querySelector('[role="status"]')?.textContent ?? "";
+    expect(status).toContain("im alten Tresor nicht gelöscht: „Sparkasse“");
+    expect(status).toContain("in beiden Tresoren");
     await s.click("Schließen");
     expect(s.went).toEqual(["/vaults/v2/neu"]);
+  });
+
+  it("names what did not move when some did", async () => {
+    const s = setup();
+    s.deps.moveEntries.mockResolvedValueOnce({
+      ok: true,
+      value: { moved: [{ from: "e1", to: "neu" }], notMoved: ["e2"], notDeleted: [] },
+    });
+    s.move.start([bank, telekom]);
+    flush();
+    await s.click("Verschieben");
+    const status = document.querySelector('[role="status"]')?.textContent ?? "";
+    expect(status).toContain("Nicht verschoben: „Telekom“");
+    expect(status).not.toContain("Sparkasse");
+    await s.click("Schließen");
+    expect(s.went).toEqual(["/vaults/v2/neu"]);
+  });
+
+  it("stays open when the target took none, and does not claim nothing changed when it did not answer", async () => {
+    const s = setup();
+    s.deps.moveEntries.mockResolvedValueOnce({
+      ok: true,
+      value: { moved: [], notMoved: ["e1"], notDeleted: [] },
+    });
+    s.move.start([bank]);
+    flush();
+    await s.click("Verschieben");
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+      "Versuch es noch einmal",
+    );
+    s.deps.moveEntries.mockResolvedValueOnce({ ok: false, error: "unreachable" } as never);
+    await s.click("Verschieben");
+    const alert = document.querySelector('[role="alert"]')?.textContent ?? "";
+    expect(alert).toContain("Im alten Tresor wurde nichts gelöscht");
+    expect(alert).not.toContain("Nichts wurde geändert");
+    expect(document.querySelector("dialog")).not.toBeNull();
   });
 });

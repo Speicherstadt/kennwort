@@ -17,6 +17,20 @@ export type Bulk = {
 export const selectable = (entry: ShownEntry) =>
   entry.editable !== false && entry.sharedBy === undefined;
 
+/** „Auswählen“, and „Fertig“ while choosing: also once the list shows nothing to choose any more */
+export const SelectToggle = (props: { on: boolean; any: boolean; onToggle: () => void }) => (
+  <Show when={props.on || props.any}>
+    <Button
+      variant="ghost"
+      class="h-11 px-2 md:h-8"
+      aria-pressed={props.on ? "true" : "false"}
+      onClick={() => props.onToggle()}
+    >
+      {props.on ? m.list_select_done() : m.list_select()}
+    </Button>
+  </Show>
+);
+
 export const SelectList = (props: {
   label: string;
   entries: ShownEntry[];

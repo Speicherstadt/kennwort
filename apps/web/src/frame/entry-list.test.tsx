@@ -1,7 +1,7 @@
 import { type ShownEntry, shown } from "@kennwort/client/entries/entries.ts";
 import { setLocale } from "@kennwort/ui";
 import { render } from "@solidjs/web";
-import { flush } from "solid-js";
+import { createSignal, flush } from "solid-js";
 import { afterEach, describe, expect, it } from "vitest";
 import { markToChange } from "../entries/to-change.ts";
 import { createNavigation } from "../navigation.ts";
@@ -73,5 +73,50 @@ describe("EntryList: the badge of an expiring entry", () => {
       ["D", "danger"],
       ["E", "none"],
     ]);
+  });
+});
+
+// Issue 176: choosing several entries ends with „Fertig“, also once the list shows none to choose
+describe("EntryList: choosing several entries", () => {
+  it("keeps „Fertig“ while choosing, also in a list where nothing can be chosen", () => {
+    setLocale("de", { reload: false });
+    const note = (title: string, role: "edit" | "read") =>
+      shown({
+        idText: title,
+        vaultIdText: role === "edit" ? "v1" : "v2",
+        role,
+        version: 1,
+        content: { type: "note", title, fields: [], tags: [], favorite: false, history: [] },
+      });
+    const [list, setList] = createSignal([note("Sparkasse", "edit"), note("Nur lesen", "read")]);
+    const root = document.createElement("div");
+    document.body.append(root);
+    dispose = render(
+      () => (
+        <EntryList
+          nav={createNavigation(window)}
+          filter={{ kind: "all" }}
+          selected={undefined}
+          entries={list()}
+          bulk={{ onDelete: () => {} }}
+        />
+      ),
+      root,
+    );
+    flush();
+    const button = (name: string) =>
+      [...root.querySelectorAll("button")].find((b) => b.textContent?.trim() === name);
+    button("Auswählen")?.click();
+    flush();
+    expect(root.querySelectorAll('input[type="checkbox"]').length).toBe(2);
+    // the list now shows only an entry this account may only read
+    setList([note("Nur lesen", "read")]);
+    flush();
+    button("Fertig")?.click();
+    flush();
+    expect(root.querySelectorAll('input[type="checkbox"]').length).toBe(0);
+    expect(root.querySelectorAll('[role="option"]').length).toBe(1);
+    // and with nothing to choose there is nothing to start choosing
+    expect(button("Auswählen")).toBeUndefined();
   });
 });

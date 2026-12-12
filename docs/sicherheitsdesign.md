@@ -1404,16 +1404,23 @@ signatur  = F-03(autor, "entry", tresor-ID, eintrags-ID, version, epoche, SHA-51
   und das Herabstufen auf „lesen“ ihn neu wie jeden Eintrag.
 - **Verschieben** in einen anderen Tresor ist ein neuer Eintrag dort und ein Grabstein hier, in
   dieser Reihenfolge (`packages/client/src/entries/entry-move.ts`): Der Client versiegelt den
-  Inhalt, wie er ist, unter einem neuen EK und dem VKₑ des Ziels, mit einer **neuen Eintrags-ID**
-  (eine ID kommt nach ihrem Grabstein nicht zurück, also könnte ein Eintrag sonst nie
-  zurückwandern), und schreibt erst, wenn der Server des Ziels ihn genommen hat, den Grabstein im
-  alten Tresor. Die Änderungsmarken nach [P-11](#p-11-austritt-und-schlusselwechsel) wandern mit
-  (`moveIn`): Was jemand lesen konnte, der den alten Tresor verlassen hat, bleibt „Zum Ändern“.
+  Inhalt, den der nächste Abgleich im alten Tresor schriebe (eine wartende Änderung, sonst die
+  bekannte Version; `leaving` in `packages/core/src/sync/move.ts`), unter einem neuen EK und dem
+  VKₑ des Ziels, mit einer **neuen Eintrags-ID** (eine ID kommt nach ihrem Grabstein nicht zurück,
+  also könnte ein Eintrag sonst nie zurückwandern), und schreibt erst, wenn der Server des Ziels
+  ihn genommen hat, den Grabstein im alten Tresor. Die Änderungsmarken nach
+  [P-11](#p-11-austritt-und-schlusselwechsel) wandern mit (`moveIn`), und wie beim nächsten
+  Schreiben im alten Tresor markiert `leaving` die geheimen Felder für jeden, der ihn verlassen hat
+  und die Epoche der bekannten Version lesen konnte: Was er lesen konnte, bleibt „Zum Ändern“.
   Freigaben fallen mit dem Grabstein weg. Beide Schritte sind gewöhnliche Schreibvorgänge: Der
-  Server verlangt im Ziel wie in der Quelle die Rolle „bearbeiten“. Scheitert der zweite, wartet
-  der Grabstein auf dem Gerät, und der Eintrag steht bis dahin in beiden Tresoren; scheitert der
-  erste, wird nichts gelöscht. Wer den Eintrag im alten Tresor lesen konnte, kennt seinen Inhalt
-  weiter; der Wechsel in einen kleineren Kreis ändert kein Passwort.
+  Server verlangt im Ziel wie in der Quelle die Rolle „bearbeiten“, den Grabstein nimmt er nur mit
+  der Signatur seines Autors. Was einer der Server nicht nimmt, bleibt nicht in der Warteschlange
+  (wie beim Löschen): Scheitert der erste Schritt, wird nichts gelöscht und im Ziel kommt später
+  nichts an; scheitert der zweite, nennt der Client die Einträge, die jetzt in beiden Tresoren
+  stehen, und schreibt den Grabstein nicht später von selbst. Ein Eintrag, den ein anderes Gerät
+  im alten Tresor ändert, während dieses ihn verschiebt, endet mit dem Grabstein samt dieser
+  Änderung. Wer den Eintrag im alten Tresor lesen konnte, kennt seinen Inhalt weiter; der Wechsel
+  in einen kleineren Kreis ändert kein Passwort.
 - **Frist im Papierkorb**: 30 Tage nach `trashedAt` zeigt kein Client den Eintrag mehr; die Web-App
   (auch als Handy-App) eines Mitglieds, das bearbeiten darf, schreibt den Grabstein, sobald sie die
   Tresore das nächste Mal lädt (`apps/web/src/app-stores.ts`,

@@ -169,15 +169,22 @@ liegt er nicht.
 - Die früheren Versionen auf dem Server gehen mit dem alten Eintrag; die früheren Passwörter stehen
   im Eintrag selbst und kommen mit.
 
-Verschieben gibt es, sobald du in mindestens zwei Tresoren bearbeiten darfst. Erreicht dein Gerät
-den alten Tresor nach dem Anlegen im neuen nicht, sagt Kennwort das und löscht dort, sobald der
-Server wieder antwortet; bis dahin steht der Eintrag in beiden.
+Verschieben gibt es, sobald du in mindestens zwei Tresoren bearbeiten darfst. Kennwort legt den
+Eintrag zuerst im neuen Tresor an und löscht ihn erst dann im alten. Klappt das Anlegen nicht, bleibt
+alles, wie es war. Klappt das Löschen im alten Tresor nicht, etwa weil der Server gerade nicht
+antwortet, nennt der Dialog die Einträge: Sie stehen dann in beiden Tresoren, und Kennwort holt das
+Löschen nicht von selbst nach. Lösche sie im alten Tresor, wenn du sie dort nicht mehr brauchst.
+
+Ändert jemand anderes den Eintrag im alten Tresor, während du ihn verschiebst, geht diese Änderung
+mit dem Löschen verloren.
 
 ### Mehrere Einträge auf einmal
 
 **Auswählen** über der Liste macht aus jeder Zeile ein Kästchen. Unter der Liste steht dann, wie
 viele gewählt sind, mit **Verschieben …** und **Löschen …** für alle zusammen, etwa um nach einem
 Import aufzuräumen. Wählen lässt sich nur, was du ändern darfst; **Fertig** beendet die Auswahl.
+Kommt nur ein Teil an, sagt der Dialog, wie viele Einträge im Papierkorb sind oder welche nicht
+verschoben wurden; ein zweiter Versuch schickt nur die übrigen.
 
 ## Favoriten und Tags
 

@@ -18,6 +18,8 @@ export type MoveDeps = {
   targets: () => { idText: string; name: string }[];
   moveEntries: (from: string, entryIds: string[], to: string) => Promise<MoveResult>;
 };
+/** Every move made, what did not move or is in both vaults now, and the first failure of a vault */
+export type MoveOutcome = Moved & { error?: SaveError };
 
 /** Where these entries can go: a vault to write in that not all of them are in already */
 export const targetsFor = (entries: readonly ShownEntry[], vaults: MoveDeps["targets"]) =>
@@ -25,56 +27,134 @@ export const targetsFor = (entries: readonly ShownEntry[], vaults: MoveDeps["tar
 
 /**
  * Moves each vault's entries among these to the target, one vault after the other; what is in the
- * target already stays. Gives every move made, or the first failure.
+ * target already stays. A vault that fails leaves its entries where they are, and the next goes on.
  */
 export const moveAll = async (
   deps: MoveDeps,
   entries: readonly ShownEntry[],
   to: string,
-): Promise<MoveResult> => {
+): Promise<MoveOutcome> => {
   const elsewhere = entries.filter((entry) => entry.vault !== to);
-  const all: Moved = { moved: [], pending: [] };
+  const all: MoveOutcome = { moved: [], notMoved: [], notDeleted: [] };
   for (const [from, inVault] of Map.groupBy(elsewhere, (entry) => entry.vault)) {
-    const done = await deps.moveEntries(
-      from,
-      inVault.map((entry) => entry.id),
-      to,
-    );
-    if (!done.ok) return done;
+    const ids = inVault.map((entry) => entry.id);
+    const done = await deps.moveEntries(from, ids, to);
+    if (!done.ok) {
+      all.notMoved.push(...ids);
+      all.error ??= done.error;
+      continue;
+    }
     all.moved.push(...done.value.moved);
-    all.pending.push(...done.value.pending);
+    all.notMoved.push(...done.value.notMoved);
+    all.notDeleted.push(...done.value.notDeleted);
   }
-  return { ok: true, value: all };
+  return all;
 };
 
+/** The titles of these entries, quoted, in the order the person chose them */
+const titlesOf = (entries: readonly ShownEntry[], ids: readonly string[]) =>
+  entries
+    .filter((entry) => ids.includes(entry.id))
+    .map((entry) => `„${entry.title}“`)
+    .join(", ");
+
+/** What a move that worked in part did: what is in both vaults now, and what stayed */
+const MoveReport = (props: {
+  entries: ShownEntry[];
+  outcome: MoveOutcome;
+  onClose: () => void;
+}) => (
+  <>
+    <div role="status" class="grid gap-2">
+      <Show when={props.outcome.notDeleted.length > 0}>
+        <p>{m.move_not_deleted({ titles: titlesOf(props.entries, props.outcome.notDeleted) })}</p>
+      </Show>
+      <Show when={props.outcome.notMoved.length > 0}>
+        <p>{m.move_not_moved({ titles: titlesOf(props.entries, props.outcome.notMoved) })}</p>
+      </Show>
+    </div>
+    <DialogFooter>
+      <Button variant="primary" onClick={() => props.onClose()}>
+        {m.ui_close()}
+      </Button>
+    </DialogFooter>
+  </>
+);
+
+const MoveForm = (props: {
+  targets: { idText: string; name: string }[];
+  busy: boolean;
+  error: SaveError | undefined;
+  onSubmit: (to: string) => void;
+  onCancel: () => void;
+}) => {
+  const id = createUniqueId();
+  const [target, setTarget] = createSignal<string>();
+  const chosen = () => target() ?? props.targets[0]?.idText;
+  return (
+    <form
+      class="grid gap-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const to = chosen();
+        if (to) props.onSubmit(to);
+      }}
+    >
+      <label for={id} class="grid gap-1.5 font-medium">
+        {m.move_target()}
+        <select
+          id={id}
+          class={selectClass}
+          value={chosen()}
+          onChange={(event) => setTarget(event.currentTarget.value)}
+        >
+          <For each={props.targets}>
+            {(vault) => <option value={vault.idText}>{vault.name}</option>}
+          </For>
+        </select>
+      </label>
+      {/* Nothing was sent to the old vault when the target did not answer: it may have the entry */}
+      <ErrorNote
+        error={props.error}
+        text={props.error === "unreachable" ? m.move_error_unreachable() : undefined}
+      />
+      <DialogFooter>
+        <Button onClick={() => props.onCancel()}>{m.ui_cancel()}</Button>
+        <Button type="submit" variant="primary" disabled={props.busy || !chosen()}>
+          {m.move_confirm()}
+        </Button>
+      </DialogFooter>
+    </form>
+  );
+};
+
+/**
+ * Asks for the target and moves. Nothing moved: the form stays and says why. All of it moved and
+ * deleted: closed. Some of it: the dialog says what is in both vaults now or did not move.
+ */
 const MoveDialog = (props: {
   entries: ShownEntry[];
   deps: MoveDeps;
   onClose: (moved?: { to: string; value: Moved }) => void;
 }) => {
-  const id = createUniqueId();
-  const targets = () => targetsFor(props.entries, props.deps.targets);
-  const [target, setTarget] = createSignal<string>();
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal<SaveError>();
-  const [pending, setPending] = createSignal<{ to: string; value: Moved }>();
-  const chosen = () => target() ?? targets()[0]?.idText;
-  const submit = async () => {
-    const to = chosen();
-    if (!to) return;
+  const [partly, setPartly] = createSignal<{ to: string; value: MoveOutcome }>();
+  const submit = async (to: string) => {
     setBusy(true);
     setError(undefined);
     const done = await moveAll(props.deps, props.entries, to);
     setBusy(false);
-    if (!done.ok) return setError(done.error);
-    if (done.value.pending.length > 0) return setPending({ to, value: done.value });
-    props.onClose({ to, value: done.value });
+    if (done.moved.length === 0) return setError(done.error ?? "not-saved");
+    const whole = done.notMoved.length === 0 && done.notDeleted.length === 0;
+    if (!whole) return setPartly({ to, value: done });
+    props.onClose({ to, value: done });
   };
   const [first] = props.entries;
   return (
     <Dialog
       open
-      onClose={() => props.onClose(pending())}
+      onClose={() => props.onClose(partly())}
       title={
         props.entries.length === 1 && first
           ? m.move_title_one({ title: first.title })
@@ -83,47 +163,23 @@ const MoveDialog = (props: {
       description={m.move_intro()}
     >
       <Show
-        when={pending()}
+        when={partly()}
         fallback={
-          <form
-            class="grid gap-3"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void submit();
-            }}
-          >
-            <label for={id} class="grid gap-1.5 font-medium">
-              {m.move_target()}
-              <select
-                id={id}
-                class={selectClass}
-                value={chosen()}
-                onChange={(event) => setTarget(event.currentTarget.value)}
-              >
-                <For each={targets()}>
-                  {(vault) => <option value={vault.idText}>{vault.name}</option>}
-                </For>
-              </select>
-            </label>
-            <ErrorNote error={error()} />
-            <DialogFooter>
-              <Button onClick={() => props.onClose()}>{m.ui_cancel()}</Button>
-              <Button type="submit" variant="primary" disabled={busy() || !chosen()}>
-                {m.move_confirm()}
-              </Button>
-            </DialogFooter>
-          </form>
+          <MoveForm
+            targets={targetsFor(props.entries, props.deps.targets)}
+            busy={busy()}
+            error={error()}
+            onSubmit={(to) => void submit(to)}
+            onCancel={() => props.onClose()}
+          />
         }
       >
         {(moved) => (
-          <>
-            <p role="status">{m.move_pending()}</p>
-            <DialogFooter>
-              <Button variant="primary" onClick={() => props.onClose(moved())}>
-                {m.ui_close()}
-              </Button>
-            </DialogFooter>
-          </>
+          <MoveReport
+            entries={props.entries}
+            outcome={moved().value}
+            onClose={() => props.onClose(moved())}
+          />
         )}
       </Show>
     </Dialog>
@@ -141,8 +197,6 @@ export const createMove = (deps: MoveDeps, nav: Navigation) => {
       nav.go(routePath({ page: "entries", filter: { kind: "vault", id: to }, entry: now.to }));
   };
   return {
-    /** Whether there is a vault these entries could move to */
-    possible: (entries: readonly ShownEntry[]) => targetsFor(entries, deps.targets).length > 0,
     start: (entries: ShownEntry[]) => setMoving(entries),
     dialog: () => (
       <Show when={moving()} keyed>

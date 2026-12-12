@@ -66,6 +66,11 @@ export type AutofillHost = (deps: {
  * change, and loads anew once the server answers. After every load a manager's client catches up
  * on what its vaults owe since someone left (K-307, P-11).
  */
+/** The page to change the passphrase (#185) */
+const passphrasePage = (props: { nav: Navigation; session: Session; api: AppApi }) => () => (
+  <PassphrasePage nav={props.nav} session={props.session} api={props.api} />
+);
+
 const OpenedFrame = (props: {
   nav: Navigation;
   session: Session;
@@ -171,9 +176,7 @@ const OpenedFrame = (props: {
         privacyPage={privacyPage(props, store, exporting.allowed)}
         emergencyPage={emergencyPage(props, shownVaults)}
         renewPage={renewPage(props, store, reload)}
-        passphrasePage={() => (
-          <PassphrasePage nav={props.nav} session={props.session} api={props.api} />
-        )}
+        passphrasePage={passphrasePage(props)}
         devices={devicesFor(props)}
         notice={() => <OfflineNotice offline={offline()} syncedAt={props.copy?.syncedAt()} />}
       />
