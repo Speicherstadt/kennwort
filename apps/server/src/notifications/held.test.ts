@@ -1,67 +1,23 @@
 // Review of #196, round 3: the device a notice of a new device warns of holds a session of the
 // account at once. It must not be able to take that notice away before the person sees it.
 import { describe, expect, it } from "bun:test";
-import { encodeBytes, signInWithPassphrase } from "@kennwort/core";
-import { DEVICE_HEADER, DEVICE_NAME_HEADER } from "../auth/devices.ts";
+import { encodeBytes } from "@kennwort/core";
 import { notifications } from "../db/schema.ts";
-import { ownerWithKeys, quick } from "../testing/owner-with-keys.ts";
+import {
+  jonas,
+  LAPTOP,
+  MINUTE,
+  notesOf,
+  post,
+  remove,
+  STRANGE_PHONE,
+  STRANGE_TABLET,
+  signInFrom,
+  strangePhone,
+  unreadNewDevices,
+} from "../testing/new-device-setup.ts";
 import { NEW_DEVICE_HOLD_MS } from "./held.ts";
 import { LISTED } from "./routes.ts";
-
-const CODE = "setup-code-of-weber-haustechnik";
-const PASSPHRASE = "Heizung-Wasser-Licht-Kupfer";
-const LAPTOP = "AAAAAAAAAAAAAAAAAAAAAA";
-const STRANGE_PHONE = "AQEBAQEBAQEBAQEBAQEBAQ";
-const STRANGE_TABLET = "AgICAgICAgICAgICAgICAg";
-const MINUTE = 60_000;
-type Owner = Awaited<ReturnType<typeof ownerWithKeys>>;
-type Note = { id: string; kind: string; read: boolean; createdAt: number; held?: boolean };
-type Listed = { notifications: Note[]; unread: number };
-
-/** A sign-in with the passphrase; without a device ID it sends neither header */
-const signInFrom = async (owner: Owner, device?: { id: string; name: string }) => {
-  const headers = device
-    ? { [DEVICE_HEADER]: device.id, [DEVICE_NAME_HEADER]: encodeURIComponent(device.name) }
-    : {};
-  const result = await signInWithPassphrase(
-    async (path, body) => {
-      const answer = await owner.setup.request(path, { body, headers });
-      return { status: answer.status, json: await answer.json() };
-    },
-    owner.owner.accountId,
-    PASSPHRASE,
-    owner.owner.secretKey,
-    quick,
-  );
-  if (!result.ok) throw new Error(result.error);
-  return result.token;
-};
-
-const notesOf = async (owner: Owner, token: string) =>
-  (await (await owner.setup.request("/api/notifications", { token })).json()) as Listed;
-const unreadNewDevices = (list: Listed) =>
-  list.notifications.filter((note) => note.kind === "new-device" && !note.read);
-const post = (owner: Owner, path: string, token: string) =>
-  owner.setup.request(path, { method: "POST", token });
-const remove = (owner: Owner, id: string, token: string) =>
-  owner.setup.request(`/api/notifications/${id}`, { method: "DELETE", token });
-
-/**
- * Jonas with a laptop his account has known for longer than the hold, and nothing unread; all on
- * the test's clock
- */
-const jonas = async () => {
-  const owner = await ownerWithKeys(CODE, PASSPHRASE, true, true);
-  const laptop = await signInFrom(owner, { id: LAPTOP, name: "Firefox · Linux" });
-  owner.setup.clock.advance(NEW_DEVICE_HOLD_MS);
-  expect((await post(owner, "/api/notifications/read", laptop)).status).toBe(200);
-  expect((await notesOf(owner, laptop)).unread).toBe(0);
-  owner.setup.clock.advance(MINUTE);
-  return { owner, laptop };
-};
-
-const strangePhone = (owner: Owner) =>
-  signInFrom(owner, { id: STRANGE_PHONE, name: "Chrome · Android" });
 
 describe("the notice of a new device and the device it warns of (#196)", () => {
   it("attack: the new device deletes the notice about itself; the person still finds it", async () => {

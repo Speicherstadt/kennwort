@@ -133,11 +133,20 @@ describe("createNotifier", () => {
     expect(kinds.filter((kind) => kind === "link-opened")).toHaveLength(MAX_NOTIFICATIONS);
   });
 
-  it("bounds the notices of new devices among themselves, so sign-ins cannot fill the table (#196)", () => {
+  it("bounds the notices of new devices among themselves, and keeps the oldest of them (#196)", () => {
     const s = setup();
     for (let index = 0; index < MAX_NOTIFICATIONS + 5; index++)
       s.notify({ companyId: "weber", recipients: ["anna"], kind: "new-device" });
     expect(s.rows()).toHaveLength(MAX_NOTIFICATIONS);
+    const times = s.db
+      .select()
+      .from(notifications)
+      .all()
+      .map((row) => row.createdAt)
+      .sort((a, b) => a - b);
+    // The first one, then a gap of the six that went, then the newest
+    expect(times.slice(0, 2)).toEqual([1_001, 1_008]);
+    expect(times.at(-1)).toBe(1_000 + MAX_NOTIFICATIONS + 5);
   });
 
   it("writes the time the event names, where it names one (#196)", () => {
