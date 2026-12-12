@@ -292,4 +292,9 @@ describe("server actions", () => {
       expect(isClientAction(action as AuditAction)).toBe(false);
     }
   });
+
+  it("name a changed passphrase, recorded with the swap and not signed by a client (issue #185)", () => {
+    expect(SERVER_ACTIONS).toContain("passphrase-changed");
+    expect(isClientAction("passphrase-changed")).toBe(false);
+  });
 });

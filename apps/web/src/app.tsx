@@ -14,6 +14,7 @@ import { createMemo, createSignal, Match, onSettled, Show, Switch, untrack } fro
 import { AddDevicePage } from "./account/add-device-page.tsx";
 import { InvitePage } from "./account/invite-page.tsx";
 import { PairPage } from "./account/pair-page.tsx";
+import { PassphrasePage } from "./account/passphrase-page.tsx";
 import { RecoverCompanyPage } from "./account/recover-company-page.tsx";
 import { RecoverPage } from "./account/recover-page.tsx";
 import { renewPage } from "./account/renew-route.tsx";
@@ -160,6 +161,9 @@ const OpenedFrame = (props: {
         privacyPage={privacyPage(props, store, exporting.allowed)}
         emergencyPage={emergencyPage(props, shownVaults)}
         renewPage={renewPage(props, store, reload)}
+        passphrasePage={() => (
+          <PassphrasePage nav={props.nav} session={props.session} api={props.api} />
+        )}
         devices={devicesFor(props)}
         notice={() => <OfflineNotice offline={offline()} syncedAt={props.copy?.syncedAt()} />}
       />

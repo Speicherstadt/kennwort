@@ -4,9 +4,10 @@ import { Lock } from "@kennwort/ui/icons";
 import type { JSX } from "@solidjs/web";
 import { Show } from "solid-js";
 import type { SessionError } from "../session/session.ts";
+import { type PassphraseWeakness, passphraseWeakness } from "./passphrase-rule.ts";
 
 export const errorText = (
-  error: SessionError | "passphrase-mismatch" | "passphrase-short",
+  error: SessionError | "passphrase-mismatch" | PassphraseWeakness,
 ): string =>
   ({
     "wrong-code": m.error_wrong_code(),
@@ -14,19 +15,18 @@ export const errorText = (
     "too-many-requests": m.error_too_many(),
     "wrong-passphrase": m.error_wrong_passphrase(),
     "wrong-recovery-key": m.error_wrong_recovery_key(),
+    "rolled-back": m.error_rolled_back(),
     unreachable: m.error_unreachable(),
     unexpected: m.error_unexpected(),
     "passphrase-mismatch": m.error_passphrase_mismatch(),
     "passphrase-short": m.error_passphrase_short(),
+    "passphrase-common": m.error_passphrase_common(),
   })[error];
 
-/** At least four words or 16 characters (DESIGN.md, Texte: a hint, not a strength meter yet) */
+/** What is wrong with a new passphrase typed twice: its weakness (passphrase-rule.ts) first */
 export const passphraseProblem = (passphrase: string, repeated: string) =>
-  passphrase.trim().split(/\s+/).length < 4 && passphrase.length < 16
-    ? ("passphrase-short" as const)
-    : passphrase !== repeated
-      ? ("passphrase-mismatch" as const)
-      : undefined;
+  passphraseWeakness(passphrase) ??
+  (passphrase !== repeated ? ("passphrase-mismatch" as const) : undefined);
 
 /** The brand mark above every account card: the lock that Kennwort stands for */
 const Mark = () => (

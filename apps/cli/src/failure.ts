@@ -62,6 +62,7 @@ const USAGE: Record<UsageError["kind"], (inputs: { value: string }) => string> =
 
 const SIMPLE: Partial<Record<Failure["code"], () => string>> = {
   "wrong-passphrase": m.cli_error_wrong_passphrase,
+  "rolled-back": m.cli_error_rolled_back,
   "too-many-requests": m.cli_error_too_many_requests,
   unreachable: m.cli_error_unreachable,
   untrusted: m.cli_error_untrusted,
