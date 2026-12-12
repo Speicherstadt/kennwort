@@ -57,6 +57,9 @@ describe("TotpField", () => {
     (root.querySelector('button[aria-label="Einmalcode kopieren"]') as HTMLButtonElement).click();
     await vi.waitFor(() => expect(toasts.toasts()).toHaveLength(1));
     expect(writeText).toHaveBeenCalledWith("94287082");
-    expect(toasts.toasts().map((t) => t.text)).toContain("Einmalcode kopiert");
+    // happy-dom grants clipboard-write even without a gesture, so the toast names the 30 s alone
+    expect(toasts.toasts().map((t) => t.text)).toContain(
+      "Einmalcode kopiert. Die Zwischenablage wird nach 30 Sekunden geleert, wenn Kennwort dann im Vordergrund ist.",
+    );
   });
 });
