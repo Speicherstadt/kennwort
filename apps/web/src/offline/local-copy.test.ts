@@ -303,9 +303,9 @@ describe("the kept account state of two tabs", () => {
   const served = { state: sealState(accountKey, accountId, 0, base), stateCounter: 0 } as Stored;
   // The server serves counter 0 again and again and takes every write
   const api = { keys: async () => served, writeState: async () => ({ ok: true as const }) };
-  const tab = (copy: LocalCopy) => {
+  const tab = (copy: LocalCopy, key = accountKey) => {
     let opened = {
-      accountKey,
+      accountKey: key,
       accountId,
       token: "t",
       state: base,
@@ -332,6 +332,22 @@ describe("the kept account state of two tabs", () => {
     const kept = await keptState(copy);
     expect(kept?.policy).toBe(9);
     expect(kept?.neverSave).toEqual(["a.test"]);
+  });
+
+  it("keeps what the other tab kept when a tab locks before the server answered its write", async () => {
+    const { copy } = await copyFor();
+    await tab(copy)(api, (state) => ({ ...state, policy: 9 }));
+    // The lock overwrites AK (P-03) while the server holds the answer back
+    const key = accountKey.slice();
+    const slow = {
+      keys: api.keys,
+      writeState: async () => {
+        key.fill(0);
+        return { ok: true as const };
+      },
+    };
+    await tab(copy, key)(slow, (state) => ({ ...state, neverSave: ["a.test"] }));
+    expect((await keptState(copy))?.policy).toBe(9);
   });
 
   it("loses neither of two writes that keep at the same time", async () => {

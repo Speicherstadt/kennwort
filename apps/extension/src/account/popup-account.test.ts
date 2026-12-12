@@ -372,6 +372,30 @@ describe("keeping the account state from more than one page", () => {
     expect(again.opened()?.state.neverSave).toEqual(["popup.example"]);
   });
 
+  it("keeps what the menu kept when the popup locks before the server answered its write", async () => {
+    const { account, input, deps, server, restart } = setup();
+    await account.connect(input);
+    const menu = createPopupAccount({ ...deps, movesLock: false });
+    await menu.restore();
+    expect((await menu.updateState(server.api, (state) => ({ ...state, policy: 9 }))).ok).toBe(
+      true,
+    );
+    server.rollBack();
+    // The server holds its answer back until the popup has locked (P-03: AK overwritten)
+    const slow = {
+      keys: server.api.keys,
+      writeState: async () => {
+        await account.lock();
+        return { ok: true as const };
+      },
+    };
+    await account.updateState(slow, (state) => ({ ...state, neverSave: ["popup.example"] }));
+    const { account: again } = restart();
+    expect(await again.connect(input)).toEqual({ ok: true });
+    flush();
+    expect(again.opened()?.state.policy).toBe(9);
+  });
+
   it("loses neither of two writes that keep at the same time", async () => {
     await withWebLocks(async () => {
       const { account, input, deps, server, restart } = setup();

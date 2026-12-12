@@ -65,11 +65,20 @@ describe("a state just written, kept", () => {
     expect(opens(kept)?.neverSave).toEqual(["a.test"]);
   });
 
-  it("is kept as it is when there is none kept, or it does not open with these keys", () => {
+  it("is kept as it is when there is none kept", () => {
     const written = { counter: 3, sealed: sealed(3, base) };
     expect(keptWith(opened, undefined, written)).toBe(written);
-    const known = { counter: 4, sealed: sealed(4, base) };
+    expect(keptWith({ accountKey: new Uint8Array(32), accountId }, undefined, written)).toBe(
+      written,
+    );
+  });
+
+  // Locking overwrites AK (P-03): a write the server answers only after that cannot be merged, and
+  // the kept state may hold what this write never saw
+  it("leaves the kept one when the account was locked meanwhile", () => {
+    const known = { counter: 4, sealed: sealed(4, { ...base, policy: 9 }) };
+    const written = { counter: 5, sealed: sealed(5, { ...base, neverSave: ["a.test"] }) };
     const locked = { accountKey: new Uint8Array(32), accountId };
-    expect(keptWith(locked, known, written)).toBe(written);
+    expect(keptWith(locked, known, written)).toBe(known);
   });
 });
