@@ -7,7 +7,7 @@
  */
 
 import type { AccountApi } from "@kennwort/client/session/api.ts";
-import { mergedState as merged } from "@kennwort/client/session/kept-state.ts";
+import { keptWith, mergedState as merged } from "@kennwort/client/session/kept-state.ts";
 import {
   type AccountState,
   encodeBytes,
@@ -60,10 +60,8 @@ export const keepAccount = async (
   const id = encodeBytes(opened.accountId);
   await copy.keepKeys(id, stored);
   const counter = stored.stateCounter;
-  await copy.keepState(id, {
-    counter,
-    sealed: sealState(opened.accountKey, opened.accountId, counter, opened.state),
-  });
+  const sealed = sealState(opened.accountKey, opened.accountId, counter, opened.state);
+  await copy.keepState(id, (known) => keptWith(opened, known, { counter, sealed }));
 };
 
 /** The account's ciphertexts fetched from the server and kept, after an unlock that had none */

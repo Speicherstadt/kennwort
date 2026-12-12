@@ -22,7 +22,7 @@ import { type SessionError, signInAndUnlock } from "@kennwort/client/session/unl
 import { loadVaults } from "@kennwort/client/vaults/vaults.ts";
 import { type Derive, encodeBytes } from "@kennwort/core";
 import type { Device } from "./device-file.ts";
-import type { StateKeeper } from "./state-file.ts";
+import { keeperFor, type StateKeeper } from "./state-file.ts";
 
 export type Connection = {
   send: Send;
@@ -119,7 +119,7 @@ export const withAccount = async (
       (value) => {
         current = value;
       },
-      { keepState: async (_accountId, kept) => connection.kept.keep(kept) },
+      keeperFor(connection.kept),
     ),
   };
   try {

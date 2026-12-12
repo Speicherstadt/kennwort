@@ -35,3 +35,32 @@ export const withKeptState = (
   const sealed = sealState(opened.accountKey, opened.accountId, counter, state);
   return { state, kept: { counter, sealed } };
 };
+
+/**
+ * A state just written, merged with the one kept meanwhile (by another tab, or by the popup and the
+ * inline menu), as withKeptState merges: the higher of each, under the higher counter. Keeping it
+ * replaced nothing another page saw first. A written state that does not open with these keys (the
+ * account was locked meanwhile) is kept as it is.
+ */
+export const keptWith = (
+  holder: Omit<Holder, "state">,
+  known: KeptState | undefined,
+  written: KeptState,
+): KeptState => {
+  if (!known) return written;
+  const state = openState(holder.accountKey, holder.accountId, written.counter, written.sealed);
+  if (!state.ok) return written;
+  return withKeptState({ ...holder, state: state.value }, known, written.counter).kept;
+};
+
+type Locks = { request: <T>(name: string, run: () => Promise<T>) => Promise<T> };
+
+/**
+ * Reading, merging and writing the kept state, one page at a time across the tabs or the extension's
+ * pages of one origin (Web Locks): two pages that both read first would each write over the other.
+ * Where there are no Web Locks (a test, the CLI), as it comes.
+ */
+export const keptExclusively = <T>(run: () => Promise<T>): Promise<T> => {
+  const locks = (globalThis as { navigator?: { locks?: Locks } }).navigator?.locks;
+  return locks ? locks.request("kennwort-kept-state", run) : run();
+};

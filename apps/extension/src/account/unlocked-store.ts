@@ -8,7 +8,7 @@
  * #189).
  */
 import type { Api } from "@kennwort/client/session/api.ts";
-import { withKeptState } from "@kennwort/client/session/kept-state.ts";
+import { keptExclusively, withKeptState } from "@kennwort/client/session/kept-state.ts";
 import type { Opened } from "@kennwort/client/session/open-account.ts";
 import type { KeptState } from "@kennwort/client/session/state-sync.ts";
 import { type Stored, unlockWithAccountKey } from "@kennwort/core";
@@ -44,19 +44,28 @@ export const createUnlockedStore = (
     const read = await state.read();
     return read.ok && read.value ? keptFromKeys(read.value) : undefined;
   };
-  const keepState = async (kept: KeptState) => (await state.store(keptToKeys(kept))).ok;
+  /**
+   * Keeps what `merged` makes of the kept state, one page at a time: the popup, the inline menu and
+   * the bar each keep, and none may write over what another kept meanwhile
+   */
+  const keepState = (merged: (known: KeptState | undefined) => KeptState) =>
+    keptExclusively(async () => (await state.store(keptToKeys(merged(await readKept())))).ok);
 
   /**
    * The served state with the kept one merged in, kept again under the higher counter; a kept
    * state of another account or a damaged one does not open and is replaced (packages/client)
    */
   const withKept = async (opened: Opened, served: Stored): Promise<Opened> => {
-    const { state: value, kept } = withKeptState(opened, await readKept(), served.stateCounter);
     // Closed to content scripts where the browser can do that for this area: Chrome and Edge from
     // 140, Safari from 27.2, not Firefox (MDN browser-compat-data, StorageArea.setAccessLevel;
     // docs/sicherheitsdesign.md, "Je Browser"); it is a ciphertext either way
     await restrictToTrustedContexts(disk);
-    await keepState(kept);
+    let value = opened.state;
+    await keepState((known) => {
+      const merged = withKeptState(opened, known, served.stateCounter);
+      value = merged.state;
+      return merged.kept;
+    });
     return { ...opened, state: value };
   };
 

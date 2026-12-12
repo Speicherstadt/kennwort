@@ -1,6 +1,6 @@
 import { emptyState, openState, sealState } from "@kennwort/core";
 import { describe, expect, it } from "vitest";
-import { mergedState, withKeptState } from "./kept-state.ts";
+import { keptWith, mergedState, withKeptState } from "./kept-state.ts";
 
 const accountKey = new Uint8Array(32).fill(5);
 const accountId = new Uint8Array(16).fill(7);
@@ -45,5 +45,31 @@ describe("the account state a device kept", () => {
     const reopened = openState(accountKey, accountId, 2, result.kept.sealed);
     expect(reopened.ok && reopened.value.policy).toBe(1);
     expect(withKeptState(served, undefined, 0).state.policy).toBe(1);
+  });
+});
+
+describe("a state just written, kept", () => {
+  const sealed = (counter: number, state: typeof base) =>
+    sealState(accountKey, accountId, counter, state);
+  const opens = (kept: { counter: number; sealed: Uint8Array }) => {
+    const state = openState(accountKey, accountId, kept.counter, kept.sealed);
+    return state.ok ? state.value : undefined;
+  };
+
+  it("is merged with the one kept meanwhile, under the higher counter", () => {
+    const known = { counter: 4, sealed: sealed(4, { ...base, policy: 9 }) };
+    const written = { counter: 3, sealed: sealed(3, { ...base, neverSave: ["a.test"] }) };
+    const kept = keptWith(opened, known, written);
+    expect(kept.counter).toBe(4);
+    expect(opens(kept)?.policy).toBe(9);
+    expect(opens(kept)?.neverSave).toEqual(["a.test"]);
+  });
+
+  it("is kept as it is when there is none kept, or it does not open with these keys", () => {
+    const written = { counter: 3, sealed: sealed(3, base) };
+    expect(keptWith(opened, undefined, written)).toBe(written);
+    const known = { counter: 4, sealed: sealed(4, base) };
+    const locked = { accountKey: new Uint8Array(32), accountId };
+    expect(keptWith(locked, known, written)).toBe(written);
   });
 });
