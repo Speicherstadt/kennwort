@@ -173,6 +173,19 @@ describe("moving entries to another vault", () => {
     expect(w.byVault.get(w.buero)?.pull().some(isTombstone)).toBe(false);
   });
 
+  it("moves nothing out of a vault whose key is due to rotate, and writes nothing to the target", async () => {
+    const w = await twoVaults();
+    const due = w
+      .readOnly("")
+      .map((v) => (v.idText === w.buero ? { ...v, log: { ...v.log, rotationDue: true } } : v));
+    const store = await w.open(due);
+    expect(await store.moveEntries(w.buero, [w.bank], w.books)).toEqual({
+      ok: false,
+      error: "rotation-due",
+    });
+    expect(w.byVault.get(w.books)?.pull() ?? []).toEqual([]);
+  });
+
   it("moves nothing to the same vault, for an ID that is none or an entry that is not there", async () => {
     const w = await twoVaults();
     expect(await w.store.moveEntries(w.buero, [w.bank], w.buero)).toEqual({
@@ -319,6 +332,17 @@ describe("several entries to the trash at once", () => {
         .map((r) => r.version)
         .sort(),
     ).toEqual([1, 2, 2]);
+  });
+
+  it("names each entry once, and none that lies in the trash already or is gone", async () => {
+    const w = await twoVaults();
+    await w.store.trashEntry(w.buero, w.bank);
+    await w.store.trashEntry(w.buero, w.key);
+    await w.store.purgeEntry(w.buero, w.key);
+    expect(await w.store.trashEntries(w.buero, [w.bank, w.key, w.telekom, w.telekom])).toEqual({
+      ok: true,
+      value: { done: [w.telekom], left: [] },
+    });
   });
 
   it("does not send later what the server did not take", async () => {
