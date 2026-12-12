@@ -70,7 +70,11 @@ describe("merging into a device that holds a tombstone", () => {
   });
 
   it("still takes a newer tombstone, and a tombstone above an entry", () => {
-    const resigned: Known = { ...tombstone, version: 4, key: { ...tombstone.key, epoch: 1 } };
+    const resigned: Known = {
+      ...tombstone,
+      version: 4,
+      key: { entryKey: new Uint8Array(), epoch: 1 },
+    };
     expect(withPulled(device(tombstone), device(resigned)).known.get("e1")).toBe(resigned);
     const entry = known(2, 0, "entry");
     expect(withPulled(device(entry), device(tombstone)).known.get("e1")).toBe(tombstone);

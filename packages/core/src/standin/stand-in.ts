@@ -10,13 +10,7 @@ import type { Certificate } from "../membership/certificate.ts";
 import { entryHash, GENESIS_HASH, type LogEntry } from "../membership/log-entry.ts";
 import { idKey, type LogError, verifyLog } from "../membership/verify-log.ts";
 import { bytes, encodeBytes } from "../sync/bytes.ts";
-import {
-  EntryRecord,
-  isSignedBy,
-  isTombstone,
-  parseJson,
-  recordToWire,
-} from "../sync/record.ts";
+import { EntryRecord, isSignedBy, isTombstone, parseJson, recordToWire } from "../sync/record.ts";
 import { LogEntryWire } from "../sync/wire.ts";
 import { json, notFound } from "./answers.ts";
 import { standInShares } from "./stand-in-shares.ts";

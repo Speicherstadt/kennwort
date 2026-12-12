@@ -73,7 +73,9 @@ const signedByAuthor = (db: Db, record: EntryRecord) => {
     .from(accountKeys)
     .where(eq(accountKeys.accountId, encodeBytes(record.author)))
     .get();
-  return keys !== undefined && isSignedBy({ edPublicKey: new Uint8Array(keys.edPublicKey) }, record);
+  return (
+    keys !== undefined && isSignedBy({ edPublicKey: new Uint8Array(keys.edPublicKey) }, record)
+  );
 };
 
 export const syncRoutes = ({ db, hub, accounts, now, keepAliveMs = 20_000 }: SyncDeps) =>
