@@ -44,7 +44,8 @@ export type SessionDeps = { db: Db; auth: Auth; now: () => number; notify?: Noti
  * device ID is the client's own random choice, so it proves nothing: whoever copies one from a
  * device has that device already. At the `enrolment` of an account its first device is only
  * remembered; there is nobody yet to tell. A device that another one signs out is forgotten
- * again (deviceRoutes).
+ * again (deviceRoutes). The notice is written before the device is remembered: so the device is
+ * known from after its own notice and cannot take that notice away (notifications/held.ts).
  */
 export const noteDevice = (
   { db, now, notify = noNotify }: Omit<SessionDeps, "auth">,
@@ -53,19 +54,25 @@ export const noteDevice = (
   enrolment = false,
 ) => {
   const device = deviceIn(headers);
-  const fresh =
-    !device ||
+  const known =
+    device &&
     db
-      .insert(knownDevices)
-      .values({ accountId, deviceId: device.id, firstSeenAt: now() })
-      .onConflictDoNothing()
-      .returning()
+      .select()
+      .from(knownDevices)
+      .where(and(eq(knownDevices.accountId, accountId), eq(knownDevices.deviceId, device.id)))
       .get() !== undefined;
-  if (!fresh || enrolment) return;
-  const account = db.select().from(accounts).where(eq(accounts.id, accountId)).get();
+  if (known) return;
+  const account = enrolment
+    ? undefined
+    : db.select().from(accounts).where(eq(accounts.id, accountId)).get();
   // IDs only, like every notification (P-24); the device list names the device to its account
   if (account)
     notify({ companyId: account.companyId, recipients: [accountId], kind: "new-device" });
+  if (device)
+    db.insert(knownDevices)
+      .values({ accountId, deviceId: device.id, firstSeenAt: now() })
+      .onConflictDoNothing()
+      .run();
 };
 
 /**
