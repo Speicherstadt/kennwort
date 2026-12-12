@@ -651,6 +651,13 @@ erst, wenn ein entsperrtes Gerät ihn angelegt hat (E-01, E-03). Nach Leerlauf s
 und löscht alle Schlüssel aus dem Speicher; die Web-App nach zehn Minuten ohne Tastendruck oder
 Klick, und beim Sperren überschreibt sie AK.
 
+Nach dem Sperren wird nichts mehr versiegelt. Ein Schritt, der vor dem Sperren begann und noch auf
+den Server oder den Authenticator wartet, bricht danach ab, ohne etwas hochzuladen: Er prüft nach
+jedem Warten, ob AK überschrieben ist. Dazu lehnen alle Funktionen, die mit AK versiegeln, öffnen
+oder ihn weitergeben (Kontozustand, Schlüsselblock, Verpackung für Passkey, Passphrase und
+Recovery Key, Einladung, Kopplungspaket, Hinterlegung, Notfallzugriff), einen Schlüssel aus lauter
+Nullen ab.
+
 Das Gerät merkt sich Konto-ID und Secret Key (in der Web-App im `localStorage`, in der Extension in
 `chrome.storage.session` bis zum Schließen des Browsers, nicht auf der Platte), nie die Passphrase
 und nie AK. Antwortet

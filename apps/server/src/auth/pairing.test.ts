@@ -219,7 +219,7 @@ describe("adding a device", () => {
   it("knows the exact size of a device package", () => {
     const keys = xwingKeyPair();
     const content = {
-      accountKey: new Uint8Array(32),
+      accountKey: new Uint8Array(32).fill(1),
       accountId: new Uint8Array(16),
       secretKey: new Uint8Array(16),
       stateHash: new Uint8Array(32),

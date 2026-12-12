@@ -20,7 +20,7 @@
  *                   SHA-512/256(grant), at)
  */
 import { sha512_256 } from "@noble/hashes/sha2.js";
-import { type KeyBlock, openKeyBlock } from "./account.ts";
+import { assertNotOverwritten, type KeyBlock, openKeyBlock } from "./account.ts";
 import { constantTimeEqual, keyCommitment } from "./commitment.ts";
 import { type Certified, matchesBundle } from "./company-recovery.ts";
 import { encode } from "./encoding.ts";
@@ -96,6 +96,7 @@ export const wrapEmergencyAccountKey = (
   parties: EmergencyParties,
 ) => {
   assertKey(accountKey);
+  assertNotOverwritten(accountKey);
   return wrap(grantee, accountKey, accountWrapPlace(parties));
 };
 
