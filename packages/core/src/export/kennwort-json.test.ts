@@ -166,3 +166,25 @@ describe("unlockKennwortExportWith", () => {
     expect((await unlockKennwortExportWith(cheap, file, "Kessel")).ok).toBe(false);
   }, 30_000);
 });
+
+// #193: the export holds „Läuft ab am“ like every field of the entry, and only encrypted
+describe("Kennwort export and an entry's expiry", () => {
+  it("keeps the expiry field through writing and reading, and not in plain text", async () => {
+    const [entry] = WEBER[0]?.entries ?? [];
+    if (!entry) throw new Error("no entry");
+    const expires = {
+      id: "expires",
+      name: "Läuft ab am",
+      value: "2027-01-31",
+      kind: "text" as const,
+    };
+    const expiring = { ...entry, fields: [...entry.fields, expires] };
+    const file = await writeKennwortExport("Kessel Rohr", {
+      ...payload,
+      vaults: [{ name: "Büro", entries: [expiring] }],
+    });
+    expect(new TextDecoder().decode(file)).not.toContain("2027-01-31");
+    const read = await unlockKennwortExport(file, { password: "Kessel Rohr" });
+    expect(read).toEqual({ ok: true, value: [{ content: expiring, folders: ["Büro"] }] });
+  }, 60_000);
+});

@@ -168,3 +168,20 @@ describe("writeBitwardenCsv and passkeys", () => {
     expect(rowsOf(csv)).toHaveLength(1 + BUERO.entries.length);
   });
 });
+
+// #193: CSV knows no expiry, so „Läuft ab am“ is one of the `name: value` lines
+describe("writeBitwardenCsv and an entry's expiry", () => {
+  it("writes the expiry day as an extra field after the others", () => {
+    const [banking] = BUERO.entries;
+    if (!banking) throw new Error("no entry");
+    const expiring = {
+      ...banking,
+      fields: [
+        { id: "expires", name: "Läuft ab am", value: "2027-01-31", kind: "text" as const },
+        ...banking.fields,
+      ],
+    };
+    const csv = writeBitwardenCsv([{ name: "Büro", entries: [expiring] }]);
+    expect(rowsOf(csv)[1]?.[5]).toBe("Kundennummer: 7788-1\nPIN: 4711\nLäuft ab am: 2027-01-31");
+  });
+});
