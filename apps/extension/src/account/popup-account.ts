@@ -181,7 +181,7 @@ export const createPopupAccount = (deps: PopupAccountDeps) => {
     lockMinutes: timer.minutes,
     // What it writes is kept for the next popup, which merges it into what the server serves
     updateState: stateUpdater(() => current, setOpened, {
-      keepState: (_accountId, kept) => store.keepState(kept),
+      keepState: (_accountId, merged) => store.keepState(merged),
     }),
   };
 };

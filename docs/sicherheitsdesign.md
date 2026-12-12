@@ -700,6 +700,17 @@ Was das abwehrt und was nicht:
   leistet das Zusammenführen, nicht der Zähler: Je Feld gewinnt der höhere Stand, ein Widerspruch
   (anderer Wurzelschlüssel, anderes Bündel, anderer Hash an derselben Stelle eines Logs) ist ein
   Angriff. Die Extension lehnt einen Kontozustand nicht ab, weil sein Zähler niedriger ist.
+  Zusammengeführt wird auch beim Schreiben des Eintrags: Popup, Inline-Menü und Leiste führen ihren
+  Stand mit dem vorhandenen Eintrag zusammen, statt ihn zu ersetzen, eins nach dem anderen (Web
+  Locks), sodass keins zurücknimmt, was ein anderes zuvor gesehen hat, auch wenn der Server ihm
+  noch den älteren Stand liefert. Ebenso die Tabs der Web-App mit ihrer Offline-Kopie und die
+  Befehle der CLI mit `state.json`. Zwei Grenzen: Wird gesperrt, bevor der Server ein Schreiben
+  beantwortet hat, ist AK überschrieben und nichts lässt sich zusammenführen; dann bleibt der
+  vorhandene Eintrag (ohne einen wird nichts abgelegt, unter dem überschriebenen Schlüssel wird
+  nichts versiegelt), und den geschriebenen Stand liefert der Server beim nächsten Entsperren. Und
+  wo es keine Web Locks gibt (eine Seite ohne sicheren Kontext; zwei Befehle der CLI, die nur ohne
+  Pause lesen und schreiben), kann von zweien, die im selben Augenblick schreiben, einer ersetzen,
+  was der andere in diesem Augenblick abgelegt hat.
 - **Was der Zähler leistet:** Er steht in der AAD des Geheimtexts. Ein gemerkter Geheimtext unter
   einem anderen Zähler oder von einem anderen Konto öffnet nicht und zählt als keiner; und der
   Server nimmt einen Kontozustand nur unter dem nächsten Zähler an, sodass zwei Geräte einander
@@ -721,8 +732,10 @@ Was das abwehrt und was nicht:
 Getestet in `apps/extension/src/account/popup-restart.test.ts` (nach einem Neustart, also leerem
 Sitzungsbereich, wirft ein Server, der den älteren Kontozustand liefert, die Extension nicht zurück;
 auf der Platte liegt nur der Eintrag aus Zähler und Geheimtext; die beiden nicht abgewehrten Fälle
-sind als Tests festgehalten), `apps/extension/src/disk-state.test.ts` und
-`apps/extension/src/storage-guard.test.ts`.
+sind als Tests festgehalten), `apps/extension/src/account/popup-account.test.ts` (Popup und Menü
+schreiben, auch gleichzeitig, ohne einander zurückzunehmen), `apps/extension/src/disk-state.test.ts`
+und `apps/extension/src/storage-guard.test.ts`; für Web-App und CLI
+`apps/web/src/offline/local-copy.test.ts` und `apps/cli/src/state-file.test.ts`.
 
 **Entsperren mit Passkey (K-707).** Entsperrt richtet ein Gerät unter **Einstellungen → Entsperren
 mit Passkey** einen Passkey ein: Es meldet ihn bei Better Auth an (WebAuthn, Attestation „none“) und
@@ -3104,8 +3117,10 @@ Ablauf:
    speichert `keys` und `state`. Widersprechen sich beide (anderer Wurzelschlüssel, anderes Bündel,
    anderer Hash an derselben Stelle eines Logs), behält das Gerät seinen eigenen Stand; was dann nicht
    zu ihm passt, lehnen die Prüfungen der Tresore ab. Ebenso beim Entsperren mit dem Recovery Key
-   ([P-12](#p-12-recovery-kit)). Einen Kontozustand mit kleinerem Zähler als dem in `state` legt das
-   Gerät nicht ab: Er ist älter, auch wenn sein Speichern erst nach einem neueren endet.
+   ([P-12](#p-12-recovery-kit)). Was es in `state` ablegt, beim Entsperren wie nach jedem Schreiben
+   des Kontozustands, führt es mit dem dort vorhandenen zusammen, unter dem höheren Zähler, ein Tab
+   nach dem anderen (Web Locks): Ein Speichern, das erst nach einem neueren endet, oder ein anderer
+   Tab, dem der Server noch den älteren Stand liefert, nimmt nichts zurück.
 2. **Entsperren ohne Server**: Bekommt die Anmeldung gar keine Antwort (nicht: eine Ablehnung), leitet
    das Gerät aus Passphrase und Secret Key wie in F-05 ab, öffnet AK aus `keys`, den Schlüsselblock
    und den Kontozustand aus `state`. Eine falsche Passphrase scheitert wie online an der AAD.
