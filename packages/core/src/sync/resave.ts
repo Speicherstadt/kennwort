@@ -7,7 +7,7 @@
  * again, above it, from the versions the server keeps, also when it catches up later.
  */
 import { idKey } from "../membership/verify-log.ts";
-import { type Device, edit, type Refused, ringOf, type SyncContext } from "./device.ts";
+import { type Device, type Refused, rewrite, ringOf, type SyncContext } from "./device.ts";
 import { type EntryRecord, openRecordWithKey } from "./record.ts";
 
 /** Queues the entries whose newest version the account wrote, unchanged, for a re-save */
@@ -23,7 +23,7 @@ export const resaveBy = (
         const known = queued.device.known.get(idKey(record.entryId));
         // Only what the device took as it is: one it refused or has not pulled is not its to sign
         return known?.version === record.version
-          ? { device: edit(queued.device, record.entryId, known.content) }
+          ? { device: rewrite(queued.device, known) }
           : queued;
       },
       { device },
@@ -92,7 +92,8 @@ export const restoreRefused = (
             version: record.version,
             content: opened.value.content,
             key: { entryKey: opened.value.entryKey, epoch: record.epoch },
+            ...(opened.value.gone && { gone: true as const }),
           };
     const known = new Map(current.known).set(idKey(record.entryId), kept);
-    return edit({ known, queue: current.queue }, record.entryId, kept.content);
+    return rewrite({ known, queue: current.queue }, kept);
   }, device);

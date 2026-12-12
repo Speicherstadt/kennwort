@@ -3,8 +3,8 @@
  * chooses a new passphrase and gets a new kit; the old Recovery Key no longer signs in.
  */
 import { parseRecoveryKey } from "@kennwort/crypto";
-import { Button, Input, m } from "@kennwort/ui";
-import { createSignal, Show } from "solid-js";
+import { Button, Input, m, verbatim } from "@kennwort/ui";
+import { createSignal, Show, untrack } from "solid-js";
 import type { Navigation } from "../navigation.ts";
 import type { NewKeys, Session } from "../session/session.ts";
 import { Card, errorText, passphraseProblem } from "./form.tsx";
@@ -12,7 +12,10 @@ import { Kit } from "./kit.tsx";
 import { PassphraseFields } from "./setup-page.tsx";
 
 export const RecoverPage = (props: { nav: Navigation; session: Session }) => {
-  const [accountId, setAccountId] = createSignal(props.session.device()?.accountId ?? "");
+  const [accountId, setAccountId] = createSignal(
+    // Read once: the field starts with the account this device knows
+    untrack(() => props.session.device()?.accountId ?? ""),
+  );
   const [recoveryKey, setRecoveryKey] = createSignal("");
   const [passphrase, setPassphrase] = createSignal({ value: "", repeated: "" });
   const [error, setError] = createSignal<string>();
@@ -41,11 +44,13 @@ export const RecoverPage = (props: { nav: Navigation; session: Session }) => {
               label={m.unlock_account()}
               value={accountId()}
               autocomplete="username"
+              {...verbatim}
               onInput={(event) => setAccountId(event.currentTarget.value)}
             />
             <Input
               label={m.kit_recovery_key()}
               autocomplete="off"
+              {...verbatim}
               onInput={(event) => setRecoveryKey(event.currentTarget.value)}
             />
             <PassphraseFields onInput={(value, repeated) => setPassphrase({ value, repeated })} />

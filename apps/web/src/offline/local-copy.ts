@@ -20,6 +20,7 @@ import {
   encodeBytes,
   idKey,
   inVersionOrder,
+  isTombstone,
   recordToWire,
   type Stored,
   StoredWire,
@@ -120,9 +121,9 @@ const recordsPart = (store: KeyValue, scope: ReturnType<typeof createCopyScope>)
       [] as EntryRecord[],
     ),
   /**
-   * Keeps each record that is newer than the kept one of its entry, in no older epoch, and passes
-   * the check: the check is P-09's, so a record the device refused never becomes what it checks
-   * against
+   * Keeps each record that is newer than the kept one of its entry, in no older epoch, no entry
+   * above a tombstone, and passes the check: the check is P-09's, so a record the device refused
+   * never becomes what it checks against
    */
   keepRecords: (vaultIdText: string, records: EntryRecord[], check: (r: EntryRecord) => boolean) =>
     scope.forCurrent(async () => {
@@ -135,7 +136,10 @@ const recordsPart = (store: KeyValue, scope: ReturnType<typeof createCopyScope>)
         // An entry's epoch never goes back, as in pull (P-11): a newer version of an older epoch
         // was written by someone the server kept from the rotation
         const replaces = !known || (known.version < record.version && known.epoch <= record.epoch);
-        if (!replaces || !check(record)) continue;
+        // Nor does an entry follow a tombstone, as in pull (P-09): the copy would forget the
+        // deletion and the next start take the entry a server plays back above it
+        const revives = known !== undefined && isTombstone(known) && !isTombstone(record);
+        if (!replaces || revives || !check(record)) continue;
         kept.set(idKey(record.entryId), record);
         changed = true;
       }

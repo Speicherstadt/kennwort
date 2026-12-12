@@ -110,6 +110,25 @@ describe("watchNotifications", () => {
     expect(new Headers(asked[0]?.[1]?.headers).get("authorization")).toBe("Bearer tok");
   });
 
+  it("names the vault that changed, and drops a name that is no vault ID", async () => {
+    const vault = "sLCwsLCwsLCwsLCwsLCwsA";
+    const send = (async () =>
+      new Response(
+        stream([
+          `event: vault\ndata: ${vault}\n\n`,
+          "event: vault\ndata: ../../accounts\n\nevent: vault\ndata: \n\n",
+        ]),
+      )) as unknown as typeof fetch;
+    const heard: unknown[][] = [];
+    await watchNotifications(
+      send,
+      "tok",
+      (...event) => heard.push(event),
+      new AbortController().signal,
+    );
+    expect(heard).toEqual([["vault", vault]]);
+  });
+
   it("ends quietly on a refusal, a missing server or a stop", async () => {
     let heard = 0;
     const onNew = () => (heard += 1);

@@ -20,7 +20,7 @@ pub const BURST: u32 = 200;
 pub const PER_SECOND: u32 = 20;
 
 /// The events the two streams send (apps/server: sync/routes.ts, notifications/routes.ts)
-const EVENTS: [&str; 4] = ["ready", "record", "notification", "ping"];
+const EVENTS: [&str; 5] = ["ready", "record", "notification", "vault", "ping"];
 /// The only headers a stream needs (sync/http.ts watchVault, notifications-api.ts)
 const HEADERS: [&str; 2] = ["accept", "authorization"];
 const NOTIFICATIONS: &str = "/api/notifications/events";
@@ -261,6 +261,15 @@ mod tests {
     assert_eq!(out, Some(StreamMessage::Event { event: "record".into(), data: data.into() }));
     let (gate, out) = pass(gate, event("ping", ""), 0);
     assert_eq!(out, None);
+    assert!(matches!(gate, Gate::Open(_)));
+  }
+
+  #[test]
+  fn passes_the_vault_the_accounts_stream_names() {
+    // P-21: the account's stream says which vault has a new version; the stream stays open
+    let id = "AAECAwQFBgcICQoLDA0ODw";
+    let (gate, out) = pass(Gate::Open(Bucket::full(0)), event("vault", id), 0);
+    assert_eq!(out, Some(StreamMessage::Event { event: "vault".into(), data: id.into() }));
     assert!(matches!(gate, Gate::Open(_)));
   }
 

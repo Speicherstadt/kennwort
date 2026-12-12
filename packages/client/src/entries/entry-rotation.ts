@@ -70,10 +70,13 @@ export const entryRotation = ({ current, states, pullNow, syncDevice }: Deps) =>
     states().map((state) => ({
       vaultId: state.vault.ring.vaultId,
       log: state.vault.entries,
-      entries: [...state.device.known.values()].map((known) => ({
-        entryId: known.entryId,
-        content: known.content,
-        key: known.key && { epoch: known.key.epoch },
-      })),
+      // An entry deleted for good holds nothing anyone could have read; one in the trash still does
+      entries: [...state.device.known.values()]
+        .filter((known) => !known.gone)
+        .map((known) => ({
+          entryId: known.entryId,
+          content: known.content,
+          key: known.key && { epoch: known.key.epoch },
+        })),
     })),
 });

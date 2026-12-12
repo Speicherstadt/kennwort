@@ -12,6 +12,7 @@ import { Match, Show, Switch } from "solid-js";
 import type { Waiting } from "../members/own-status.ts";
 import type { Navigation } from "../navigation.ts";
 import type { FrameNotifications } from "../notifications/notifications-wiring.tsx";
+import type { ListFilter } from "../routes.ts";
 import { EntryDetail } from "./entry-detail.tsx";
 import type { Saved } from "./entry-detail-parts.tsx";
 import { EntryList, type ShownVault } from "./entry-list.tsx";
@@ -72,6 +73,9 @@ type FrameProps = {
   /** „Sicherheit“ (K-603): weak, reused and leaked passwords and the monthly report */
   securityPage?: (() => JSX.Element) | undefined;
   onFavoriteEntry?: ((entry: ShownEntry) => Promise<Saved>) | undefined;
+  /** Deleting an entry and the trash of a list (issue 176, entry-trash.tsx) */
+  onDeleteEntry?: ((entry: ShownEntry) => void) | undefined;
+  trash?: { count: (filter: ListFilter) => number; open: (filter: ListFilter) => void } | undefined;
   /** A vault link this account cannot open: what shows instead of its entries (K-305) */
   noAccess?: ((vaultId: string) => JSX.Element | undefined) | undefined;
   /** The bell and the page of the notifications (K-602) */
@@ -168,6 +172,12 @@ export const Frame = (props: FrameProps) => {
                       vaults={props.vaults?.()}
                       vaultName={props.vaultName}
                       security={Boolean(props.securityPage)}
+                      trash={
+                        props.trash && {
+                          count: props.trash.count(entries().filter),
+                          onOpen: () => props.trash?.open(entries().filter),
+                        }
+                      }
                     />
                     <EntryDetail
                       entries={props.entries?.()}
@@ -177,6 +187,7 @@ export const Frame = (props: FrameProps) => {
                       onLink={props.onLinkEntry}
                       onLabel={props.onLabelEntry}
                       onFavorite={props.onFavoriteEntry}
+                      onDelete={props.onDeleteEntry}
                       nav={props.nav}
                       filter={entries().filter}
                       selected={entries().entry}
