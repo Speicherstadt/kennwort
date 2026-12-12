@@ -207,6 +207,8 @@ Browser, System und wann sie zuletzt aktiv waren; dein aktuelles ist als **Diese
   und deinen Secret Key oder dein Recovery-Kit. Ein Gerät, das du von einem anderen aus abmeldest,
   gilt danach wieder als unbekannt: Meldet es sich noch einmal an, erfährst du es wieder. Verlass
   dich darauf nicht allein; ganz aus sperrt ein fremdes Gerät erst die Erneuerung der Schlüssel.
+  Die Mitteilung kann sieben Tage lang nur ein Gerät als gelesen markieren oder löschen, das dein
+  Konto schon vorher kannte, nicht das neue selbst.
 - **Abmelden** beendet die Sitzung eines anderen Geräts, etwa eines verlorenen Telefons. Es bekommt
   danach nichts mehr vom Server, bis es sich neu anmeldet – und dafür braucht es deine Passphrase.
 - **Dieses Gerät abmelden** sperrt Kennwort und lässt das Gerät Konto-ID und Secret Key vergessen.

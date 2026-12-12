@@ -982,17 +982,25 @@ sich angemeldet hatte: Sonst bliebe jede weitere Anmeldung still, nachdem die Pe
 Gerät abgewiesen hat. Meldet ein Gerät sich selbst oder eine ältere eigene Sitzung ab, bleibt es
 bekannt.
 
-Die Geräte-ID beweist nichts, und sie ist kein Geheimnis: Sie steht auch im Datenexport des Kontos
-([P-28](#p-28-konto-loschen-und-daten-herunterladen)). Die Mitteilung meldet deshalb verlässlich nur die **erste** Anmeldung eines fremden Geräts,
-von jemandem, der Passphrase und Secret Key oder das Kit hat. Wer einmal angemeldet war, kann
-still wiederkommen: unter der ID eines bekannten Geräts aus dem Export, oder unter der eigenen,
-wenn er sich selbst abgemeldet hat, bevor die Person es tut. Ihn schließt erst die
-[Erneuerung der Schlüssel](konto.md#schlussel-erneuern) aus, zu der die Mitteilung rät. Wer
-angemeldet ist, kann die Mitteilung außerdem mit seiner Sitzung als gelesen markieren oder
-löschen, bevor die Person sie sieht; ihr bleibt dann nur der Push, der bei der Anmeldung
-hinausging. Ein
+Die Geräte-ID wählt das Gerät selbst, und sie ist alles, woran der Server ein bekanntes erkennt:
+Wer die ID eines bekannten Geräts hat, meldet sich als dieses an. Der Server gibt sie deshalb in
+keiner Antwort heraus; der Datenexport des Kontos
+([P-28](#p-28-konto-loschen-und-daten-herunterladen)) nennt nur ihre SHA-256-Prüfsumme. Die
+Mitteilung meldet verlässlich nur die **erste** Anmeldung eines fremden Geräts, von jemandem, der
+Passphrase und Secret Key oder das Kit hat. Wer einmal angemeldet war, kann still wiederkommen,
+unter der eigenen ID, wenn er sich selbst abgemeldet hat, bevor die Person es tut. Ihn schließt
+erst die [Erneuerung der Schlüssel](konto.md#schlussel-erneuern) aus, zu der die Mitteilung rät.
+
+Das Gerät, vor dem die Mitteilung warnt, hat im selben Augenblick eine Sitzung des Kontos. Damit
+es die Mitteilung nicht selbst entfernt, darf sie sieben Tage lang nur ein Gerät als gelesen
+markieren oder löschen, das das Konto schon vor ihr kannte: nicht das neue Gerät, kein weiteres
+neues nach ihm und keine Sitzung ohne Geräte-ID; „Alle gelesen“ lässt sie aus. Der Server schreibt
+die Mitteilung, bevor er sich das Gerät merkt, damit „vorher“ eindeutig ist. Das neue Gerät zeigt
+die Mitteilung mit dem Grund, warum sie bleibt. Nach sieben Tagen darf jede Sitzung sie entfernen,
+sonst bliebe sie für immer bei jemandem, der nur noch ein neues Gerät hat. Ein
 bösartiger Server kann die Mitteilung weglassen (Restrisiko von P-24).
-Umgesetzt in `apps/server/src/auth/devices.ts` und `apps/web/src/frame/devices-section.tsx`.
+Umgesetzt in `apps/server/src/auth/devices.ts`, `apps/server/src/notifications/held.ts` und
+`apps/web/src/frame/devices-section.tsx`.
 
 Was die Seiten der Web-App vom Server laden (Geräte, Mitglieder, Richtlinie), hält
 TanStack Query (`apps/web/src/queries.ts`): ein Cache je geöffnetem Konto, nur im Speicher, ohne
@@ -3509,8 +3517,9 @@ das Löschen über dieselben signierten Mitgliedschaftsänderungen wie ein Austr
    mit dessen eigener Passphrase und zuletzt das Stammkonto, damit nie ein Konto übrig bleibt, dessen
    Zugang nur das gelöschte Stammkonto kannte. Danach vergisst das Gerät das Konto samt Offline-Kopie.
 6. **Daten herunterladen**: `GET /api/account/export` liefert als JSON (`kennwort-privacy-export`,
-   Version 1) Konto, öffentliche Schlüssel und Zertifikate, die versiegelten Daten so, wie sie liegen,
-   Geräte mit Adresse und Browser, Passkeys, die Person beim Anmeldedienst, Fehlversuche,
+   Version 2) Konto, öffentliche Schlüssel und Zertifikate, die versiegelten Daten so, wie sie liegen,
+   Geräte mit Adresse und Browser (statt der Geräte-ID ihre SHA-256-Prüfsumme `deviceIdSha256`, seit
+   Version 2, [P-04](#p-04-neues-gerat)), Passkeys, die Person beim Anmeldedienst, Fehlversuche,
    Mitteilungen, Push-Adressen, die Tresore, deren Log die Person nennt, mit ihrer Rolle,
    Anfragen, Freigaben, Notfallzugriffe, Einmal-Links, Einladungen und die Audit-Ereignisse, in denen
    sie handelt oder betroffen ist. Nicht darin sind Sitzungs-Token und Daten anderer Personen; die
