@@ -47,7 +47,8 @@ export const stateKeeper = (path: string): StateKeeper => ({
 /**
  * Where a command keeps the state it wrote: merged with the one in the file (packages/client,
  * keptWith), so it does not take back what another command kept meanwhile. Read and write follow
- * each other without a pause, so no other command of this machine writes in between.
+ * each other without a pause, but nothing locks the file: of two commands that write in the same
+ * moment, one may replace what the other kept in that moment (docs/sicherheitsdesign.md, P-03).
  */
 export const keeperFor = (kept: StateKeeper): WrittenKeeper => ({
   keepState: async (_accountId, merged) => kept.keep(merged(kept.read())),
