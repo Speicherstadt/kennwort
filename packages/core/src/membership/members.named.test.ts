@@ -5,14 +5,8 @@ import { encodeBytes } from "../sync/bytes.ts";
 import { CertificateWire, toWire } from "../sync/wire.ts";
 import { type Certificate, certify, isCertified } from "./certificate.ts";
 import { type Certifier, certifyInvited, invitationMac, newInvitation } from "./invitation.ts";
-import {
-  certifyEnrolled,
-  certifyRenewed,
-  checkMembers,
-  isNameTaken,
-  type MemberView,
-  nameMember,
-} from "./members.ts";
+import { certifyEnrolled, certifyRenewed, checkMembers, type MemberView } from "./members.ts";
+import { isNameTaken, nameMember } from "./naming.ts";
 import { standardPolicy } from "./policy.ts";
 import { changeRole } from "./root-grant.ts";
 import { rotateRoot } from "./root-rotation.ts";

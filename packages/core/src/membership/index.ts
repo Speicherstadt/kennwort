@@ -97,15 +97,14 @@ export {
   certifyEnrolled,
   certifyRenewed,
   checkMembers,
-  isNameTaken,
   type MemberStatus,
   MembersWire,
   type MemberView,
-  nameMember,
   newerCertificates,
   type RenewedBundle,
   trustedRoot,
 } from "./members.ts";
+export { isNameTaken, nameMember } from "./naming.ts";
 export {
   checkPolicy,
   isSignedPolicy,

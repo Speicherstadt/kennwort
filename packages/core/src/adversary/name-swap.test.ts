@@ -7,7 +7,8 @@ import { ed25519KeyPair, xwingKeyPair } from "@kennwort/crypto";
 import { describe, expect, it } from "vitest";
 import type { z } from "zod";
 import { type Certificate, certify } from "../membership/certificate.ts";
-import { checkMembers, type MembersWire, nameMember } from "../membership/members.ts";
+import { checkMembers, type MembersWire } from "../membership/members.ts";
+import { nameMember } from "../membership/naming.ts";
 import { encodeBytes } from "../sync/bytes.ts";
 
 type Row = z.infer<typeof MembersWire>["members"][number];

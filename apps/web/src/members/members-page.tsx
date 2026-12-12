@@ -161,6 +161,21 @@ const Dialogs = (props: {
   </>
 );
 
+/** A change to the list: busy while it runs, its problem shown, then the list anew */
+const createActing = (refresh: () => Promise<unknown>) => {
+  const [busy, setBusy] = createSignal(false);
+  const [problem, setProblem] = createSignal<string>();
+  const act = async (work: () => Promise<string | undefined>) => {
+    setBusy(true);
+    setProblem(undefined);
+    const failed = await work();
+    setBusy(false);
+    if (failed) setProblem(failed);
+    await refresh();
+  };
+  return { busy, setBusy, problem, setProblem, act };
+};
+
 export const MembersPage = (props: {
   session: Session;
   api: MembersDeps;
@@ -172,8 +187,8 @@ export const MembersPage = (props: {
 }) => {
   const client = useQueryClient();
   const links = linksOr(() => props.links);
-  const [busy, setBusy] = createSignal(false);
-  const [problem, setProblem] = createSignal<string>();
+  const refresh = refreshLists(client);
+  const { busy, setBusy, problem, setProblem, act } = createActing(refresh);
   const opened = () => props.session.opened();
   const may = (right: Right, me?: MemberView) => allowed(opened(), right, me);
   // The list as the client checked it, errors as values; null while the account is locked. The
@@ -185,7 +200,6 @@ export const MembersPage = (props: {
       queryFn: async () => (current ? loadMembers(props.api, current) : null),
     };
   });
-  const refresh = refreshLists(client);
   const leaving = createLeaving({
     exits: () => props.exits,
     leave: (accountId) => leaveCompany(props.api, props.session, accountId, ready()?.views ?? []),
@@ -200,15 +214,6 @@ export const MembersPage = (props: {
   onSettled(() => void adoptAfter(firstLoad, props, setProblem));
   const ready = () => listOf(members.data);
   const afterRoot = refreshAfterRoot(client);
-  /** A change to the list: busy while it runs, its problem shown, then the list anew */
-  const act = async (work: () => Promise<string | undefined>) => {
-    setBusy(true);
-    setProblem(undefined);
-    const failed = await work();
-    setBusy(false);
-    if (failed) setProblem(failed);
-    await refresh();
-  };
   const doConfirm = (view: MemberView, me: MemberView | undefined) =>
     act(async () => {
       const done = await confirm(props.api, props.session, view, me, ready()?.views);
