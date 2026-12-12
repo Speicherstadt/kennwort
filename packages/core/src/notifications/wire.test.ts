@@ -75,6 +75,12 @@ describe("Notification", () => {
     expect(Notification.safeParse(row({ actor: "a".repeat(64) })).success).toBe(true);
   });
 
+  it("takes the server's word that this session cannot mark it read or delete it (#196)", () => {
+    expect(Notification.parse(row({ held: true })).held).toBe(true);
+    expect(Notification.parse(row()).held).toBeUndefined();
+    expect(Notification.safeParse(row({ held: "yes" })).success).toBe(false);
+  });
+
   it("drops what it does not know, such as a title the server should never send", () => {
     expect(Notification.parse(row({ title: "Büro" }))).not.toHaveProperty("title");
   });
