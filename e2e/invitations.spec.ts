@@ -75,6 +75,29 @@ test.describe("open invitations", { tag: "@phone" }, () => {
     );
   });
 
+  test("locking forgets the link, also without loading the page anew", async ({ page }) => {
+    await setUpCompany(page);
+    await openMembers(page);
+    await page.getByLabel("Name", { exact: true }).fill("Max");
+    await page.getByRole("button", { name: "Einladen" }).click();
+    const row = invitations(page).getByRole("listitem").filter({ hasText: "Max" });
+    const copy = row.getByRole("button", { name: "Link kopieren für Max" });
+    await expect(copy).toBeVisible();
+
+    // The rail on the desktop, the header on a phone
+    await page
+      .getByRole("button", { name: "Sperren", exact: true })
+      .filter({ visible: true })
+      .first()
+      .click();
+    await unlock(page);
+    await openMembers(page);
+    // The same page, never reloaded: the link lived in the unlocked frame only (P-08)
+    await expect(row).toBeVisible();
+    await expect(copy).toHaveCount(0);
+    await expect(page.getByLabel("Einladungslink")).toHaveCount(0);
+  });
+
   test("an accepted invitation is no open one any more, and confirming asks for no code", async ({
     page,
     browser,
