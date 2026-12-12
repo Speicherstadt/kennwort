@@ -75,7 +75,12 @@ describe("depositFor", () => {
   it("deposits anew when the held deposit is for an earlier key, another AK or made up", () => {
     const earlier = newCompanyRecoveryKey();
     const old = depositAccountKey(earlier, max.accountKey, place, max.keyBlock.ed.secretKey);
-    const otherAk = depositAccountKey(key, new Uint8Array(32), place, max.keyBlock.ed.secretKey);
+    const otherAk = depositAccountKey(
+      key,
+      new Uint8Array(32).fill(3),
+      place,
+      max.keyBlock.ed.secretKey,
+    );
     const servers = depositAccountKey(key, max.accountKey, place, ed25519KeyPair().secretKey);
     for (const held of [old, otherAk, servers])
       expect(depositFor(on, key.publicKey, held, depositor).kind).toBe("deposit");
@@ -140,7 +145,7 @@ describe("approveRecovery", () => {
       ok: false,
       error: "damaged-state",
     });
-    const foreign = sealState(new Uint8Array(32), max.accountId, 0, emptyState(pinned));
+    const foreign = sealState(new Uint8Array(32).fill(3), max.accountId, 0, emptyState(pinned));
     expect(approveRecovery(input({ bundle: { ...bundle, state: foreign } }))).toEqual({
       ok: false,
       error: "damaged-state",

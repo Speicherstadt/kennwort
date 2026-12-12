@@ -44,6 +44,10 @@ const setup = (route: Route = { page: "entries", filter: { kind: "all" }, entry:
   const deps = {
     trashed,
     trashEntry: vi.fn(ok),
+    trashEntries: vi.fn(async (_vault: string, ids: string[]) => ({
+      ok: true as const,
+      value: { done: ids, left: [] as string[] },
+    })),
     restoreEntry: vi.fn(ok),
     purgeEntry: vi.fn(ok),
     vaultName: (id: string) => (id === "v1" ? "Büro" : "Buchhaltung"),
@@ -110,6 +114,66 @@ describe("„Löschen …“", () => {
     expect(s.went).toEqual([]);
     await s.click("Löschen");
     expect(s.dialogs()).toEqual([]);
+  });
+});
+
+describe("several entries chosen in the list", () => {
+  it("asks once and moves each vault's entries to its trash in one step", async () => {
+    const s = setup({ page: "entries", filter: { kind: "all" } });
+    const telekom = { ...bank, id: "e2", title: "Telekom" };
+    const datev = { ...bank, id: "e3", title: "DATEV", vault: "v2" };
+    s.trash.startDeleteMany([bank, datev, telekom]);
+    flush();
+    expect(s.dialogs()[0]).toContain("3 Einträge löschen?");
+    expect(s.dialogs()[0]).toContain("30 Tage");
+    await s.click("Löschen");
+    expect(s.deps.trashEntries.mock.calls).toEqual([
+      ["v1", ["e1", "e2"]],
+      ["v2", ["e3"]],
+    ]);
+    expect(s.dialogs()).toEqual([]);
+    expect(s.went).toEqual([]);
+  });
+
+  it("says why when a vault did not take them", async () => {
+    const s = setup();
+    s.deps.trashEntries.mockResolvedValueOnce({ ok: false, error: "read-only" } as never);
+    s.trash.startDeleteMany([bank, { ...bank, id: "e2" }]);
+    flush();
+    await s.click("Löschen");
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain("nur lesen");
+  });
+
+  it("says how many are in the trash when not all of them went, and leaves the entry on screen", async () => {
+    const s = setup();
+    const telekom = { ...bank, id: "e2", title: "Telekom" };
+    const datev = { ...bank, id: "e3", title: "DATEV", vault: "v2" };
+    s.deps.trashEntries.mockResolvedValueOnce({ ok: true, value: { done: ["e2"], left: ["e1"] } });
+    s.deps.trashEntries.mockResolvedValueOnce({ ok: false, error: "unreachable" } as never);
+    s.trash.startDeleteMany([bank, datev, telekom]);
+    flush();
+    await s.click("Löschen");
+    const alert = document.querySelector('[role="alert"]')?.textContent ?? "";
+    expect(alert).toContain("Nur 1 von 3 Einträgen sind im Papierkorb");
+    expect(alert).not.toContain("Nichts wurde geändert");
+    await s.click("Abbrechen");
+    // „Sparkasse“ is on screen and still in its list
+    expect(s.went).toEqual([]);
+  });
+
+  it("leaves the entry on screen once it is in the trash", async () => {
+    const s = setup();
+    s.trash.startDeleteMany([bank, { ...bank, id: "e2", title: "Telekom" }]);
+    flush();
+    await s.click("Löschen");
+    expect(s.went).toEqual(["/entries"]);
+  });
+
+  it("asks about a single chosen entry by its name", () => {
+    const s = setup();
+    s.trash.startDeleteMany([bank]);
+    flush();
+    expect(s.dialogs()[0]).toContain("„Sparkasse“ löschen?");
   });
 });
 

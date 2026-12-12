@@ -132,12 +132,26 @@ describe("notificationText", () => {
       "update-available": "/notifications",
       "backup-failed": "/notifications",
       "backup-old": "/notifications",
+      "new-device": "/settings#settings-devices",
     });
     expect(notificationText(note({ kind: "vault-added", subject: null }), names).href).toBe(
       "/vaults",
     );
     expect(notificationText(note({ kind: "vault-added", subject: "a/b" }), names).href).toBe(
       "/vaults/a%2Fb",
+    );
+  });
+
+  it("tells of a new device without a name, in both languages (#196)", () => {
+    const shown = notificationText(note({ kind: "new-device", subject: null, actor: null }), names);
+    expect(shown.text).toBe(
+      "Ein neues Gerät hat sich bei deinem Konto angemeldet. Warst das nicht du, melde es in der Geräteliste ab.",
+    );
+    setLocale("en", { reload: false });
+    expect(
+      notificationText(note({ kind: "new-device", subject: null, actor: null }), names).text,
+    ).toBe(
+      "A new device signed in to your account. If that was not you, sign it out in the device list.",
     );
   });
 

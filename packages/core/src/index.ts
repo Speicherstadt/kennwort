@@ -259,6 +259,7 @@ export {
 } from "./sync/device.ts";
 export { type Connection, httpServer, type LiveEvent, watchVault } from "./sync/http.ts";
 export { memoryServer, type PushResult, type SyncServer } from "./sync/memory-server.ts";
+export { leaving, moveIn } from "./sync/move.ts";
 export {
   type AcceptError,
   type Author,

@@ -132,6 +132,17 @@ describe("keepDeposit", () => {
     };
     expect(await keepDeposit(refusing, opened())).toBe("unreachable");
   });
+
+  it("deposits nothing once the account locked while the server answered", async () => {
+    const s = server({ policy: on, key: key.publicKey });
+    const locked = { ...opened(), accountKey: anna.accountKey.slice() };
+    const heldDeposit = async () => {
+      locked.accountKey.fill(0);
+      return undefined;
+    };
+    expect(await keepDeposit({ ...s.api, heldDeposit }, locked)).toBe("locked");
+    expect(s.saved).toEqual([]);
+  });
 });
 
 describe("ownRecoveryKey", () => {

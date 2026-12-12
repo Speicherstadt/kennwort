@@ -12,7 +12,7 @@ import {
   unlockWithDevicePackage,
 } from "@kennwort/core";
 import { deviceCode, deviceFingerprint, xwingKeyPair } from "@kennwort/crypto";
-import { pairings } from "../db/schema.ts";
+import { notifications, pairings } from "../db/schema.ts";
 import { ownerWithKeys } from "../testing/owner-with-keys.ts";
 import { signInSetup } from "../testing/sign-in-setup.ts";
 import { DEVICE_PACKAGE_LENGTH, PAIRING_MS } from "./pairings.ts";
@@ -124,6 +124,14 @@ describe("adding a device", () => {
     expect(unlocked.ok && unlocked.value.state).toEqual(owner.owner.state);
     // Once: the pairing is gone with the session
     expect((await device.poll()).status).toBe(404);
+    // The account hears of the device that joined (#196)
+    expect(
+      owner.setup.db
+        .select()
+        .from(notifications)
+        .all()
+        .map(({ accountId, kind }) => ({ accountId, kind })),
+    ).toEqual([{ accountId: encodeBytes(owner.owner.accountId), kind: "new-device" }]);
   });
 
   it("lets only the account that answered confirm, and only once a package is there", async () => {
@@ -219,7 +227,7 @@ describe("adding a device", () => {
   it("knows the exact size of a device package", () => {
     const keys = xwingKeyPair();
     const content = {
-      accountKey: new Uint8Array(32),
+      accountKey: new Uint8Array(32).fill(1),
       accountId: new Uint8Array(16),
       secretKey: new Uint8Array(16),
       stateHash: new Uint8Array(32),

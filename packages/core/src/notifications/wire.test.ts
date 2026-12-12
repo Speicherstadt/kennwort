@@ -23,7 +23,7 @@ const row = (over: Record<string, unknown> = {}) => ({
 });
 
 describe("kinds", () => {
-  it("are the eighteen kinds, frozen, with the K-604 one and then K-703's last", () => {
+  it("are the nineteen kinds, frozen, with the K-604 one, K-703's, the backups' two and the new device last", () => {
     expect(NOTIFICATION_KINDS).toEqual([
       "access-requested",
       "vault-added",
@@ -43,6 +43,7 @@ describe("kinds", () => {
       "update-available",
       "backup-failed",
       "backup-old",
+      "new-device",
     ]);
     expect(Object.isFrozen(NOTIFICATION_KINDS)).toBe(true);
   });
@@ -74,6 +75,12 @@ describe("Notification", () => {
 
   it("takes an ID of exactly 64 characters", () => {
     expect(Notification.safeParse(row({ actor: "a".repeat(64) })).success).toBe(true);
+  });
+
+  it("takes the server's word that this session cannot mark it read or delete it (#196)", () => {
+    expect(Notification.parse(row({ held: true })).held).toBe(true);
+    expect(Notification.parse(row()).held).toBeUndefined();
+    expect(Notification.safeParse(row({ held: "yes" })).success).toBe(false);
   });
 
   it("drops what it does not know, such as a title the server should never send", () => {

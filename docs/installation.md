@@ -121,6 +121,7 @@ Der Server liest nur Umgebungsvariablen; das Image setzt `KENNWORT_PORT=8100`,
 | `KENNWORT_SETUP_CODE` | – | legt neue Firmen an (`POST /auth/setup`), mindestens 16 Zeichen, steht nie im Log |
 | `KENNWORT_BEHIND_PROXY` | `false` | hinter einem Reverse Proxy `true` |
 | `KENNWORT_LOG_LEVEL` | `info` | `debug`, `info`, `warn` oder `error`; ein Log enthält nie ein Geheimnis |
+| `KENNWORT_LOG_ADDRESSES` | `true` | IP-Adressen im Sicherheits-Log (fehlgeschlagene Anmeldungen, Sperren, Limits), `false` lässt sie weg ([Verwaltung](verwaltung.md#sicherheits-log), [Datenschutz](datenschutz.md#das-log-des-servers)) |
 | `KENNWORT_PUSH`, `KENNWORT_PUSH_SUBJECT`, `KENNWORT_PUSH_HOSTS` | an | Web-Push, siehe [Mitteilungen](mitteilungen.md) |
 | `KENNWORT_PWNED_URL` | Pwned Passwords | Leak-Check über den Server, `off` schaltet ihn ab ([Einträge](eintraege.md)) |
 | `KENNWORT_OIDC_*` | – | Anmeldedienst, siehe [Anmeldedienst und Deep Links](anmeldedienst.md) |

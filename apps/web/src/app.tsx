@@ -25,7 +25,7 @@ import { type AppApi, createStores } from "./app-stores.ts";
 import { CompaniesPage } from "./companies/companies-page.tsx";
 import { type CompanySwitcher, createCompanySwitch } from "./companies/company-switch.ts";
 import { EmergencyNotice } from "./emergency/emergency-notice.tsx";
-import { createTrash } from "./entries/entry-trash.tsx";
+import { createEntryActions } from "./entries/entry-actions.tsx";
 import { markToChange } from "./entries/to-change.ts";
 import { createToday } from "./entries/today.ts";
 import { ExportPage } from "./export/export-page.tsx";
@@ -66,6 +66,11 @@ export type AutofillHost = (deps: {
  * change, and loads anew once the server answers. After every load a manager's client catches up
  * on what its vaults owe since someone left (K-307, P-11).
  */
+/** The page to change the passphrase (#185) */
+const passphrasePage = (props: { nav: Navigation; session: Session; api: AppApi }) => () => (
+  <PassphrasePage nav={props.nav} session={props.session} api={props.api} />
+);
+
 const OpenedFrame = (props: {
   nav: Navigation;
   session: Session;
@@ -110,7 +115,7 @@ const OpenedFrame = (props: {
     saveImport: entries.saveImport,
   });
   const labels = createLabels();
-  const trash = createTrash({ ...entries.trash, vaultName }, props.nav);
+  const actions = createEntryActions(entries, store, vaultName, props.nav);
   // The links of the invitations made since unlocking: gone with this frame at the lock (P-08)
   const invitationLinks = createInvitationLinks();
   return (
@@ -142,8 +147,10 @@ const OpenedFrame = (props: {
         onShareEntry={online(sharing.start)}
         onLinkEntry={online(links.start)}
         onLabelEntry={labels.start}
-        onDeleteEntry={online(trash.startDelete)}
-        trash={online(trash)}
+        onDeleteEntry={online(actions.startDelete)}
+        trash={online(actions.trash)}
+        onMoveEntry={online(actions.moveOne())}
+        bulk={online(actions.bulk())}
         companies={props.switcher}
         companiesPage={() => (
           <CompaniesPage session={props.session} api={props.api} switcher={props.switcher} />
@@ -169,9 +176,7 @@ const OpenedFrame = (props: {
         privacyPage={privacyPage(props, store, exporting.allowed)}
         emergencyPage={emergencyPage(props, shownVaults)}
         renewPage={renewPage(props, store, reload)}
-        passphrasePage={() => (
-          <PassphrasePage nav={props.nav} session={props.session} api={props.api} />
-        )}
+        passphrasePage={passphrasePage(props)}
         devices={devicesFor(props)}
         notice={() => <OfflineNotice offline={offline()} syncedAt={props.copy?.syncedAt()} />}
       />
@@ -180,7 +185,7 @@ const OpenedFrame = (props: {
       {handover.startDialog()}
       {handover.finishDialog()}
       {labels.dialog()}
-      {trash.dialogs()}
+      {actions.dialogs()}
       <RotationNotice vaults={shownVaults()} />
       <EmergencyNotice api={props.api} session={props.session} nav={props.nav} />
       {notifications.live(entries.pullVault)}

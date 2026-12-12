@@ -13,11 +13,12 @@ import { accountRoutes } from "./account/routes.ts";
 import { auditRoutes } from "./audit/routes.ts";
 import { type Auth, CLIENT_HEADER } from "./auth/better-auth.ts";
 import type { ClientAddress, ClientEnv } from "./auth/client-address.ts";
-import { deviceRoutes, touchDevice } from "./auth/devices.ts";
+import { deviceRoutes, noteEndpointSession, touchDevice } from "./auth/devices.ts";
 import { extensionCors } from "./auth/extension-cors.ts";
 import { acceptInvitationRoute, invitationApiRoutes } from "./auth/invitations.ts";
 import { loginKeyRoutes } from "./auth/login-key.ts";
 import { pairingApiRoutes, pairingPublicRoutes } from "./auth/pairings.ts";
+import { createSecurityEvents, type SecurityEvents } from "./auth/security-events.ts";
 import { setupRoute } from "./auth/setup.ts";
 import type { Db } from "./db/database.ts";
 import { accounts } from "./db/schema.ts";
@@ -75,6 +76,8 @@ export type Deps = {
   secure?: boolean;
   /** The leak check's proxy (K-603); without it the route answers that the check is off */
   pwned?: PwnedDeps | undefined;
+  /** The security log names client addresses (KENNWORT_LOG_ADDRESSES); on unless turned off */
+  logAddresses?: boolean;
   /** The operator's status (#197); without a token the route does not exist */
   operator?: OperatorDeps | undefined;
 };
@@ -100,9 +103,27 @@ const mountSignIn = (
     log,
     notify,
     signIn,
-  }: { db: Db; log: Log; notify: ReturnType<typeof createNotifier>; signIn: SignIn },
+    security,
+  }: {
+    db: Db;
+    log: Log;
+    notify: ReturnType<typeof createNotifier>;
+    signIn: SignIn;
+    security: SecurityEvents;
+  },
 ) => {
-  const deps = { db, ...signIn, notify };
+  const deps = { db, ...signIn, notify, security };
+  // A reached limit on any sign-in route, Better Auth's own included, is a line in the security
+  // log (issue #196); here, so a route added later cannot forget it
+  app.use("/auth/*", async (c, next) => {
+    await next();
+    if (c.res.status === 429)
+      security.rateLimited(c.req.path, signIn.address(c.req.raw, c.env as ClientEnv));
+  });
+  // A passkey sign-in is Better Auth's own route: its new session tells of a new device as well
+  signIn.auth.onEndpointSession((accountId, headers, sessionId) =>
+    noteEndpointSession(deps, accountId, headers, sessionId),
+  );
   // Invitations, pairing, one-time links, deleting the account and its data export (K-607)
   for (const routes of [invitationApiRoutes, pairingApiRoutes, linkApiRoutes, deletionRoutes])
     api.route("/", routes(deps));
@@ -146,6 +167,7 @@ export const createApp = ({
   webRoot,
   secure = false,
   pwned,
+  logAddresses = true,
   operator,
 }: Deps) => {
   const app = new Hono();
@@ -237,7 +259,10 @@ export const createApp = ({
       ...(keepAliveMs ? { keepAliveMs } : {}),
     }),
   );
-  if (signIn) mountSignIn(app, api, { db, log, notify, signIn });
+  if (signIn) {
+    const security = createSecurityEvents({ db, log, logAddresses });
+    mountSignIn(app, api, { db, log, notify, signIn, security });
+  }
   app.route("/api", api);
   if (webRoot) app.on(["GET", "HEAD"], "*", webFiles(webRoot, secure));
 

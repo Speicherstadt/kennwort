@@ -18,6 +18,23 @@ describe("newVault and loadVaults", () => {
     ]);
   });
 
+  it("creates no personal vault once the account locked while the server answered", async () => {
+    const { c, api, store } = await jonasWithVaults();
+    const members = api.members;
+    const locking = {
+      ...api,
+      members: async (token: string) => {
+        c.session.lock();
+        return members(token);
+      },
+    };
+    expect(await newVault(locking, c.session, "Persönlich", true)).toEqual({
+      ok: false,
+      error: "locked",
+    });
+    expect(store.vaults.size).toBe(0);
+  });
+
   it("remembers how far the log reached, in the account state on the server too", async () => {
     const { c, api, members } = await jonasWithVaults();
     const made = await newVault(api, c.session, "Büro");

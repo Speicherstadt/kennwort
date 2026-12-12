@@ -2,7 +2,7 @@
 title: Einträge
 description: >-
   Wie Kennwort Zugänge in Tresoren speichert: die Arten von Einträgen und eigene Felder, einen
-  Eintrag anlegen, ändern, löschen und einzeln teilen, das Ablaufdatum mit Erinnerung, frühere Passwörter,
+  Eintrag anlegen, ändern, löschen, verschieben und einzeln teilen, das Ablaufdatum mit Erinnerung, frühere Passwörter,
   Favoriten, Tags, die Suche und „Zum Ändern“, Passwörter und Passphrasen erzeugen, was ein Gerät prüft, bevor es einen Eintrag
   zeigt, und was der Server davon sieht.
 ---
@@ -154,6 +154,38 @@ Löschen, wiederherstellen und endgültig löschen darf, wer im Tresor bearbeite
 Wer nur liest, sieht weder **Löschen …** noch den Papierkorb, und der Server nimmt es von ihm nicht
 an. Wer das Passwort eines gelöschten Eintrags gesehen hat, kennt es weiter: Ändere es beim Dienst,
 wenn das eine Rolle spielt.
+
+## Einen Eintrag verschieben
+
+**⋯ → Verschieben …** legt einen Eintrag in einen anderen Tresor, in dem du bearbeiten darfst. Er
+kommt dort mit allem an, was er hat: Feldern, früheren Passwörtern, Tags, Favorit, dem Hinweis „Zum
+Ändern“ und, bei einem Passkey, seinem Schlüssel. Kennwort verschlüsselt ihn auf deinem Gerät unter
+dem Schlüssel des Ziel-Tresors neu und löscht ihn im alten Tresor endgültig; im Papierkorb dort
+liegt er nicht.
+
+- Freigaben des Eintrags und QR-Etiketten gelten danach nicht mehr: Im neuen Tresor ist er ein neuer
+  Eintrag. Teile ihn dort neu und drucke das Etikett neu.
+- Wer den Eintrag bisher lesen konnte, kennt das Passwort weiter, auch wenn der neue Tresor weniger
+  Mitglieder hat. Ändere es beim Dienst, wenn das eine Rolle spielt.
+- Die früheren Versionen auf dem Server gehen mit dem alten Eintrag; die früheren Passwörter stehen
+  im Eintrag selbst und kommen mit.
+
+Verschieben gibt es, sobald du in mindestens zwei Tresoren bearbeiten darfst. Kennwort legt den
+Eintrag zuerst im neuen Tresor an und löscht ihn erst dann im alten. Klappt das Anlegen nicht, bleibt
+alles, wie es war. Klappt das Löschen im alten Tresor nicht, etwa weil der Server gerade nicht
+antwortet, nennt der Dialog die Einträge: Sie stehen dann in beiden Tresoren, und Kennwort holt das
+Löschen nicht von selbst nach. Lösche sie im alten Tresor, wenn du sie dort nicht mehr brauchst.
+
+Ändert jemand anderes den Eintrag im alten Tresor, während du ihn verschiebst, geht diese Änderung
+mit dem Löschen verloren.
+
+### Mehrere Einträge auf einmal
+
+**Auswählen** über der Liste macht aus jeder Zeile ein Kästchen. Unter der Liste steht dann, wie
+viele gewählt sind, mit **Verschieben …** und **Löschen …** für alle zusammen, etwa um nach einem
+Import aufzuräumen. Wählen lässt sich nur, was du ändern darfst; **Fertig** beendet die Auswahl.
+Kommt nur ein Teil an, sagt der Dialog, wie viele Einträge im Papierkorb sind oder welche nicht
+verschoben wurden; ein zweiter Versuch schickt nur die übrigen.
 
 ## Favoriten und Tags
 

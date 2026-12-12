@@ -6,10 +6,12 @@
  * the server slipped in or swapped for the invitee's is never certified (E-01, E-05, E-10).
  */
 import {
+  assertNotOverwritten,
   INVITE_SECRET_LENGTH,
   type InvitedBundle,
   inviteMac,
   open,
+  overwritten,
   randomBytes,
   seal,
   verifyInviteMac,
@@ -31,6 +33,7 @@ export const newInvitation = (
   creatorId: Uint8Array,
   random: (length: number) => Uint8Array = randomBytes,
 ): NewInvitation => {
+  assertNotOverwritten(accountKey);
   const id = random(16);
   const secret = random(INVITE_SECRET_LENGTH);
   return { id, secret, sealedSecret: seal(accountKey, secret, place(creatorId, id)) };
@@ -75,6 +78,8 @@ export const certifyInvited = (
   // (with someone who knows the link's secret) gets nothing (review of K-304)
   const before = me.certified[encodeBytes(invitation.id)];
   if (before !== undefined && before !== encodeBytes(bundle.accountId)) return err("used");
+  // Under an overwritten AK (P-03) any secret the server sealed under zeros would open
+  if (overwritten(me.accountKey)) return err("not-mine");
   const secret = open(me.accountKey, invitation.sealedSecret, place(me.accountId, invitation.id));
   if (!secret.ok) return err("not-mine");
   if (!verifyInviteMac(secret.value, invitation.id, bundle, invitation.mac))
