@@ -55,7 +55,7 @@ export const moveAll = async (
 const titlesOf = (entries: readonly ShownEntry[], ids: readonly string[]) =>
   entries
     .filter((entry) => ids.includes(entry.id))
-    .map((entry) => `„${entry.title}“`)
+    .map((entry) => m.move_quoted({ title: entry.title }))
     .join(", ");
 
 /** What a move that worked in part did: what is in both vaults now, and what stayed */

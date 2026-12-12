@@ -1334,6 +1334,7 @@
   "move_intro": "What you move is encrypted anew in the target vault and deleted for good in the old one. Whoever could read it so far still knows the passwords. Shares and QR labels no longer work afterwards.",
   "move_target": "Target vault",
   "move_confirm": "Move",
+  "move_quoted": "“{title}”",
   "move_not_deleted": "In the target vault, but not deleted in the old one: {titles}. These entries are now in both vaults; delete them in the old vault if you no longer need them there.",
   "move_not_moved": "Not moved: {titles}. They are still in their vault; try again.",
   "move_error_unreachable": "The server cannot be reached. Nothing was deleted in the old vault.",
