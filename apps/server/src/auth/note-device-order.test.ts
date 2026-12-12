@@ -4,7 +4,7 @@
 import { expect, it } from "bun:test";
 import { migrate, openDatabase } from "../db/database.ts";
 import { accounts, companies, knownDevices, notifications } from "../db/schema.ts";
-import { createNotifier } from "../notifications/notify.ts";
+import { type AccountEvent, createNotifier } from "../notifications/notify.ts";
 import { createHub } from "../sync/hub.ts";
 import { DEVICE_HEADER, DEVICE_NAME_HEADER, noteDevice } from "./devices.ts";
 
@@ -17,7 +17,7 @@ it("a new device is never known from before its own notice, on a running clock",
     .run();
   let time = 1_800_000_000_000;
   const now = () => (time += 1);
-  const notify = createNotifier({ db, now, hub: createHub<null>() });
+  const notify = createNotifier({ db, now, hub: createHub<AccountEvent>() });
   const headers = new Headers({
     [DEVICE_HEADER]: "AQEBAQEBAQEBAQEBAQEBAQ",
     [DEVICE_NAME_HEADER]: encodeURIComponent("Chrome · Android"),
