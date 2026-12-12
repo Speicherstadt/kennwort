@@ -265,7 +265,7 @@ export const createPromotion = (give: (view: MemberView, role: MemberView["role"
       <Show when={asked()}>
         {(view) => (
           <OwnerDialog
-            name={view().name ?? m.members_unnamed()}
+            name={personLabel(view()) ?? m.members_unnamed()}
             onClose={() => ask(undefined)}
             onConfirm={() => {
               const chosen = view();
