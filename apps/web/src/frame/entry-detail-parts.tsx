@@ -8,7 +8,11 @@ import type { SaveError } from "@kennwort/client/entries/entry-store.ts";
 import { Badge, getLocale, Icon, IconButton, m, type Toasts } from "@kennwort/ui";
 import { Star, TriangleExclamationPoint } from "@kennwort/ui/icons";
 import { createSignal, For, Show } from "solid-js";
-import { toChange } from "../entries/to-change.ts";
+import { expiryNote } from "../entries/expiry-text.ts";
+import { expiresSoon, toChange } from "../entries/to-change.ts";
+import type { Navigation } from "../navigation.ts";
+import { routePath } from "../routes.ts";
+import { Link } from "./link.tsx";
 import { sectionTitleClass } from "./pane-layout.ts";
 import { Field } from "./secret-field.tsx";
 
@@ -66,10 +70,15 @@ export const TagList = (props: { tags: string[] }) => (
 );
 
 /**
- * Why the entry is „Zum Ändern“: a weak password, one used in other entries too, or someone who
- * left and could read its secrets until then (K-307)
+ * Why the entry is „Zum Ändern“: a weak password, one used in other entries too, someone who
+ * left and could read its secrets until then (K-307), or that it expires soon (#193)
  */
-export const ToChangeNote = (props: { entry: ShownEntry }) => (
+export const ToChangeNote = (props: {
+  entry: ShownEntry;
+  /** The other entries with the same password, each with the link to it */
+  others: ShownEntry[];
+  nav: Navigation;
+}) => (
   <Show when={toChange(props.entry)}>
     <div
       role="note"
@@ -84,6 +93,24 @@ export const ToChangeNote = (props: { entry: ShownEntry }) => (
       </Show>
       <Show when={props.entry.reused > 1}>
         <p>{m.detail_reused({ count: props.entry.reused })}</p>
+        <ul aria-label={m.detail_reused_in()} class="flex flex-wrap gap-x-3 gap-y-1">
+          <For each={props.others}>
+            {(other) => (
+              <li>
+                <Link
+                  nav={props.nav}
+                  href={routePath({ page: "entries", filter: { kind: "all" }, entry: other.id })}
+                  class="inline-flex min-h-11 items-center font-medium underline underline-offset-2 md:min-h-0"
+                >
+                  {other.title}
+                </Link>
+              </li>
+            )}
+          </For>
+        </ul>
+      </Show>
+      <Show when={expiresSoon(props.entry)}>
+        <p>{expiryNote(props.entry)}</p>
       </Show>
       <For each={props.entry.marks ?? []}>
         {(mark) => (

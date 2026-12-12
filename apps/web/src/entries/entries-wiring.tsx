@@ -57,7 +57,7 @@ export const createEntries = (serverFor: ServerFor, session: Session, copy?: Ent
   const [editing, setEditing] = createSignal<Editing>();
   const entries = () => store.entries().map(shown);
   const storedOf = (id: string) => store.entries().find((e) => e.idText === id);
-  const editor = (props: { nav: Navigation; vaults: VaultStore }) => {
+  const editor = (props: { nav: Navigation; vaults: VaultStore; offline?: boolean }) => {
     const close = (savedId?: string) => {
       setEditing(undefined);
       if (savedId) props.nav.go(`/entries/${savedId}`);
@@ -83,6 +83,7 @@ export const createEntries = (serverFor: ServerFor, session: Session, copy?: Ent
           return (
             <EntryEditor
               guard={props.nav.setGuard}
+              offline={props.offline}
               title={what.kind === "new" ? m.entry_new_title() : m.entry_change_title()}
               initial={what.initial}
               vaults={what.kind === "new" ? writableVaults(props.vaults) : undefined}
@@ -90,7 +91,8 @@ export const createEntries = (serverFor: ServerFor, session: Session, copy?: Ent
                 const before = stored();
                 const content = contentOf(input, before?.content, Math.floor(Date.now() / 1000));
                 const vault = vaultIdText ?? before?.vaultIdText ?? "";
-                return store.save(vault, content, before?.idText);
+                // Now or not at all: the form keeps what was typed, nothing waits on the device
+                return store.saveNow(vault, content, before?.idText);
               }}
               onClose={close}
             />

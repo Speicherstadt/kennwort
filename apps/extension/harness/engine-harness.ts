@@ -3,7 +3,8 @@
  * (K-407). Runs in every frame of the harness pages (harness-pages.ts) and wires the extension's
  * own code as the content script and the service worker wire it (src/content/main.ts,
  * src/background.ts): the inline menu on a login field (createInlineMenu, createMenuFrame,
- * mayOpenMenu, fillLogin) and the fill broker that checks frame and host (createFillBroker).
+ * mayOpenMenu, fillLogin, and fillCode for a one-time code, #183) and the fill broker that checks
+ * frame and host (createFillBroker).
  *
  * Only the browser's part is a stand-in: messages between the frames go by postMessage instead of
  * chrome.runtime/chrome.tabs, and the frame tree is what each frame reports of itself instead of
@@ -124,20 +125,28 @@ function startWorker() {
     openPopup: async () => {},
   });
 
-  /** The menu's request to fill, as the menu page in `origin` (the extension's) sends it */
-  const fill = (addresses: string[], origin: string) => {
+  /** A request of the menu, as the menu page in `origin` (the extension's) sends it */
+  const ask = (origin: string, request: (nonce: string) => object) => {
     const current = last;
     if (!current) return Promise.resolve({ ok: false, error: "no-menu" });
-    const request = {
+    const url = `${origin}/${MENU_PAGE}#${current.nonce}`;
+    const sender = { id: EXTENSION_ID, url, frameId: 99, tab: { id: TAB } };
+    return broker(request(current.nonce), sender);
+  };
+  /** The menu's request to fill a login */
+  const fill = (addresses: string[], origin: string) =>
+    ask(origin, (nonce) => ({
       type: "menu-fill",
-      nonce: current.nonce,
+      nonce,
       addresses,
       username: "jonas.weber",
       password: "Kupfer-Rohr-17!",
-    };
-    const url = `${origin}/${MENU_PAGE}#${current.nonce}`;
-    return broker(request, { id: EXTENSION_ID, url, frameId: 99, tab: { id: TAB } });
-  };
+    }));
+  /** The menu's request to fill a one-time code (#183) */
+  const fillCode = (addresses: string[], origin: string) =>
+    ask(origin, (nonce) => ({ type: "menu-fill-code", nonce, addresses, code: "287082" }));
+  /** What the worker tells the menu about the field it sits under */
+  const menuPage = (origin: string) => ask(origin, (nonce) => ({ type: "menu-page", nonce }));
 
   for (let index = 0; index < window.frames.length; index++)
     window.frames[index]?.postMessage({ kind: "kennwort-test-who" }, "*");
@@ -145,6 +154,8 @@ function startWorker() {
   Object.assign(window, {
     kennwortHarness: {
       fill,
+      fillCode,
+      menuPage,
       frames: () => frames.size,
       /** The address of the frame a menu opened in last, undefined for none */
       menuIn: () => last && (last.frameId === 0 ? location.href : frames.get(last.frameId)?.url),

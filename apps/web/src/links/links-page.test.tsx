@@ -165,3 +165,15 @@ describe("LinkDialog", () => {
     expect(document.querySelector("form")).toBeNull();
   });
 });
+
+// The text shared is the secret itself (a password, a PIN): the browser must not check its spelling
+// (some do it with a service on the net), capitalize it or correct it
+it("keeps the text to share from the browser's spell check", () => {
+  const root = mount(() => (
+    <LinksPage deps={{ api: fakeServer().api, token: "t", origin: "https://kennwort.test" }} />
+  ));
+  const area = root.querySelector("textarea");
+  expect(area?.getAttribute("spellcheck")).toBe("false");
+  expect(area?.getAttribute("autocapitalize")).toBe("off");
+  expect(area?.getAttribute("autocorrect")).toBe("off");
+});

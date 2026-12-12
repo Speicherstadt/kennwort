@@ -1,6 +1,16 @@
 // Schemas, sync, the membership log and the import parsers, shared by every client and the server.
 
 export {
+  type ChangeDeps,
+  type ChangingAccount,
+  changePassphrase,
+  PASSPHRASE_CHANGE_PURPOSE,
+  type PassphraseChanged,
+  type PassphraseUpload,
+  passphraseChangeFields,
+  passphraseToWire,
+} from "./account/change-passphrase.ts";
+export {
   type AccountUpload,
   type CreateDeps,
   createAccount,
@@ -70,6 +80,7 @@ export {
   renewUnlockWithAccountKey,
   type UnlockUpload,
 } from "./account/renew.ts";
+export { isRetiredBox, retiredBoxId } from "./account/retired-unlock.ts";
 export {
   LeakCheckChoice,
   leakCheckOn,
@@ -99,6 +110,8 @@ export {
   type DeviceEntry,
   DevicesWire,
   InvitedWire,
+  type OpenInvitation,
+  OpenInvitationsWire,
   PairingKeyWire,
   type PollAnswer,
   PollWire,
@@ -148,6 +161,15 @@ export {
   signInWithPassphrase,
   signInWithRecoveryKey,
 } from "./auth/sign-in.ts";
+export {
+  dayOf,
+  daysUntil,
+  EXPIRES_FIELD,
+  expiryOf,
+  isDay,
+  utcDayOf,
+  utcSecondsOf,
+} from "./expiry.ts";
 export * from "./export/index.ts";
 export {
   AMBIGUOUS,
@@ -244,6 +266,7 @@ export {
   type EntryKey,
   EntryRecord,
   entryKeyFor,
+  isSignedBy,
   isTombstone,
   type Opened,
   openRecord,

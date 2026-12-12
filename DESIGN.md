@@ -33,7 +33,7 @@ Tailwind 4 mit Zinc als Grundpalette; alle Werte als CSS-Variablen, hell und dun
 | `--success-surface` | `#dcfce7` | `#052e16` | Chip „Mitgliedschaft signiert · Kette geprüft“, kurze Bestätigung nach Aufnahme |
 | `--warning` | `#b45309` | `#fbbf24` | „Zum Ändern“, Hinweise |
 | `--warning-surface` | `#fef3c7` | `#422006` | Badge „ändern“, Befristung |
-| `--danger` | `#b91c1c` | `#f87171` | Löschen, Fehler, Phishing-Warnung |
+| `--danger` | `#b91c1c` | `#f87171` | Löschen, Fehler, Phishing-Warnung, Badge „ändern“ in den letzten 7 Tagen vor dem Ablauf eines Eintrags und danach |
 | `--danger-foreground` | `#fafafa` | `#09090b` | Text auf `--danger` (mindestens 4,5:1) |
 | `--danger-surface` | `#fee2e2` | `#450a0a` | destruktive Hervorhebung im Menü und Dialog |
 | `--info` | `#1d4ed8` | `#93c5fd` | offene Zugriffsanfragen, Ziffern im Generator |
@@ -68,8 +68,10 @@ Hinweis zur Verschlüsselung · Liste (340 px) mit Titel (bei einem geteilten Tr
 führt), Suche (`/`) und Einträgen · Detail mit
 Kopfzeile in einer Reihe (Icon, Titel, darunter Art, Tresor und letzte Änderung; rechts Stern,
 „Bearbeiten“ als einzige Hauptaktion und „⋯“ mit Teilen, Einmal-Link, Etikett und, nur für wer
-bearbeiten darf, zuletzt „Verschieben …“ und „Löschen …“ in `--danger` als Menü auf der Popover-API), Feldkarte (höchstens `max-w-2xl`, Zeilen mindestens 56 px hoch, Kopieren und Aufdecken
-als Ghost-Icon-Knöpfe mit Tooltip)
+bearbeiten darf, zuletzt „Verschieben …“ und „Löschen …“, nur dieses in `--danger`, als Menü auf der Popover-API), Feldkarte (höchstens `max-w-2xl`, Zeilen mindestens 56 px hoch, Kopieren und Aufdecken
+als Ghost-Icon-Knöpfe mit Tooltip; eine Adresse, die sich mit `http`/`https` öffnen lässt (auch
+`sparkasse.de` ohne Angabe davor), hat davor „Öffnen“ als Link im selben Aussehen, neuer Tab mit
+`noopener noreferrer`)
 und – sobald der Bereich mindestens 768 px breit ist (Container-Query, nicht die Fensterbreite) –
 rechts Zugriff und Verlauf.
 
@@ -78,7 +80,7 @@ Fokus) und legt den Eintrag in den Papierkorb seines Tresors. Unter der Liste ei
 unter „Alle Einträge“ steht dann, als Ghost-Knopf in `--muted-foreground` mit Papierkorb-Icon,
 „Papierkorb · N“; er öffnet einen Dialog mit einer Zeile je Eintrag (Titel, darunter Tresor und
 letzter Tag, rechts „Wiederherstellen“ und ein Icon-Knopf in `--danger` für „endgültig löschen“, der
-noch einmal fragt). Wer nur liest, sieht weder den Menüpunkt noch den Papierkorb.
+noch einmal fragt). Wer nur liest, sieht auch den Papierkorb nicht.
 
 **Eintrag verschieben**: ein Dialog `md` mit dem Titel des Eintrags (oder „N Einträge
 verschieben“), einem Satz dazu, was Verschieben heißt, der Auswahl „Ziel-Tresor“ und „Verschieben“
@@ -95,18 +97,32 @@ des Eintrags, mittig in derselben Spalte wie die Anzeige (nichts springt beim Ö
 am Handy ein eigener Screen ohne Liste. Titel (`h1`, „Neuer Eintrag“ oder „Eintrag
 bearbeiten“) mit dem Tastenhinweis darunter (erst ab `md`, wie das Kürzel der Suche: am Handy gibt es
 keine Tastatur dafür), dann Panels: Allgemein (Tresor und Art beim Anlegen,
-Titel), Felder (mit „Feld hinzufügen“ als Ghost-Knopf), Tags. Unten klebt die Leiste mit dem Badge
+Titel), Felder (mit „Feld hinzufügen“ als Ghost-Knopf), Tags. Ein geheimes Feld ist verdeckt und hat
+rechts ein Auge (Ghost-Icon-Knopf mit `aria-pressed`, „… aufdecken“/„… verdecken“); aufgedeckt steht
+es in Geist Mono. Der Zauberstab daneben erzeugt ein Passwort, deckt es auf und zeigt darunter auf
+`--muted` Länge und Zeichenarten des Generators. Icon-Knöpfe neben Feldern sind am Handy 44 px.
+Offline ist „Speichern“ gesperrt; die eine Meldung ist der Hinweis „Offline – nur lesen“, das
+Formular bleibt mit den Eingaben offen. Unten klebt die Leiste mit dem Badge
 „Nicht gespeichert“, sobald sich etwas geändert hat, „Abbrechen“ und dem Hauptknopf „Speichern“.
 Esc bricht ab, Strg/Cmd+Enter speichert, Enter in einem Feld speichert wie gewohnt. Wer mit
 Änderungen geht (Abbrechen, Esc, ein Link in der App, Schließen des Tabs), wird gefragt: „Änderungen
 verwerfen?“ mit „Weiter bearbeiten“ (Fokus) und „Verwerfen“ in `--danger`; das ist ein echter
 `<dialog>`, wie jede Bestätigung, die etwas zerstört.
 
+**Erster Start** (in der Liste): Solange der Inhaber keinen Eintrag sieht, steht bei ihm statt
+„Keine Einträge“ „Erste Schritte“: Titel, ein Satz, darunter eine Karte aus drei Zeilen wie in
+den Einstellungen (`LinkRow`: Icon, Name, ein Satz, Chevron; die ganze Zeile ist anklickbar) – ersten Eintrag
+anlegen (nur, wenn das Konto gerade einen anlegen kann, also nicht ohne Verbindung), importieren,
+Team einladen. Wer eine Einladung angenommen hat und noch nicht bestätigt ist,
+liest über der Liste einen Hinweis in `--info-surface` mit Uhr-Icon (`role="status"`): wer noch
+bestätigen muss, und dass Einträge bis dahin warten. Der Name ist der aus der Mitgliederliste, ohne
+Zusatz wie „geprüft“; ohne Namen heißt es „Wer dich eingeladen hat“.
+
 **Seiten neben der Liste** (Mitglieder, Mitteilungen, Sicherheit, Einstellungen und die Seiten
 darunter): `pageClass()` aus `packages/ui` legt alles in eine zentrierte Spalte, nie halb leer an
 den linken Rand gedrückt. `reading` (768 px) für Formulare und Texte, `wide` (1152 px) für Seiten mit
 zwei Spalten: Mitglieder mit der Liste links und den Firmen-Regeln rechts (ab `xl`), Mitteilungen mit
-der Liste links und den Push-Einstellungen rechts (ab `lg`), Sicherheit mit den vier Zahlen oben und
+der Liste links und den Push-Einstellungen rechts (ab `lg`), Sicherheit mit den fünf Zahlen oben und
 den Listen in zwei Spalten (ab `lg`). Kopf jeder Seite: Titel, darunter ein Satz in
 `--muted-foreground` (`introClass`). Ein Abschnitt ist ein Panel (`panelClass`, `panelTitleClass`):
 Rahmen, Radius 12 px, 16–20 px innen, Titel 14 px halbfett. Leere Listen stehen in einem gestrichelten
@@ -115,6 +131,12 @@ Rahmen statt als loser Satz.
 **Team**: eine eigene Seite ohne Liste und Seitenleiste, mit zwei Reitern **Mitglieder** und
 **Tresore** (`/members` und `/vaults`; `/team` öffnet die Mitglieder, `/groups` leitet auf `/vaults`
 weiter). Rail und Tab-Leiste markieren „Team“ auf beiden.
+
+**Team → Mitglieder**: unter „Jemanden einladen“ das Panel „Offene Einladungen“ (nur wenn es welche
+gibt): je Zeile Name, „Eingeladen am … · gültig bis …“, „Link kopieren“ nur auf dem Gerät, das den
+Link noch hat, und „Zurücknehmen“. „Inhaber“ in der Rollen-Auswahl fragt mit einem Dialog nach
+(`sm`, nicht destruktiv: Hauptknopf „Zum Inhaber machen“); bis zur Antwort zeigt die Auswahl die
+bisherige Rolle.
 
 **Team → Tresore**: zweispaltig ohne Dialog für Mitglieder (links 264 px Liste der geteilten Tresore
 mit Zähler für offene Anfragen, „Neuer Tresor“ als Modal und darunter „Nur für dich“; rechts das
@@ -127,7 +149,7 @@ Liste und Detail nacheinander, mit Zurück-Knopf und einem Bottom Sheet für „
 **Im Fluss bleiben**: Sicherheit behält die Seitenleiste, der Punkt dort ist
 markiert, und in der Rail bleibt „Einträge“ aktiv; „Sicherheit“ ist am Handy ein Filter-Chip neben
 „Zum Ändern“. Die Seiten unter den Einstellungen (Import, Export, Notfallzugriff,
-Einmal-Links, Firmen, Datenschutz, Schlüssel erneuern) markieren „Einstellungen“ in Rail und Tab-Leiste
+Einmal-Links, Firmen, Datenschutz, Passphrase ändern, Schlüssel erneuern) markieren „Einstellungen“ in Rail und Tab-Leiste
 und haben oben den Link „← Einstellungen“.
 
 **Einstellungen**: Gruppen mit Titel und einem Satz – Allgemein, Firma, Daten, Konto, Geräte und
@@ -154,10 +176,13 @@ Band über der Tab-Leiste und nimmt sich seinen Platz; eine Tabelle,
 deren Spalten nicht passen (Monatsbericht), wird je Zeile eine Karte mit beschrifteten Werten; in
 einer Listenzeile mit Steuerung (Mitglieder) bekommt die Steuerung eine eigene Zeile unter dem Namen.
 
-**Extension-Popup (360 × 600)**: Kopf mit Logo und Sperren, Suche, Filter-Chips „Alle“ und
-„Favoriten“, „Für <Host>“ mit Treffern (Kopieren von Benutzername und Passwort als Icon-Knöpfe; ausgefüllt
-wird im Inline-Menü), darunter alle Einträge, Fußzeile mit „Generator“, Sperrzeit und Link zur
-Web-App. Gesperrt: Schloss, „Kennwort ist gesperrt“, der Server darunter in Geist Mono, die
+**Extension-Popup (360 × 600)**: Kopf mit Logo, Einstellungen (Zahnrad) und Sperren, Suche, Filter-Chips „Alle“ und
+„Favoriten“, „Für <Host>“ mit Treffern (Kopieren von Benutzername, Passwort und Einmalcode als
+Icon-Knöpfe; ausgefüllt wird im Inline-Menü), darunter alle Einträge, Fußzeile mit „Generator“,
+Sperrzeit und Link zur Web-App. Ein Treffer mit Einmalcode zeigt
+ihn als dritte Zeile: Geist Mono 13 px in zwei Gruppen, daneben klein „noch 25 s“. Generator und
+Einstellungen ersetzen die Liste, ihr Knopf ist dann gedrückt; die Einstellungen sind Schalter mit
+Titel und einer Zeile Erklärung, darunter das Tastenkürzel als `kbd`. Gesperrt: Schloss, „Kennwort ist gesperrt“, der Server darunter in Geist Mono, die
 Passphrase mit dem Hauptknopf „Entsperren“, Link „Anderes Konto“; „Mit Passkey entsperren“ wird der
 Hauptknopf, sobald es Entsperren per Passkey gibt. Noch nicht verbunden: „Mit Kennwort verbinden“
 mit Server, Konto-ID, Secret Key und Passphrase.
@@ -165,7 +190,10 @@ mit Server, Konto-ID, Secret Key und Passphrase.
 **Inline-Menü**: schwebt unter dem Feld (über ihm, wenn unten kein Platz ist), 320 px breit, Radius
 12 px mit Schatten; Kopf mit Logo und Host in Geist Mono, Treffer mit Titel und Benutzername, mit
 Tastatur wählbar (↓ im Feld, dann ↑↓, Enter, Esc), Fußzeile mit Tastenhinweis („Neues Login“ ab
-K-404). Gesperrt: „Kennwort ist gesperrt“ und der Hauptknopf „Zum Entsperren öffnen“. Ein
+K-404). Ein Treffer mit Einmalcode zeigt darunter den Code (Geist Mono 13 px, zwei Gruppen, „noch
+25 s“) und rechts den Icon-Knopf „Kopieren“; unter einem Feld für den Einmalcode stehen nur
+Treffer mit Code, der Code an der Stelle des Benutzernamens, und Enter füllt ihn ein. Was das Menü
+gerade getan hat („Einmalcode kopiert“), steht in `--success` über der Liste. Gesperrt: „Kennwort ist gesperrt“ und der Hauptknopf „Zum Entsperren öffnen“. Ein
 verweigertes Ausfüllen nennt den Grund in Rot über der Liste. Es ist ein iFrame der Extension in
 einem geschlossenen Shadow DOM.
 
@@ -211,7 +239,7 @@ Eigene Komponenten in `packages/ui`, ohne Bibliothek, auf nativen Elementen:
 | Menü, Popover, Tooltip | Popover-API, CSS Anchor Positioning | Tastatur selbst: Pfeile, Home/End, Esc; `aria-expanded` am Auslöser |
 | Combobox | `<input>` + Popover | Rolle `combobox`, `aria-activedescendant`, Auswahl auf `click` |
 | Toast | eigener Bereich mit `aria-live="polite"` | verschwindet nicht, solange Fokus darin ist; Fehler-Toasts mit `role="alert"` |
-| Badge | `<span>` mit `badgeVariants` | wie shadcn: `rounded-md`, `px-2.5 py-0.5`, 12 px halbfett; `default`, `secondary`, `outline`, `destructive`, dazu `warning` („ändern“: dezent umrandet mit einem Punkt in `--warning`, keine gefüllte Pille) und `success` („Bestätigt“). Jedes Etikett, jede Rolle, jeder Status und jeder Zähler (in der Seitenleiste `outline`) nutzt sie |
+| Badge | `<span>` mit `badgeVariants` | wie shadcn: `rounded-md`, `px-2.5 py-0.5`, 12 px halbfett; `default`, `secondary`, `outline`, `destructive`, dazu `warning` („ändern“: dezent umrandet mit einem Punkt in `--warning`, keine gefüllte Pille; in den letzten 7 Tagen vor dem Ablauf eines Eintrags und danach `destructive`) und `success` („Bestätigt“). Jedes Etikett, jede Rolle, jeder Status und jeder Zähler (in der Seitenleiste `outline`) nutzt sie; der Zähler an „Zum Ändern“ fehlt, solange er 0 wäre |
 | Filter-Chip | `toggleVariants` (wie shadcn Toggle/ToggleGroup) | `h-8`, `rounded-md`, Rahmen, `px-3`, 14 px; ausgewählt `bg-accent`, gelesen aus `aria-pressed` (Knopf), `aria-current="page"` (Link) oder `data-state="on"`. Am Handy im 44-px-Link, im Popup als Knopf mit `aria-pressed` |
 | Zähler an der Glocke | `CountDot` | kleiner runder Punkt in `--primary`, „99+“ ab 100; nur Anzeige, den Namen trägt der Link |
 | Geheimnisfeld | Text + Aufdecken + Kopieren | Punkte in Geist Mono (`translate="no"`), 44-px-Knöpfe am Handy |

@@ -3,7 +3,7 @@
  * IDs, so the app finds them whatever name another device stored; their labels come from the
  * app's language when shown. Fields beyond these are the owner's own.
  */
-import type { EntryContent } from "@kennwort/core";
+import { type EntryContent, EXPIRES_FIELD } from "@kennwort/core";
 // The texts alone, without the components: the CLI loads this module too (K-606)
 import { m } from "@kennwort/ui/messages";
 
@@ -109,9 +109,21 @@ export const CUSTOM_KINDS: readonly FieldKindChoice[] = [
   "totp",
 ];
 
+/**
+ * „Läuft ab am“ (#193): a calendar day as YYYY-MM-DD, which every type can have beyond its own
+ * fields; it is stored only once it holds a day
+ */
+const EXPIRES = field(EXPIRES_FIELD, "text", m.field_expires);
+
+/** The fields the editor offers for a type: its own, then the expiry */
+export const fieldsOf = (type: EntryType): readonly TemplateField[] => [
+  ...TEMPLATES[type],
+  EXPIRES,
+];
+
 /** The template field of a type with this ID, if it is one */
 export const templateField = (type: EntryType, id: string) =>
-  TEMPLATES[type].find((f) => f.id === id);
+  fieldsOf(type).find((f) => f.id === id);
 
 /** The label of a field: the app's own for a template field, the stored name for the owner's own */
 export const labelOf = (content: EntryContent, f: EntryContent["fields"][number]) =>

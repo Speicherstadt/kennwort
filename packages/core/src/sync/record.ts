@@ -150,7 +150,7 @@ export type AcceptError =
   | "unreadable";
 
 /** Whether the record's signature is the author's, by the key of the given certificate */
-export const isSignedBy = (certificate: Certificate, record: EntryRecord) =>
+export const isSignedBy = (certificate: Pick<Certificate, "edPublicKey">, record: EntryRecord) =>
   verify(certificate.edPublicKey, record.signature, "entry", ...signedFields(record));
 
 /** The content opened with its entry key, as an entry */

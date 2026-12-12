@@ -316,7 +316,7 @@ export const createEntryStore = (serverFor: ServerFor, session: Session, copy?: 
   });
 
   const { syncEntries, syncChange } = entrySyncs({ current, trust: () => trust, syncDevice });
-  const trash = entryTrash(syncChange, syncEntries, () => all);
+  const trash = entryTrash({ syncChange, syncEntries, states: () => all, current, update });
 
   /**
    * Pulls one vault anew and gives what the device then knows of the entry: a revoke starts from

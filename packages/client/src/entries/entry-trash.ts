@@ -13,6 +13,7 @@ import {
   restore,
   trash,
 } from "@kennwort/core";
+import { queuedAsBefore } from "./entry-import.ts";
 import type { SaveError, SyncChange, SyncEntries, VaultState } from "./entry-store.ts";
 
 /** How long an entry stays in the trash before it is deleted for good */
@@ -27,14 +28,20 @@ export const isExpired = (content: EntryContent, now: number) =>
 type Done = { ok: true; value: string } | { ok: false; error: SaveError };
 const seconds = () => Math.floor(Date.now() / 1000);
 
-export const entryTrash = (
-  syncChange: SyncChange,
-  syncEntries: SyncEntries,
-  states: () => readonly VaultState[],
-) => {
+type Deps = {
+  syncChange: SyncChange;
+  syncEntries: SyncEntries;
+  states: () => readonly VaultState[];
+  current: (vaultIdText: string) => VaultState | undefined;
+  update: (vaultIdText: string, change: (state: VaultState) => VaultState) => void;
+};
+
+export const entryTrash = ({ syncChange, syncEntries, states, current, update }: Deps) => {
   /**
    * Queues what `change` makes of the entry and syncs it. Not saved when there was nothing to
-   * change, or when the entry is gone and was meant to stay (`gone`: it was meant to go)
+   * change, or when the entry is gone and was meant to stay (`gone`: it was meant to go). What the
+   * server did not take does not stay queued: the person was asked, hears that nothing was changed
+   * and may leave it at that, so no later write of the vault sends it, a tombstone least of all
    */
   const write = async (
     vaultIdText: string,
@@ -45,12 +52,16 @@ export const entryTrash = (
     const entryId = bytes(16).safeParse(entryIdText);
     if (!entryId.success) return { ok: false, error: "unreachable" };
     const queued = { any: false };
+    const before = current(vaultIdText)?.device.queue ?? [];
     const saved = await syncChange(vaultIdText, entryId.data, (device) => {
       const next = change(device, entryId.data);
       queued.any = next !== device;
       return next;
     });
-    if (!saved.ok) return saved;
+    if (!saved.ok) {
+      update(vaultIdText, (state) => queuedAsBefore(state, before, [entryId.data]));
+      return saved;
+    }
     const isGone = saved.value.known.get(idKey(entryId.data))?.gone === true;
     return queued.any && isGone === gone
       ? { ok: true, value: entryIdText }

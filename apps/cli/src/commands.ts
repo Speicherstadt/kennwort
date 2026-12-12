@@ -64,6 +64,7 @@ const knownDevice = (deps: CliDeps): Result<Device> => {
 const accountFailure = (error: AccountError): Failure => ({
   code:
     error === "wrong-passphrase" ||
+    error === "rolled-back" ||
     error === "too-many-requests" ||
     error === "unreachable" ||
     error === "untrusted"

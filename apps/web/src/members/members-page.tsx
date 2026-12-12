@@ -6,24 +6,16 @@
  */
 import type { MemberView } from "@kennwort/core";
 import { encodeBytes } from "@kennwort/core";
-import {
-  Badge,
-  Button,
-  cn,
-  Icon,
-  introClass,
-  m,
-  pageClass,
-  selectClass,
-  TooltipIconButton,
-} from "@kennwort/ui";
-import { ShieldCheck, UserMinus, Users } from "@kennwort/ui/icons";
-import { useQuery, useQueryClient } from "@tanstack/solid-query";
-import { createSignal, For, Loading, Match, onSettled, resolve, Show, Switch } from "solid-js";
+import { Badge, cn, Icon, introClass, m, pageClass } from "@kennwort/ui";
+import { Users } from "@kennwort/ui/icons";
+import { type QueryClient, useQuery, useQueryClient } from "@tanstack/solid-query";
+import { createSignal, For, Loading, onSettled, resolve, Show } from "solid-js";
 import { queryKeys } from "../queries.ts";
 import type { Opened, Session } from "../session/session.ts";
+import { type InvitationLinks, linksOr } from "./invitation-links.ts";
 import { InviteForm } from "./invite-form.tsx";
 import { createLeaving, ExitDialogs, type MemberExits } from "./member-exit.tsx";
+import { createPromotion, MemberRow } from "./member-row.tsx";
 import {
   adoptRoot,
   type ConfirmError,
@@ -40,10 +32,8 @@ import {
   setRole,
 } from "./members.ts";
 import { CompanySections, type Load, LoadProblem, refreshAfterRoot } from "./members-load.tsx";
+import { OpenInvitations } from "./open-invitations.tsx";
 import { createRenewedCheck, RenewedCheck } from "./renewed-dialog.tsx";
-
-const roleText = (role: MemberView["role"]) =>
-  ({ owner: m.role_owner(), admin: m.role_admin(), member: m.role_member() })[role];
 
 const confirmText = (error: ConfirmError) =>
   error === "mac-mismatch"
@@ -56,165 +46,23 @@ const confirmText = (error: ConfirmError) =>
 
 const alertClass = "rounded-lg border border-danger px-3 py-2 text-[13px] text-danger";
 
-const Status = (props: {
-  view: MemberView;
-  isMe: boolean;
-  canConfirm: boolean;
-  busy: boolean;
-  onConfirm: () => void;
-  onCheck: () => void;
-}) => (
-  <Switch>
-    <Match when={props.view.status === "certified"}>
-      <Badge tone="success">
-        <Icon icon={ShieldCheck} /> {m.members_certified()}
-      </Badge>
-    </Match>
-    <Match when={props.view.status === "pending" && props.canConfirm}>
-      <Button size="sm" class="h-11 md:h-7" disabled={props.busy} onClick={() => props.onConfirm()}>
-        {m.members_confirm()}
-      </Button>
-    </Match>
-    <Match when={props.view.status === "renewed" && props.canConfirm}>
-      <Button size="sm" class="h-11 md:h-7" disabled={props.busy} onClick={() => props.onCheck()}>
-        {m.members_renewed_check()}
-      </Button>
-    </Match>
-    <Match when={props.view.status === "renewed"}>
-      <Badge>{m.members_renewed()}</Badge>
-    </Match>
-    <Match when={props.view.status === "enrolled" && (props.canConfirm || props.isMe)}>
-      <Button size="sm" class="h-11 md:h-7" disabled={props.busy} onClick={() => props.onCheck()}>
-        {props.isMe ? m.oidc_waiting_own() : m.members_enrolled_check()}
-      </Button>
-    </Match>
-    <Match when={props.view.status === "enrolled"}>
-      <Badge>{m.members_enrolled()}</Badge>
-    </Match>
-    <Match when={props.view.status === "former"}>
-      <Badge>{m.members_former()}</Badge>
-    </Match>
-    <Match when={props.view.status === "invalid"}>
-      <Badge tone="danger">{m.members_invalid()}</Badge>
-    </Match>
-    <Match when={true}>
-      <Badge>{m.members_waiting()}</Badge>
-    </Match>
-  </Switch>
-);
-
-const ROLES = ["owner", "admin", "member"] as const;
-
-/** An owner picks another confirmed member's role; everyone else reads it */
-const Role = (props: {
-  view: MemberView;
-  name: string;
-  editable: boolean;
-  busy: boolean;
-  onRole: (role: MemberView["role"]) => void;
-}) => (
-  <Show
-    when={props.editable}
-    fallback={<p class="text-[13px] text-muted-foreground md:px-3">{roleText(props.view.role)}</p>}
-  >
-    <select
-      aria-label={m.members_role_of({ name: props.name })}
-      class={cn(selectClass, "w-full")}
-      disabled={props.busy}
-      value={props.view.role}
-      onChange={(event) => props.onRole(event.currentTarget.value as MemberView["role"])}
-    >
-      <For each={ROLES}>
-        {(role) => (
-          <option value={role} selected={role === props.view.role}>
-            {roleText(role)}
-          </option>
-        )}
-      </For>
-    </select>
-  </Show>
-);
-
-const MemberRow = (props: {
-  view: MemberView;
-  isMe: boolean;
-  canConfirm: boolean;
-  canChangeRole: boolean;
-  canRemove: boolean;
-  /** Whether this device can show an exit report (it has the vaults) */
-  reportable: boolean;
-  busy: boolean;
-  onConfirm: () => void;
-  onCheck: () => void;
-  onRole: (role: MemberView["role"]) => void;
-  onRemove: () => void;
-  onReport: () => void;
-}) => {
-  const name = () => props.view.name ?? (props.isMe ? m.members_you() : m.members_unnamed());
-  return (
-    <li class="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
-      <span
-        aria-hidden="true"
-        class="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-[13px] font-medium"
-      >
-        {name().slice(0, 1).toUpperCase()}
-      </span>
-      <div class="grid min-w-0 flex-1 gap-1">
-        <p class="truncate font-medium">
-          {name()}
-          <Show when={props.isMe && props.view.name}>
-            <span class="ml-2 text-xs font-normal text-muted-foreground">{m.members_you()}</span>
-          </Show>
-        </p>
-        <div class="flex flex-wrap items-center gap-2 empty:hidden">
-          <Show when={props.view.leftAt != null} fallback={<Status {...props} />}>
-            <Badge>{m.members_left()}</Badge>
-            <Show when={props.reportable}>
-              <Button
-                size="sm"
-                class="h-11 md:h-7"
-                aria-label={m.members_report_of({ name: name() })}
-                onClick={() => props.onReport()}
-              >
-                {m.members_report()}
-              </Button>
-            </Show>
-          </Show>
-        </div>
-      </div>
-      {/* One column for the role, so every row lines up whether it is editable or not; on a phone
-          a line of its own under the name, where the column would push into the status */}
-      <div class="order-last basis-full pl-12 md:order-none md:w-36 md:shrink-0 md:basis-auto md:pl-0">
-        <Role
-          view={props.view}
-          name={name()}
-          editable={props.canChangeRole && !props.isMe && props.view.status === "certified"}
-          busy={props.busy}
-          onRole={props.onRole}
-        />
-      </div>
-      <Show
-        when={props.canRemove}
-        fallback={<span aria-hidden="true" class="hidden size-8 shrink-0 md:block" />}
-      >
-        <TooltipIconButton
-          label={m.members_leave_of({ name: name() })}
-          class="size-11 shrink-0 text-muted-foreground hover:bg-danger-surface hover:text-danger md:size-8"
-          disabled={props.busy}
-          onClick={() => props.onRemove()}
-        >
-          <Icon icon={UserMinus} />
-        </TooltipIconButton>
-      </Show>
-    </li>
-  );
-};
-
-/** An invitation link from the open account, none while it is locked */
+/**
+ * An invitation link from the open account, none while it is locked; the device keeps the link
+ * for the list of open invitations, which then loads anew
+ */
 const inviting =
-  (props: { session: Session; api: MembersDeps; origin: string }) => (label: string) => {
+  (
+    props: { session: Session; api: MembersDeps; origin: string },
+    links: InvitationLinks,
+    made: () => Promise<unknown>,
+  ) =>
+  async (label: string) => {
     const current = props.session.opened();
-    return current ? invite(props.api, current, label, props.origin) : Promise.resolve(undefined);
+    const invited = current && (await invite(props.api, current, label, props.origin));
+    if (!invited) return undefined;
+    links.keep(encodeBytes(invited.id), invited.link);
+    await made();
+    return invited.link;
   };
 
 /** After the first load, an owner or admin without the root key takes one an owner wrapped to it */
@@ -233,14 +81,51 @@ const adoptAfter = async (
   );
 };
 
+/** Someone who accepted is a member now and no open invitation any more: both lists load anew */
+const refreshLists = (client: QueryClient) => () =>
+  Promise.all(
+    [queryKeys.members, queryKeys.invitations].map((queryKey) =>
+      client.invalidateQueries({ queryKey }),
+    ),
+  );
+
+/** The page's head: title, how many people are in the company once the list is there, and the intro */
+const PageHead = (props: { active: number | undefined }) => (
+  <div class="mb-5 flex items-start gap-3.5">
+    <span class="hidden size-12 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground md:grid">
+      <Icon icon={Users} size={22} />
+    </span>
+    <div class="grid min-w-0 flex-1 gap-1">
+      <div class="flex flex-wrap items-center gap-2">
+        <h1 id="page-title" class="text-[28px] leading-tight font-semibold md:text-[22px]">
+          {m.members_title()}
+        </h1>
+        <Loading fallback={null}>
+          <Show when={props.active !== undefined}>
+            <Badge variant="secondary">
+              {props.active === 1
+                ? m.vault_access_people_one()
+                : m.vault_access_people_many({ count: String(props.active) })}
+            </Badge>
+          </Show>
+        </Loading>
+      </div>
+      <p class={cn(introClass, "mb-0")}>{m.members_intro()}</p>
+    </div>
+  </div>
+);
+
 export const MembersPage = (props: {
   session: Session;
   api: MembersDeps;
   origin: string;
   /** Catching up the vaults after someone left, and the exit report; without, neither */
   exits?: MemberExits;
+  /** The invitation links this device made since it unlocked; the page's own while none are given */
+  links?: InvitationLinks | undefined;
 }) => {
   const client = useQueryClient();
+  const links = linksOr(() => props.links);
   const [busy, setBusy] = createSignal(false);
   const [problem, setProblem] = createSignal<string>();
   const opened = () => props.session.opened();
@@ -258,7 +143,7 @@ export const MembersPage = (props: {
       queryFn: async () => (current ? loadMembers(props.api, current) : null),
     };
   });
-  const refresh = () => client.invalidateQueries({ queryKey: queryKeys.members });
+  const refresh = refreshLists(client);
   const leaving = createLeaving({
     exits: () => props.exits,
     leave: (accountId) => leaveCompany(props.api, props.session, accountId, ready()?.views ?? []),
@@ -295,31 +180,10 @@ export const MembersPage = (props: {
     act(async () =>
       (await setRole(props.api, props.session, view, role)) ? undefined : m.members_role_failed(),
     );
-  const activeCount = () => ready()?.views.filter((v) => v.leftAt == null).length ?? 0;
+  const promotion = createPromotion(doRole);
   return (
     <section aria-labelledby="page-title" class={pageClass("wide")}>
-      <div class="mb-5 flex items-start gap-3.5">
-        <span class="hidden size-12 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground md:grid">
-          <Icon icon={Users} size={22} />
-        </span>
-        <div class="grid min-w-0 flex-1 gap-1">
-          <div class="flex flex-wrap items-center gap-2">
-            <h1 id="page-title" class="text-[28px] leading-tight font-semibold md:text-[22px]">
-              {m.members_title()}
-            </h1>
-            <Loading fallback={null}>
-              <Show when={ready()}>
-                <Badge variant="secondary">
-                  {activeCount() === 1
-                    ? m.vault_access_people_one()
-                    : m.vault_access_people_many({ count: String(activeCount()) })}
-                </Badge>
-              </Show>
-            </Loading>
-          </div>
-          <p class={cn(introClass, "mb-0")}>{m.members_intro()}</p>
-        </div>
-      </div>
+      <PageHead active={ready()?.views.filter((v) => v.leftAt == null).length} />
       <div class="grid gap-6">
         <Loading>
           <LoadProblem
@@ -333,7 +197,8 @@ export const MembersPage = (props: {
               <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start">
                 <div class="grid content-start gap-6">
                   <Show when={mayInvite(list().me)}>
-                    <InviteForm onInvite={inviting(props)} />
+                    <InviteForm onInvite={inviting(props, links, refresh)} />
+                    <OpenInvitations session={props.session} api={props.api} links={links} />
                   </Show>
                   <Show when={problem()}>
                     <p role="alert" class={alertClass}>
@@ -359,7 +224,7 @@ export const MembersPage = (props: {
                           busy={busy()}
                           onConfirm={() => doConfirm(view, list().me)}
                           onCheck={() => renewal.ask(view)}
-                          onRole={(role) => doRole(view, role)}
+                          onRole={(role) => promotion.choose(view, role)}
                           onRemove={() => leaving.ask(view)}
                           onReport={() => leaving.show(view)}
                         />
@@ -368,6 +233,7 @@ export const MembersPage = (props: {
                   </ul>
                 </div>
                 <ExitDialogs leaving={leaving} />
+                {promotion.dialog()}
                 <RenewedCheck check={renewal} me={list().me} session={props.session} />
                 <div class="grid content-start gap-4">
                   <CompanySections

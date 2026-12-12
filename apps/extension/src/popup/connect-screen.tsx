@@ -3,7 +3,7 @@
  * the recovery kit, and the passphrase. The extension keeps the first three in its session area
  * until the browser closes (account/records.ts); the passphrase only for this one unlock.
  */
-import { Button, Icon, Input, m } from "@kennwort/ui";
+import { Button, Icon, Input, m, verbatim } from "@kennwort/ui";
 import { Link2 } from "@kennwort/ui/icons";
 import { createSignal } from "solid-js";
 import type { ConnectInput, PopupOutcome } from "../account/popup-account.ts";
@@ -54,12 +54,14 @@ export const ConnectScreen = (props: {
         <Input
           label={m.unlock_account()}
           autocomplete="username"
+          {...verbatim}
           required
           onInput={(event) => setAccountId(event.currentTarget.value)}
         />
         <Input
           label={m.unlock_secret_key()}
           autocomplete="off"
+          {...verbatim}
           required
           onInput={(event) => setSecretKey(event.currentTarget.value)}
         />

@@ -28,7 +28,7 @@ löscht eine Mitteilung. Kennwort hebt für jedes Konto die neuesten 200 auf.
 | „Anna bittet um Zugriff auf Büro.“ | du einen Tresor verwaltest und jemand Zugriff anfragt |
 | „Jonas hat dich in Büro aufgenommen.“ | ein Verwalter dich in einen Tresor aufnimmt |
 | „Jonas hat einen Eintrag mit dir geteilt.“ | dir jemand einen einzelnen Eintrag teilt |
-| „Anna hat deine Einladung angenommen.“ | jemand deine Einladung annimmt – vergleiche den Code und bestätige die Person |
+| „Anna hat deine Einladung angenommen.“ | jemand deine Einladung annimmt – bestätige die Person unter **Team → Mitglieder**; die Schlüssel prüft dein Gerät dabei selbst |
 | „Anna hat neue Schlüssel.“ | du Inhaber oder Admin bist und jemand neue Schlüssel erstellt hat |
 | „Jonas hat den Firmenschlüssel gewechselt.“ | der Inhaber den Firmenschlüssel wechselt – bestätige den Wechsel |
 | „Anna bittet um Notfallzugriff.“ | jemand, dem du Notfallzugriff gegeben hast, ihn anfragt – widersprich in der Wartezeit, wenn du das nicht willst |
@@ -37,6 +37,7 @@ löscht eine Mitteilung. Kennwort hebt für jedes Konto die neuesten 200 auf.
 | „Einer deiner Einmal-Links wurde abgerufen.“ | jemand einen deiner Einmal-Links öffnet |
 | „Sandra hat sich über den Anmeldedienst angemeldet und wartet auf den Code-Vergleich.“ | du Inhaber oder Admin bist und jemand über den [Anmeldedienst](anmeldedienst.md) beigetreten ist |
 | „Eine neuere Version von Kennwort ist erschienen. …“ | du Inhaber oder Admin bist und ein neues Release erschienen ist; einmal je Release, abschaltbar für den ganzen Server ([Updates](updates.md)) |
+| „Das automatische Backup eures Servers ist gescheitert. …“ / „Das letzte Backup eures Servers ist zu alt. …“ | du Inhaber oder Admin bist und der Server sein Backup nicht schreiben konnte oder das letzte älter als die Frist ist; einmal je Störung ([Backups](backup.md#die-mitteilung)) |
 
 Die Namen setzt deine App selbst ein, aus dem, was sie geprüft hat; der Server schickt nur IDs.
 Kennt sie jemanden noch nicht, steht dort „Jemand“.

@@ -38,7 +38,12 @@ import {
   onlyEditorsShareTheirOwnEntries,
   recipientReadsOnlyThisEntry,
 } from "./share-contract.ts";
-import { onlyEditorsDelete, tombstoneEndsAnEntry, tombstoneEndsShares } from "./trash-contract.ts";
+import {
+  onlyEditorsDelete,
+  sessionAloneDeletesNothing,
+  tombstoneEndsAnEntry,
+  tombstoneEndsShares,
+} from "./trash-contract.ts";
 
 export type Target = {
   connect: (token: string) => Connection;
@@ -296,6 +301,8 @@ export const syncContract = (name: string, target: () => Promise<Target>) =>
       expiredSharesAreGone(await target()));
     it("takes a tombstone, and a move to or from the trash, only from an editor who signed it", async () =>
       onlyEditorsDelete(await target()));
+    it("deletes nothing for a tombstone its author did not sign: a session alone is not enough", async () =>
+      sessionAloneDeletesNothing(await target()));
     it("drops an entry's versions at its tombstone and takes only another tombstone above it", async () =>
       tombstoneEndsAnEntry(await target()));
     it("drops the shares of an entry at its tombstone and takes none for it again", async () =>

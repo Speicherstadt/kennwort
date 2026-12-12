@@ -118,10 +118,15 @@ test.describe("the trash", { tag: "@phone" }, () => {
     await expect(trashButton(anna)).toHaveCount(0);
     await expect(row(anna, "Sparkasse")).toHaveCount(0);
     // and it stays gone after both load everything anew
-    for (const device of [page, anna]) {
+    // Jonas owns the company: with no entry at all his list shows the first steps (#179)
+    for (const [device, empty] of [
+      [page, page.getByRole("heading", { name: "Erste Schritte" })],
+      [anna, anna.getByText("Keine Einträge")],
+    ] as const) {
       await openVaults(device);
       await toEntries(device);
-      await expect(device.getByText("Keine Einträge")).toBeVisible();
+      await expect(empty).toBeVisible();
+      await expect(row(device, "Sparkasse")).toHaveCount(0);
       await expect(trashButton(device)).toHaveCount(0);
     }
   });

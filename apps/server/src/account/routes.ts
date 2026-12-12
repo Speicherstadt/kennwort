@@ -5,7 +5,8 @@
  * After the Recovery Key was used (P-12) the device replaces the unlock ways: salt, both sign-in
  * keys and the two boxes of AK, in one transaction, and only with a signature by the account's
  * current recovery sign-in key over all of them: a session alone changes nothing (review of K-303).
- * After company recovery (P-13) the account's own Ed25519 key signs instead.
+ * After company recovery (P-13) the account's own Ed25519 key signs instead. A new passphrase for
+ * an open account is passphrase.ts (issue #185).
  */
 import {
   ACCOUNT_RENEWAL_PURPOSE,
@@ -23,6 +24,8 @@ import { z } from "zod";
 import type { Db } from "../db/database.ts";
 import { accountKeys, accounts, invitations, loginKeys } from "../db/schema.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
+import { passphraseRoutes } from "./passphrase.ts";
+import { SEALED_ACCOUNT_KEY } from "./sealed.ts";
 import { passkeyWays, unlockPasskeyRoutes } from "./unlock-passkeys.ts";
 
 const KeysUpload = z.object({
@@ -37,8 +40,6 @@ const KeysUpload = z.object({
   /** An invited member's MAC over its bundle (P-08), for the inviting admin's client to check */
   inviteMac: bytes(64).optional(),
 });
-// A sealed AK: version, nonce, 32 bytes and the tag (F-01)
-const SEALED_ACCOUNT_KEY = 1 + 24 + 32 + 16;
 const UnlockUpdate = z.object({
   accountSalt: bytes(16),
   loginPublicKey: bytes(32),
@@ -216,4 +217,5 @@ export const accountRoutes = ({ db, now }: { db: Db; now: () => number }) =>
         ? c.json({ error: "stale", stateCounter: current.stateCounter }, 409)
         : c.json({ error: "not-found" }, 404);
     })
-    .route("/", unlockPasskeyRoutes({ db, now }));
+    .route("/", unlockPasskeyRoutes({ db, now }))
+    .route("/", passphraseRoutes({ db, now }));

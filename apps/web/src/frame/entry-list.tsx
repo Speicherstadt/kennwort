@@ -23,11 +23,13 @@ import {
 import { Plus, Trash2, Users } from "@kennwort/ui/icons";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { entries as demoEntries, vaults as demoVaults, vaultName } from "../demo.ts";
-import { toChange } from "../entries/to-change.ts";
+import { expiresUrgently, toChange } from "../entries/to-change.ts";
 import { shownEntries, toChangeCount } from "../filter.ts";
+import type { Waiting } from "../members/own-status.ts";
 import type { Navigation } from "../navigation.ts";
 import { type ListFilter, routePath } from "../routes.ts";
 import { type Bulk, SelectList, selectable } from "./entry-select.tsx";
+import { FirstSteps, WaitingNotice } from "./first-start.tsx";
 import { Link } from "./link.tsx";
 
 /** A vault the app loaded (K-305); the demo vaults stand in where there is none */
@@ -99,7 +101,11 @@ const chips = (entries: readonly ShownEntry[], security: boolean) => [
   {
     href: "/to-change",
     kind: "to-change",
-    label: m.chip_to_change({ count: toChangeCount(entries) }),
+    // The same number as in the sidebar, and like there none while it is 0 (issue 199)
+    label:
+      toChangeCount(entries) > 0
+        ? m.chip_to_change({ count: toChangeCount(entries) })
+        : m.nav_to_change(),
   },
   ...(entries.some((e) => e.sharedBy !== undefined)
     ? [{ href: "/shared", kind: "shared", label: m.nav_shared() }]
@@ -163,7 +169,10 @@ const rowOf = (entry: ShownEntry, nameOf: (vaultId: string) => string): ListItem
       <Icon icon={entryIcon[entry.type]} />
     </span>
   ),
-  trailing: toChange(entry) ? () => <Badge tone="warning">{m.badge_change()}</Badge> : undefined,
+  // Red in the last week before an entry expires and after it (#193)
+  trailing: toChange(entry)
+    ? () => <Badge tone={expiresUrgently(entry) ? "danger" : "warning"}>{m.badge_change()}</Badge>
+    : undefined,
 });
 
 /** The phone's filters: the chips and the choice of a vault */
@@ -213,6 +222,10 @@ export const EntryList = (props: {
   trash?: { count: number; onOpen: () => void } | undefined;
   /** What can be done with several entries at once (issue 176); none offline and in the demo */
   bulk?: Bulk | undefined;
+  /** An owner's first steps instead of „Keine Einträge“, while there is no entry at all (#179) */
+  firstSteps?: boolean | undefined;
+  /** The account waits for its confirmation: the notice above the list says for whom (#179) */
+  waiting?: Waiting | undefined;
 }) => {
   const [search, setSearch] = createSignal("");
   const [selecting, setSelecting] = createSignal(false);
@@ -266,6 +279,13 @@ export const EntryList = (props: {
           shortcut="/"
           value={search()}
           onInput={(event) => setSearch(event.currentTarget.value)}
+          onKeyDown={(event) => {
+            // Enter or ArrowDown from the search opens the first hit (issue 199)
+            const first = shown()[0];
+            if ((event.key !== "Enter" && event.key !== "ArrowDown") || !first) return;
+            event.preventDefault();
+            props.nav.go(routePath({ page: "entries", filter: props.filter, entry: first.id }));
+          }}
         />
         <Filters
           nav={props.nav}
@@ -275,12 +295,20 @@ export const EntryList = (props: {
         />
       </div>
       <div class="min-h-0 flex-1 overflow-auto px-2 pb-2">
+        <WaitingNotice waiting={props.waiting} />
         <Show
           when={shown().length > 0}
           fallback={
-            <p class="m-2 rounded-xl border border-dashed border-border px-4 py-10 text-center text-[13px] text-muted-foreground">
-              {m.list_empty()}
-            </p>
+            <Show
+              when={props.firstSteps && all().length === 0}
+              fallback={
+                <p class="m-2 rounded-xl border border-dashed border-border px-4 py-10 text-center text-[13px] text-muted-foreground">
+                  {m.list_empty()}
+                </p>
+              }
+            >
+              <FirstSteps nav={props.nav} onNew={props.onNew} />
+            </Show>
           }
         >
           <Show
