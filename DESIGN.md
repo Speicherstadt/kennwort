@@ -33,7 +33,7 @@ Tailwind 4 mit Zinc als Grundpalette; alle Werte als CSS-Variablen, hell und dun
 | `--success-surface` | `#dcfce7` | `#052e16` | Chip „Mitgliedschaft signiert · Kette geprüft“, kurze Bestätigung nach Aufnahme |
 | `--warning` | `#b45309` | `#fbbf24` | „Zum Ändern“, Hinweise |
 | `--warning-surface` | `#fef3c7` | `#422006` | Badge „ändern“, Befristung |
-| `--danger` | `#b91c1c` | `#f87171` | Löschen, Fehler, Phishing-Warnung |
+| `--danger` | `#b91c1c` | `#f87171` | Löschen, Fehler, Phishing-Warnung, Badge „ändern“ in den letzten 7 Tagen vor dem Ablauf eines Eintrags und danach |
 | `--danger-foreground` | `#fafafa` | `#09090b` | Text auf `--danger` (mindestens 4,5:1) |
 | `--danger-surface` | `#fee2e2` | `#450a0a` | destruktive Hervorhebung im Menü und Dialog |
 | `--info` | `#1d4ed8` | `#93c5fd` | offene Zugriffsanfragen, Ziffern im Generator |
@@ -81,7 +81,12 @@ des Eintrags, mittig in derselben Spalte wie die Anzeige (nichts springt beim Ö
 am Handy ein eigener Screen ohne Liste. Titel (`h1`, „Neuer Eintrag“ oder „Eintrag
 bearbeiten“) mit dem Tastenhinweis darunter (erst ab `md`, wie das Kürzel der Suche: am Handy gibt es
 keine Tastatur dafür), dann Panels: Allgemein (Tresor und Art beim Anlegen,
-Titel), Felder (mit „Feld hinzufügen“ als Ghost-Knopf), Tags. Unten klebt die Leiste mit dem Badge
+Titel), Felder (mit „Feld hinzufügen“ als Ghost-Knopf), Tags. Ein geheimes Feld ist verdeckt und hat
+rechts ein Auge (Ghost-Icon-Knopf mit `aria-pressed`, „… aufdecken“/„… verdecken“); aufgedeckt steht
+es in Geist Mono. Der Zauberstab daneben erzeugt ein Passwort, deckt es auf und zeigt darunter auf
+`--muted` Länge und Zeichenarten des Generators. Icon-Knöpfe neben Feldern sind am Handy 44 px.
+Offline ist „Speichern“ gesperrt; die eine Meldung ist der Hinweis „Offline – nur lesen“, das
+Formular bleibt mit den Eingaben offen. Unten klebt die Leiste mit dem Badge
 „Nicht gespeichert“, sobald sich etwas geändert hat, „Abbrechen“ und dem Hauptknopf „Speichern“.
 Esc bricht ab, Strg/Cmd+Enter speichert, Enter in einem Feld speichert wie gewohnt. Wer mit
 Änderungen geht (Abbrechen, Esc, ein Link in der App, Schließen des Tabs), wird gefragt: „Änderungen
@@ -92,7 +97,7 @@ verwerfen?“ mit „Weiter bearbeiten“ (Fokus) und „Verwerfen“ in `--dang
 darunter): `pageClass()` aus `packages/ui` legt alles in eine zentrierte Spalte, nie halb leer an
 den linken Rand gedrückt. `reading` (768 px) für Formulare und Texte, `wide` (1152 px) für Seiten mit
 zwei Spalten: Mitglieder mit der Liste links und den Firmen-Regeln rechts (ab `xl`), Mitteilungen mit
-der Liste links und den Push-Einstellungen rechts (ab `lg`), Sicherheit mit den vier Zahlen oben und
+der Liste links und den Push-Einstellungen rechts (ab `lg`), Sicherheit mit den fünf Zahlen oben und
 den Listen in zwei Spalten (ab `lg`). Kopf jeder Seite: Titel, darunter ein Satz in
 `--muted-foreground` (`introClass`). Ein Abschnitt ist ein Panel (`panelClass`, `panelTitleClass`):
 Rahmen, Radius 12 px, 16–20 px innen, Titel 14 px halbfett. Leere Listen stehen in einem gestrichelten
@@ -203,7 +208,7 @@ Eigene Komponenten in `packages/ui`, ohne Bibliothek, auf nativen Elementen:
 | Menü, Popover, Tooltip | Popover-API, CSS Anchor Positioning | Tastatur selbst: Pfeile, Home/End, Esc; `aria-expanded` am Auslöser |
 | Combobox | `<input>` + Popover | Rolle `combobox`, `aria-activedescendant`, Auswahl auf `click` |
 | Toast | eigener Bereich mit `aria-live="polite"` | verschwindet nicht, solange Fokus darin ist; Fehler-Toasts mit `role="alert"` |
-| Badge | `<span>` mit `badgeVariants` | wie shadcn: `rounded-md`, `px-2.5 py-0.5`, 12 px halbfett; `default`, `secondary`, `outline`, `destructive`, dazu `warning` („ändern“: dezent umrandet mit einem Punkt in `--warning`, keine gefüllte Pille) und `success` („Bestätigt“). Jedes Etikett, jede Rolle, jeder Status und jeder Zähler (in der Seitenleiste `outline`) nutzt sie; der Zähler an „Zum Ändern“ fehlt, solange er 0 wäre |
+| Badge | `<span>` mit `badgeVariants` | wie shadcn: `rounded-md`, `px-2.5 py-0.5`, 12 px halbfett; `default`, `secondary`, `outline`, `destructive`, dazu `warning` („ändern“: dezent umrandet mit einem Punkt in `--warning`, keine gefüllte Pille; in den letzten 7 Tagen vor dem Ablauf eines Eintrags und danach `destructive`) und `success` („Bestätigt“). Jedes Etikett, jede Rolle, jeder Status und jeder Zähler (in der Seitenleiste `outline`) nutzt sie; der Zähler an „Zum Ändern“ fehlt, solange er 0 wäre |
 | Filter-Chip | `toggleVariants` (wie shadcn Toggle/ToggleGroup) | `h-8`, `rounded-md`, Rahmen, `px-3`, 14 px; ausgewählt `bg-accent`, gelesen aus `aria-pressed` (Knopf), `aria-current="page"` (Link) oder `data-state="on"`. Am Handy im 44-px-Link, im Popup als Knopf mit `aria-pressed` |
 | Zähler an der Glocke | `CountDot` | kleiner runder Punkt in `--primary`, „99+“ ab 100; nur Anzeige, den Namen trägt der Link |
 | Geheimnisfeld | Text + Aufdecken + Kopieren | Punkte in Geist Mono (`translate="no"`), 44-px-Knöpfe am Handy |

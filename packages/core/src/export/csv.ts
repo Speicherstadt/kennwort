@@ -47,8 +47,12 @@ const notesOf = (entry: FlatEntry) =>
     .filter((part) => part !== "")
     .join("\n\n");
 
+/** The expiry day (#193) is one more extra field: the columns have no place for it */
+const extraFields = (entry: FlatEntry) =>
+  entry.expires ? [...entry.fields, entry.expires] : entry.fields;
+
 const fieldsOf = (entry: FlatEntry) =>
-  entry.fields
+  extraFields(entry)
     .filter((f) => !unfit(f.value))
     .map((f) => `${f.name}: ${f.value}`)
     .join("\n");

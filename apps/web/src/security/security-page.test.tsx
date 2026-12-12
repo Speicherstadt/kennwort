@@ -55,7 +55,7 @@ const entries = markToChange([
   login("NAS", SHARED, "nas.weber.test:5001"),
 ]);
 
-const setup = (options: { on?: boolean; report?: string } = {}) => {
+const setup = (options: { on?: boolean; report?: string; entries?: ShownEntry[] } = {}) => {
   const asked: string[] = [];
   const fetchRange: FetchRange = async (prefix) => {
     asked.push(prefix);
@@ -67,7 +67,7 @@ const setup = (options: { on?: boolean; report?: string } = {}) => {
   const choices: boolean[] = [];
   const deps: SecurityDeps = {
     nav: createNavigation(window),
-    entries: () => entries,
+    entries: () => options.entries ?? entries,
     vaultName: () => "Büro",
     leakCheckOn: on,
     setLeakCheck: async (next) => {
@@ -183,5 +183,34 @@ describe("SecurityPage", () => {
   it("shows no report when none is due", () => {
     const { root } = setup();
     expect(root.querySelector('[aria-labelledby="security-report"]')).toBeNull();
+  });
+
+  // #193: the tile and the list „Läuft bald ab“
+  it("counts and lists what expires soon, with when", () => {
+    const certificate = {
+      ...login("Zertifikat", "Ventil-Flansch-Muffe-3", "https://ca.test/"),
+      expires: "2026-12-31",
+      expiresIn: 20,
+    };
+    const tile = (root: HTMLElement) =>
+      [...root.querySelectorAll("dl > div")].find(
+        (div) => div.querySelector("dt")?.textContent === "Läuft bald ab",
+      );
+    const { root } = setup({ entries: [...entries, certificate] });
+    expect(titles(root, "Läuft bald ab")).toEqual(["Zertifikat"]);
+    expect(list(root, "Läuft bald ab")?.textContent).toContain(
+      "Läuft in 20 Tagen ab, am 31.12.2026.",
+    );
+    expect(tile(root)?.querySelector("dd")?.textContent).toBe("1");
+    // An expiring entry is renewed, not given a new password: no „Jetzt ändern“ in this list
+    expect(list(root, "Läuft bald ab")?.querySelector("a[target=_blank]")).toBeNull();
+    expect(list(root, "Schwach")?.querySelector("a[target=_blank]")).toBeNull();
+    expect(list(root, "In Datenlecks") ?? list(root, "Mehrfach verwendet")).not.toBeNull();
+    expect(list(root, "Mehrfach verwendet")?.querySelector("a[target=_blank]")).not.toBeNull();
+    dispose();
+    const none = setup().root;
+    expect(list(none, "Läuft bald ab")).toBeNull();
+    // The tile is there without any; its 0 is checked in the browser (e2e/expiry.spec.ts)
+    expect(tile(none)).toBeDefined();
   });
 });

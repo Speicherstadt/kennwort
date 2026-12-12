@@ -134,4 +134,115 @@ describe("entry store", () => {
       error: "unreachable",
     });
   });
+
+  // Issue 199: the form says „nicht gespeichert“ and keeps what was typed, so the change must not
+  // go out later with another save, behind the back of whoever then pressed „Verwerfen“
+  it("leaves nothing queued when the form's save does not reach the server", async () => {
+    const w = await buero();
+    const inner = memoryServer();
+    let down = false;
+    const server: SyncServer = {
+      pull: async () => {
+        if (down) throw new TypeError("Failed to fetch");
+        return inner.pull();
+      },
+      push: async (record) => {
+        if (down) throw new TypeError("Failed to fetch");
+        return inner.push(record);
+      },
+    };
+    const store = createEntryStore(() => server, w.c.session);
+    await store.load(w.loaded.vaults, w.loaded.trust);
+    const first = await store.saveNow(w.vaultIdText, loginContent(sparkasse, names));
+    if (!first.ok) throw new Error(first.error);
+    down = true;
+    const changed = loginContent({ ...sparkasse, password: "verworfen" }, names);
+    expect(await store.saveNow(w.vaultIdText, changed, first.value)).toEqual({
+      ok: false,
+      error: "unreachable",
+    });
+    expect(await store.saveNow(w.vaultIdText, loginContent(sparkasse, names))).toEqual({
+      ok: false,
+      error: "unreachable",
+    });
+    down = false;
+    // Back online, another entry is saved: neither the change nor the new entry rides along
+    const datev = await store.saveNow(
+      w.vaultIdText,
+      loginContent({ ...sparkasse, title: "DATEV" }, names),
+    );
+    expect(datev.ok).toBe(true);
+    const laptop = createEntryStore(() => server, w.c.session);
+    await laptop.load(w.loaded.vaults, w.loaded.trust);
+    flush();
+    expect(
+      laptop
+        .entries()
+        .map((e) => [e.content.title, loginOf(e.content).password])
+        .sort(),
+    ).toEqual([
+      ["DATEV", "Rohr-Ventil-2026!"],
+      ["Sparkasse", "Rohr-Ventil-2026!"],
+    ]);
+  });
+
+  it("keeps a change that waited before the form's save failed", async () => {
+    const w = await buero();
+    const inner = memoryServer();
+    let down = false;
+    const server: SyncServer = {
+      pull: async () => {
+        if (down) throw new TypeError("Failed to fetch");
+        return inner.pull();
+      },
+      push: async (record) => {
+        if (down) throw new TypeError("Failed to fetch");
+        return inner.push(record);
+      },
+    };
+    const store = createEntryStore(() => server, w.c.session);
+    await store.load(w.loaded.vaults, w.loaded.trust);
+    const first = await store.save(w.vaultIdText, loginContent(sparkasse, names));
+    if (!first.ok) throw new Error(first.error);
+    down = true;
+    // A favorite toggled offline waits, as before (save); the form's change after it does not
+    const starred = { ...loginContent(sparkasse, names), favorite: true };
+    expect((await store.save(w.vaultIdText, starred, first.value)).ok).toBe(false);
+    const changed = { ...starred, title: "Verworfen" };
+    expect((await store.saveNow(w.vaultIdText, changed, first.value)).ok).toBe(false);
+    down = false;
+    expect(
+      (await store.save(w.vaultIdText, loginContent({ ...sparkasse, title: "DATEV" }, names))).ok,
+    ).toBe(true);
+    const laptop = createEntryStore(() => server, w.c.session);
+    await laptop.load(w.loaded.vaults, w.loaded.trust);
+    flush();
+    const entry = laptop.entries().find((e) => e.idText === first.value);
+    expect([entry?.content.title, entry?.content.favorite]).toEqual(["Sparkasse", true]);
+  });
+
+  // Self-check of issue 199: „now or not at all“ also when the server answers and refuses
+  it("leaves nothing queued when the server answers the form's save with a refusal", async () => {
+    const w = await buero();
+    const inner = memoryServer();
+    let refusing = true;
+    const server: SyncServer = {
+      pull: () => inner.pull(),
+      push: (record) => (refusing ? { ok: false, current: undefined } : inner.push(record)),
+    };
+    const store = createEntryStore(() => server, w.c.session);
+    await store.load(w.loaded.vaults, w.loaded.trust);
+    const refused = loginContent({ ...sparkasse, title: "Abgelehnt" }, names);
+    expect(await store.saveNow(w.vaultIdText, refused)).toEqual({ ok: false, error: "not-saved" });
+    expect(await store.saveNow(w.vaultIdText, refused)).toEqual({ ok: false, error: "not-saved" });
+    refusing = false;
+    expect(
+      (await store.saveNow(w.vaultIdText, loginContent({ ...sparkasse, title: "DATEV" }, names)))
+        .ok,
+    ).toBe(true);
+    const laptop = createEntryStore(() => server, w.c.session);
+    await laptop.load(w.loaded.vaults, w.loaded.trust);
+    flush();
+    expect(laptop.entries().map((e) => e.content.title)).toEqual(["DATEV"]);
+  });
 });

@@ -8,7 +8,8 @@ import type { SaveError } from "@kennwort/client/entries/entry-store.ts";
 import { Badge, getLocale, Icon, IconButton, m, type Toasts } from "@kennwort/ui";
 import { Star, TriangleExclamationPoint } from "@kennwort/ui/icons";
 import { createSignal, For, Show } from "solid-js";
-import { toChange } from "../entries/to-change.ts";
+import { expiryNote } from "../entries/expiry-text.ts";
+import { expiresSoon, toChange } from "../entries/to-change.ts";
 import type { Navigation } from "../navigation.ts";
 import { routePath } from "../routes.ts";
 import { Link } from "./link.tsx";
@@ -69,8 +70,8 @@ export const TagList = (props: { tags: string[] }) => (
 );
 
 /**
- * Why the entry is „Zum Ändern“: a weak password, one used in other entries too, or someone who
- * left and could read its secrets until then (K-307)
+ * Why the entry is „Zum Ändern“: a weak password, one used in other entries too, someone who
+ * left and could read its secrets until then (K-307), or that it expires soon (#193)
  */
 export const ToChangeNote = (props: {
   entry: ShownEntry;
@@ -107,6 +108,9 @@ export const ToChangeNote = (props: {
             )}
           </For>
         </ul>
+      </Show>
+      <Show when={expiresSoon(props.entry)}>
+        <p>{expiryNote(props.entry)}</p>
       </Show>
       <For each={props.entry.marks ?? []}>
         {(mark) => (

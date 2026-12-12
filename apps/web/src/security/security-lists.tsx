@@ -28,7 +28,7 @@ export const ChangeNow = (props: { entry: ShownEntry }) => (
   </Show>
 );
 
-const Row = (props: { nav: Navigation; entry: ShownEntry; note: string }) => (
+const Row = (props: { nav: Navigation; entry: ShownEntry; note: string; changeNow: boolean }) => (
   <li class="flex items-center gap-2 px-3 py-2">
     <Link
       nav={props.nav}
@@ -38,7 +38,9 @@ const Row = (props: { nav: Navigation; entry: ShownEntry; note: string }) => (
       <span class="truncate font-medium">{props.entry.title}</span>
       <span class="truncate text-xs text-muted-foreground">{props.note}</span>
     </Link>
-    <ChangeNow entry={props.entry} />
+    <Show when={props.changeNow}>
+      <ChangeNow entry={props.entry} />
+    </Show>
   </li>
 );
 
@@ -51,6 +53,8 @@ export const ReasonList = (props: {
   note: (entry: ShownEntry) => string;
   /** Shown instead of the list, e.g. while the leak check is off */
   instead?: string | undefined;
+  /** false where a new password is not what helps: an entry that expires is renewed (#193) */
+  changeNow?: boolean | undefined;
 }) => (
   <section aria-labelledby={props.id} class="grid content-start gap-2">
     <h2 id={props.id} class="text-sm font-semibold">
@@ -66,21 +70,29 @@ export const ReasonList = (props: {
     >
       <ul aria-label={props.title} class="divide-y divide-border rounded-xl border border-border">
         <For each={props.entries}>
-          {(entry) => <Row nav={props.nav} entry={entry} note={props.note(entry)} />}
+          {(entry) => (
+            <Row
+              nav={props.nav}
+              entry={entry}
+              note={props.note(entry)}
+              changeNow={props.changeNow ?? true}
+            />
+          )}
         </For>
       </ul>
     </Show>
   </section>
 );
 
-/** The four counts at the top; leaked is undefined while the check is off */
+/** The counts at the top; leaked is undefined while the check is off */
 export const Counts = (props: {
   weak: number;
   reused: number;
   leaked: number | undefined;
   marked: number;
+  expiring: number;
 }) => (
-  <dl class="grid grid-cols-2 gap-2 md:grid-cols-4">
+  <dl class="grid grid-cols-2 gap-2 md:grid-cols-5">
     <For
       each={
         [
@@ -88,6 +100,7 @@ export const Counts = (props: {
           [m.security_reused(), props.reused],
           [m.security_leaked(), props.leaked],
           [m.security_marked(), props.marked],
+          [m.security_expiring(), props.expiring],
         ] as const
       }
     >
