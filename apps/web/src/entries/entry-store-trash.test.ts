@@ -171,6 +171,33 @@ describe("the trash of a vault", () => {
     expect(w.real.pull().map((r) => r.version)).toEqual([2, 1]);
   });
 
+  it("does not send later what the server did not take when the person asked", async () => {
+    const w = await buero();
+    const offline = () =>
+      vi.spyOn(w.real, "pull").mockImplementationOnce(() => {
+        throw new Error("offline");
+      });
+    const unreachable = { ok: false, error: "unreachable" };
+    // "Nothing was changed", says the dialog, and the person leaves it: a later write of the
+    // vault must not move the entry to the trash after all
+    offline();
+    expect(await w.phone.trashEntry(w.vault, w.bank)).toEqual(unreachable);
+    expect((await w.phone.save(w.vault, login("Stadtwerke"))).ok).toBe(true);
+    expect(w.titles(w.phone).trashed).toEqual([]);
+    // nor delete it for good, which nothing takes back
+    await w.phone.trashEntry(w.vault, w.bank);
+    offline();
+    expect(await w.phone.purgeEntry(w.vault, w.bank)).toEqual(unreachable);
+    expect((await w.phone.save(w.vault, login("Wasserwerk"))).ok).toBe(true);
+    expect(w.real.pull().some(isTombstone)).toBe(false);
+    expect(w.titles(w.phone).trashed).toEqual(["Sparkasse"]);
+    // nor take it out of the trash
+    offline();
+    expect(await w.phone.restoreEntry(w.vault, w.bank)).toEqual(unreachable);
+    expect((await w.phone.save(w.vault, login("Gaswerk"))).ok).toBe(true);
+    expect(w.titles(w.phone).trashed).toEqual(["Sparkasse"]);
+  });
+
   it("answers an ID that is none, and an entry the vault does not have", async () => {
     const w = await buero();
     expect(await w.phone.trashEntry(w.vault, "nope")).toEqual({ ok: false, error: "unreachable" });
