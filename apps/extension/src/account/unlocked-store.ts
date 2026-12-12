@@ -48,8 +48,13 @@ export const createUnlockedStore = (
    * Keeps what `merged` makes of the kept state, one page at a time: the popup, the inline menu and
    * the bar each keep, and none may write over what another kept meanwhile
    */
-  const keepState = (merged: (known: KeptState | undefined) => KeptState) =>
-    keptExclusively(async () => (await state.store(keptToKeys(merged(await readKept())))).ok);
+  const keepMerged = <T>(merge: (known: KeptState | undefined) => { kept: KeptState; value: T }) =>
+    keptExclusively(async () => {
+      const { kept, value } = merge(await readKept());
+      return { ok: (await state.store(keptToKeys(kept))).ok, value };
+    });
+  const keepState = async (merged: (known: KeptState | undefined) => KeptState) =>
+    (await keepMerged((known) => ({ kept: merged(known), value: undefined }))).ok;
 
   /**
    * The served state with the kept one merged in, kept again under the higher counter; a kept
@@ -60,11 +65,9 @@ export const createUnlockedStore = (
     // 140, Safari from 27.2, not Firefox (MDN browser-compat-data, StorageArea.setAccessLevel;
     // docs/sicherheitsdesign.md, "Je Browser"); it is a ciphertext either way
     await restrictToTrustedContexts(disk);
-    let value = opened.state;
-    await keepState((known) => {
-      const merged = withKeptState(opened, known, served.stateCounter);
-      value = merged.state;
-      return merged.kept;
+    const { value } = await keepMerged((known) => {
+      const { state: merged, kept } = withKeptState(opened, known, served.stateCounter);
+      return { kept, value: merged };
     });
     return { ...opened, state: value };
   };
