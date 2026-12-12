@@ -99,7 +99,7 @@ describe("NotificationsPage", () => {
     ));
     const items = () => [...root.querySelectorAll("ul[aria-label='Mitteilungen'] > li")];
     expect(items().map((li) => li.querySelector("a")?.textContent)).toEqual([
-      "Anna hat deine Einladung angenommen. Vergleiche den Code und bestätige die Person.",
+      "Anna hat deine Einladung angenommen. Bestätige sie unter „Mitglieder“.",
       "Einer deiner Einmal-Links wurde abgerufen.",
     ]);
     expect(items()[0]?.querySelector("a")?.getAttribute("href")).toBe("/members");

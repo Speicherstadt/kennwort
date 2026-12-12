@@ -67,11 +67,20 @@ etwas geteilt hat), Tresoren (der persönliche zuerst, geteilte mit Users-Icon u
 Hinweis zur Verschlüsselung · Liste (340 px) mit Titel (bei einem geteilten Tresor daneben „Zugriff · N“, das zu ihm im Team
 führt), Suche (`/`) und Einträgen · Detail mit
 Kopfzeile in einer Reihe (Icon, Titel, darunter Art, Tresor und letzte Änderung; rechts Stern,
-„Bearbeiten“ als einzige Hauptaktion und „⋯“ mit Teilen, Einmal-Link und Etikett als Menü auf der
-Popover-API), Feldkarte (höchstens `max-w-2xl`, Zeilen mindestens 56 px hoch, Kopieren und Aufdecken
-als Ghost-Icon-Knöpfe mit Tooltip)
+„Bearbeiten“ als einzige Hauptaktion und „⋯“ mit Teilen, Einmal-Link, Etikett und, nur für wer
+bearbeiten darf, zuletzt „Löschen …“ in `--danger` als Menü auf der Popover-API), Feldkarte (höchstens `max-w-2xl`, Zeilen mindestens 56 px hoch, Kopieren und Aufdecken
+als Ghost-Icon-Knöpfe mit Tooltip; eine Adresse, die sich mit `http`/`https` öffnen lässt (auch
+`sparkasse.de` ohne Angabe davor), hat davor „Öffnen“ als Link im selben Aussehen, neuer Tab mit
+`noopener noreferrer`)
 und – sobald der Bereich mindestens 768 px breit ist (Container-Query, nicht die Fensterbreite) –
 rechts Zugriff und Verlauf.
+
+**Eintrag löschen**: „Löschen …“ fragt in einem Dialog `sm` (`destructive`, „Abbrechen“ hat den
+Fokus) und legt den Eintrag in den Papierkorb seines Tresors. Unter der Liste eines Tresors und
+unter „Alle Einträge“ steht dann, als Ghost-Knopf in `--muted-foreground` mit Papierkorb-Icon,
+„Papierkorb · N“; er öffnet einen Dialog mit einer Zeile je Eintrag (Titel, darunter Tresor und
+letzter Tag, rechts „Wiederherstellen“ und ein Icon-Knopf in `--danger` für „endgültig löschen“, der
+noch einmal fragt). Wer nur liest, sieht auch den Papierkorb nicht.
 
 **Eintrag bearbeiten und anlegen**: kein Dialog, sondern ein Formular an Ort und Stelle im Bereich
 des Eintrags, mittig in derselben Spalte wie die Anzeige (nichts springt beim Öffnen; zwei Spalten nur, wenn der Eintrag Zugriff und Verlauf zeigt), mit demselben Kopf
@@ -113,6 +122,12 @@ Rahmen statt als loser Satz.
 **Team**: eine eigene Seite ohne Liste und Seitenleiste, mit zwei Reitern **Mitglieder** und
 **Tresore** (`/members` und `/vaults`; `/team` öffnet die Mitglieder, `/groups` leitet auf `/vaults`
 weiter). Rail und Tab-Leiste markieren „Team“ auf beiden.
+
+**Team → Mitglieder**: unter „Jemanden einladen“ das Panel „Offene Einladungen“ (nur wenn es welche
+gibt): je Zeile Name, „Eingeladen am … · gültig bis …“, „Link kopieren“ nur auf dem Gerät, das den
+Link noch hat, und „Zurücknehmen“. „Inhaber“ in der Rollen-Auswahl fragt mit einem Dialog nach
+(`sm`, nicht destruktiv: Hauptknopf „Zum Inhaber machen“); bis zur Antwort zeigt die Auswahl die
+bisherige Rolle.
 
 **Team → Tresore**: zweispaltig ohne Dialog für Mitglieder (links 264 px Liste der geteilten Tresore
 mit Zähler für offene Anfragen, „Neuer Tresor“ als Modal und darunter „Nur für dich“; rechts das
@@ -215,7 +230,7 @@ Eigene Komponenten in `packages/ui`, ohne Bibliothek, auf nativen Elementen:
 | Menü, Popover, Tooltip | Popover-API, CSS Anchor Positioning | Tastatur selbst: Pfeile, Home/End, Esc; `aria-expanded` am Auslöser |
 | Combobox | `<input>` + Popover | Rolle `combobox`, `aria-activedescendant`, Auswahl auf `click` |
 | Toast | eigener Bereich mit `aria-live="polite"` | verschwindet nicht, solange Fokus darin ist; Fehler-Toasts mit `role="alert"` |
-| Badge | `<span>` mit `badgeVariants` | wie shadcn: `rounded-md`, `px-2.5 py-0.5`, 12 px halbfett; `default`, `secondary`, `outline`, `destructive`, dazu `warning` („ändern“: dezent umrandet mit einem Punkt in `--warning`, keine gefüllte Pille; in den letzten 7 Tagen vor dem Ablauf eines Eintrags und danach `destructive`) und `success` („Bestätigt“). Jedes Etikett, jede Rolle, jeder Status und jeder Zähler (in der Seitenleiste `outline`) nutzt sie |
+| Badge | `<span>` mit `badgeVariants` | wie shadcn: `rounded-md`, `px-2.5 py-0.5`, 12 px halbfett; `default`, `secondary`, `outline`, `destructive`, dazu `warning` („ändern“: dezent umrandet mit einem Punkt in `--warning`, keine gefüllte Pille; in den letzten 7 Tagen vor dem Ablauf eines Eintrags und danach `destructive`) und `success` („Bestätigt“). Jedes Etikett, jede Rolle, jeder Status und jeder Zähler (in der Seitenleiste `outline`) nutzt sie; der Zähler an „Zum Ändern“ fehlt, solange er 0 wäre |
 | Filter-Chip | `toggleVariants` (wie shadcn Toggle/ToggleGroup) | `h-8`, `rounded-md`, Rahmen, `px-3`, 14 px; ausgewählt `bg-accent`, gelesen aus `aria-pressed` (Knopf), `aria-current="page"` (Link) oder `data-state="on"`. Am Handy im 44-px-Link, im Popup als Knopf mit `aria-pressed` |
 | Zähler an der Glocke | `CountDot` | kleiner runder Punkt in `--primary`, „99+“ ab 100; nur Anzeige, den Namen trägt der Link |
 | Geheimnisfeld | Text + Aufdecken + Kopieren | Punkte in Geist Mono (`translate="no"`), 44-px-Knöpfe am Handy |

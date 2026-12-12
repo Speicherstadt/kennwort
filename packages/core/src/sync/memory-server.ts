@@ -1,10 +1,11 @@
 /**
  * A server stand-in that keeps records in memory (P-21): it accepts a record only as the next
- * version of its entry and answers a conflict with the current one. The tests use it; K-207 grows
- * it into the browser stand-in for the demo.
+ * version of its entry and answers a conflict with the current one. A tombstone ends an entry: the
+ * versions before it are dropped, and only another tombstone follows one (P-09). The tests use it;
+ * K-207 grows it into the browser stand-in for the demo.
  */
 import { idKey } from "../membership/verify-log.ts";
-import type { EntryRecord } from "./record.ts";
+import { type EntryRecord, isTombstone } from "./record.ts";
 
 export type PushResult = { ok: true } | { ok: false; current: EntryRecord | undefined };
 /** What a device needs from a server: the memory stand-in answers at once, HTTP later (K-204) */
@@ -22,16 +23,18 @@ type MemoryServer = {
 
 export const memoryServer = (): MemoryServer => {
   const records = new Map<string, EntryRecord>();
-  const history: EntryRecord[] = [];
+  const history = new Map<string, EntryRecord[]>();
   return {
     push: (record) => {
-      const current = records.get(idKey(record.entryId));
+      const key = idKey(record.entryId);
+      const current = records.get(key);
       if ((current?.version ?? 0) + 1 !== record.version) return { ok: false, current };
-      records.set(idKey(record.entryId), record);
-      history.push(record);
+      if (current && isTombstone(current) && !isTombstone(record)) return { ok: false, current };
+      records.set(key, record);
+      history.set(key, isTombstone(record) ? [record] : [...(history.get(key) ?? []), record]);
       return { ok: true };
     },
     pull: () => [...records.values()],
-    versions: (entryId) => history.filter((r) => idKey(r.entryId) === idKey(entryId)),
+    versions: (entryId) => history.get(idKey(entryId)) ?? [],
   };
 };

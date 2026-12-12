@@ -25,6 +25,7 @@ import { type AppApi, createStores } from "./app-stores.ts";
 import { CompaniesPage } from "./companies/companies-page.tsx";
 import { type CompanySwitcher, createCompanySwitch } from "./companies/company-switch.ts";
 import { EmergencyNotice } from "./emergency/emergency-notice.tsx";
+import { createTrash } from "./entries/entry-trash.tsx";
 import { markToChange } from "./entries/to-change.ts";
 import { createToday } from "./entries/today.ts";
 import { ExportPage } from "./export/export-page.tsx";
@@ -32,6 +33,7 @@ import { Frame } from "./frame/frame.tsx";
 import { createHandover } from "./handover/handover-wiring.tsx";
 import { createLabels } from "./labels/label-wiring.tsx";
 import { SecretPage } from "./links/secret-page.tsx";
+import { createInvitationLinks } from "./members/invitation-links.ts";
 import type { MemberExits } from "./members/member-exit.tsx";
 import { MembersPage } from "./members/members-page.tsx";
 import { createOwnStatus } from "./members/own-status.ts";
@@ -108,6 +110,9 @@ const OpenedFrame = (props: {
     saveImport: entries.saveImport,
   });
   const labels = createLabels();
+  const trash = createTrash({ ...entries.trash, vaultName }, props.nav);
+  // The links of the invitations made since unlocking: gone with this frame at the lock (P-08)
+  const invitationLinks = createInvitationLinks();
   return (
     <QueryClientProvider client={queries}>
       <Frame
@@ -121,6 +126,7 @@ const OpenedFrame = (props: {
             api={props.api}
             origin={location.origin}
             exits={memberExits}
+            links={invitationLinks}
           />
         )}
         vaults={shownVaults}
@@ -136,6 +142,8 @@ const OpenedFrame = (props: {
         onShareEntry={online(sharing.start)}
         onLinkEntry={online(links.start)}
         onLabelEntry={labels.start}
+        onDeleteEntry={online(trash.startDelete)}
+        trash={online(trash)}
         companies={props.switcher}
         companiesPage={() => (
           <CompaniesPage session={props.session} api={props.api} switcher={props.switcher} />
@@ -172,9 +180,10 @@ const OpenedFrame = (props: {
       {handover.startDialog()}
       {handover.finishDialog()}
       {labels.dialog()}
+      {trash.dialogs()}
       <RotationNotice vaults={shownVaults()} />
       <EmergencyNotice api={props.api} session={props.session} nav={props.nav} />
-      {notifications.live()}
+      {notifications.live(entries.pullVault)}
       {props.autofill?.({ entries: allEntries, onSave: inPane(props.nav, entries.startNewLogin) })}
     </QueryClientProvider>
   );

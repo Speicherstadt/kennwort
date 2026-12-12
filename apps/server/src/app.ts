@@ -15,7 +15,7 @@ import { type Auth, CLIENT_HEADER } from "./auth/better-auth.ts";
 import type { ClientAddress, ClientEnv } from "./auth/client-address.ts";
 import { deviceRoutes, noteEndpointSession, touchDevice } from "./auth/devices.ts";
 import { extensionCors } from "./auth/extension-cors.ts";
-import { acceptInvitationRoute, createInvitationRoute } from "./auth/invitations.ts";
+import { acceptInvitationRoute, invitationApiRoutes } from "./auth/invitations.ts";
 import { loginKeyRoutes } from "./auth/login-key.ts";
 import { pairingApiRoutes, pairingPublicRoutes } from "./auth/pairings.ts";
 import { createSecurityEvents, type SecurityEvents } from "./auth/security-events.ts";
@@ -24,7 +24,7 @@ import type { Db } from "./db/database.ts";
 import { accounts } from "./db/schema.ts";
 import { linkApiRoutes, linkPublicRoutes } from "./links/routes.ts";
 import { type Log, pathForLog } from "./log.ts";
-import { createNotifier, type NotificationHub } from "./notifications/notify.ts";
+import { type AccountEvent, createNotifier, type NotificationHub } from "./notifications/notify.ts";
 import { createPusher, type PushDeps } from "./notifications/push.ts";
 import { notificationRoutes } from "./notifications/routes.ts";
 import { oidcApiRoutes } from "./oidc/api-routes.ts";
@@ -125,7 +125,7 @@ const mountSignIn = (
     noteEndpointSession(deps, accountId, headers, sessionId),
   );
   // Invitations, pairing, one-time links, deleting the account and its data export (K-607)
-  for (const routes of [createInvitationRoute, pairingApiRoutes, linkApiRoutes, deletionRoutes])
+  for (const routes of [invitationApiRoutes, pairingApiRoutes, linkApiRoutes, deletionRoutes])
     api.route("/", routes(deps));
   // Public: sign-in key, accepting an invitation, and Better Auth (passkeys, sessions) for the rest
   app.route("/auth/login-key", loginKeyRoutes(deps));
@@ -138,6 +138,10 @@ const mountSignIn = (
     const oidc = { ...deps, ...signIn.oidc, log };
     app.route("/auth", oidcPublicRoutes(oidc));
     api.route("/", oidcApiRoutes(oidc));
+  } else {
+    // The app asks on every load whether there is a provider: without one that is an answer, not
+    // a 404 in the browser's console (issue 199)
+    app.get("/auth/oidc", (c) => c.body(null, 204));
   }
   app.on(["GET", "POST"], "/auth/*", (c) => {
     // Better Auth's rate limit reads the client address from this header only; any value a
@@ -156,7 +160,7 @@ export const createApp = ({
   authenticate,
   signIn,
   hub = createHub(),
-  notificationHub = createHub<null>(),
+  notificationHub = createHub<AccountEvent>(),
   push,
   now = Date.now,
   keepAliveMs,
@@ -235,7 +239,16 @@ export const createApp = ({
   api.route("/", requestRoutes({ db, now, notify }));
   api.route("/", shareRoutes({ db, now, notify }));
   api.route("/", pwnedRoutes(pwned));
-  api.route("/", syncRoutes({ db, hub, now, ...(keepAliveMs ? { keepAliveMs } : {}) }));
+  api.route(
+    "/",
+    syncRoutes({
+      db,
+      hub,
+      accounts: notificationHub,
+      now,
+      ...(keepAliveMs ? { keepAliveMs } : {}),
+    }),
+  );
   api.route(
     "/",
     notificationRoutes({

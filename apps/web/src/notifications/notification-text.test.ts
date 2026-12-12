@@ -32,6 +32,16 @@ describe("notificationText", () => {
     });
   });
 
+  it("asks for no code after an invitation by link: the device checks the keys itself (P-08)", () => {
+    const de = notificationText(note({ kind: "invitation-accepted", subject: "einladung" }), names);
+    expect(de.text).toBe("Anna hat deine Einladung angenommen. Bestätige sie unter „Mitglieder“.");
+    expect(de.href).toBe("/members");
+    setLocale("en", { reload: false });
+    expect(
+      notificationText(note({ kind: "invitation-accepted", subject: "einladung" }), names).text,
+    ).toBe("Anna accepted your invitation. Confirm them under “Members”.");
+  });
+
   it("names no one it does not know, whatever ID the server sends", () => {
     const shown = notificationText(note({ actor: "max", subject: "Tresor des Servers" }), names);
     expect(shown.text).toBe("Jemand bittet um Zugriff auf einen Tresor.");

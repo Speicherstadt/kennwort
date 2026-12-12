@@ -31,7 +31,7 @@ oder löschen kann sie bis dahin nur ein Gerät, das dein Konto schon vorher kan
 | „Anna bittet um Zugriff auf Büro.“ | du einen Tresor verwaltest und jemand Zugriff anfragt |
 | „Jonas hat dich in Büro aufgenommen.“ | ein Verwalter dich in einen Tresor aufnimmt |
 | „Jonas hat einen Eintrag mit dir geteilt.“ | dir jemand einen einzelnen Eintrag teilt |
-| „Anna hat deine Einladung angenommen.“ | jemand deine Einladung annimmt – vergleiche den Code und bestätige die Person |
+| „Anna hat deine Einladung angenommen.“ | jemand deine Einladung annimmt – bestätige die Person unter **Team → Mitglieder**; die Schlüssel prüft dein Gerät dabei selbst |
 | „Anna hat neue Schlüssel.“ | du Inhaber oder Admin bist und jemand neue Schlüssel erstellt hat |
 | „Jonas hat den Firmenschlüssel gewechselt.“ | der Inhaber den Firmenschlüssel wechselt – bestätige den Wechsel |
 | „Anna bittet um Notfallzugriff.“ | jemand, dem du Notfallzugriff gegeben hast, ihn anfragt – widersprich in der Wartezeit, wenn du das nicht willst |

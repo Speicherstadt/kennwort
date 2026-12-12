@@ -15,6 +15,8 @@ import { bytes } from "../sync/bytes.ts";
 export const SERVER_ACTIONS = [
   "invitation-created",
   "invitation-accepted",
+  // An owner or admin took an open invitation back (P-08): its link no longer works
+  "invitation-revoked",
   "member-certified",
   "role-changed",
   "member-left",

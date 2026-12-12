@@ -59,6 +59,10 @@ const TEXT_RULES: { pattern: RegExp; rule: string }[] = [
     rule: "Context.Provider: the context is the provider (<Ctx value>)",
   },
   {
+    pattern: /\s(spellcheck|autocorrect|draggable|contenteditable|translate)\s*=\s*\{\s*false\s*\}/,
+    rule: 'enumerated attribute set to {false}: Solid 2 leaves it out, write the string ("false", "off", "no")',
+  },
+  {
     pattern: /\/\*\s*@once\s*\*\//,
     rule: "/*@once*/ is gone: use untrack for a deliberate one-time read",
   },

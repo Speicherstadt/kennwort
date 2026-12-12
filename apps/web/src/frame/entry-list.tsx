@@ -20,7 +20,7 @@ import {
   selectClass,
   toggleVariants,
 } from "@kennwort/ui";
-import { Plus, Users } from "@kennwort/ui/icons";
+import { Plus, Trash2, Users } from "@kennwort/ui/icons";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { entries as demoEntries, vaults as demoVaults, vaultName } from "../demo.ts";
 import { expiresUrgently, toChange } from "../entries/to-change.ts";
@@ -100,7 +100,11 @@ const chips = (entries: readonly ShownEntry[], security: boolean) => [
   {
     href: "/to-change",
     kind: "to-change",
-    label: m.chip_to_change({ count: toChangeCount(entries) }),
+    // The same number as in the sidebar, and like there none while it is 0 (issue 199)
+    label:
+      toChangeCount(entries) > 0
+        ? m.chip_to_change({ count: toChangeCount(entries) })
+        : m.nav_to_change(),
   },
   ...(entries.some((e) => e.sharedBy !== undefined)
     ? [{ href: "/shared", kind: "shared", label: m.nav_shared() }]
@@ -213,6 +217,8 @@ export const EntryList = (props: {
   covered?: boolean | undefined;
   /** Whether the security overview is there to link to, as a chip on the phone */
   security?: boolean | undefined;
+  /** The trash of this list (issue 176): how many entries it holds and how to open it */
+  trash?: { count: number; onOpen: () => void } | undefined;
   /** An owner's first steps instead of „Keine Einträge“, while there is no entry at all (#179) */
   firstSteps?: boolean | undefined;
   /** The account waits for its confirmation: the notice above the list says for whom (#179) */
@@ -259,6 +265,13 @@ export const EntryList = (props: {
           shortcut="/"
           value={search()}
           onInput={(event) => setSearch(event.currentTarget.value)}
+          onKeyDown={(event) => {
+            // Enter or ArrowDown from the search opens the first hit (issue 199)
+            const first = shown()[0];
+            if ((event.key !== "Enter" && event.key !== "ArrowDown") || !first) return;
+            event.preventDefault();
+            props.nav.go(routePath({ page: "entries", filter: props.filter, entry: first.id }));
+          }}
         />
         <Filters
           nav={props.nav}
@@ -292,6 +305,17 @@ export const EntryList = (props: {
             }
             items={items()}
           />
+        </Show>
+        <Show when={props.trash && props.trash.count > 0 ? props.trash : undefined}>
+          {(trash) => (
+            <Button
+              variant="ghost"
+              class="mt-2 h-11 w-full justify-start gap-2 px-2 text-muted-foreground md:h-8"
+              onClick={() => trash().onOpen()}
+            >
+              <Icon icon={Trash2} /> {m.trash_open({ count: trash().count })}
+            </Button>
+          )}
         </Show>
       </div>
     </section>

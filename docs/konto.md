@@ -45,14 +45,22 @@ Als Inhaber oder Admin lädst du hier ein:
    dabei, dass ihre Schlüssel zu deiner Einladung gehören; nur dann bestätigt es sie.
 
 Bestätigen kann, wer die Einladung erstellt hat. Eine Einladung macht immer einen Mitarbeiter und
-gilt für genau ein Konto, auch wenn der Server später ein zweites dafür zeigt.
+gilt für genau ein Konto, auch wenn der Server später ein zweites dafür zeigt. Einen Code vergleichst
+du dabei nicht: Der Link trägt ein Geheimnis, mit dem dein Gerät die Schlüssel der Person prüft.
+
+Solange niemand sie angenommen hat, steht die Einladung unter **Offene Einladungen**, mit Name, Tag
+und Ablauf, für alle Inhaber und Admins. **Zurücknehmen** macht den Link sofort ungültig, auch wenn
+ihn schon jemand hat. **Link kopieren** gibt es nur auf dem Gerät, das eingeladen hat, und nur bis es
+sperrt oder die Seite neu lädt: Der Server kennt den Link nicht. Fehlt er, nimm die Einladung zurück
+und lade neu ein.
 
 ## Rollen
 
 Es gibt drei Rollen: **Inhaber**, **Admin** und **Mitarbeiter**. Inhaber und Admins laden ein und
 bestätigen; nur Inhaber vergeben Rollen. Als Inhaber wählst du in der Mitgliederliste bei einem
 bestätigten Mitglied eine andere Rolle; deine eigene änderst du nicht, so bleibt die Firma immer mit
-einem Inhaber. Wer Inhaber oder Admin wird, bekommt den Firmenschlüssel verschlüsselt auf sein
+einem Inhaber. Bevor jemand **Inhaber** wird, fragt Kennwort nach: Ein Inhaber darf alles, auch dich
+entfernen. Wer Inhaber oder Admin wird, bekommt den Firmenschlüssel verschlüsselt auf sein
 Konto; sein Gerät nimmt ihn beim nächsten Öffnen der Mitglieder an, wenn er zur Firma passt.
 
 !!! note "Admin wieder zum Mitarbeiter machen"
@@ -414,7 +422,7 @@ aktiv. Ist eine geprüfte neue Version bereit, zeigt Kennwort **Neue Version ber
 Kennwort hält auf jedem Gerät, auf dem du entsperrt hast, eine verschlüsselte Kopie deines Kontos
 und deiner Tresore. Ist der Server nicht erreichbar – im Keller ohne Netz, im Flugzeug, bei einer
 Störung –, entsperrst du trotzdem mit deiner Passphrase und liest deine Einträge. Kennwort zeigt
-dann unten **Offline – nur lesen** mit der Zeit des letzten Abgleichs. Anlegen, Bearbeiten,
+dann unten **Offline – nur lesen** mit der Zeit des letzten Abgleichs. Anlegen, Bearbeiten, Löschen,
 Favoriten und Teilen gehen erst wieder mit Verbindung; sobald der Server antwortet, gleicht
 Kennwort von selbst ab und der Hinweis verschwindet. Der Hinweis kommt, sobald der Server nicht
 antwortet; meldet dein Browser, dass die Verbindung weg ist, fragt Kennwort gleich nach. Ein Formular, das gerade offen ist, behält

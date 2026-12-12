@@ -66,9 +66,11 @@ export const RemoveMemberDialog = (props: {
       <ol class="flex list-decimal flex-col gap-1.5 pl-4.5 text-[13px] text-muted-foreground">
         <li>{m.vault_access_remove_step1({ vault: props.vaultName, name: first() })}</li>
         <li>
-          {props.entryCount === 1
-            ? m.vault_access_remove_step2_one()
-            : m.vault_access_remove_step2_many({ count: String(props.entryCount) })}
+          {props.entryCount === 0
+            ? m.vault_access_remove_step2_none()
+            : props.entryCount === 1
+              ? m.vault_access_remove_step2_one()
+              : m.vault_access_remove_step2_many({ count: String(props.entryCount) })}
         </li>
         <li>{m.vault_access_remove_step3({ name: first() })}</li>
       </ol>

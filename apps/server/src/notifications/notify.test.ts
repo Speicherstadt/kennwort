@@ -3,7 +3,7 @@ import { describe, expect, it } from "bun:test";
 import { migrate, openDatabase } from "../db/database.ts";
 import { accounts, companies, notificationPrefs, notifications } from "../db/schema.ts";
 import { createHub } from "../sync/hub.ts";
-import { createNotifier, MAX_NOTIFICATIONS, prefsOf } from "./notify.ts";
+import { type AccountEvent, createNotifier, MAX_NOTIFICATIONS, prefsOf } from "./notify.ts";
 
 const setup = () => {
   const db = openDatabase(":memory:");
@@ -23,7 +23,7 @@ const setup = () => {
     ])
     .run();
   let time = 1_000;
-  const hub = createHub<null>();
+  const hub = createHub<AccountEvent>();
   const pushed: string[] = [];
   const notify = createNotifier({
     db,
@@ -160,7 +160,7 @@ describe("createNotifier", () => {
     const notify = createNotifier({
       db,
       now: () => 1,
-      hub: createHub<null>(),
+      hub: createHub<AccountEvent>(),
       push: () => Promise.reject(new Error("push service down")),
     });
     notify({ companyId: "weber", recipients: ["anna"], kind: "vault-added" });

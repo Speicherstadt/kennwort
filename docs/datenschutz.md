@@ -25,7 +25,7 @@ findest du dasselbe unter **Einstellungen → Datenschutz**.
 | Passkeys: Name, Gerätetyp, ID des Schlüssels | Anmelden mit Passkey | ja |
 | Push-Adressen deiner Geräte | Push-Mitteilungen | ja (ein Push trägt keinen Inhalt) |
 | Mitteilungen: Art, IDs, Zeit, gelesen | die Glocke in der App | ja, nur IDs, keine Namen |
-| Tresore und Einträge, jede Version | Abgleich zwischen Geräten und Mitgliedern | nein, verschlüsselt; sichtbar sind IDs, Größen, Zeiten und wer geschrieben hat |
+| Tresore und Einträge, jede Version; von einem endgültig gelöschten Eintrag nur der signierte Löschvermerk | Abgleich zwischen Geräten und Mitgliedern | nein, verschlüsselt; sichtbar sind IDs, Größen, Zeiten und wer geschrieben hat |
 | Mitgliedschafts-Logs der Tresore | wer Mitglied ist, signiert von den Verwaltern | ja |
 | Zugriffsanfragen, geteilte Einträge, Notfallzugriff, Einmal-Links, Einladungen | die Funktionen dahinter | IDs und Zeiten; die Inhalte nur verschlüsselt; die Beschriftung einer Einladung im Klartext |
 | mit OpenID Connect: Issuer, `sub` und Name beim Anmeldedienst | Anmelden über den Anmeldedienst | ja |

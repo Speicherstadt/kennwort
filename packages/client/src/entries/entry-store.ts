@@ -7,10 +7,13 @@
  * entries are there, and online the server is checked against what this device saw (E-13, E-15).
  * After someone left (K-307, P-11) every write knows who left and marks what they could read, no
  * write goes out while a rotation is due, and a manager's rotation writes every entry anew.
+ * An entry in the trash, and one deleted for good (P-09), is none of `entries`: nothing fills it in,
+ * exports it or counts it; the trash shows what `trashed` gives.
  */
 import {
   type Connection,
   type Device,
+  type EntryContent,
   type EntryRecord,
   emptyDevice,
   encodeBytes,
@@ -32,8 +35,10 @@ import type { Vault } from "../vaults/vaults.ts";
 import { withPulled, withSynced } from "./device-merge.ts";
 import type { StoredEntry } from "./entries.ts";
 import { entryImport } from "./entry-import.ts";
+import { entryLive } from "./entry-live.ts";
 import { entryResave } from "./entry-resave.ts";
 import { entryRotation } from "./entry-rotation.ts";
+import { entryTrash, isExpired, isTrashed } from "./entry-trash.ts";
 import { entryWrites } from "./entry-writes.ts";
 
 export type ServerFor = (token: string, vaultId: Uint8Array) => SyncServer;
@@ -224,6 +229,24 @@ const entrySyncs = (deps: {
   return { syncEntries, syncChange };
 };
 
+/** The vaults' entries that are not gone and that `keep` takes, as the app shows them */
+const storedIn = (
+  states: readonly VaultState[],
+  keep: (content: EntryContent) => boolean,
+): StoredEntry[] =>
+  states.flatMap((state) =>
+    [...state.device.known.values()]
+      .filter((known) => !known.gone && keep(known.content))
+      .map((known) => ({
+        idText: encodeBytes(known.entryId),
+        vaultIdText: state.vault.idText,
+        role: state.vault.role,
+        rotationDue: state.vault.log.rotationDue,
+        version: known.version,
+        content: known.content,
+      })),
+  );
+
 export const createEntryStore = (serverFor: ServerFor, session: Session, copy?: EntryCopy) => {
   const [states, setStates] = createSignal<VaultState[]>([]);
   let trust: Trust | undefined;
@@ -292,6 +315,7 @@ export const createEntryStore = (serverFor: ServerFor, session: Session, copy?: 
   });
 
   const { syncEntries, syncChange } = entrySyncs({ current, trust: () => trust, syncDevice });
+  const trash = entryTrash({ syncChange, syncEntries, states: () => all, current, update });
 
   /**
    * Pulls one vault anew and gives what the device then knows of the entry: a revoke starts from
@@ -306,25 +330,23 @@ export const createEntryStore = (serverFor: ServerFor, session: Session, copy?: 
     return current(vaultIdText)?.device.known.get(idKey(entryId));
   };
 
-  const entries = (): StoredEntry[] =>
-    states().flatMap((state) =>
-      [...state.device.known.values()].map((known) => ({
-        idText: encodeBytes(known.entryId),
-        vaultIdText: state.vault.idText,
-        role: state.vault.role,
-        rotationDue: state.vault.log.rotationDue,
-        version: known.version,
-        content: known.content,
-      })),
-    );
+  const entries = () => storedIn(states(), (content) => !isTrashed(content));
+  /** What lies in the trash of the vaults and is not due to be deleted for good */
+  const trashed = () => {
+    const now = Math.floor(Date.now() / 1000);
+    return storedIn(states(), (content) => isTrashed(content) && !isExpired(content, now));
+  };
   const refused = () => states().flatMap((s) => s.refused);
   return {
     load,
+    ...trash,
+    trashed,
     refresh,
     ...entryWrites(syncChange, current, update),
     ...entryImport(syncEntries, current, update),
     ...entryRotation({ current, states, pullNow, syncDevice }),
     ...entryResave({ current, pullNow, syncDevice, serverNow }),
+    ...entryLive({ states: () => all, current, pullNow }),
     entries,
     refused,
   };
