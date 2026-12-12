@@ -199,6 +199,25 @@ describe("a member confirms the change (confirmRootChange)", () => {
     expect(blocks).toEqual([]);
   });
 
+  it("writes no key block once the account locked while the state was written", async () => {
+    const anna = accountOf();
+    const accountKey = anna.accountKey.slice();
+    const { api, company, blocks } = serverFor({ ...anna, accountKey });
+    company.rootPublicKey = next.publicKey;
+    company.rootChanges.push(change);
+    const session = openAccount({ ...anna, accountKey });
+    const writeState = api.writeState;
+    const locking = {
+      ...api,
+      writeState: async (token: string, sealed: Uint8Array, counter: number) => {
+        accountKey.fill(0);
+        return writeState(token, sealed, counter);
+      },
+    };
+    expect(await confirmRootChange(locking, session, [change])).toBe(false);
+    expect(blocks).toEqual([]);
+  });
+
   it("knows nothing while the server is away", async () => {
     const anna = accountOf();
     const { api } = serverFor(anna);

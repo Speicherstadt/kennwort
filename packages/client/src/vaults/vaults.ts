@@ -30,6 +30,7 @@ import {
   type VaultRole,
   verifyLog,
 } from "@kennwort/core";
+import { overwritten } from "@kennwort/crypto";
 import type { MembersApi } from "../session/members-api.ts";
 import type { OpenAccount, Opened } from "../session/open-account.ts";
 import type { StateDeps } from "../session/state-sync.ts";
@@ -189,7 +190,7 @@ export const loadVaults = async (
   return { ok: true, value: { vaults, refused, deleted, people, trust, left } };
 };
 
-export type CreateError = "uncertified" | "unreachable" | "refused" | "exists";
+export type CreateError = "uncertified" | "unreachable" | "refused" | "exists" | "locked";
 
 /**
  * The personal vault's ID, derived from the account key: every device of the account picks the same
@@ -218,6 +219,8 @@ export const newVault = async (
   const opened = session.opened();
   if (!opened) return { ok: false, error: "unreachable" };
   const checked = await trustOf(api, opened);
+  // Locked meanwhile (P-03): the personal vault's ID would come from the overwritten AK
+  if (overwritten(opened.accountKey)) return { ok: false, error: "locked" };
   const me = checked && certificateOf(checked.trust, opened.accountId);
   if (!me) return { ok: false, error: "uncertified" };
   const signer = { accountId: opened.accountId, edSecretKey: opened.keyBlock.ed.secretKey };
