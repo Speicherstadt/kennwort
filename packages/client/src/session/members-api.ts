@@ -6,6 +6,7 @@ import {
   InvitedWire,
   MembersWire,
   type NewInvitation,
+  OpenInvitationsWire,
   RootGrantWire,
   type RootRotation,
   rootRotationToWire,
@@ -38,6 +39,15 @@ export const memberCalls = (call: Call) => ({
     const parsed = InvitedWire.safeParse(answer.json);
     return answer.status === 201 && parsed.success ? parsed.data : undefined;
   },
+  /** The company's open invitations, for owners and admins; undefined when the server refuses */
+  openInvitations: async (token: string) => {
+    const answer = await call("GET", "/api/invitations", undefined, token);
+    const parsed = OpenInvitationsWire.safeParse(answer.json);
+    return answer.status === 200 && parsed.success ? parsed.data.invitations : undefined;
+  },
+  /** Takes an open invitation back: the server deletes it, so its link is worth nothing (P-08) */
+  revokeInvitation: async (token: string, id: Uint8Array) =>
+    (await call("DELETE", `/api/invitations/${encodeBytes(id)}`, undefined, token)).status === 200,
   certify: async (token: string, certificate: Certificate) =>
     (
       await call(

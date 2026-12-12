@@ -3,11 +3,13 @@
  * gets a one-time token; the link carries it next to the invitation secret and the root
  * fingerprint in its fragment, which never reaches the server. The server keeps only a hash of the
  * token. Accepting creates the account in the company with its sign-in key and returns a session.
+ * Owners and admins see the company's open invitations and take one back; its row is deleted, so
+ * the link's token matches nothing any more.
  */
 import { createHash, timingSafeEqual } from "node:crypto";
 import { bytes, encodeBytes } from "@kennwort/core";
-import { and, eq, gt, isNull } from "drizzle-orm";
-import { Hono } from "hono";
+import { and, asc, eq, gt, isNull } from "drizzle-orm";
+import { type Context, Hono } from "hono";
 import { z } from "zod";
 import { recordAudit } from "../audit/store.ts";
 import type { Db } from "../db/database.ts";
@@ -60,12 +62,80 @@ type AcceptDeps = InvitationDeps & {
   notify?: Notify;
 };
 
-/** POST /api/invitations: for owners and admins of the session's company */
-export const createInvitationRoute = ({ db, now, random }: InvitationDeps) =>
+const InvitationId = bytes(16).transform((id) => encodeBytes(id));
+
+/** Not accepted and not expired: what a link can still be used for */
+const isOpen = (at: number) => and(isNull(invitations.acceptedAt), gt(invitations.expiresAt, at));
+
+/** The session's account if it is an owner or admin of the session's company, as the server knows it */
+const manager = (c: Context<TenantEnv>) => {
+  const me = c.var.scope.account(c.var.session.accountId);
+  return me && (me.role === "owner" || me.role === "admin") ? me : undefined;
+};
+
+/**
+ * GET /api/invitations and DELETE /api/invitations/:id: the open invitations of the session's
+ * company, for its owners and admins. The list names who each is for and until when, never the
+ * token's hash or the sealed secret. Revoking deletes the row only while it is open, in one
+ * statement: of a revoke and an acceptance at the same moment exactly one wins, and an accepted
+ * invitation stays as the record of who invited the member.
+ */
+const openInvitationRoutes = ({ db, now }: InvitationDeps) =>
+  new Hono<TenantEnv>()
+    .get("/invitations", (c) => {
+      const me = manager(c);
+      if (!me) return c.json({ error: "forbidden" }, 403);
+      const rows = db
+        .select()
+        .from(invitations)
+        .where(and(eq(invitations.companyId, c.var.session.companyId), isOpen(now())))
+        .orderBy(asc(invitations.expiresAt), asc(invitations.id))
+        .all();
+      return c.json({
+        invitations: rows.map((row) => ({
+          id: row.id,
+          label: row.label ?? "",
+          // Every invitation lives INVITATION_MS from its creation, which is not stored by itself
+          createdAt: row.expiresAt - INVITATION_MS,
+          expiresAt: row.expiresAt,
+        })),
+      });
+    })
+    .delete("/invitations/:id", (c) => {
+      const me = manager(c);
+      if (!me) return c.json({ error: "forbidden" }, 403);
+      const id = InvitationId.safeParse(c.req.param("id"));
+      const at = now();
+      // Another company's invitation is not found, like one that does not exist
+      const gone = id.success
+        ? db
+            .delete(invitations)
+            .where(
+              and(
+                eq(invitations.id, id.data),
+                eq(invitations.companyId, c.var.session.companyId),
+                isOpen(at),
+              ),
+            )
+            .returning()
+            .get()
+        : undefined;
+      if (!gone) return c.json({ error: "not-found" }, 404);
+      c.var.scope.audit({
+        time: at,
+        actor: me.id,
+        action: "invitation-revoked",
+        subject: gone.id,
+        signature: new Uint8Array(),
+      });
+      return c.json({ ok: true });
+    });
+
+/** POST /api/invitations */
+const createInvitationRoute = ({ db, now, random }: InvitationDeps) =>
   new Hono<TenantEnv>().post("/invitations", async (c) => {
-    const me = c.var.scope.account(c.var.session.accountId);
-    if (!me || (me.role !== "owner" && me.role !== "admin"))
-      return c.json({ error: "forbidden" }, 403);
+    const me = manager(c);
+    if (!me) return c.json({ error: "forbidden" }, 403);
     const parsed = InvitationRequest.safeParse(await c.req.json().catch(() => undefined));
     if (!parsed.success) return c.json({ error: "invalid" }, 400);
     const { id, sealedSecret, label } = parsed.data;
@@ -95,6 +165,12 @@ export const createInvitationRoute = ({ db, now, random }: InvitationDeps) =>
     });
     return c.json({ id, token, expiresAt }, 201);
   });
+
+/** /api/invitations: creating one, the open ones and revoking, for owners and admins of the session's company */
+export const invitationApiRoutes = (deps: InvitationDeps) =>
+  new Hono<TenantEnv>()
+    .route("/", createInvitationRoute(deps))
+    .route("/", openInvitationRoutes(deps));
 
 /** POST /auth/invitations/:id/accept: public, the token is the proof */
 export const acceptInvitationRoute = ({

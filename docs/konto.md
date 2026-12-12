@@ -45,14 +45,22 @@ Als Inhaber oder Admin lädst du hier ein:
    dabei, dass ihre Schlüssel zu deiner Einladung gehören; nur dann bestätigt es sie.
 
 Bestätigen kann, wer die Einladung erstellt hat. Eine Einladung macht immer einen Mitarbeiter und
-gilt für genau ein Konto, auch wenn der Server später ein zweites dafür zeigt.
+gilt für genau ein Konto, auch wenn der Server später ein zweites dafür zeigt. Einen Code vergleichst
+du dabei nicht: Der Link trägt ein Geheimnis, mit dem dein Gerät die Schlüssel der Person prüft.
+
+Solange niemand sie angenommen hat, steht die Einladung unter **Offene Einladungen**, mit Name, Tag
+und Ablauf, für alle Inhaber und Admins. **Zurücknehmen** macht den Link sofort ungültig, auch wenn
+ihn schon jemand hat. **Link kopieren** gibt es nur auf dem Gerät, das eingeladen hat, und nur bis es
+sperrt oder die Seite neu lädt: Der Server kennt den Link nicht. Fehlt er, nimm die Einladung zurück
+und lade neu ein.
 
 ## Rollen
 
 Es gibt drei Rollen: **Inhaber**, **Admin** und **Mitarbeiter**. Inhaber und Admins laden ein und
 bestätigen; nur Inhaber vergeben Rollen. Als Inhaber wählst du in der Mitgliederliste bei einem
 bestätigten Mitglied eine andere Rolle; deine eigene änderst du nicht, so bleibt die Firma immer mit
-einem Inhaber. Wer Inhaber oder Admin wird, bekommt den Firmenschlüssel verschlüsselt auf sein
+einem Inhaber. Bevor jemand **Inhaber** wird, fragt Kennwort nach: Ein Inhaber darf alles, auch dich
+entfernen. Wer Inhaber oder Admin wird, bekommt den Firmenschlüssel verschlüsselt auf sein
 Konto; sein Gerät nimmt ihn beim nächsten Öffnen der Mitglieder an, wenn er zur Firma passt.
 
 !!! note "Admin wieder zum Mitarbeiter machen"

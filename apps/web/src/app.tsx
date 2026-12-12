@@ -32,6 +32,7 @@ import { Frame } from "./frame/frame.tsx";
 import { createHandover } from "./handover/handover-wiring.tsx";
 import { createLabels } from "./labels/label-wiring.tsx";
 import { SecretPage } from "./links/secret-page.tsx";
+import { createInvitationLinks } from "./members/invitation-links.ts";
 import type { MemberExits } from "./members/member-exit.tsx";
 import { MembersPage } from "./members/members-page.tsx";
 import { createOwnStatus } from "./members/own-status.ts";
@@ -108,6 +109,8 @@ const OpenedFrame = (props: {
     saveImport: entries.saveImport,
   });
   const labels = createLabels();
+  // The links of the invitations made since unlocking: gone with this frame at the lock (P-08)
+  const invitationLinks = createInvitationLinks();
   return (
     <QueryClientProvider client={queries}>
       <Frame
@@ -121,6 +124,7 @@ const OpenedFrame = (props: {
             api={props.api}
             origin={location.origin}
             exits={memberExits}
+            links={invitationLinks}
           />
         )}
         vaults={shownVaults}

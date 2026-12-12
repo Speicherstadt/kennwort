@@ -227,17 +227,21 @@ export const invitationLink = (
   `${origin}/invite/${encodeBytes(id)}#token=${encodeURIComponent(token)}` +
   `&s=${encodeBytes(secret)}&root=${encodeBytes(rootFingerprint)}`;
 
+/** The invitation's ID with its link, so the page can offer the link again beside the open invitation */
 export const invite = async (api: MembersDeps, opened: Opened, label: string, origin: string) => {
   const invitation = newInvitation(opened.accountKey, opened.accountId);
   const made = await api.invite(opened.token, invitation, label);
   return made
-    ? invitationLink(
-        origin,
-        invitation.id,
-        made.token,
-        invitation.secret,
-        opened.state.rootFingerprint,
-      )
+    ? {
+        id: invitation.id,
+        link: invitationLink(
+          origin,
+          invitation.id,
+          made.token,
+          invitation.secret,
+          opened.state.rootFingerprint,
+        ),
+      }
     : undefined;
 };
 

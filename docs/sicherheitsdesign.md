@@ -1364,7 +1364,17 @@ Server nimmt es nur von Inhabern und Admins, nur für dieses Konto, diese Firma,
 Schlüssel und die Rolle, die das Konto hat, und nur einmal; er schreibt dazu `member-certified` ins
 Audit-Log. Mit den eigenen Schlüsseln (`PUT /api/account/keys`) nimmt er ein Zertifikat nur vom ersten
 Inhaber, der die Firma mit dem Einrichtungs-Code angelegt hat, und nur mit der Rolle `owner`; ein
-Eingeladener kann sich so kein eigenes Zertifikat ablegen. Eine Einladung macht immer einen Mitarbeiter: Der Client zertifiziert die Rolle `member`,
+Eingeladener kann sich so kein eigenes Zertifikat ablegen. Offene Einladungen (nicht angenommen, nicht
+abgelaufen) zeigt `GET /api/invitations` den Inhabern und Admins der Firma mit Beschriftung, Tag und
+Ablauf, nie mit Token-Hash oder versiegeltem Geheimnis. `DELETE /api/invitations/:id` nimmt eine
+offene Einladung zurück: Der Server löscht die Zeile in einer Anweisung, nur solange sie offen ist
+und nur für Inhaber und Admins derselben Firma, und schreibt `invitation-revoked` ins Audit-Log; der
+Token des Links passt danach zu nichts mehr, und von Zurücknehmen und Annehmen im selben Moment
+gewinnt genau eines. Den fertigen Link hat nur das Gerät, das ihn erzeugt hat, im Arbeitsspeicher
+bis zum Sperren; es legt ihn nirgends ab. Den Token kennt sonst niemand (der Server nur seinen
+Hash), darum lässt sich der Link später nicht noch einmal bilden, auch wenn `s` versiegelt beim
+Server liegt. Für den Weg über den Link gibt es keinen Vergleichscode: Der MAC unter `s` ist die
+Prüfung (Schritt 4). Eine Einladung macht immer einen Mitarbeiter: Der Client zertifiziert die Rolle `member`,
 gleich was der Server behauptet. Eine höhere Rolle vergibt nur ein Inhaber in einem eigenen Schritt.
 Zertifizieren kann nur, wer den Wurzelschlüssel hat. Eine Einladung zertifiziert genau ein Konto:
 Bevor der Client das Zertifikat hochlädt, merkt er sich Einladung und Konto im Kontozustand (und
