@@ -110,6 +110,8 @@ export {
   type DeviceEntry,
   DevicesWire,
   InvitedWire,
+  type OpenInvitation,
+  OpenInvitationsWire,
   PairingKeyWire,
   type PollAnswer,
   PollWire,

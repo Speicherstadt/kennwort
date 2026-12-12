@@ -121,6 +121,12 @@ Rahmen statt als loser Satz.
 **Tresore** (`/members` und `/vaults`; `/team` öffnet die Mitglieder, `/groups` leitet auf `/vaults`
 weiter). Rail und Tab-Leiste markieren „Team“ auf beiden.
 
+**Team → Mitglieder**: unter „Jemanden einladen“ das Panel „Offene Einladungen“ (nur wenn es welche
+gibt): je Zeile Name, „Eingeladen am … · gültig bis …“, „Link kopieren“ nur auf dem Gerät, das den
+Link noch hat, und „Zurücknehmen“. „Inhaber“ in der Rollen-Auswahl fragt mit einem Dialog nach
+(`sm`, nicht destruktiv: Hauptknopf „Zum Inhaber machen“); bis zur Antwort zeigt die Auswahl die
+bisherige Rolle.
+
 **Team → Tresore**: zweispaltig ohne Dialog für Mitglieder (links 264 px Liste der geteilten Tresore
 mit Zähler für offene Anfragen, „Neuer Tresor“ als Modal und darunter „Nur für dich“; rechts das
 Detail mit Kopf, Hinzufügen-Leiste für mehrere Personen mit Rolle und Befristung, offenen Anfragen
