@@ -94,12 +94,13 @@ const accountPart = (store: KeyValue, scope: ReturnType<typeof createCopyScope>)
      * write, a server that serves an older state, or another tab that kept meanwhile cannot take
      * back what this device saw (E-07)
      */
-    keepState: (id: string, merged: (known: KeptState | undefined) => KeptState) =>
+    keepState: (id: string, merged: (known: KeptState | undefined) => KeptState | undefined) =>
       scope.forAccount(
         id,
         () =>
           keptExclusively(async () => {
             const kept = merged(await keptState());
+            if (!kept) return;
             await store.set(
               "state",
               JSON.stringify({ counter: kept.counter, sealed: encodeBytes(kept.sealed) }),

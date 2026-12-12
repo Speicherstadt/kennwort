@@ -706,7 +706,8 @@ Was das abwehrt und was nicht:
   noch den älteren Stand liefert. Ebenso die Tabs der Web-App mit ihrer Offline-Kopie und die
   Befehle der CLI mit `state.json`. Zwei Grenzen: Wird gesperrt, bevor der Server ein Schreiben
   beantwortet hat, ist AK überschrieben und nichts lässt sich zusammenführen; dann bleibt der
-  vorhandene Eintrag, und den geschriebenen Stand liefert der Server beim nächsten Entsperren. Und
+  vorhandene Eintrag (ohne einen wird nichts abgelegt, unter dem überschriebenen Schlüssel wird
+  nichts versiegelt), und den geschriebenen Stand liefert der Server beim nächsten Entsperren. Und
   wo es keine Web Locks gibt (eine Seite ohne sicheren Kontext; zwei Befehle der CLI, die nur ohne
   Pause lesen und schreiben), kann von zweien, die im selben Augenblick schreiben, einer ersetzen,
   was der andere in diesem Augenblick abgelegt hat.

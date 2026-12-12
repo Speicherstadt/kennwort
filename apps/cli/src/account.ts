@@ -110,7 +110,7 @@ export const withAccount = async (
   }
   const { opened, stored } = unlocked.value;
   const merged = withKeptState(opened, connection.kept.read(), stored.stateCounter);
-  connection.kept.keep(merged.kept);
+  if (merged.kept) connection.kept.keep(merged.kept);
   // A box of AK the kept state saw replaced by a new passphrase is played back (issue #185)
   if (playedBack(merged.state, stored)) {
     opened.accountKey.fill(0);

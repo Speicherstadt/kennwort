@@ -17,12 +17,13 @@ export type Opened = Unlocked & { accountId: Uint8Array; token: string; loginKey
 /**
  * Where the account state is kept as written: the web app's offline copy, the extension's disk, the
  * CLI's state file. It keeps what `merged` makes of the state it holds (kept-state.ts, keptWith),
- * so a write never takes back what another page or command kept meanwhile.
+ * so a write never takes back what another page or command kept meanwhile; undefined is nothing to
+ * keep.
  */
 export type StateKeeper = {
   keepState: (
     accountIdText: string,
-    merged: (known: KeptState | undefined) => KeptState,
+    merged: (known: KeptState | undefined) => KeptState | undefined,
   ) => Promise<unknown>;
 };
 

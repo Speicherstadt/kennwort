@@ -396,6 +396,21 @@ describe("keeping the account state from more than one page", () => {
     expect(again.opened()?.state.policy).toBe(9);
   });
 
+  it("keeps nothing of an account that was forgotten before the server answered its write", async () => {
+    const { account, input, disk, server } = setup();
+    await account.connect(input);
+    // "Anderes Konto" while the server holds its answer back: locked, the kept state gone
+    const slow = {
+      keys: server.api.keys,
+      writeState: async () => {
+        await account.forget();
+        return { ok: true as const };
+      },
+    };
+    await account.updateState(slow, (state) => ({ ...state, neverSave: ["popup.example"] }));
+    expect(disk.items.size).toBe(0);
+  });
+
   it("loses neither of two writes that keep at the same time", async () => {
     await withWebLocks(async () => {
       const { account, input, deps, server, restart } = setup();

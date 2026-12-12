@@ -49,12 +49,15 @@ export const createUnlockedStore = (
    * Keeps what `merged` makes of the kept state, one page at a time: the popup, the inline menu and
    * the bar each keep, and none may write over what another kept meanwhile
    */
-  const keepMerged = <T>(merge: (known: KeptState | undefined) => { kept: KeptState; value: T }) =>
+  const keepMerged = <T>(
+    merge: (known: KeptState | undefined) => { kept: KeptState | undefined; value: T },
+  ) =>
     keptExclusively(async () => {
       const { kept, value } = merge(await readKept());
-      return { ok: (await state.store(keptToKeys(kept))).ok, value };
+      // Nothing to keep: the account was locked meanwhile (packages/client, kept-state.ts)
+      return { ok: !kept || (await state.store(keptToKeys(kept))).ok, value };
     });
-  const keepState = async (merged: (known: KeptState | undefined) => KeptState) =>
+  const keepState = async (merged: (known: KeptState | undefined) => KeptState | undefined) =>
     (await keepMerged((known) => ({ kept: merged(known), value: undefined }))).ok;
 
   /**

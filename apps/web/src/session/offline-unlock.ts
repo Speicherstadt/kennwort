@@ -58,9 +58,10 @@ export const keepAccount = async (
   const opens = openState(opened.accountKey, opened.accountId, stored.stateCounter, stored.state);
   if (!copy || !opens.ok) return;
   const id = encodeBytes(opened.accountId);
-  await copy.keepKeys(id, stored);
   const counter = stored.stateCounter;
+  // Sealed before the first wait: a lock during one overwrites AK (lock.ts)
   const sealed = sealState(opened.accountKey, opened.accountId, counter, opened.state);
+  await copy.keepKeys(id, stored);
   await copy.keepState(id, (known) => keptWith(opened, known, { counter, sealed }));
 };
 

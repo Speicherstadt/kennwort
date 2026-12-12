@@ -51,5 +51,8 @@ export const stateKeeper = (path: string): StateKeeper => ({
  * moment, one may replace what the other kept in that moment (docs/sicherheitsdesign.md, P-03).
  */
 export const keeperFor = (kept: StateKeeper): WrittenKeeper => ({
-  keepState: async (_accountId, merged) => kept.keep(merged(kept.read())),
+  keepState: async (_accountId, merged) => {
+    const state = merged(kept.read());
+    return state !== undefined && kept.keep(state);
+  },
 });

@@ -8,6 +8,12 @@ const root = new Uint8Array(32).fill(1);
 const base = emptyState(root);
 const opened = { accountKey, accountId, state: base };
 
+/** What a kept state holds, if it opens with this account's key under its counter */
+const opens = (kept: { counter: number; sealed: Uint8Array } | undefined) => {
+  const state = kept && openState(accountKey, accountId, kept.counter, kept.sealed);
+  return state?.ok ? state.value : undefined;
+};
+
 describe("the account state a device kept", () => {
   it("merges the higher of each into the served one", () => {
     expect(mergedState({ ...base, policy: 4 }, { ...base, policy: 2 }).policy).toBe(4);
@@ -26,14 +32,13 @@ describe("the account state a device kept", () => {
     };
     const result = withKeptState({ ...opened, state: { ...base, policy: 2 } }, kept, 3);
     expect(result.state.policy).toBe(5);
-    expect(result.kept.counter).toBe(9);
-    const reopened = openState(accountKey, accountId, 9, result.kept.sealed);
-    expect(reopened.ok && reopened.value.policy).toBe(5);
+    expect(result.kept?.counter).toBe(9);
+    expect(opens(result.kept)?.policy).toBe(5);
   });
 
   it("takes the served counter when it is higher than the kept one", () => {
     const kept = { counter: 1, sealed: sealState(accountKey, accountId, 1, base) };
-    expect(withKeptState(opened, kept, 6).kept.counter).toBe(6);
+    expect(withKeptState(opened, kept, 6).kept?.counter).toBe(6);
   });
 
   it("ignores a kept state of another account or a damaged one, and keeps the served one", () => {
@@ -42,8 +47,8 @@ describe("the account state a device kept", () => {
     const served = { ...opened, state: { ...base, policy: 1 } };
     const result = withKeptState(served, foreign, 2);
     expect(result.state.policy).toBe(1);
-    const reopened = openState(accountKey, accountId, 2, result.kept.sealed);
-    expect(reopened.ok && reopened.value.policy).toBe(1);
+    expect(result.kept?.counter).toBe(2);
+    expect(opens(result.kept)?.policy).toBe(1);
     expect(withKeptState(served, undefined, 0).state.policy).toBe(1);
   });
 });
@@ -51,16 +56,11 @@ describe("the account state a device kept", () => {
 describe("a state just written, kept", () => {
   const sealed = (counter: number, state: typeof base) =>
     sealState(accountKey, accountId, counter, state);
-  const opens = (kept: { counter: number; sealed: Uint8Array }) => {
-    const state = openState(accountKey, accountId, kept.counter, kept.sealed);
-    return state.ok ? state.value : undefined;
-  };
-
   it("is merged with the one kept meanwhile, under the higher counter", () => {
     const known = { counter: 4, sealed: sealed(4, { ...base, policy: 9 }) };
     const written = { counter: 3, sealed: sealed(3, { ...base, neverSave: ["a.test"] }) };
     const kept = keptWith(opened, known, written);
-    expect(kept.counter).toBe(4);
+    expect(kept?.counter).toBe(4);
     expect(opens(kept)?.policy).toBe(9);
     expect(opens(kept)?.neverSave).toEqual(["a.test"]);
   });
