@@ -8,13 +8,15 @@ import { Kit } from "./kit.tsx";
 
 export const PassphraseFields = (props: {
   onInput: (passphrase: string, repeated: string) => void;
+  /** Beside the current passphrase (Passphrase ändern): the labels say which one is new */
+  fresh?: boolean;
 }) => {
   let passphrase = "";
   let repeated = "";
   return (
     <>
       <Input
-        label={m.passphrase()}
+        label={props.fresh ? m.passphrase_new() : m.passphrase()}
         hint={m.passphrase_hint()}
         type="password"
         autocomplete="new-password"
@@ -24,7 +26,7 @@ export const PassphraseFields = (props: {
         }}
       />
       <Input
-        label={m.passphrase_repeat()}
+        label={props.fresh ? m.passphrase_new_repeat() : m.passphrase_repeat()}
         type="password"
         autocomplete="new-password"
         onInput={(event) => {
@@ -44,7 +46,11 @@ export const SetupPage = (props: { nav: Navigation; session: Session }) => {
   const [keys, setKeys] = createSignal<NewKeys>();
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
-    const problem = passphraseProblem(passphrase().value, passphrase().repeated);
+    // What is missing first, top to bottom: an empty form is not „too short“ (issue 199)
+    const problem =
+      code().trim() === ""
+        ? ("code-missing" as const)
+        : passphraseProblem(passphrase().value, passphrase().repeated);
     if (problem) return setError(errorText(problem));
     setBusy(true);
     const result = await props.session.setUp(code(), passphrase().value);

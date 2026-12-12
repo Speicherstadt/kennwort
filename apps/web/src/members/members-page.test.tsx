@@ -152,6 +152,9 @@ describe("MembersPage roles", () => {
     select.value = "owner";
     select.dispatchEvent(new Event("change", { bubbles: true }));
     await settle();
+    // „Inhaber“ asks first (#186, members-invitations.test.tsx)
+    button(page.querySelector("dialog[open]") ?? page, "Zum Inhaber machen")?.click();
+    await settle();
     expect(page.querySelector('[role="alert"]')?.textContent).toBe(
       "Die Rolle konnte nicht geändert werden.",
     );

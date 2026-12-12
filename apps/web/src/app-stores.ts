@@ -13,6 +13,7 @@ import type { PrivacyApi } from "@kennwort/client/session/privacy-api.ts";
 import type { PwnedApi } from "@kennwort/client/session/pwned-api.ts";
 import type { ShareApi } from "@kennwort/client/session/shares-api.ts";
 import type { VaultApi } from "@kennwort/client/session/vaults-api.ts";
+import { createSignal } from "solid-js";
 import type { PairDeps } from "./account/pair-page.tsx";
 import { renewEmergency } from "./emergency/emergency.ts";
 import { createEntries } from "./entries/entries-wiring.tsx";
@@ -37,7 +38,7 @@ export type AppApi = PairDeps &
   OidcApi &
   PrivacyApi &
   Pick<AccountApi, "replaceUnlock" | "signIn" | "keys"> &
-  Pick<Api, "rekey"> & { syncFetch: typeof fetch };
+  Pick<Api, "rekey" | "changePassphrase"> & { syncFetch: typeof fetch };
 
 /**
  * The stores of an open account: the vaults, their entries, the shares, the exits and the export.
@@ -62,8 +63,11 @@ export const createStores = (props: {
       restorable: entries.restorable,
     },
   );
+  // Until the first load of the entries ended, an empty list says nothing (the first steps, #179)
+  const [entriesLoaded, setEntriesLoaded] = createSignal(false);
   const store: VaultStore = createVaultStore(props.api, props.session, async (loaded) => {
     await Promise.all([entries.load(loaded.vaults, loaded.trust), sharing.load(loaded)]);
+    setEntriesLoaded(true);
     // Not awaited: the catch-up reloads itself, and waits for an exit that runs (createExits)
     void exits.catchUp(loaded);
     // Emergency grants behind a key rotation are made anew with the current keys (P-14)
@@ -72,5 +76,5 @@ export const createStores = (props: {
   // The export (K-504) reads the vaults and their entries' content as loaded
   const exporting = exportDeps(props.api, props.session, store, entries.stored);
   const links = createLinks(props.api, props.session);
-  return { entries, sharing, exits, store, exporting, links };
+  return { entries, sharing, exits, store, exporting, links, entriesLoaded };
 };

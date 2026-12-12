@@ -1,4 +1,5 @@
 import { withWebLocks } from "@kennwort/client/session/web-locks.test-kit.ts";
+import { retiredBoxId } from "@kennwort/core";
 import { flush } from "solid-js";
 import { describe, expect, it, vi } from "vitest";
 import { STATE_ITEM } from "../disk-state.ts";
@@ -277,6 +278,26 @@ describe("opening the popup again", () => {
     flush();
     expect(account.opened()?.state.policy).toBe(4);
     expect(account.lockMinutes()).toBe(5);
+  });
+
+  it("stays locked when the server plays back a box of AK a new passphrase replaced (issue #185)", async () => {
+    // The state this device kept names the box as replaced; the server serves the box, its old
+    // state and accepts the old passphrase again
+    const { account, input, server, area } = setup();
+    await account.connect(input);
+    const served = await server.api.keys(account.opened()?.token ?? "");
+    if (!served) throw new Error("no keys");
+    const written = await account.updateState(
+      { keys: server.api.keys, writeState: async () => ({ ok: true as const }) },
+      (state) => ({ ...state, retiredUnlock: [retiredBoxId(served.unlock.passphrase)] }),
+    );
+    expect(written.ok).toBe(true);
+    await account.lock();
+    expect(await account.unlock(PASSPHRASE)).toEqual({ ok: false, error: "rolled-back" });
+    flush();
+    expect(account.opened()).toBeUndefined();
+    expect(account.phase()).toBe("locked");
+    expect(area.items.has(KEYS_ITEM)).toBe(false);
   });
 
   it("asks to connect when the session area holds no device or a damaged one", async () => {

@@ -50,6 +50,22 @@ export type DeviceEntry = z.infer<typeof DevicesWire>["devices"][number];
 /** An invitation made (K-304): the one-time token for the link; the server keeps only its hash */
 export const InvitedWire = z.object({ token: z.string().min(1), expiresAt: z.number() });
 
+/**
+ * The company's open invitations (P-08), for its owners and admins: who each is for and until
+ * when. Neither the token nor the secret: the link exists only where it was made.
+ */
+export const OpenInvitationsWire = z.object({
+  invitations: z.array(
+    z.object({
+      id: bytes(16),
+      label: z.string(),
+      createdAt: z.number(),
+      expiresAt: z.number(),
+    }),
+  ),
+});
+export type OpenInvitation = z.infer<typeof OpenInvitationsWire>["invitations"][number];
+
 /** Another device wrote the account state first: its counter, to merge and try again */
 export const StaleWire = z.object({ error: z.literal("stale"), stateCounter: z.number().int() });
 

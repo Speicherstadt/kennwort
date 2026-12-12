@@ -18,9 +18,13 @@ Wer einen Kennwort-Server betreibt, setzt in seinen Einstellungen einen Einricht
 (`KENNWORT_SETUP_CODE`, mindestens 16 Zeichen). Mit ihm legt der erste Inhaber eine Firma an:
 
 1. **Firma anlegen** wählen, den Einrichtungs-Code eingeben.
-2. Eine Passphrase wählen: mindestens vier Wörter oder 16 Zeichen. Niemand kann sie zurücksetzen,
-   auch der Betreiber nicht.
+2. Eine Passphrase wählen ([Regel](#passphrase-andern)). Niemand kann sie zurücksetzen, auch der
+   Betreiber nicht.
 3. Das Recovery-Kit sichern (unten) und bestätigen.
+
+Danach zeigt die leere Liste dem Inhaber drei **erste Schritte**: den ersten Eintrag anlegen, aus
+einem anderen Passwortmanager [importieren](import-export.md) und das
+[Team einladen](#mitglieder-einladen). Sie verschwinden mit dem ersten Eintrag.
 
 Ein IT-Dienstleister legt mit demselben Code weitere Firmen auf seinem Server an. Eine bestehende
 Firma öffnet der Code nicht: In eine Firma kommt man nur mit einer Einladung.
@@ -41,14 +45,22 @@ Als Inhaber oder Admin lädst du hier ein:
    dabei, dass ihre Schlüssel zu deiner Einladung gehören; nur dann bestätigt es sie.
 
 Bestätigen kann, wer die Einladung erstellt hat. Eine Einladung macht immer einen Mitarbeiter und
-gilt für genau ein Konto, auch wenn der Server später ein zweites dafür zeigt.
+gilt für genau ein Konto, auch wenn der Server später ein zweites dafür zeigt. Einen Code vergleichst
+du dabei nicht: Der Link trägt ein Geheimnis, mit dem dein Gerät die Schlüssel der Person prüft.
+
+Solange niemand sie angenommen hat, steht die Einladung unter **Offene Einladungen**, mit Name, Tag
+und Ablauf, für alle Inhaber und Admins. **Zurücknehmen** macht den Link sofort ungültig, auch wenn
+ihn schon jemand hat. **Link kopieren** gibt es nur auf dem Gerät, das eingeladen hat, und nur bis es
+sperrt oder die Seite neu lädt: Der Server kennt den Link nicht. Fehlt er, nimm die Einladung zurück
+und lade neu ein.
 
 ## Rollen
 
 Es gibt drei Rollen: **Inhaber**, **Admin** und **Mitarbeiter**. Inhaber und Admins laden ein und
 bestätigen; nur Inhaber vergeben Rollen. Als Inhaber wählst du in der Mitgliederliste bei einem
 bestätigten Mitglied eine andere Rolle; deine eigene änderst du nicht, so bleibt die Firma immer mit
-einem Inhaber. Wer Inhaber oder Admin wird, bekommt den Firmenschlüssel verschlüsselt auf sein
+einem Inhaber. Bevor jemand **Inhaber** wird, fragt Kennwort nach: Ein Inhaber darf alles, auch dich
+entfernen. Wer Inhaber oder Admin wird, bekommt den Firmenschlüssel verschlüsselt auf sein
 Konto; sein Gerät nimmt ihn beim nächsten Öffnen der Mitglieder an, wenn er zur Firma passt.
 
 !!! note "Admin wieder zum Mitarbeiter machen"
@@ -115,6 +127,11 @@ Server nie. Er enthält den Fingerabdruck des Firmenschlüssels, an dem dein Ger
 und ein Geheimnis, mit dem dein Gerät deine Schlüssel an diese Einladung bindet. Erst wenn das
 Gerät des Einladenden diese Bindung geprüft hat, bestätigt es deine Schlüssel für die Firma; einem
 Schlüssel, den der Server unterschiebt, fehlt sie.
+
+Bis dahin steht über deiner Liste, wer dich noch bestätigen muss: mit Namen, wenn die
+Mitgliederliste für die Person einen hat, sonst „Wer dich eingeladen hat“. Solange kannst du keine
+Einträge anlegen, auch keine eigenen: Dein persönlicher Tresor entsteht erst mit der Bestätigung.
+Der Hinweis verschwindet von selbst, sobald du bestätigt bist; neu laden musst du nichts.
 
 ## Das Recovery-Kit
 
@@ -197,6 +214,45 @@ Browser, System und wann sie zuletzt aktiv waren; dein aktuelles ist als **Diese
 - **Dieses Gerät abmelden** sperrt Kennwort und lässt das Gerät Konto-ID und Secret Key vergessen.
   Danach zeigt es wieder die Begrüßung; zum Entsperren brauchst du das Recovery-Kit oder ein anderes
   Gerät.
+
+## Passphrase ändern
+
+Hat dir jemand beim Tippen zugesehen, oder willst du eine neue: **Einstellungen → Konto →
+Passphrase ändern**. Gib die aktuelle Passphrase ein und die neue zweimal. Das geht nur mit
+Verbindung zum Server und in deiner eigenen Firma: Ist eine weitere Firma deines Kontos offen,
+wechsle zuerst zurück. Bricht die Verbindung ab, bevor der Server geantwortet hat, sagt Kennwort,
+dass offen ist, welche Passphrase gilt: Probier beim nächsten Entsperren zuerst die neue.
+
+Für jede neue Passphrase, auch beim Anlegen des Kontos und nach „Passphrase vergessen“, gilt:
+
+- mindestens vier verschiedene Wörter mit je mindestens drei Zeichen oder mindestens 16 Zeichen;
+  „a b c d“ reicht nicht,
+- kein häufiges Passwort, auch nicht wiederholt, aneinandergehängt oder mit Ziffern verlängert
+  („passwort passwort …“, „correct horse battery staple“),
+- keine Wiederholung eines Stücks, auch nicht aus Zeichen wie „!!!!…“, und keine Reihe von der
+  Tastatur, aus dem Alphabet oder aus Ziffern („qwertzuiopasdfgh“, „1234567890123456“).
+
+Die Prüfung läuft auf deinem Gerät; die Passphrase geht nirgendwohin.
+
+Was bleibt und was sich ändert:
+
+- **Secret Key, Recovery-Kit und Passkeys bleiben**, wie sie sind. Du brauchst kein neues Kit.
+- **Die alte Passphrase meldet sich nicht mehr an.** Deine anderen Geräte bleiben verbunden und
+  fragen beim nächsten Entsperren nach der neuen Passphrase.
+- Die Änderung steht mit deinem Konto und der Zeit im Audit-Log der Firma.
+
+!!! warning "Was die neue Passphrase nicht kann"
+    Ein anderes Gerät, das seit der Änderung keine Verbindung hatte, öffnet seine
+    [Offline-Kopie](#ohne-verbindung) noch mit der alten Passphrase, bis es wieder mit Verbindung
+    entsperrt. Wer die alte Passphrase kennt und ein solches Gerät in die Hand bekommt, liest den
+    Stand von damals. Abmelden unter **Angemeldete Geräte** beendet nur die Sitzung des Geräts,
+    seine Kopie bleibt: Hast du das Gerät nicht mehr und kennt jemand die alte Passphrase,
+    [erneuere die Schlüssel](#schlussel-erneuern).
+
+Liefert der Server später wieder den abgelösten Stand aus, damit die alte Passphrase noch einmal
+öffnet, merkt das jedes Gerät, das von der Änderung schon weiß, und bleibt gesperrt: Die Meldung
+sagt, dass die Passphrase abgelöst wurde. Entsperre mit der neuen und sag dem Betreiber Bescheid. Wie das geschützt ist, steht im
+[Sicherheitsdesign](sicherheitsdesign.md#p-03-entsperren).
 
 ## Passphrase vergessen
 
