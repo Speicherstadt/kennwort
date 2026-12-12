@@ -101,6 +101,31 @@ describe("passphraseWeakness", () => {
       expect([good, passphraseWeakness(good)]).toEqual([good, undefined]);
   });
 
+  // Follow-up to #185: one sign said again and again stays a repetition with a letter or digit
+  // beside it, as "aaaaaaaaaaaaaaab" does; so does a space between two of them
+  it("refuses one character repeated with a single other one", () => {
+    for (const pattern of [
+      "!!!!!!!!!!!!!!!a",
+      "a!!!!!!!!!!!!!!!",
+      "???????????????1",
+      "!!!!!!!a!!!!!!!!",
+      "--------------ab",
+      "a              7",
+      "!!!!!!!! !!!!!!!a",
+    ])
+      expect([pattern, passphraseWeakness(pattern)]).toEqual([pattern, "passphrase-common"]);
+    // Signs in moderation, between words or doubled for a stress, are no repetition
+    for (const good of [
+      "Kupfer!! Zange?? Licht Rohr",
+      "Pumpe - Kessel - Rohr - Ventil",
+      "Wasser...Licht...Kupfer...Rad",
+      "Tor!Rad?Hut#Bus+Weg",
+      "Sommer!!!Kessel7Rohr",
+      "x9$$Lq2!!vBn7##Tz4k",
+    ])
+      expect([good, passphraseWeakness(good)]).toEqual([good, undefined]);
+  });
+
   it("does not take a real passphrase for a pattern because it holds a common word", () => {
     for (const good of [
       "mein passwort ist ziemlich lang",
