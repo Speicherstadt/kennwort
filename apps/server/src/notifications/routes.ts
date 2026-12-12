@@ -6,13 +6,13 @@
  * it warns of (held.ts): that one sees it, but cannot mark it read or delete it.
  */
 import { encodeBytes, NotificationPrefs, PushSubscriptionWire } from "@kennwort/core";
-import { and, count, desc, eq, isNull } from "drizzle-orm";
+import { and, count, desc, eq, isNull, not, type SQL } from "drizzle-orm";
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import type { Db } from "../db/database.ts";
 import { notificationPrefs, notifications, pushSubscriptions } from "../db/schema.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
-import { newDeviceHold } from "./held.ts";
+import { newDeviceHold, withinHold } from "./held.ts";
 import type { NotificationHub } from "./notify.ts";
 import { prefsOf } from "./notify.ts";
 import type { PushDeps } from "./push.ts";
@@ -41,13 +41,18 @@ const own = (accountId: string, id?: string) =>
 const listOf = (db: Db, session: TenantEnv["Variables"]["session"], at: number) => {
   const { accountId } = session;
   const { holds } = newDeviceHold(db, session, at);
-  const rows = db
-    .select()
-    .from(notifications)
-    .where(own(accountId))
-    .orderBy(desc(notifications.createdAt))
-    .limit(LISTED)
-    .all();
+  const newest = (group: SQL) =>
+    db
+      .select()
+      .from(notifications)
+      .where(and(own(accountId), group))
+      .orderBy(desc(notifications.createdAt))
+      .limit(LISTED)
+      .all();
+  // Notices of a new device within their hold are always on the list, whatever came after them
+  // (held.ts); the others up to the limit, as before
+  const young = withinHold(at) as SQL;
+  const rows = [...newest(young), ...newest(not(young))].sort((a, b) => b.createdAt - a.createdAt);
   const unread =
     db
       .select({ value: count() })

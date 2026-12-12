@@ -123,7 +123,11 @@ describe("createNotifier", () => {
         kind: "link-opened",
         subject: `l${index}`,
       });
-    const kinds = s.rows().map((row) => row.kind);
+    const kinds = s.db
+      .select()
+      .from(notifications)
+      .all()
+      .map((row) => row.kind);
     expect(kinds.filter((kind) => kind === "new-device")).toHaveLength(1);
     // The others keep their own bound
     expect(kinds.filter((kind) => kind === "link-opened")).toHaveLength(MAX_NOTIFICATIONS);
@@ -139,7 +143,13 @@ describe("createNotifier", () => {
   it("writes the time the event names, where it names one (#196)", () => {
     const s = setup();
     s.notify({ companyId: "weber", recipients: ["anna"], kind: "new-device", at: 777 });
-    expect(s.rows().map((row) => row.createdAt)).toEqual([777]);
+    expect(
+      s.db
+        .select()
+        .from(notifications)
+        .all()
+        .map((row) => row.createdAt),
+    ).toEqual([777]);
   });
 
   it("keeps working when a push fails", async () => {

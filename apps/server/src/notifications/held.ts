@@ -5,12 +5,19 @@
  * only a device the account knew before the notice may do that: not the new device itself, not a
  * second new one that signs in after it, and not a session that names no device. After that any
  * session may, so that someone who has only a new device left is not stuck with the notice.
+ * While it is held, nothing else takes the notice away either: pruning and the list's limit count
+ * such notices apart (notify.ts, routes.ts), or the new device would bury it under notices it
+ * can make itself.
  */
 import { and, eq, gt, lte, ne, or, type SQL } from "drizzle-orm";
 import type { Db } from "../db/database.ts";
 import { deviceSessions, knownDevices, notifications } from "../db/schema.ts";
 
 export const NEW_DEVICE_HOLD_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** A notice of a new device that is still within the hold, whoever asks */
+export const withinHold = (at: number) =>
+  and(eq(notifications.kind, "new-device"), gt(notifications.createdAt, at - NEW_DEVICE_HOLD_MS));
 
 type Session = { accountId: string; sessionId?: string | undefined };
 
