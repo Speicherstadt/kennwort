@@ -65,11 +65,12 @@ const attempt = async (
   const stored = await api.keys(opened.token);
   if (!stored) return { ok: false, error: "unreachable" };
   const now = unlockWithPassphrase(stored, input.passphrase, input.secretKey, input.derive);
-  if (!now.ok || !constantTimeEqual(now.value.accountKey, opened.accountKey))
-    return {
-      ok: false,
-      error: now.ok || now.error === "wrong-key" ? "wrong-passphrase" : "damaged",
-    };
+  if (!now.ok)
+    return { ok: false, error: now.error === "wrong-key" ? "wrong-passphrase" : "damaged" };
+  const own = constantTimeEqual(now.value.accountKey, opened.accountKey);
+  // This copy of AK only showed whose box it is: the open account keeps its own
+  now.value.accountKey.fill(0);
+  if (!own) return { ok: false, error: "wrong-passphrase" };
   const state = mergeStates(opened.state, now.value.state);
   if (!state.ok) return { ok: false, error: "damaged" };
   const made = rekeyAccount(
