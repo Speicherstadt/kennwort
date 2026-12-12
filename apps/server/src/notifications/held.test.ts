@@ -1,0 +1,196 @@
+// Review of #196, round 3: the device a notice of a new device warns of holds a session of the
+// account at once. It must not be able to take that notice away before the person sees it.
+import { describe, expect, it } from "bun:test";
+import { encodeBytes, signInWithPassphrase } from "@kennwort/core";
+import { DEVICE_HEADER, DEVICE_NAME_HEADER } from "../auth/devices.ts";
+import { notifications } from "../db/schema.ts";
+import { ownerWithKeys, quick } from "../testing/owner-with-keys.ts";
+import { NEW_DEVICE_HOLD_MS } from "./held.ts";
+
+const CODE = "setup-code-of-weber-haustechnik";
+const PASSPHRASE = "Heizung-Wasser-Licht-Kupfer";
+const LAPTOP = "AAAAAAAAAAAAAAAAAAAAAA";
+const STRANGE_PHONE = "AQEBAQEBAQEBAQEBAQEBAQ";
+const STRANGE_TABLET = "AgICAgICAgICAgICAgICAg";
+const MINUTE = 60_000;
+type Owner = Awaited<ReturnType<typeof ownerWithKeys>>;
+type Note = { id: string; kind: string; read: boolean; held?: boolean };
+type Listed = { notifications: Note[]; unread: number };
+
+/** A sign-in with the passphrase; without a device ID it sends neither header */
+const signInFrom = async (owner: Owner, device?: { id: string; name: string }) => {
+  const headers = device
+    ? { [DEVICE_HEADER]: device.id, [DEVICE_NAME_HEADER]: encodeURIComponent(device.name) }
+    : {};
+  const result = await signInWithPassphrase(
+    async (path, body) => {
+      const answer = await owner.setup.request(path, { body, headers });
+      return { status: answer.status, json: await answer.json() };
+    },
+    owner.owner.accountId,
+    PASSPHRASE,
+    owner.owner.secretKey,
+    quick,
+  );
+  if (!result.ok) throw new Error(result.error);
+  return result.token;
+};
+
+const notesOf = async (owner: Owner, token: string) =>
+  (await (await owner.setup.request("/api/notifications", { token })).json()) as Listed;
+const unreadNewDevices = (list: Listed) =>
+  list.notifications.filter((note) => note.kind === "new-device" && !note.read);
+const post = (owner: Owner, path: string, token: string) =>
+  owner.setup.request(path, { method: "POST", token });
+const remove = (owner: Owner, id: string, token: string) =>
+  owner.setup.request(`/api/notifications/${id}`, { method: "DELETE", token });
+
+/**
+ * Jonas with a laptop his account has known for longer than the hold, and nothing unread; all on
+ * the test's clock
+ */
+const jonas = async () => {
+  const owner = await ownerWithKeys(CODE, PASSPHRASE, true, true);
+  const laptop = await signInFrom(owner, { id: LAPTOP, name: "Firefox · Linux" });
+  owner.setup.clock.advance(NEW_DEVICE_HOLD_MS);
+  expect((await post(owner, "/api/notifications/read", laptop)).status).toBe(200);
+  expect((await notesOf(owner, laptop)).unread).toBe(0);
+  owner.setup.clock.advance(MINUTE);
+  return { owner, laptop };
+};
+
+const strangePhone = (owner: Owner) =>
+  signInFrom(owner, { id: STRANGE_PHONE, name: "Chrome · Android" });
+
+describe("the notice of a new device and the device it warns of (#196)", () => {
+  it("attack: the new device deletes the notice about itself; the person still finds it", async () => {
+    const { owner, laptop } = await jonas();
+    // Someone with Jonas's passphrase and Secret Key signs in from a phone Jonas does not know ...
+    const strange = await strangePhone(owner);
+    owner.setup.clock.advance(MINUTE);
+    // ... and tries to take the notice away with the session it just got
+    const [note] = unreadNewDevices(await notesOf(owner, strange));
+    expect((await remove(owner, note?.id ?? "", strange)).status).toBe(403);
+    expect((await post(owner, `/api/notifications/${note?.id}/read`, strange)).status).toBe(403);
+    // Jonas opens Kennwort on his laptop: the notice is there, unread
+    const mine = await notesOf(owner, laptop);
+    expect(mine.unread).toBe(1);
+    expect(unreadNewDevices(mine).map((n) => n.id)).toEqual([note?.id ?? ""]);
+  });
+
+  it("attack: the new device marks everything read; the notice stays unread, the rest is read", async () => {
+    const { owner, laptop } = await jonas();
+    const strange = await strangePhone(owner);
+    owner.setup.db
+      .insert(notifications)
+      .values({
+        id: "another-notice",
+        companyId: encodeBytes(owner.company.companyId),
+        accountId: encodeBytes(owner.owner.accountId),
+        kind: "update-available",
+        subject: null,
+        actor: null,
+        createdAt: owner.setup.clock.now(),
+      })
+      .run();
+    owner.setup.clock.advance(MINUTE);
+    expect((await post(owner, "/api/notifications/read", strange)).status).toBe(200);
+    const mine = await notesOf(owner, laptop);
+    expect(mine.notifications.filter((n) => !n.read).map((n) => n.kind)).toEqual(["new-device"]);
+    expect(mine.unread).toBe(1);
+  });
+
+  it("attack: two strange devices cannot take each other's notices away: the first one's stays", async () => {
+    const { owner, laptop } = await jonas();
+    const phone = await strangePhone(owner);
+    owner.setup.clock.advance(MINUTE);
+    const [aboutPhone] = unreadNewDevices(await notesOf(owner, phone));
+    const tablet = await signInFrom(owner, { id: STRANGE_TABLET, name: "Safari · iPadOS" });
+    owner.setup.clock.advance(MINUTE);
+    // Each tries every notice, by every route
+    for (const token of [tablet, phone]) {
+      for (const note of unreadNewDevices(await notesOf(owner, token))) {
+        await post(owner, `/api/notifications/${note.id}/read`, token);
+        await remove(owner, note.id, token);
+      }
+      await post(owner, "/api/notifications/read", token);
+    }
+    const left = unreadNewDevices(await notesOf(owner, laptop)).map((n) => n.id);
+    expect(left).toContain(aboutPhone?.id ?? "");
+  });
+
+  it("attack: a session that names no device takes no such notice away", async () => {
+    const { owner, laptop } = await jonas();
+    await strangePhone(owner);
+    owner.setup.clock.advance(MINUTE);
+    const nameless = await signInFrom(owner);
+    owner.setup.clock.advance(MINUTE);
+    for (const note of unreadNewDevices(await notesOf(owner, nameless))) {
+      expect((await remove(owner, note.id, nameless)).status).toBe(403);
+      expect((await post(owner, `/api/notifications/${note.id}/read`, nameless)).status).toBe(403);
+    }
+    await post(owner, "/api/notifications/read", nameless);
+    // One about the phone, one about the sign-in that named no device
+    expect(unreadNewDevices(await notesOf(owner, laptop))).toHaveLength(2);
+  });
+
+  it("tells the new device that it holds the notice, and the known one that it does not", async () => {
+    const { owner, laptop } = await jonas();
+    const strange = await strangePhone(owner);
+    owner.setup.clock.advance(MINUTE);
+    expect(unreadNewDevices(await notesOf(owner, strange)).map((n) => n.held)).toEqual([true]);
+    expect(unreadNewDevices(await notesOf(owner, laptop)).map((n) => n.held)).toEqual([false]);
+  });
+
+  it("lets a device the account knew before mark the notice read and delete it", async () => {
+    const { owner, laptop } = await jonas();
+    await strangePhone(owner);
+    owner.setup.clock.advance(MINUTE);
+    const [note] = unreadNewDevices(await notesOf(owner, laptop));
+    expect((await post(owner, `/api/notifications/${note?.id}/read`, laptop)).status).toBe(200);
+    expect((await notesOf(owner, laptop)).unread).toBe(0);
+    expect((await remove(owner, note?.id ?? "", laptop)).status).toBe(200);
+    // And all at once
+    await signInFrom(owner, { id: STRANGE_TABLET, name: "Safari · iPadOS" });
+    owner.setup.clock.advance(MINUTE);
+    expect((await notesOf(owner, laptop)).unread).toBe(1);
+    await post(owner, "/api/notifications/read", laptop);
+    expect((await notesOf(owner, laptop)).unread).toBe(0);
+  });
+
+  it("holds the notice for seven days, then any signed-in device may take it away", async () => {
+    expect(NEW_DEVICE_HOLD_MS).toBe(7 * 24 * 60 * 60 * 1000);
+    const { owner, laptop } = await jonas();
+    const strange = await strangePhone(owner);
+    const [note] = unreadNewDevices(await notesOf(owner, strange));
+    // One millisecond before the seven days are over
+    owner.setup.clock.advance(NEW_DEVICE_HOLD_MS - 1);
+    expect((await notesOf(owner, strange)).notifications[0]?.held).toBe(true);
+    await post(owner, "/api/notifications/read", strange);
+    expect((await remove(owner, note?.id ?? "", strange)).status).toBe(403);
+    expect((await notesOf(owner, laptop)).unread).toBe(1);
+    // Seven days: someone who has only this device left is not stuck with the notice
+    owner.setup.clock.advance(1);
+    expect((await notesOf(owner, strange)).notifications[0]?.held).toBe(false);
+    expect((await post(owner, `/api/notifications/${note?.id}/read`, strange)).status).toBe(200);
+    expect((await remove(owner, note?.id ?? "", strange)).status).toBe(200);
+  });
+
+  it("holds no notice of another kind", async () => {
+    const { owner } = await jonas();
+    const strange = await strangePhone(owner);
+    owner.setup.db
+      .insert(notifications)
+      .values({
+        id: "another-notice",
+        companyId: encodeBytes(owner.company.companyId),
+        accountId: encodeBytes(owner.owner.accountId),
+        kind: "update-available",
+        subject: null,
+        actor: null,
+        createdAt: owner.setup.clock.now(),
+      })
+      .run();
+    expect((await remove(owner, "another-notice", strange)).status).toBe(200);
+  });
+});
