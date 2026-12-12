@@ -85,9 +85,12 @@ Kurz je Bereich; die Details stehen auf der verlinkten Seite der [Dokumentation]
 | 🔁 [Import und Export](https://kennwort.app/import-export.html) | Import aus Bitwarden (auch passwortgeschützt), LastPass, 1Password, KeePass (KDBX), Team Password Manager, Passbolt, FIDO CXF (auch Passkeys), den Browsern, Tabellen und Authenticator-Apps, alles auf dem Gerät; Export als verschlüsseltes JSON, KDBX 4 oder CSV, im Audit-Log |
 | 🛡️ [Sicherheits-Übersicht](https://kennwort.app/sicherheit.html) | Schwache, mehrfach verwendete und geleakte Passwörter mit „Jetzt ändern“; Prüfung gegen Datenlecks nur auf Wunsch, per k-Anonymität; Monatsbericht für Inhaber und Admins |
 
-Außerdem: [Mitteilungen](https://kennwort.app/mitteilungen.html) für alles, was auf dich wartet, live in der App und
-auf Wunsch als Push, der nur „Neue Mitteilung in Kennwort“ sagt; [Datenschutz](https://kennwort.app/datenschutz.html):
-was der Server sieht, gespeicherte Daten als JSON herunterladen, Konto löschen mit der Passphrase.
+Außerdem: [Mitteilungen](https://kennwort.app/mitteilungen.html) für alles, was auf dich wartet, und wenn sich ein
+neues Gerät bei deinem Konto anmeldet, live in der App und auf Wunsch als Push, der nur „Neue Mitteilung in Kennwort“
+sagt; [Datenschutz](https://kennwort.app/datenschutz.html): was der Server sieht, gespeicherte Daten als JSON
+herunterladen, Konto löschen mit der Passphrase; für Betreiber ein
+[Sicherheits-Log](https://kennwort.app/verwaltung.html#sicherheits-log) mit fehlgeschlagenen Anmeldungen und Sperren,
+samt Beispiel für fail2ban.
 
 ## Screenshots
 

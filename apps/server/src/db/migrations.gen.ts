@@ -181,5 +181,11 @@ export const migrations: EmbeddedMigration[] = [
     "when": 1797002859508,
     "breakpoints": true,
     "sql": "ALTER TABLE `vaults` ADD `deleted_at` integer;"
+  },
+  {
+    "tag": "0030_known_devices",
+    "when": 1797071751658,
+    "breakpoints": true,
+    "sql": "CREATE TABLE `known_devices` (\n\t`account_id` text NOT NULL,\n\t`device_id` text NOT NULL,\n\t`first_seen_at` integer NOT NULL,\n\tPRIMARY KEY(`account_id`, `device_id`)\n);\n--> statement-breakpoint\nINSERT INTO `known_devices` (`account_id`, `device_id`, `first_seen_at`) SELECT `account_id`, `device_id`, min(`created_at`) FROM `device_sessions` GROUP BY `account_id`, `device_id`;--> statement-breakpoint\nUPDATE `notification_prefs` SET `prefs` = json_insert(`prefs`, '$.push[#]', 'new-device') WHERE json_type(`prefs`, '$.push') = 'array';\n"
   }
 ];

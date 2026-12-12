@@ -82,6 +82,23 @@ test.describe("adding a device", { tag: "@phone" }, () => {
     await connect(page, entryCode);
     await compareAndConfirm(page, device);
 
+    // The account hears of the new device (#196); the notice leads to the device list
+    await page.getByRole("button", { name: "Fertig" }).click();
+    const bell = page.getByRole("link", { name: /^Mitteilungen/ }).filter({ visible: true });
+    await expect(bell).toHaveAccessibleName("Mitteilungen, 1 ungelesen");
+    await bell.click();
+    const notice = page.getByRole("list", { name: "Mitteilungen" }).getByRole("listitem");
+    await expect(notice).toHaveCount(1);
+    await expect(notice).toContainText("Ein neues Gerät hat sich bei deinem Konto angemeldet.");
+    await axe(page);
+    await notice.getByRole("link").click();
+    await expect(heading(page, "Einstellungen")).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Geräte und Anmeldung" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await expect(page.getByRole("button", { name: "Gerät hinzufügen" })).toBeVisible();
+
     // The device now knows the account: after a reload only the passphrase is asked
     await device.reload();
     await expect(device.getByLabel("Konto-ID")).toHaveCount(0);

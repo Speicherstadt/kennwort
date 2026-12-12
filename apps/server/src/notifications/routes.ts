@@ -2,15 +2,17 @@
  * Notifications under /api (K-602, P-24): the account's own list, marking read, deleting, which
  * kinds go out as push, a live channel (SSE) that only says "something new", and the device's push
  * subscription. Each route reads and writes only rows of the session's account; a row of anyone
- * else answers like one that does not exist.
+ * else answers like one that does not exist. A notice of a new device is held against the device
+ * it warns of (held.ts): that one sees it, but cannot mark it read or delete it.
  */
 import { encodeBytes, NotificationPrefs, PushSubscriptionWire } from "@kennwort/core";
-import { and, count, desc, eq, isNull } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNull, not, type SQL } from "drizzle-orm";
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import type { Db } from "../db/database.ts";
 import { notificationPrefs, notifications, pushSubscriptions } from "../db/schema.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
+import { newDeviceHold, withinHold } from "./held.ts";
 import type { NotificationHub } from "./notify.ts";
 import { prefsOf } from "./notify.ts";
 import type { PushDeps } from "./push.ts";
@@ -29,20 +31,33 @@ export type NotificationRouteDeps = {
 };
 
 const notFound = { error: "not-found" } as const;
+const held = { error: "held" } as const;
 
 const own = (accountId: string, id?: string) =>
   id === undefined
     ? eq(notifications.accountId, accountId)
     : and(eq(notifications.accountId, accountId), eq(notifications.id, id));
 
-const listOf = (db: Db, accountId: string) => {
-  const rows = db
-    .select()
-    .from(notifications)
-    .where(own(accountId))
-    .orderBy(desc(notifications.createdAt))
-    .limit(LISTED)
-    .all();
+const listOf = (db: Db, session: TenantEnv["Variables"]["session"], at: number) => {
+  const { accountId } = session;
+  const { holds } = newDeviceHold(db, session, at);
+  const some = (group: SQL, order: SQL, limit: number) =>
+    db
+      .select()
+      .from(notifications)
+      .where(and(own(accountId), group))
+      .orderBy(order)
+      .limit(limit)
+      .all();
+  // Held notices of a new device are on the list whatever came after them (held.ts): the oldest
+  // always, with the newest of them; the others up to the limit, as before
+  const held = withinHold(at) as SQL;
+  const [oldest] = some(held, asc(notifications.createdAt), 1);
+  const rows = [
+    ...some(held, desc(notifications.createdAt), LISTED - 1).filter((row) => row.id !== oldest?.id),
+    ...(oldest ? [oldest] : []),
+    ...some(not(held), desc(notifications.createdAt), LISTED),
+  ].sort((a, b) => b.createdAt - a.createdAt);
   const unread =
     db
       .select({ value: count() })
@@ -57,6 +72,8 @@ const listOf = (db: Db, accountId: string) => {
       actor: row.actor,
       createdAt: row.createdAt,
       read: row.readAt !== null,
+      // This session can neither mark it read nor delete it; the app says why
+      held: holds(row),
     })),
     unread,
   };
@@ -64,17 +81,27 @@ const listOf = (db: Db, accountId: string) => {
 
 const listRoutes = ({ db, now }: NotificationRouteDeps) =>
   new Hono<TenantEnv>()
-    .get("/notifications", (c) => c.json(listOf(db, c.var.session.accountId)))
+    .get("/notifications", (c) => c.json(listOf(db, c.var.session, now())))
     .post("/notifications/read", (c) => {
+      const at = now();
+      // All but the notices held against this session; those stay unread (held.ts)
       db.update(notifications)
-        .set({ readAt: now() })
-        .where(and(own(c.var.session.accountId), isNull(notifications.readAt)))
+        .set({ readAt: at })
+        .where(
+          and(
+            own(c.var.session.accountId),
+            isNull(notifications.readAt),
+            newDeviceHold(db, c.var.session, at).free,
+          ),
+        )
         .run();
       return c.json({ ok: true });
     })
     .post("/notifications/:id/read", (c) => {
       const row = own(c.var.session.accountId, c.req.param("id"));
-      if (!db.select().from(notifications).where(row).get()) return c.json(notFound, 404);
+      const found = db.select().from(notifications).where(row).get();
+      if (!found) return c.json(notFound, 404);
+      if (newDeviceHold(db, c.var.session, now()).holds(found)) return c.json(held, 403);
       // Read once: marking it again keeps the first time
       db.update(notifications)
         .set({ readAt: now() })
@@ -83,12 +110,12 @@ const listRoutes = ({ db, now }: NotificationRouteDeps) =>
       return c.json({ ok: true });
     })
     .delete("/notifications/:id", (c) => {
-      const gone = db
-        .delete(notifications)
-        .where(own(c.var.session.accountId, c.req.param("id")))
-        .returning()
-        .get();
-      return gone ? c.json({ ok: true }) : c.json(notFound, 404);
+      const row = own(c.var.session.accountId, c.req.param("id"));
+      const found = db.select().from(notifications).where(row).get();
+      if (!found) return c.json(notFound, 404);
+      if (newDeviceHold(db, c.var.session, now()).holds(found)) return c.json(held, 403);
+      db.delete(notifications).where(row).run();
+      return c.json({ ok: true });
     })
     .get("/notifications/preferences", (c) => c.json(prefsOf(db, c.var.session.accountId)))
     .put("/notifications/preferences", async (c) => {
