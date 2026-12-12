@@ -92,6 +92,10 @@ weichen stark von 1.x ab, und das meiste, was über Solid bekannt ist, gilt für
     - `createRoot` innerhalb eines Owners wird mit ihm entsorgt; Refs haben keinen Owner; Effekte brauchen
       einen.
     - Das zweite Argument von `createMemo` sind Optionen, kein Anfangswert; Memos sind lazy.
+    - Ein Attribut mit dem Wert `false` lässt Solid weg. Bei `spellcheck`, `autocorrect`, `draggable`,
+      `contenteditable` und `translate` gilt dann der Standard des Browsers: den String schreiben
+      (`spellcheck="false"`). Ein Feld mit Schlüssel, Code oder Link bekommt `{...verbatim}` aus
+      `@kennwort/ui` (keine Rechtschreibprüfung, keine Großschreibung, keine Autokorrektur).
 - Prüfungen: `bun run lint` führt `scripts/check-solid2.ts` aus (die Muster oben); die Tests der Oberfläche
   laufen auf dem Dev-Build von Solid und scheitern an jeder Diagnose von Solid wie `[STRICT_READ_UNTRACKED]`
   (`vitest.solid-diagnostics.ts`). Die Ursache beheben; der Skill `reactivity-diagnostics` ordnet jedem Code
