@@ -144,6 +144,29 @@ describe("browserClipboard", () => {
     expect(browser.current()).toBe("");
   });
 
+  it("a clear the browser confirms late does not call off the clearing of the copy made meanwhile", async () => {
+    const browser = fakeBrowser();
+    await browserClipboard(never).copySecret("geheim");
+    browser.letGo();
+    await later(CLEAR_AFTER_MS);
+    // From here the browser confirms a clear only when the test says so
+    const state = { content: browser.current() };
+    const confirmClear: (() => void)[] = [];
+    const writeText = (text: string) => {
+      state.content = text;
+      return text === "" ? new Promise<void>((done) => confirmClear.push(done)) : Promise.resolve();
+    };
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const button = document.body.appendChild(document.createElement("button"));
+    button.addEventListener("click", () => void browserClipboard(never).copySecret("neu"));
+    button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await later(0);
+    expect(state.content).toBe("neu");
+    for (const done of confirmClear) done();
+    await later(CLEAR_AFTER_MS);
+    expect(state.content).toBe("");
+  });
+
   it("leaves a link copied from Kennwort since alone", async () => {
     const browser = fakeBrowser();
     await browserClipboard(never).copySecret("geheim");
@@ -193,6 +216,16 @@ describe("browserClipboard", () => {
     expect(browser.current()).toBe("jonas");
   });
 
+  it("typing in a field takes nothing from it: the clearing stays", async () => {
+    const browser = fakeBrowser();
+    await browserClipboard(never).copySecret("geheim");
+    const field = document.body.appendChild(document.createElement("input"));
+    for (const inputType of ["insertText", "deleteContentBackward", "insertFromPaste"])
+      field.dispatchEvent(new InputEvent("input", { bubbles: true, inputType }));
+    await later(CLEAR_AFTER_MS);
+    expect(browser.current()).toBe("");
+  });
+
   // Chromium fires copy and cut before it checks whether there is anything to take
   // (blink, clipboard_commands.cc: DispatchCopyOrCutEvent, then CanCopy/CanCut)
   it("Ctrl+C with nothing selected and Ctrl+X on the page's text keep the clearing", async () => {
@@ -205,6 +238,24 @@ describe("browserClipboard", () => {
     document.dispatchEvent(new Event("cut", { bubbles: true }));
     getSelection()?.removeAllRanges();
     await later(CLEAR_AFTER_MS);
+    expect(browser.current()).toBe("");
+  });
+
+  it("still clears where the tab's storage refuses to keep the time", async () => {
+    const browser = fakeBrowser();
+    resumeClearing({
+      getItem: () => null,
+      removeItem: () => {},
+      setItem: () => {
+        throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+      },
+    });
+    await browserClipboard(never).copySecret("geheim");
+    browser.letGo();
+    await later(CLEAR_AFTER_MS);
+    expect(browser.current()).toBe("geheim");
+    browser.click();
+    await later(0);
     expect(browser.current()).toBe("");
   });
 
