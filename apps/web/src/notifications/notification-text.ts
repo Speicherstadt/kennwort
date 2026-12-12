@@ -9,13 +9,29 @@ import { m } from "@kennwort/ui";
 export type Names = {
   person: (accountId: string) => string | undefined;
   vault: (vaultId: string) => string | undefined;
+  /**
+   * Whether this device checked a log of the vault that ends with a manager's signed deletion
+   * (issue #177); without it, a deletion is only the server's word
+   */
+  deleted?: (vaultId: string) => boolean;
+  /** The account that signed that deletion: who deleted the vault, whatever actor the server names */
+  deletedBy?: (vaultId: string) => string | undefined;
 };
 
 type Shown = { text: string; href: string };
 
-const texts: Record<NotificationKind, (name: string, vault: string) => string> = {
+/** `known`: the vault's name as this device read it; none for a vault it never opened */
+const texts: Record<NotificationKind, (name: string, vault: string, known?: string) => string> = {
   "access-requested": (name, vault) => m.notifications_access_requested({ name, vault }),
   "vault-added": (name, vault) => m.notifications_vault_added({ name, vault }),
+  "vault-renamed": (name, _vault, known) =>
+    known
+      ? m.notifications_vault_renamed({ name, vault: known })
+      : m.notifications_vault_renamed_unknown({ name }),
+  "vault-deleted": (name, _vault, known) =>
+    known
+      ? m.notifications_vault_deleted({ name, vault: known })
+      : m.notifications_vault_deleted_unknown({ name }),
   "share-received": (name) => m.notifications_share_received({ name }),
   "invitation-accepted": (name) => m.notifications_invitation_accepted({ name }),
   "member-renewed": (name) => m.notifications_member_renewed({ name }),
@@ -37,7 +53,9 @@ const texts: Record<NotificationKind, (name: string, vault: string) => string> =
 const hrefOf = (note: Notification): string => {
   switch (note.kind) {
     case "access-requested":
+    case "vault-deleted":
       return "/vaults";
+    case "vault-renamed":
     case "vault-added":
       return note.subject ? `/vaults/${encodeURIComponent(note.subject)}` : "/vaults";
     case "share-received":
@@ -69,15 +87,27 @@ const hrefOf = (note: Notification): string => {
 };
 
 export const notificationText = (note: Notification, names: Names): Shown => {
-  const name = (note.actor && names.person(note.actor)) || m.notifications_someone();
-  const vault = (note.subject && names.vault(note.subject)) || m.notifications_a_vault();
-  return { text: texts[note.kind](name, vault), href: hrefOf(note) };
+  // Who deleted a vault is whoever signed the deletion this device checked, not the row's actor
+  const signer =
+    note.kind === "vault-deleted" && note.subject ? names.deletedBy?.(note.subject) : undefined;
+  const actor = signer ?? note.actor;
+  const name = (actor && names.person(actor)) || m.notifications_someone();
+  const known = (note.subject && names.vault(note.subject)) || undefined;
+  const vault = known ?? m.notifications_a_vault();
+  const unproven =
+    note.kind === "vault-deleted" && !(note.subject && names.deleted?.(note.subject));
+  const text = unproven
+    ? m.notifications_vault_deleted_unproven()
+    : texts[note.kind](name, vault, known);
+  return { text, href: hrefOf(note) };
 };
 
 /** The label of each kind in the push settings, in the order of NOTIFICATION_KINDS */
 export const kindLabels: Record<NotificationKind, () => string> = {
   "access-requested": () => m.push_kind_access_requested(),
   "vault-added": () => m.push_kind_vault_added(),
+  "vault-renamed": () => m.push_kind_vault_renamed(),
+  "vault-deleted": () => m.push_kind_vault_deleted(),
   "share-received": () => m.push_kind_share_received(),
   "invitation-accepted": () => m.push_kind_invitation_accepted(),
   "member-renewed": () => m.push_kind_member_renewed(),

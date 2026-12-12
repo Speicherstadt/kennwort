@@ -177,8 +177,14 @@ export const migrations: EmbeddedMigration[] = [
     "sql": "DROP TABLE `group_members`;--> statement-breakpoint\nDROP TABLE `vault_groups`;--> statement-breakpoint\nDROP TABLE `groups`;--> statement-breakpoint\nALTER TABLE `oidc_tickets` DROP COLUMN `groups`;--> statement-breakpoint\nALTER TABLE `vault_requests` DROP COLUMN `via_group`;--> statement-breakpoint\nDELETE FROM `notifications` WHERE `kind` = 'group-left';--> statement-breakpoint\nUPDATE `notification_prefs` SET `prefs` = json_object('push', json(COALESCE((SELECT json_group_array(value) FROM json_each(json_extract(`prefs`, '$.push')) WHERE value != 'group-left'), '[]'))) WHERE `prefs` LIKE '%group-left%';"
   },
   {
-    "tag": "0029_known_devices",
-    "when": 1797001956546,
+    "tag": "0029_vault_deleted",
+    "when": 1797002859508,
+    "breakpoints": true,
+    "sql": "ALTER TABLE `vaults` ADD `deleted_at` integer;"
+  },
+  {
+    "tag": "0030_known_devices",
+    "when": 1797071751658,
     "breakpoints": true,
     "sql": "CREATE TABLE `known_devices` (\n\t`account_id` text NOT NULL,\n\t`device_id` text NOT NULL,\n\t`first_seen_at` integer NOT NULL,\n\tPRIMARY KEY(`account_id`, `device_id`)\n);\n--> statement-breakpoint\nINSERT INTO `known_devices` (`account_id`, `device_id`, `first_seen_at`) SELECT `account_id`, `device_id`, min(`created_at`) FROM `device_sessions` GROUP BY `account_id`, `device_id`;--> statement-breakpoint\nUPDATE `notification_prefs` SET `prefs` = json_insert(`prefs`, '$.push[#]', 'new-device') WHERE json_type(`prefs`, '$.push') = 'array';\n"
   }

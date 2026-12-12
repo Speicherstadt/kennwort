@@ -29,6 +29,8 @@ const pause = (ms: number, signal: AbortSignal) =>
 export const NotificationsLive = (props: {
   deps: NotificationsDeps;
   send: typeof fetch;
+  /** Each event of the stream, for what else loads anew on news (vault-news.ts) */
+  onNews?: (event: "ready" | "notification") => void;
   onVault?: ((vaultIdText?: string) => void) | undefined;
 }) => {
   const client = useQueryClient();
@@ -43,6 +45,7 @@ export const NotificationsLive = (props: {
         readyAt = Date.now();
         if (again) props.onVault?.();
       }
+      if (event === "ready" || event === "notification") props.onNews?.(event);
       void client.invalidateQueries({ queryKey: queryKeys.notifications });
     };
     /** One stream until it ends, then the pause before the next */

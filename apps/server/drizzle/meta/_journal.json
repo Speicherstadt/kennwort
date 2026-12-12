@@ -208,8 +208,15 @@
     {
       "idx": 29,
       "version": "6",
-      "when": 1797001956546,
-      "tag": "0029_known_devices",
+      "when": 1797002859508,
+      "tag": "0029_vault_deleted",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "6",
+      "when": 1797071751658,
+      "tag": "0030_known_devices",
       "breakpoints": true
     }
   ]

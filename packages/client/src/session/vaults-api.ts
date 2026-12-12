@@ -36,16 +36,18 @@ export const vaultCalls = (call: Call) => ({
   },
   /**
    * The next log entry; a new member's entry carries their wrapped key, a rotation the new key for
-   * every member the log names after it (P-11)
+   * every member the log names after it (P-11), a rename the sealed name it commits to (P-05)
    */
   appendLog: async (
     token: string,
     entry: LogEntry,
     wrappedKey?: Uint8Array,
     wrappedKeys?: readonly WrappedKey[],
+    name?: Uint8Array,
   ): Promise<Appended> => {
     const body = {
       entry: toWire(entry),
+      ...(name ? { name: encodeBytes(name) } : {}),
       ...(wrappedKey ? { wrappedKey: encodeBytes(wrappedKey) } : {}),
       ...(wrappedKeys
         ? {
@@ -61,15 +63,6 @@ export const vaultCalls = (call: Call) => ({
     if (answer.status === 409) return "stale";
     return answer.status === 0 ? "unreachable" : "refused";
   },
-  renameVault: async (token: string, vaultId: Uint8Array, epoch: number, sealed: Uint8Array) =>
-    (
-      await call(
-        "PUT",
-        `/api/vaults/${encodeBytes(vaultId)}/name`,
-        { epoch, name: encodeBytes(sealed) },
-        token,
-      )
-    ).status === 200,
 });
 
 /** Access requests (K-305 part 4): the server keeps them, only a manager's add gives access */

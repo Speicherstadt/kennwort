@@ -23,7 +23,8 @@ describe("newVault and loadVaults", () => {
     const made = await newVault(api, c.session, "Büro");
     if (!made.ok) throw new Error(made.error);
     await loadVaults(api, c.session);
-    expect(c.session.opened()?.state.logs[made.value]?.seq).toBe(0);
+    // The genesis and the entry that binds the name
+    expect(c.session.opened()?.state.logs[made.value]?.seq).toBe(1);
     const stored = await members.state.deps.keys("token-1");
     if (!stored) throw new Error("no state");
     const opened = c.session.opened();
@@ -34,7 +35,7 @@ describe("newVault and loadVaults", () => {
       stored.stateCounter,
       stored.state,
     );
-    expect(served.ok && served.value.logs[made.value]?.seq).toBe(0);
+    expect(served.ok && served.value.logs[made.value]?.seq).toBe(1);
   });
 
   it("refuses a log the server cut back behind what this account saw (E-07)", async () => {
@@ -64,7 +65,7 @@ describe("newVault and loadVaults", () => {
     ]);
   });
 
-  it("shows no name the server moved from another vault", async () => {
+  it("keeps a vault shut whose name the server moved in from another vault", async () => {
     const { c, api, store } = await jonasWithVaults();
     const buero = await newVault(api, c.session, "Büro");
     const lager = await newVault(api, c.session, "Lager");
@@ -75,8 +76,11 @@ describe("newVault and loadVaults", () => {
     a.name = b.name;
     const loaded = await loadVaults(api, c.session);
     const names = loaded.ok ? loaded.value.vaults.map((v) => [v.idText, v.name]) : [];
-    expect(names).toContainEqual([buero.value, undefined]);
-    expect(names).toContainEqual([lager.value, "Lager"]);
+    // Not the name Büro's log binds (issue #177): refused, where it was nameless before
+    expect(names).toEqual([[lager.value, "Lager"]]);
+    expect(loaded.ok && loaded.value.refused).toEqual([
+      { idText: buero.value, error: "name-rollback" },
+    ]);
   });
 
   it("trusts nothing under a root key that is not the pinned one", async () => {

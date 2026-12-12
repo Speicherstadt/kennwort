@@ -144,7 +144,7 @@ describe("database", () => {
 
   it("knows every device that is signed in when known devices arrive, and pushes a new one to who chose kinds before (#196)", () => {
     const db = openDatabase(":memory:");
-    const upTo = migrations.findIndex((migration) => migration.tag === "0029_known_devices");
+    const upTo = migrations.findIndex((migration) => migration.tag === "0030_known_devices");
     expect(upTo).toBeGreaterThan(0);
     migrate(db, migrations.slice(0, upTo));
     expect(tables(db)).not.toContain("known_devices");

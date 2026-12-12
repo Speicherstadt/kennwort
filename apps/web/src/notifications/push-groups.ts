@@ -10,6 +10,8 @@ export type PushGroup = "access" | "security" | "emergency" | "account" | "other
 export const groupOf: Record<NotificationKind, PushGroup> = {
   "access-requested": "access",
   "vault-added": "access",
+  "vault-renamed": "access",
+  "vault-deleted": "access",
   "share-received": "access",
   "invitation-accepted": "access",
   "member-enrolled": "access",
@@ -40,6 +42,8 @@ export const PUSH_GROUPS = Object.keys(groupTitles) as PushGroup[];
 export const kindDescriptions: Record<NotificationKind, () => string> = {
   "access-requested": () => m.push_desc_access_requested(),
   "vault-added": () => m.push_desc_vault_added(),
+  "vault-renamed": () => m.push_desc_vault_renamed(),
+  "vault-deleted": () => m.push_desc_vault_deleted(),
   "share-received": () => m.push_desc_share_received(),
   "invitation-accepted": () => m.push_desc_invitation_accepted(),
   "member-enrolled": () => m.push_desc_member_enrolled(),

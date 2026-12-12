@@ -10,6 +10,7 @@ import {
   CertificateWire,
   encodeBytes,
   idKey,
+  isLifeAction,
   type LogEntry,
   LogEntryWire,
   type LogError,
@@ -23,16 +24,26 @@ import { accountKeys, accounts, companies, rootChanges, vaultLog } from "../db/s
 
 type Member = { role: string; validUntil: number };
 
-/** Who is in the vault by the stored entries, each of which passed verifyLog when it came */
+/**
+ * Who is in the vault by the stored entries, each of which passed verifyLog when it came. A
+ * deleted vault has no members: nothing of it is read or written any more (issue #177)
+ */
 export const membersOf = (entries: LogEntry[]) => {
   const members = new Map<string, Member>();
   for (const e of entries) {
     const id = encodeBytes(e.accountId);
+    if (e.action === "delete") return new Map<string, Member>();
     if (e.action === "remove") members.delete(id);
-    else if (e.action !== "rotate") members.set(id, { role: e.role, validUntil: e.validUntil });
+    // A rotation and a rename name their signer, not a member's access
+    else if (e.action !== "rotate" && !isLifeAction(e.action))
+      members.set(id, { role: e.role, validUntil: e.validUntil });
   }
   return members;
 };
+
+/** Who was in the vault when a manager deleted it; nobody for a vault that is not deleted */
+export const membersAtDeletion = (entries: LogEntry[]) =>
+  entries.at(-1)?.action === "delete" ? membersOf(entries.slice(0, -1)) : new Map<string, Member>();
 
 /** A member whose access has not run out, at a time in Unix seconds */
 export const isCurrent = (member: Member | undefined, now: number) =>

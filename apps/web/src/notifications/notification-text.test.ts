@@ -17,6 +17,8 @@ const names = {
   person: (id: string) => ({ anna: "Anna", jonas: "Jonas" })[id],
   vault: (id: string) => ({ buero: "Büro" })[id],
 };
+/** The same device once it has checked the log that ends with the deletion of Büro */
+const afterDeletion = { ...names, deleted: (id: string) => id === "buero" };
 
 beforeEach(() => setLocale("de", { reload: false }));
 
@@ -30,6 +32,41 @@ describe("notificationText", () => {
       text: "Jonas hat dich in Büro aufgenommen.",
       href: "/vaults/buero",
     });
+  });
+
+  it("tells of a vault renamed or deleted, with the name this device read itself", () => {
+    const renamed = note({ kind: "vault-renamed", actor: "jonas" });
+    const deleted = note({ kind: "vault-deleted", actor: "jonas" });
+    expect(notificationText(renamed, names).text).toBe("Jonas hat einen Tresor umbenannt: Büro.");
+    expect(notificationText(deleted, afterDeletion).text).toBe(
+      "Jonas hat den Tresor Büro gelöscht.",
+    );
+    // A vault this device never opened has no name, whatever the server calls it
+    const unknown = { subject: "Tresor des Servers" };
+    expect(notificationText({ ...renamed, ...unknown }, names).text).toBe(
+      "Jonas hat einen Tresor umbenannt.",
+    );
+    const elsewhere = { ...afterDeletion, deleted: () => true };
+    expect(notificationText({ ...deleted, ...unknown }, elsewhere).text).toBe(
+      "Jonas hat einen Tresor gelöscht.",
+    );
+  });
+
+  it("calls no vault deleted on the server's word alone (issue #177)", () => {
+    const deleted = note({ kind: "vault-deleted", actor: "jonas" });
+    const unproven =
+      "Der Server meldet einen gelöschten Tresor. Dein Gerät hat dafür keinen unterschriebenen Beleg gesehen.";
+    // No checked log that ends with the deletion: neither the name nor who is said to have done it
+    expect(notificationText(deleted, names).text).toBe(unproven);
+    expect(notificationText(deleted, { ...names, deleted: () => false }).text).toBe(unproven);
+  });
+
+  it("attack: names who signed the deletion, not whom the server blames for it (issue #177)", () => {
+    // Review of #177: the server's row names Anna, the log this device checked ends with the
+    // deletion Jonas signed. The proof decides who is named, as it decides that it is named
+    const blamed = note({ kind: "vault-deleted", actor: "anna" });
+    const checked = { ...afterDeletion, deletedBy: (id: string) => ({ buero: "jonas" })[id] };
+    expect(notificationText(blamed, checked).text).toBe("Jonas hat den Tresor Büro gelöscht.");
   });
 
   it("asks for no code after an invitation by link: the device checks the keys itself (P-08)", () => {
@@ -79,6 +116,8 @@ describe("notificationText", () => {
     expect(hrefs).toEqual({
       "access-requested": "/vaults",
       "vault-added": "/vaults/buero",
+      "vault-renamed": "/vaults/buero",
+      "vault-deleted": "/vaults",
       "share-received": "/shared",
       "invitation-accepted": "/members",
       "member-renewed": "/members",
