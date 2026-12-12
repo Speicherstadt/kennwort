@@ -14,6 +14,7 @@ import { createMemo, createSignal, Match, onSettled, Show, Switch, untrack } fro
 import { AddDevicePage } from "./account/add-device-page.tsx";
 import { InvitePage } from "./account/invite-page.tsx";
 import { PairPage } from "./account/pair-page.tsx";
+import { PassphrasePage } from "./account/passphrase-page.tsx";
 import { RecoverCompanyPage } from "./account/recover-company-page.tsx";
 import { RecoverPage } from "./account/recover-page.tsx";
 import { renewPage } from "./account/renew-route.tsx";
@@ -33,6 +34,7 @@ import { createLabels } from "./labels/label-wiring.tsx";
 import { SecretPage } from "./links/secret-page.tsx";
 import type { MemberExits } from "./members/member-exit.tsx";
 import { MembersPage } from "./members/members-page.tsx";
+import { createOwnStatus } from "./members/own-status.ts";
 import type { Navigation, TakenFragment } from "./navigation.ts";
 import { createNotifications } from "./notifications/notifications-wiring.tsx";
 import type { LocalCopy } from "./offline/local-copy.ts";
@@ -72,13 +74,14 @@ const OpenedFrame = (props: {
   autofill: AutofillHost | undefined;
 }) => {
   const queries = createAccountQueries();
-  const { entries, sharing, exits, store, exporting, links } = createStores(props);
+  const { entries, sharing, exits, store, exporting, links, entriesLoaded } = createStores(props);
   // Loaded once the frame is on screen: an effect's compute would load anew on every change of the
   // account state, and the frame lives only as long as the account is open
   onSettled(() => void store.reload());
   const reload = () => store.reload().then(() => undefined);
   const { offline, online } = createOfflineView(() => props.copy, props.session, reload);
   const { canWrite, vaultName, shownVaults } = vaultViews(store);
+  const own = createOwnStatus(store, () => props.session.opened()?.accountId, entriesLoaded);
   const today = createToday();
   /**
    * Every entry this account sees, marked „Zum Ändern“ against all of them (K-306 part 5) and
@@ -124,6 +127,8 @@ const OpenedFrame = (props: {
         entries={allEntries}
         vaultName={vaultName}
         onNewEntry={canWrite() ? online(entries.startNew) : undefined}
+        firstSteps={own.firstSteps()}
+        waiting={own.waiting()}
         onEditEntry={online(entries.startChange)}
         editing={entries.editing}
         editor={() => <Editor nav={props.nav} vaults={store} offline={offline()} />}
@@ -156,6 +161,9 @@ const OpenedFrame = (props: {
         privacyPage={privacyPage(props, store, exporting.allowed)}
         emergencyPage={emergencyPage(props, shownVaults)}
         renewPage={renewPage(props, store, reload)}
+        passphrasePage={() => (
+          <PassphrasePage nav={props.nav} session={props.session} api={props.api} />
+        )}
         devices={devicesFor(props)}
         notice={() => <OfflineNotice offline={offline()} syncedAt={props.copy?.syncedAt()} />}
       />

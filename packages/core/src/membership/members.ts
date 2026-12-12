@@ -49,6 +49,11 @@ export const MembersWire = z.object({
        * or admin compares the code of its keys with the person; the mark only picks that check
        */
       oidc: z.boolean().optional(),
+      /**
+       * Who made the invitation this account accepted, in the account's own row only (#179): a label
+       * for "who has to confirm you", by the server's word and never a claim of trust
+       */
+      invitedBy: bytes(16).nullable().optional(),
     }),
   ),
 });
@@ -110,6 +115,8 @@ export type MemberView = {
    * removes it from its vaults and rotates their keys (K-307, P-11); null while it is in
    */
   leftAt?: number | null;
+  /** Who invited the account, by the server's word only and only for the account itself (#179) */
+  invitedBy?: Uint8Array | null;
 };
 
 /**
@@ -232,6 +239,7 @@ export const checkMembers = (
       name: member.name,
       role: member.role,
       leftAt: member.leftAt ?? null,
+      invitedBy: member.invitedBy ?? null,
       ...(trusted ? { previous, ...status } : { previous: [], status: "invalid" as const }),
     };
   });
