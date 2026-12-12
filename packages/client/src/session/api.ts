@@ -27,6 +27,7 @@ import { memberCalls } from "./members-api.ts";
 import { notificationCalls } from "./notifications-api.ts";
 import { oidcCalls } from "./oidc-api.ts";
 import { pairingCalls } from "./pairing-api.ts";
+import { passphraseCalls } from "./passphrase-api.ts";
 import { policyCalls } from "./policy-api.ts";
 import { privacyCalls } from "./privacy-api.ts";
 import { pwnedCalls } from "./pwned-api.ts";
@@ -129,6 +130,7 @@ export const createApi = (send: typeof fetch = fetch, identity?: DeviceIdentity)
     ...shareCalls(call),
     ...emergencyCalls(call),
     ...renewalCalls(call),
+    ...passphraseCalls(call),
     ...linkCalls(call),
     ...notificationCalls(call),
     ...pwnedCalls(call),
@@ -204,11 +206,15 @@ export const createApi = (send: typeof fetch = fetch, identity?: DeviceIdentity)
 export type { RekeyAnswer } from "./renewal-api.ts";
 
 export type Api = ReturnType<typeof createApi>;
-/** What the session needs: all but the pairing calls (P-04) and the renewal (account/renewal.ts) */
+/**
+ * What the session needs: all but the pairing calls (P-04), the renewal (account/renewal.ts) and
+ * the change of the passphrase (account/passphrase.ts)
+ */
 export type AccountApi = Omit<
   Api,
   | "syncFetch"
   | "rekey"
+  | "changePassphrase"
   | keyof ReturnType<typeof pairingCalls>
   | keyof ReturnType<typeof deviceCalls>
   | keyof ReturnType<typeof memberCalls>

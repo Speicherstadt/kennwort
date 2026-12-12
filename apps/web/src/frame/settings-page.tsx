@@ -11,6 +11,7 @@ import {
   Building2,
   Download,
   Import,
+  KeyRound,
   LifeBuoy,
   Plus,
   RefreshCw,
@@ -30,6 +31,7 @@ export type SettingsProps = {
   onImport?: (() => void) | undefined;
   onExport?: (() => void) | undefined;
   onEmergency?: (() => void) | undefined;
+  onPassphrase?: (() => void) | undefined;
   onRenew?: (() => void) | undefined;
   onCompanies?: (() => void) | undefined;
   onPrivacy?: (() => void) | undefined;
@@ -180,6 +182,12 @@ const groups = (props: SettingsProps) => ({
     },
   ],
   account: [
+    {
+      label: m.settings_passphrase(),
+      help: m.settings_passphrase_help(),
+      icon: KeyRound,
+      open: props.onPassphrase,
+    },
     {
       label: m.settings_emergency(),
       help: m.settings_emergency_help(),

@@ -1,4 +1,11 @@
-import { encodeBytes } from "@kennwort/core";
+import {
+  createAccount,
+  emptyState,
+  encodeBytes,
+  retiredBoxId,
+  sealState,
+  toWire,
+} from "@kennwort/core";
 import { passphraseKeysWith } from "@kennwort/crypto";
 import { describe, expect, it, vi } from "vitest";
 import { apiFor, cliDeviceName, withAccount } from "./account.ts";
@@ -71,5 +78,65 @@ describe("the account of one command", () => {
     });
     expect(result.ok).toBe(false);
     expect(calls).toContain("DELETE /api/devices/s-1");
+  });
+
+  it("opens nothing and signs out when the server plays back a box of AK a new passphrase replaced (issue #185)", async () => {
+    const quick = (p: string, salt: Uint8Array, key: Uint8Array, account: Uint8Array) =>
+      passphraseKeysWith({ m: 8, t: 1, p: 1 }, p, salt, key, account);
+    const made = createAccount("Heizung Wasser Licht Kupfer", emptyState(new Uint8Array(32)), {
+      derive: quick,
+    });
+    const { accountId, accountSalt, keyBlock, state, stateCounter, unlock } = made.upload;
+    const calls: string[] = [];
+    const send = async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = new URL(String(input)).pathname;
+      calls.push(`${init?.method} ${path}`);
+      if (path === "/auth/login-key/challenge")
+        return Response.json({
+          challengeId: "c-1",
+          challenge: encodeBytes(new Uint8Array(32).fill(3)),
+          accountSalt: encodeBytes(accountSalt),
+        });
+      // The lying server takes the old passphrase again and serves the box and state of before
+      if (path === "/auth/login-key/verify") return Response.json({ token: "token-1" });
+      if (path === "/api/account/keys")
+        return Response.json({
+          ...toWire({ accountId, accountSalt, keyBlock, state }),
+          stateCounter,
+          unlock: toWire(unlock),
+        });
+      if (path === "/api/devices")
+        return Response.json({
+          devices: [
+            { id: "s-1", name: "CLI · Linux", signedInAt: 1, lastSeenAt: 1, current: true },
+          ],
+        });
+      return Response.json({}, { status: 500 });
+    };
+    // What this machine kept after the change: the state that names the box as replaced
+    const kept = {
+      counter: 1,
+      sealed: sealState(made.accountKey, made.accountId, 1, {
+        ...made.state,
+        retiredUnlock: [retiredBoxId(unlock.passphrase)],
+      }),
+    };
+    const own = { ...device, accountId: made.accountId, secretKey: made.secretKey };
+    const result = await withAccount(own, "Heizung Wasser Licht Kupfer", {
+      send,
+      platform: "linux",
+      kept: { read: () => kept, keep: () => true },
+      derive: quick,
+    });
+    expect(result).toEqual({ ok: false, error: "rolled-back" });
+    expect(calls).toContain("DELETE /api/devices/s-1");
+    // Without the kept state the same answer opens: the check is what refuses it
+    const fresh = await withAccount(own, "Heizung Wasser Licht Kupfer", {
+      send,
+      platform: "linux",
+      kept: noKeeper,
+      derive: quick,
+    });
+    expect(fresh.ok || fresh.error).not.toBe("rolled-back");
   });
 });
