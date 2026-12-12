@@ -1371,8 +1371,9 @@ Einladung angenommen ist. Der Eingeladene schickt den MAC mit seinen Schlüsseln
 nur der Verwalter, der die Einladung erstellt hat, solange das Konto kein Zertifikat hat. Dem
 eingeladenen Konto selbst, und nur ihm, nennt die Liste in seiner eigenen Zeile, wer die Einladung
 erstellt hat (`invitedBy`, eine Konto-ID): Die App sagt damit, wer noch bestätigen muss, mit dem
-Namen aus der Liste. Beides ist das Wort des Servers und bestätigt nichts; ein Server, der hier
-lügt, nennt nur die falsche Person. Ohne Zertifikat legt der Client keinen Tresor an, auch nicht
+Namen aus der Liste, wie überall der signierte oder „… (Name unbestätigt)“. Wer eingeladen hat,
+ist das Wort des Servers und bestätigt nichts; ein Server, der hier lügt, nennt nur die falsche
+Person. Ohne Zertifikat legt der Client keinen Tresor an, auch nicht
 den persönlichen: Ein Log, dessen Unterzeichner kein Zertifikat hat, nimmt kein Client
 (`newVault` in `packages/client/src/vaults/vaults.ts`, [P-06](#p-06-mitgliedschafts-log)). Weil ihm keine Mitteilung die
 Bestätigung meldet ([P-24](#p-24-mitteilungen-und-web-push)), lädt sein Client die Tresore alle zehn
@@ -1385,7 +1386,12 @@ Audit-Log. Mit den eigenen Schlüsseln (`PUT /api/account/keys`) nimmt er ein Ze
 Inhaber, der die Firma mit dem Einrichtungs-Code angelegt hat, und nur mit der Rolle `owner`; ein
 Eingeladener kann sich so kein eigenes Zertifikat ablegen. Offene Einladungen (nicht angenommen, nicht
 abgelaufen) zeigt `GET /api/invitations` den Inhabern und Admins der Firma mit Beschriftung, Tag und
-Ablauf, nie mit Token-Hash oder versiegeltem Geheimnis. `DELETE /api/invitations/:id` nimmt eine
+Ablauf, nie mit Token-Hash oder versiegeltem Geheimnis. Der Client nennt eine eigene Einladung mit
+dem Namen aus `invitationNames`, nie mit der Beschriftung; die Beschriftung einer Einladung, die
+ein anderes Konto erstellt hat, ist das Wort des Servers und steht als „… (Name unbestätigt)“.
+Sonst könnte ein Server, der zwei Beschriftungen vertauscht, den Link der einen Person für die
+andere kopieren lassen, und deren Konto bekäme beim Bestätigen den Namen der ersten signiert
+(#190). `DELETE /api/invitations/:id` nimmt eine
 offene Einladung zurück: Der Server löscht die Zeile in einer Anweisung, nur solange sie offen ist
 und nur für Inhaber und Admins derselben Firma, und schreibt `invitation-revoked` ins Audit-Log; der
 Token des Links passt danach zu nichts mehr, und von Zurücknehmen und Annehmen im selben Moment

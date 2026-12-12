@@ -51,7 +51,8 @@ gilt für genau ein Konto, auch wenn der Server später ein zweites dafür zeigt
 du dabei nicht: Der Link trägt ein Geheimnis, mit dem dein Gerät die Schlüssel der Person prüft.
 
 Solange niemand sie angenommen hat, steht die Einladung unter **Offene Einladungen**, mit Name, Tag
-und Ablauf, für alle Inhaber und Admins. **Zurücknehmen** macht den Link sofort ungültig, auch wenn
+und Ablauf, für alle Inhaber und Admins. Deine eigenen Einladungen stehen mit dem Namen, den du
+eingetippt hast; bei denen anderer nennt ihn nur der Server, darum steht **Name unbestätigt** dabei. **Zurücknehmen** macht den Link sofort ungültig, auch wenn
 ihn schon jemand hat. **Link kopieren** gibt es nur auf dem Gerät, das eingeladen hat, und nur bis es
 sperrt oder die Seite neu lädt: Der Server kennt den Link nicht. Fehlt er, nimm die Einladung zurück
 und lade neu ein.
@@ -131,7 +132,8 @@ Gerät des Einladenden diese Bindung geprüft hat, bestätigt es deine Schlüsse
 Schlüssel, den der Server unterschiebt, fehlt sie.
 
 Bis dahin steht über deiner Liste, wer dich noch bestätigen muss: mit Namen, wenn die
-Mitgliederliste für die Person einen hat, sonst „Wer dich eingeladen hat“. Solange kannst du keine
+Mitgliederliste für die Person einen hat (mit „Name unbestätigt“, solange nur der Server ihn
+nennt), sonst „Wer dich eingeladen hat“. Solange kannst du keine
 Einträge anlegen, auch keine eigenen: Dein persönlicher Tresor entsteht erst mit der Bestätigung.
 Der Hinweis verschwindet von selbst, sobald du bestätigt bist; neu laden musst du nichts.
 

@@ -27,8 +27,9 @@ Hier stehen alle Personen der Firma mit ihrer Rolle (Inhaber, Admin, Mitarbeiter
   ihrem Gerät unter **Meinen Code zeigen** sieht, persönlich oder am Telefon, und trag erst dann
   ihren Namen ein; was der Server vorschlägt, übernimmt Kennwort nicht. Beim eigenen Konto gibt
   es nichts zu vergleichen. Einen signierten Namen änderst du über den Stift daneben. Solange ein
-  Name unbestätigt ist, steht das auch beim Teilen, bei den Tresor-Mitgliedern und beim
-  Notfallzugriff dabei.
+  Name unbestätigt ist, steht das auch beim Teilen, bei den Tresor-Mitgliedern, beim
+  Notfallzugriff, beim Wiederherstellen unter **Neues Gerät**, in der Frage vor der Rolle
+  Inhaber und im Hinweis für Eingeladene, wer sie noch bestätigen muss.
 - **Rolle ändern**: nur Inhaber. Siehe [Rollen](konto.md#rollen).
 - **Entfernen**: Wer die Firma verlässt, verliert den Zugriff auf alle Tresore; Kennwort wechselt
   die Schlüssel. Siehe [Austritt aus der Firma](konto.md#austritt-aus-der-firma).
