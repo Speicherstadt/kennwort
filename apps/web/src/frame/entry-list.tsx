@@ -25,8 +25,10 @@ import { createMemo, createSignal, For, Show } from "solid-js";
 import { entries as demoEntries, vaults as demoVaults, vaultName } from "../demo.ts";
 import { expiresUrgently, toChange } from "../entries/to-change.ts";
 import { shownEntries, toChangeCount } from "../filter.ts";
+import type { Waiting } from "../members/own-status.ts";
 import type { Navigation } from "../navigation.ts";
 import { type ListFilter, routePath } from "../routes.ts";
+import { FirstSteps, WaitingNotice } from "./first-start.tsx";
 import { Link } from "./link.tsx";
 
 /** A vault the app loaded (K-305); the demo vaults stand in where there is none */
@@ -215,6 +217,10 @@ export const EntryList = (props: {
   covered?: boolean | undefined;
   /** Whether the security overview is there to link to, as a chip on the phone */
   security?: boolean | undefined;
+  /** An owner's first steps instead of „Keine Einträge“, while there is no entry at all (#179) */
+  firstSteps?: boolean | undefined;
+  /** The account waits for its confirmation: the notice above the list says for whom (#179) */
+  waiting?: Waiting | undefined;
 }) => {
   const [search, setSearch] = createSignal("");
   const all = () => props.entries ?? demoEntries;
@@ -273,12 +279,20 @@ export const EntryList = (props: {
         />
       </div>
       <div class="min-h-0 flex-1 overflow-auto px-2 pb-2">
+        <WaitingNotice waiting={props.waiting} />
         <Show
           when={shown().length > 0}
           fallback={
-            <p class="m-2 rounded-xl border border-dashed border-border px-4 py-10 text-center text-[13px] text-muted-foreground">
-              {m.list_empty()}
-            </p>
+            <Show
+              when={props.firstSteps && all().length === 0}
+              fallback={
+                <p class="m-2 rounded-xl border border-dashed border-border px-4 py-10 text-center text-[13px] text-muted-foreground">
+                  {m.list_empty()}
+                </p>
+              }
+            >
+              <FirstSteps nav={props.nav} onNew={props.onNew} />
+            </Show>
           }
         >
           <List

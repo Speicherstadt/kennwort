@@ -36,6 +36,8 @@ export const SERVER_ACTIONS = [
   // OpenID Connect (K-604, P-25): someone of the identity provider enrolled or linked an account
   "oidc-enrolled",
   "oidc-linked",
+  // A new passphrase (issue #185, P-03): recorded in the transaction that swaps the box of AK
+  "passphrase-changed",
 ] as const;
 export const CLIENT_ACTIONS = [
   "export",

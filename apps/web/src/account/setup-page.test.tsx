@@ -46,7 +46,9 @@ describe("SetupPage", () => {
     expect(await p.submit()).toBe("Gib eine Passphrase ein.");
     p.type(1, "Pumpe");
     p.type(2, "Pumpe");
-    expect(await p.submit()).toBe("Die Passphrase ist zu kurz.");
+    expect(await p.submit()).toBe(
+      "Die Passphrase ist zu kurz: mindestens vier verschiedene Wörter mit je drei Zeichen oder 16 Zeichen.",
+    );
     expect(p.setUp).not.toHaveBeenCalled();
     p.type(1, "Pumpe Kessel Rohr Ventil");
     p.type(2, "Pumpe Kessel Rohr Ventil");
