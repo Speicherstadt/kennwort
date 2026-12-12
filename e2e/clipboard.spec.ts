@@ -12,7 +12,7 @@ test.use({ locale: "de-DE", ...(process.env.CHROMIUM_PATH ? {} : { channel: "chr
 
 const PASSWORD = "Kupfer-Rohr-17!";
 const COPIED =
-  "Passwort kopiert. Kennwort leert die Zwischenablage nach 30 Sekunden oder mit deinem ersten Klick in Kennwort danach, auch wenn dann etwas anderes darin liegt.";
+  "Passwort kopiert. Nach 30 Sekunden leert dein nächster Klick in Kennwort die Zwischenablage, auch wenn dann etwas anderes darin liegt. Kommst du nicht zurück, bleibt die Kopie liegen.";
 const READER = "/__e2e-clipboard-reader";
 
 /**

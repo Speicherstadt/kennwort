@@ -406,7 +406,7 @@ describe("copyText", () => {
     );
   });
 
-  it("says that the next click clears, whatever is on the clipboard then", async () => {
+  it("says that the next click after 30 s clears, whatever is there then, and that the copy stays if nobody comes back", async () => {
     const t = toasts();
     await copyText("geheim", "Passwort", t, { copySecret: async () => "next-click" });
     expect(t.show).toHaveBeenCalledWith(
@@ -414,10 +414,10 @@ describe("copyText", () => {
       "success",
     );
     expect(m.field_copied_clearing_click({ field: "Passwort" }, { locale: "de" })).toBe(
-      "Passwort kopiert. Kennwort leert die Zwischenablage nach 30 Sekunden oder mit deinem ersten Klick in Kennwort danach, auch wenn dann etwas anderes darin liegt.",
+      "Passwort kopiert. Nach 30 Sekunden leert dein nächster Klick in Kennwort die Zwischenablage, auch wenn dann etwas anderes darin liegt. Kommst du nicht zurück, bleibt die Kopie liegen.",
     );
     expect(m.field_copied_clearing_click({ field: "Password" }, { locale: "en" })).toBe(
-      "Password copied. Kennwort clears the clipboard after 30 seconds or with your first click in Kennwort after that, even if it holds something else by then.",
+      "Password copied. After 30 seconds, your next click in Kennwort clears the clipboard, even if it holds something else by then. If you do not come back, the copy stays.",
     );
   });
 
