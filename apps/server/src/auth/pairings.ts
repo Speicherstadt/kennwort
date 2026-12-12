@@ -3,8 +3,10 @@
  * public key and gets a poll token; an unlocked device of an account loads that key (checking it
  * against the fingerprint in the QR code), answers with the wrapped package and, once both devices
  * show the same comparison code, confirms. Only then does the new device's poll return a session
- * for that account. The server sees public keys and a package it cannot open; it keeps only a hash
- * of the poll token, and a pairing lasts ten minutes.
+ * for that account, and only then the package: before the confirmation the poll tells the new device
+ * no more than the comparison code (issue 175), so who announces a pairing and sends its link to a
+ * member gets nothing out of an answer alone. The server sees public keys and a package it cannot
+ * open; it keeps only a hash of the poll token, and a pairing lasts ten minutes.
  *
  * Company recovery (K-307 part c, P-13) answers the same pairing: an owner answers for a member of
  * its company that has a deposit, with a recovery package, and its confirmation gives the new device
@@ -12,6 +14,7 @@
  */
 import { createHash, timingSafeEqual } from "node:crypto";
 import { bytes, encodeBytes, RECOVERY_PACKAGE_LENGTH } from "@kennwort/core";
+import { deviceCode } from "@kennwort/crypto";
 import { and, eq, gt, isNotNull, isNull, lte } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -93,8 +96,10 @@ export const pairingPublicRoutes = (deps: PairingDeps) => {
       const row = byPollToken(db, c.req.param("id"), parsed.data.pollToken, now());
       if (!row) return c.json({ error: "unknown-pairing" }, 404);
       if (!row.package || !row.accountId) return c.json({ state: "waiting" });
+      // Not confirmed: the code both screens compare, never the package
+      if (!row.confirmed)
+        return c.json({ state: "answered", code: deviceCode(row.publicKey, row.package) });
       const pkg = encodeBytes(row.package);
-      if (!row.confirmed) return c.json({ state: "package", package: pkg });
       // Confirmed: one session, once; the pairing is gone with it
       const taken = db.delete(pairings).where(eq(pairings.id, row.id)).returning().get();
       if (!taken) return c.json({ error: "unknown-pairing" }, 404);

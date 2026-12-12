@@ -2,7 +2,8 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
 import { newDevice, PASSPHRASE, setUpCompany, test, unlock } from "./account.ts";
 
-// K-303 part 5 (P-04): a new device joins through an unlocked one, both see the same code
+// K-303 part 5 (P-04): a new device joins through an unlocked one once its entry code is typed
+// there, and both see the same comparison code (issue 175)
 test.use({ locale: "de-DE" });
 
 const axe = async (page: Page) => {
@@ -13,7 +14,7 @@ const axe = async (page: Page) => {
 };
 const heading = (page: Page, name: string) => page.getByRole("heading", { level: 1, name });
 
-/** The new device: from the welcome page to the QR code; returns the link it shows */
+/** The new device: from the welcome page to the QR code; returns the link and entry code it shows */
 const startPairing = async (device: Page) => {
   await device.goto("/");
   await device.getByRole("button", { name: "Mit einem anderen Gerät verbinden" }).click();
@@ -21,7 +22,28 @@ const startPairing = async (device: Page) => {
   await expect(device.getByRole("img", { name: "QR-Code zum Verbinden" })).toBeVisible({
     timeout: 10_000,
   });
-  return (await device.getByTestId("pairing-link").textContent()) ?? "";
+  const link = (await device.getByTestId("pairing-link").textContent()) ?? "";
+  const entryCode = (await device.getByTestId("entry-code").textContent()) ?? "";
+  expect(entryCode).toMatch(/^\d{3} \d{3}$/);
+  return { link, entryCode };
+};
+
+/**
+ * Unlocks a device a pairing link was opened on. Unlike unlock() it waits for the add-device page,
+ * which asks for the passphrase again in a field of its own.
+ */
+const unlockToAddDevice = async (page: Page) => {
+  await expect(heading(page, "Kennwort ist gesperrt")).toBeVisible();
+  await page.locator("input[type=password]").fill(PASSPHRASE);
+  await page.locator("input[type=password]").press("Enter");
+  await expect(heading(page, "Gerät hinzufügen")).toBeVisible({ timeout: 20_000 });
+};
+
+/** The unlocked device: the entry code read off the new one and the passphrase, then Connect */
+const connect = async (owner: Page, entryCode: string) => {
+  await owner.getByLabel("Gerätecode vom neuen Gerät").fill(entryCode);
+  await owner.getByLabel("Deine Passphrase").fill(PASSPHRASE);
+  await owner.getByRole("button", { name: "Verbinden" }).click();
 };
 
 /** Both devices show the same code; the new one agrees, the unlocked one confirms */
@@ -45,7 +67,7 @@ test.describe("adding a device", { tag: "@phone" }, () => {
   }) => {
     await setUpCompany(page);
     const device = await newDevice(browser);
-    const link = await startPairing(device);
+    const { link, entryCode } = await startPairing(device);
     expect(link).toMatch(/\/link#id=.+&fp=.+&r=.+/);
     await axe(device);
 
@@ -54,9 +76,10 @@ test.describe("adding a device", { tag: "@phone" }, () => {
     await page.getByRole("tab", { name: "Geräte und Anmeldung" }).click();
     await page.getByRole("button", { name: "Gerät hinzufügen" }).click();
     await expect(heading(page, "Gerät hinzufügen")).toBeVisible();
+    await expect(page.getByRole("note")).toContainText("bekommt damit dein ganzes Konto");
     await axe(page);
     await page.getByLabel("Link vom neuen Gerät").fill(link);
-    await page.getByRole("button", { name: "Verbinden" }).click();
+    await connect(page, entryCode);
     await compareAndConfirm(page, device);
 
     // The account hears of the new device (#196); the notice leads to the device list
@@ -89,15 +112,16 @@ test.describe("adding a device", { tag: "@phone" }, () => {
   }) => {
     await setUpCompany(page);
     const device = await newDevice(browser);
-    const link = await startPairing(device);
+    const { link, entryCode } = await startPairing(device);
     // A camera app opens the link: the page loads anew, so the account is locked first
     await page.goto(link);
     await expect(heading(page, "Kennwort ist gesperrt")).toBeVisible();
     expect(new URL(page.url()).hash).toBe("");
-    await unlock(page, PASSPHRASE);
-    await expect(heading(page, "Gerät hinzufügen")).toBeVisible();
+    await unlockToAddDevice(page);
     await expect(page.getByLabel("Link vom neuen Gerät")).toHaveValue(new URL(link).hash);
-    await page.getByRole("button", { name: "Verbinden" }).click();
+    // Unlocking was not the consent: the passphrase is asked again, beside the entry code
+    await axe(page);
+    await connect(page, entryCode);
     await compareAndConfirm(page, device);
   });
 
@@ -107,7 +131,7 @@ test.describe("adding a device", { tag: "@phone" }, () => {
   }) => {
     await setUpCompany(page);
     const device = await newDevice(browser);
-    const link = await startPairing(device);
+    const { link, entryCode } = await startPairing(device);
     const settings = page.getByRole("link", { name: "Einstellungen" }).filter({ visible: true });
     await settings.first().click();
     await page.getByRole("tab", { name: "Geräte und Anmeldung" }).click();
@@ -119,8 +143,77 @@ test.describe("adding a device", { tag: "@phone" }, () => {
     expect(new URL(page.url()).hash).toBe("");
     const kept = await page.evaluate(() => location.href + JSON.stringify(history.state));
     expect(kept).not.toContain(new URL(link).hash.slice(1));
-    await page.getByRole("button", { name: "Verbinden" }).click();
+    await connect(page, entryCode);
     await compareAndConfirm(page, device);
+  });
+
+  // Issue 175: an attacker starts a pairing on its own device and sends the link to a member
+  test("hands an attacker's device nothing when the member opens its link and clicks Connect", async ({
+    page,
+    browser,
+  }) => {
+    await setUpCompany(page);
+    const attacker = await newDevice(browser);
+    // Everything the server ever answers the attacker's polls
+    const polled: string[] = [];
+    attacker.on("response", (response) => {
+      if (response.url().endsWith("/poll")) void response.text().then((text) => polled.push(text));
+    });
+    const { link, entryCode } = await startPairing(attacker);
+    const nothingLeft = async () => {
+      // Two more polls of the attacker's device (every four seconds)
+      const before = polled.length;
+      await expect.poll(() => polled.length, { timeout: 15_000 }).toBeGreaterThan(before + 1);
+      expect(polled.every((text) => text === '{"state":"waiting"}')).toBe(true);
+      await expect(attacker.getByTestId("pairing-code")).toHaveCount(0);
+    };
+
+    await page.goto(link);
+    await unlockToAddDevice(page);
+    await expect(page.getByRole("note")).toContainText("bekommt damit dein ganzes Konto");
+    // The member only clicks
+    await page.getByRole("button", { name: "Verbinden" }).click();
+    await expect(page.getByRole("alert")).toContainText("Der Gerätecode stimmt nicht.");
+    await nothingLeft();
+    // The attacker sent the code along: the passphrase is still missing
+    await page.getByLabel("Gerätecode vom neuen Gerät").fill(entryCode);
+    await page.getByRole("button", { name: "Verbinden" }).click();
+    await expect(page.getByRole("alert")).toHaveText(
+      "Die Passphrase stimmt nicht. Es wurde nichts gesendet.",
+    );
+    await page.getByLabel("Deine Passphrase").fill("Falsche Worte hier drin");
+    await page.getByRole("button", { name: "Verbinden" }).click();
+    await expect(page.getByRole("button", { name: "Verbinden" })).toBeEnabled({ timeout: 20_000 });
+    await expect(page.getByTestId("pairing-code")).toHaveCount(0);
+    await nothingLeft();
+  });
+
+  // The same message, but the member pastes the link in the unlocked app and types the code
+  test("hands an attacker's device nothing for a pasted link and the code without the passphrase", async ({
+    page,
+    browser,
+  }) => {
+    await setUpCompany(page);
+    const attacker = await newDevice(browser);
+    const polled: string[] = [];
+    attacker.on("response", (response) => {
+      if (response.url().endsWith("/poll")) void response.text().then((text) => polled.push(text));
+    });
+    const { link, entryCode } = await startPairing(attacker);
+    const settings = page.getByRole("link", { name: "Einstellungen" }).filter({ visible: true });
+    await settings.first().click();
+    await page.getByRole("tab", { name: "Geräte und Anmeldung" }).click();
+    await page.getByRole("button", { name: "Gerät hinzufügen" }).click();
+    await page.getByLabel("Link vom neuen Gerät").fill(link);
+    await page.getByLabel("Gerätecode vom neuen Gerät").fill(entryCode);
+    await page.getByRole("button", { name: "Verbinden" }).click();
+    await expect(page.getByRole("alert")).toHaveText(
+      "Die Passphrase stimmt nicht. Es wurde nichts gesendet.",
+    );
+    const before = polled.length;
+    await expect.poll(() => polled.length, { timeout: 15_000 }).toBeGreaterThan(before + 1);
+    expect(polled.every((text) => text === '{"state":"waiting"}')).toBe(true);
+    await expect(attacker.getByTestId("pairing-code")).toHaveCount(0);
   });
 
   test("refuses what is not a pairing link", async ({ page }) => {
@@ -158,11 +251,11 @@ test.describe("the device list", { tag: "@phone" }, () => {
   }) => {
     await setUpCompany(page);
     const device = await newDevice(browser);
-    const link = await startPairing(device);
+    const { link, entryCode } = await startPairing(device);
     await openSettings(page);
     await page.getByRole("button", { name: "Gerät hinzufügen" }).click();
     await page.getByLabel("Link vom neuen Gerät").fill(link);
-    await page.getByRole("button", { name: "Verbinden" }).click();
+    await connect(page, entryCode);
     await compareAndConfirm(page, device);
     await page.getByRole("button", { name: "Fertig" }).click();
 

@@ -70,7 +70,7 @@ Kennwort mit Nullen.
 | 1Password | 1PUX (1Password 8) | alle Kategorien: Logins, Passwörter, Server und Datenbanken als Login, Karten, Identitäten, WLAN-Router, API-Zugänge, SSH-Schlüssel, alles andere als Notiz mit seinen Feldern; Abschnitte als eigene Felder, Einmalcodes, mehrere Adressen, Tresore als Ordner, Tags, Favoriten, frühere Passwörter, archivierte Einträge; Anhänge und Häkchen aus Anmeldeformularen bleiben draußen |
 | 1Password | CSV (1Password 8) | Logins mit Einmalcode, Tags, Favoriten |
 | KeePass / KeePassXC / Passbolt | KDBX 4, die Datenbank selbst, mit Master-Passwort und auf Wunsch Schlüsseldatei | alles wie beim KeePass-2-XML (nächste Zeile); Anhänge bleiben draußen |
-| KeePass / KeePassXC | KeePass-2-XML | Gruppen als Ordner, geschützte Felder als geheime Felder, Einmalcodes (KeePassXC und KeePass 2.47+), weitere Adressen, Tags, frühere Passwörter; der Papierkorb bleibt draußen |
+| KeePass / KeePassXC | KeePass-2-XML | Gruppen als Ordner, geschützte Felder als geheime Felder, Einmalcodes (KeePassXC und KeePass 2.47+), weitere Adressen, Tags, frühere Passwörter, das Ablaufdatum als [Läuft ab am](eintraege.md#ablaufdatum) (der Tag in UTC); der Papierkorb bleibt draußen |
 | KeePassXC | CSV | Gruppen als Ordner, Einmalcodes; der Papierkorb bleibt draußen |
 | KeePass 2 | CSV | Logins mit Notizen |
 | Passbolt | CSV (KeePass-Layout) | Ordner, Einmalcodes |
@@ -123,7 +123,7 @@ sie nennt; die Beschriftung der Kopfzeile darf sich je nach Version und Sprache 
 | Tags | Tags (durch Kommas getrennt) |
 | Namen der eigenen Felder | die Namen der eigenen Felder 1 bis 10, durch Kommas getrennt |
 | Eigenes Feld 1 bis 10 | eigene Felder unter ihrem Namen (ohne Namen „Custom 1“ usw.), **geheim** |
-| Ablaufdatum (mm-dd-yyyy) | eigenes Feld „Expiry date“ als JJJJ-MM-TT |
+| Ablaufdatum (mm-dd-yyyy) | [Läuft ab am](eintraege.md#ablaufdatum); ein Datum, das Kennwort nicht lesen kann, wird das eigene Feld „Expiry date“, wie es dasteht |
 
 Der Export sagt nicht, welche eigenen Felder in Team Password Manager verschlüsselt waren; darum
 hält Kennwort alle geheim. Ein Eintrag nur mit Notizen wird eine Notiz. Projekte werden keine
@@ -387,8 +387,8 @@ Unter **Einstellungen → Exportieren** nimmst du einen Tresor oder alle Tresore
 | Format | Für | Was drin ist | Schutz |
 | --- | --- | --- | --- |
 | Verschlüsseltes JSON (empfohlen) | Kennwort selbst, als Sicherung oder für eine andere Installation | jeder Eintrag, wie er gespeichert ist: alle Arten und Felder, Verlauf, Tags, Favoriten, Einmalcodes und Passkeys; je Tresor sein Name | Argon2id und XChaCha20-Poly1305 ([F-13](sicherheitsdesign.md#f-13-verschlusselter-export-v1)) |
-| KeePass (KDBX 4) | KeePass 2, KeePassXC und alles, was KDBX liest | eine Gruppe je Tresor; Titel, Benutzername, Passwort, Adresse, Notizen, Einmalcode (`otp`), weitere Adressen (`KP2A_URL`), jedes andere Feld unter seinem Namen, geheime Felder geschützt, Tags und frühere Passwörter | Argon2id (64 MiB, 3 Durchläufe) und ChaCha20 |
-| CSV im Bitwarden-Format | andere Passwortmanager (Bitwarden, Vaultwarden, Proton Pass und alle, die Bitwardens CSV lesen) | Spalten `folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp`; der Ordner ist der Tresor, eigene Felder stehen als `Name: Wert` in `fields` | **keiner** |
+| KeePass (KDBX 4) | KeePass 2, KeePassXC und alles, was KDBX liest | eine Gruppe je Tresor; Titel, Benutzername, Passwort, Adresse, Notizen, Einmalcode (`otp`), weitere Adressen (`KP2A_URL`), jedes andere Feld unter seinem Namen, geheime Felder geschützt, Tags, frühere Passwörter und das Ablaufdatum als Ablauf des Eintrags (Beginn des Tages in UTC) | Argon2id (64 MiB, 3 Durchläufe) und ChaCha20 |
+| CSV im Bitwarden-Format | andere Passwortmanager (Bitwarden, Vaultwarden, Proton Pass und alle, die Bitwardens CSV lesen) | Spalten `folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp`; der Ordner ist der Tresor, eigene Felder und das Ablaufdatum stehen als `Name: Wert` in `fields` | **keiner** |
 
 **Die CSV-Datei ist nicht verschlüsselt.** Jeder, der sie öffnet, sieht alle Passwörter,
 Einmalcodes und Notizen; Kennwort warnt deshalb deutlich und will es bestätigt haben. Lade sie

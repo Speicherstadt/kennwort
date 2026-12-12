@@ -25,6 +25,7 @@ import { CompaniesPage } from "./companies/companies-page.tsx";
 import { type CompanySwitcher, createCompanySwitch } from "./companies/company-switch.ts";
 import { EmergencyNotice } from "./emergency/emergency-notice.tsx";
 import { markToChange } from "./entries/to-change.ts";
+import { createToday } from "./entries/today.ts";
 import { ExportPage } from "./export/export-page.tsx";
 import { Frame } from "./frame/frame.tsx";
 import { createHandover } from "./handover/handover-wiring.tsx";
@@ -32,6 +33,7 @@ import { createLabels } from "./labels/label-wiring.tsx";
 import { SecretPage } from "./links/secret-page.tsx";
 import type { MemberExits } from "./members/member-exit.tsx";
 import { MembersPage } from "./members/members-page.tsx";
+import { createOwnStatus } from "./members/own-status.ts";
 import type { Navigation, TakenFragment } from "./navigation.ts";
 import { createNotifications } from "./notifications/notifications-wiring.tsx";
 import type { LocalCopy } from "./offline/local-copy.ts";
@@ -71,16 +73,24 @@ const OpenedFrame = (props: {
   autofill: AutofillHost | undefined;
 }) => {
   const queries = createAccountQueries();
-  const { entries, sharing, exits, store, exporting, links } = createStores(props);
+  const { entries, sharing, exits, store, exporting, links, entriesLoaded } = createStores(props);
   // Loaded once the frame is on screen: an effect's compute would load anew on every change of the
   // account state, and the frame lives only as long as the account is open
   onSettled(() => void store.reload());
   const reload = () => store.reload().then(() => undefined);
   const { offline, online } = createOfflineView(() => props.copy, props.session, reload);
   const { canWrite, vaultName, shownVaults } = vaultViews(store);
-  /** Every entry this account sees, marked „Zum Ändern“ against all of them (K-306 part 5) */
+  const own = createOwnStatus(store, () => props.session.opened()?.accountId, entriesLoaded);
+  const today = createToday();
+  /**
+   * Every entry this account sees, marked „Zum Ändern“ against all of them (K-306 part 5) and
+   * against the device's calendar day (#193)
+   */
   const allEntries = createMemo(() =>
-    markToChange(namedMarks([...entries.entries(), ...sharing.entries()], peopleOf(store))),
+    markToChange(
+      namedMarks([...entries.entries(), ...sharing.entries()], peopleOf(store)),
+      today(),
+    ),
   );
   const security = createSecurity({ ...props, store, entries: allEntries, vaultName });
   const memberExits: MemberExits = {
@@ -116,9 +126,11 @@ const OpenedFrame = (props: {
         entries={allEntries}
         vaultName={vaultName}
         onNewEntry={canWrite() ? online(entries.startNew) : undefined}
+        firstSteps={own.firstSteps()}
+        waiting={own.waiting()}
         onEditEntry={online(entries.startChange)}
         editing={entries.editing}
-        editor={() => <Editor nav={props.nav} vaults={store} />}
+        editor={() => <Editor nav={props.nav} vaults={store} offline={offline()} />}
         onFavoriteEntry={online(entries.toggleFavorite)}
         onShareEntry={online(sharing.start)}
         onLinkEntry={online(links.start)}

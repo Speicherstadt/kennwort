@@ -5,6 +5,7 @@
  * fields are found by their fixed IDs (import/entry.ts, apps/web's entry-types.ts); a second link
  * is `website-2` and so on, as the import writes it.
  */
+import { EXPIRES_FIELD, isDay } from "../expiry.ts";
 import type { ExportedEntry } from "./payload.ts";
 
 export type FlatField = { name: string; value: string; secret: boolean };
@@ -19,6 +20,8 @@ export type FlatEntry = {
   totp: string;
   notes: string;
   fields: FlatField[];
+  /** „Läuft ab am“ (#193) when it holds a day: KDBX has its own place for it, CSV a line */
+  expires?: FlatField | undefined;
   /** Earlier passwords, oldest first, with when they were replaced (Unix seconds, as the app keeps it) */
   passwords: { value: string; replacedAt: number }[];
 };
@@ -32,11 +35,18 @@ export const flatCarries = (entry: Pick<ExportedEntry, "type">) => entry.type !=
 const isUrl = (id: string) => /^website(-\d+)?$/.test(id);
 const MAIN = new Set(["username", "password", "totp", "note"]);
 
+const flatField = (field: ExportedEntry["fields"][number]): FlatField => ({
+  name: field.name.trim() || field.id,
+  value: field.value,
+  secret: field.kind === "secret" || field.kind === "totp",
+});
+
 export const flatEntry = (entry: ExportedEntry): FlatEntry => {
   const filled = entry.fields.filter((field) => field.value !== "");
   const first = (id: string) => filled.find((field) => field.id === id);
   // Only the first field with a main ID goes into its column; a second one stays an extra field
   const mains = new Set([...MAIN].map((id) => first(id)));
+  const expires = filled.find((field) => field.id === EXPIRES_FIELD && isDay(field.value));
   return {
     title: entry.title,
     type: entry.type,
@@ -48,12 +58,9 @@ export const flatEntry = (entry: ExportedEntry): FlatEntry => {
     totp: first("totp")?.value ?? "",
     notes: first("note")?.value ?? "",
     fields: filled
-      .filter((field) => !mains.has(field) && !isUrl(field.id))
-      .map((field) => ({
-        name: field.name.trim() || field.id,
-        value: field.value,
-        secret: field.kind === "secret" || field.kind === "totp",
-      })),
+      .filter((field) => !mains.has(field) && !isUrl(field.id) && field !== expires)
+      .map(flatField),
+    expires: expires && flatField(expires),
     passwords: entry.history
       .filter((item) => item.fieldId === "password" && item.value !== "")
       .map((item) => ({ value: item.value, replacedAt: item.replacedAt }))
