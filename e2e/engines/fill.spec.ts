@@ -11,12 +11,14 @@ import { EXTENSION_PORT } from "./serve.ts";
 const PAGE = `http://localhost:${EXTENSION_PORT}/harness`;
 const HERE = `http://localhost:${EXTENSION_PORT}/login`;
 const LOGIN = { username: "jonas.weber", password: "Kupfer-Rohr-17!" };
-const TOP = /localhost:\d+\/harness\/(top|hidden)\.html$/;
+const TOP = /localhost:\d+\/harness\/(top|hidden|code)\.html$/;
 const SAME = /localhost:\d+\/harness\/frame\.html$/;
 
 type Answer = { ok: boolean; error?: string };
 type Harness = {
   fill(addresses: string[], origin: string): Promise<Answer>;
+  fillCode(addresses: string[], origin: string): Promise<Answer>;
+  menuPage(origin: string): Promise<Answer & { field?: string }>;
   frames(): number;
   menuIn(): string | undefined;
   menuClear(): boolean;
@@ -43,7 +45,7 @@ const values = (frame: Page | Frame) =>
 
 const openTop = async (page: Page, path = "top.html") => {
   await page.goto(`${PAGE}/${path}`);
-  if (path === "top.html") await expect.poll(() => call(page, "frames")).toBe(2);
+  if (path !== "hidden.html") await expect.poll(() => call(page, "frames")).toBe(2);
 };
 
 const errors = new WeakMap<Page, string[]>();
@@ -153,4 +155,86 @@ test("fills only the fields the page shows", async ({ page }, info) => {
   expect(await fill(page, buildOf(info))).toEqual({ ok: true });
   // The password field off the page gets nothing
   expect(await values(page)).toEqual([LOGIN.username, ""]);
+});
+
+// #183: the one-time code passes the same checks as the password, in Gecko and WebKit too
+const CODE_FRAME = /localhost:\d+\/harness\/code-frame\.html$/;
+const fillCode = (page: Page, build: Build, addresses = [HERE]) =>
+  call(page, "fillCode", addresses, EXTENSION_ORIGIN[build]);
+
+test("fills a one-time code on the exact host after the user's click into its field", async ({
+  page,
+}, info) => {
+  await openTop(page, "code.html");
+  await page.locator("#code input").click();
+  await expect.poll(() => call(page, "menuIn")).toMatch(TOP);
+  await expect.poll(() => call(page, "menuClear")).toBe(true);
+  // The worker tells the menu that it sits under a code field
+  expect(await call(page, "menuPage", EXTENSION_ORIGIN[buildOf(info)])).toMatchObject({
+    ok: true,
+    field: "code",
+  });
+  expect(await fillCode(page, buildOf(info))).toEqual({ ok: true });
+  expect(await values(page)).toEqual(["287082"]);
+});
+
+test("writes no login into a field for a one-time code", async ({ page }, info) => {
+  await openTop(page, "code.html");
+  await page.locator("#code input").click();
+  await expect.poll(() => call(page, "menuClear")).toBe(true);
+  expect(await fill(page, buildOf(info))).toEqual({ ok: false, error: "no-field" });
+  expect(await values(page)).toEqual([""]);
+});
+
+test("fills no one-time code on another host, without a menu or under a cover", async ({
+  page,
+}, info) => {
+  await openTop(page, "code.html");
+  // No menu was opened by the user: nothing to fill
+  expect(await fillCode(page, buildOf(info))).toEqual({ ok: false, error: "no-menu" });
+  // A focus the page makes up opens none either
+  await page.evaluate(() => {
+    const field = document.querySelector("#code input") as HTMLInputElement;
+    field.dispatchEvent(new FocusEvent("focusin", { bubbles: true, composed: true }));
+  });
+  await page.waitForTimeout(300);
+  expect(await call(page, "menuIn")).toBeUndefined();
+
+  await page.locator("#code input").click();
+  await expect.poll(() => call(page, "menuIn")).toMatch(TOP);
+  for (const addresses of [
+    [`http://127.0.0.1:${EXTENSION_PORT}/login`],
+    [`http://localhost.evil.test:${EXTENSION_PORT}/`],
+    [`http://www.localhost:${EXTENSION_PORT}/`],
+    [`https://localhost:${EXTENSION_PORT}/login`],
+  ]) {
+    expect(await fillCode(page, buildOf(info), addresses)).toEqual({
+      ok: false,
+      error: "no-match",
+    });
+  }
+  await page.evaluate(() => document.documentElement.style.setProperty("opacity", "0.01"));
+  expect(await fillCode(page, buildOf(info))).toEqual({ ok: false, error: "menu-hidden" });
+  expect(await values(page)).toEqual([""]);
+});
+
+test("fills a one-time code into a frame of the page's own origin, never a foreign one", async ({
+  page,
+}, info) => {
+  await openTop(page, "code.html");
+  await page.frameLocator("#same").locator("input").click();
+  await expect.poll(() => call(page, "menuIn")).toMatch(CODE_FRAME);
+  expect(await fillCode(page, buildOf(info), [`http://localhost:${EXTENSION_PORT}/`])).toEqual({
+    ok: true,
+  });
+  const sameFrame = page.frame({ url: CODE_FRAME });
+  expect(sameFrame && (await values(sameFrame))).toEqual(["287082"]);
+
+  // The foreign frame's content script opens no menu, so no code can be asked for into it
+  await page.frameLocator("#foreign").locator("input").click();
+  await page.waitForTimeout(300);
+  expect(await call(page, "menuIn")).toMatch(CODE_FRAME);
+  const foreign = page.frame({ url: /127\.0\.0\.1:\d+\/harness\/code-frame\.html/ });
+  expect(foreign && (await values(foreign))).toEqual([""]);
+  expect(await values(page)).toEqual([""]);
 });

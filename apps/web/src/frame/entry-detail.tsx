@@ -6,6 +6,7 @@
 import type { ShownEntry } from "@kennwort/client/entries/entries.ts";
 import { entryIcon } from "@kennwort/client/entries/entry-icon.ts";
 import { typeLabel } from "@kennwort/client/entries/entry-types.ts";
+import { EXPIRES_FIELD } from "@kennwort/core";
 import { Button, buttonClass, cn, getLocale, Icon, Menu, m, type Toasts } from "@kennwort/ui";
 import {
   ArrowLeft,
@@ -20,6 +21,7 @@ import {
 import type { JSX } from "@solidjs/web";
 import { For, Show } from "solid-js";
 import { entries as demoEntries, vaultName as demoVaultName } from "../demo.ts";
+import { shownDay } from "../entries/expiry-text.ts";
 import type { Navigation } from "../navigation.ts";
 import { type ListFilter, routePath } from "../routes.ts";
 import {
@@ -150,7 +152,7 @@ const Detail = (props: {
             ) : (
               <Field
                 label={f.label}
-                value={f.value}
+                value={f.id === EXPIRES_FIELD ? shownDay(f.value) : f.value}
                 secret={f.kind === "secret"}
                 mono={f.kind === "url"}
                 multiline={f.kind === "note"}

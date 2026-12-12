@@ -4,6 +4,7 @@
  * everything else becomes the owner's own field. Empty fields are left out, a second field with
  * the same ID gets `-2`, `-3`, and notes go into a note field at the end.
  */
+import { EXPIRES_FIELD, isDay } from "../expiry.ts";
 import type { EntryContent, Field } from "../sync/content.ts";
 import type { ImportedEntry } from "./types.ts";
 
@@ -42,6 +43,8 @@ const TEMPLATE = {
   email: ["Email", "email"],
   phone: ["Phone", "text"],
   address: ["Address", "note"],
+  // „Läuft ab am“ of every type (#193, expiry.ts): a calendar day as YYYY-MM-DD
+  expires: ["Expires on", "text"],
 } as const satisfies Record<string, readonly [string, Kind]>;
 
 export type TemplateId = keyof typeof TEMPLATE;
@@ -153,6 +156,13 @@ export const login = (parts: LoginParts): ImportedEntry => {
     history: parts.history,
   });
 };
+
+/**
+ * An entry's expiry (#193): the template field when the export's date is a day of the calendar,
+ * otherwise an own field under the export's name with the date as written, so nothing is lost
+ */
+export const expires = (day: string, name: string, written = day): DraftField =>
+  isDay(day) ? known(EXPIRES_FIELD, day) : custom(name, written);
 
 /** An expiry date as MM/YYYY (or as much of it as the export has) */
 export const expiry = (month: string, year: string): string => {

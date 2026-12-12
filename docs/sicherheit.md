@@ -16,7 +16,7 @@ kannst sie nur lesen, ändern muss sie jemand im Tresor, aus dem sie kommen.
 
 ## Was die Seite zeigt
 
-Oben stehen vier Zahlen, darunter je eine Liste:
+Oben stehen fünf Zahlen, darunter je eine Liste:
 
 - **In Datenlecks**: Passwörter, die in der Liste bekannter Datenlecks von Have I Been Pwned stehen,
   mit der Zahl, wie oft sie dort vorkommen. Nur, wenn du die [Prüfung](#prufung-gegen-datenlecks)
@@ -25,13 +25,16 @@ Oben stehen vier Zahlen, darunter je eine Liste:
 - **Mehrfach verwendet**: dasselbe Passwort in mehr als einem Eintrag, mit der Zahl der Einträge.
 - **Zum Ändern markiert**: Einträge, deren geheime Felder jemand lesen konnte, der gegangen ist
   ([Wenn jemand geht](tresore.md#wenn-jemand-geht)).
+- **Läuft bald ab**: Einträge, deren [Ablaufdatum](eintraege.md#ablaufdatum) in höchstens 30 Tagen
+  erreicht oder schon vorbei ist, das früheste Datum zuerst (Abgelaufenes steht oben).
 
 Jede Zeile nennt den Titel und darunter, warum der Eintrag dort steht; ein Tipp auf den Titel öffnet
 den Eintrag. Ein Passwort zeigt die Seite nie.
 
 ## Jetzt ändern
 
-Neben jedem Eintrag mit Website steht **Jetzt ändern**. Es öffnet in einem neuen Tab die Seite, die
+Neben jedem Eintrag mit Website steht **Jetzt ändern**, außer unter „Läuft bald ab“: Dort hilft
+kein neues Passwort, sondern ein späteres Ablaufdatum. Es öffnet in einem neuen Tab die Seite, die
 die Website selbst für das Ändern von Passwörtern nennt: `/.well-known/change-password` nach dem
 W3C-Vorschlag „A Well-Known URL for Changing Passwords“, etwa
 `https://portal.grosshandel.de/.well-known/change-password`. Kennt eine Website die Adresse nicht,

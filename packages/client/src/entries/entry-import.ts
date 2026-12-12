@@ -28,7 +28,7 @@ export type ImportWrite =
   | { kind: "new"; content: EntryContent }
   | { kind: "code"; entryIdText: string; totp: string };
 
-/** The queue as it was before for these entries: the changes made since out, earlier ones back */
+/** The queue as it was before for these entries: their new changes out, earlier ones back */
 export const queuedAsBefore = (
   state: VaultState,
   before: Device["queue"],

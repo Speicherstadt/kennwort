@@ -91,4 +91,38 @@ describe("flatEntry", () => {
       { name: "Fremd", value: "ebenso keiner", secret: false },
     ]);
   });
+
+  // #193: „Läuft ab am“ on its own, so KDBX can write it as the entry's expiry
+  it("takes the expiry day out of the extra fields; one that is no day stays a field", () => {
+    const expires = (value: string) => ({
+      ...banking,
+      fields: [
+        { id: "expires", name: "Läuft ab am", value, kind: "text" as const },
+        { id: "field-1", name: "Kundennummer", value: "7788-1", kind: "text" as const },
+      ],
+    });
+    const customer = { name: "Kundennummer", value: "7788-1", secret: false };
+    expect(flatEntry(expires("2027-01-31"))).toMatchObject({
+      expires: { name: "Läuft ab am", value: "2027-01-31", secret: false },
+      fields: [customer],
+    });
+    const unread = flatEntry(expires("Ende Januar"));
+    expect(unread.expires).toBeUndefined();
+    expect(unread.fields).toEqual([
+      { name: "Läuft ab am", value: "Ende Januar", secret: false },
+      customer,
+    ]);
+    expect(flatEntry(expires("")).expires).toBeUndefined();
+    // A day in another field is that field's value, not the entry's expiry
+    const bought = {
+      id: "field-1",
+      name: "Gekauft am",
+      value: "2025-03-01",
+      kind: "text" as const,
+    };
+    const other = flatEntry({ ...banking, fields: [bought] });
+    expect(other.expires).toBeUndefined();
+    expect(other.fields).toEqual([{ name: "Gekauft am", value: "2025-03-01", secret: false }]);
+    expect(flatEntry(banking).expires).toBeUndefined();
+  });
 });

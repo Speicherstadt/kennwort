@@ -129,3 +129,42 @@ describe("entry detail: tags, Zum Ändern, earlier passwords", () => {
     expect(note?.textContent).not.toContain("schwach");
   });
 });
+
+// #193: „Läuft ab am“ in the detail: the day as a date, and the reminder under „Zum Ändern“
+describe("entry detail: expiry", () => {
+  const expiring = (expiresIn: number | undefined, day = "2026-12-31") => {
+    const base = entry("edit");
+    return {
+      ...base,
+      fields: [
+        ...base.fields,
+        { id: "expires", label: "Läuft ab am", value: day, kind: "text" as const },
+      ],
+      expires: day,
+      expiresIn,
+    };
+  };
+  const noteOf = (found: ShownEntry) =>
+    shownIn(found).root.querySelector('[role="note"]')?.textContent;
+
+  it("shows the day as a date in the app's language", () => {
+    const { root } = shownIn(expiring(undefined));
+    const fields = root.querySelector('[aria-label="Felder"]');
+    expect(fields?.textContent).toContain("Läuft ab am");
+    expect(fields?.textContent).toContain("31.12.2026");
+    expect(fields?.textContent).not.toContain("2026-12-31");
+    expect(root.querySelector('[role="note"]')).toBeNull();
+  });
+
+  it("says when the entry expires, from 30 days before", () => {
+    expect(noteOf(expiring(20))).toContain("Läuft in 20 Tagen ab, am 31.12.2026.");
+    dispose();
+    expect(noteOf(expiring(1))).toContain("Läuft morgen ab, am 31.12.2026.");
+    dispose();
+    expect(noteOf(expiring(0))).toContain("Läuft heute ab.");
+    dispose();
+    expect(noteOf(expiring(-3))).toContain("Ist am 31.12.2026 abgelaufen.");
+    dispose();
+    expect(shownIn(expiring(31)).root.querySelector('[role="note"]')).toBeNull();
+  });
+});

@@ -87,7 +87,7 @@ docker compose exec kennwort /app/kennwort-server status    # Podman: podman exe
 ```
 
 Weicht `schema.applied` von `known` ab, passt die Datenbank nicht zur Version des Servers
-([Updates](updates.md)); `lastBackupAt` ist `null`, solange nie ein `backup` lief. Der Befehl fragt
+([Updates](updates.md)); `lastBackupAt` ist `null`, solange nie ein Backup lief. Der Befehl fragt
 `GET /operator/status` auf dem Server selbst mit dem Token als `Authorization: Bearer …`; ein
 Monitoring im selben Container-Netz kann das genauso.
 
