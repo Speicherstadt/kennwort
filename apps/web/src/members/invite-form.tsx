@@ -1,6 +1,6 @@
 /** The form on the members page that invites someone and shows the link to copy (K-304) */
 import { cleanMemberName, MEMBER_NAME_LENGTH } from "@kennwort/core";
-import { Button, Icon, Input, m, panelClass, panelTitleClass } from "@kennwort/ui";
+import { Button, Icon, Input, m, panelClass, panelTitleClass, verbatim } from "@kennwort/ui";
 import { Copy } from "@kennwort/ui/icons";
 import { createSignal, Show } from "solid-js";
 
@@ -70,6 +70,7 @@ export const InviteForm = (props: { onInvite: (label: string) => Promise<string 
               label={m.members_invite_link()}
               value={made()}
               readonly
+              {...verbatim}
               hint={m.members_invite_hint()}
               data-testid="invitation-link"
             />

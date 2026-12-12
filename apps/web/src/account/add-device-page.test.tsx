@@ -145,3 +145,15 @@ describe("the add-device page", () => {
     },
   );
 });
+
+// The link and the code are no words: no spell check (some browsers ask a service on the net),
+// no capital first letter, no autocorrect. Solid 2 leaves the attribute out for `false`
+it("keeps the link and the device code from the browser's spell check", async () => {
+  const root = mount(await setup(), undefined);
+  for (const label of ["Link vom neuen Gerät", "Gerätecode vom neuen Gerät"]) {
+    const input = field(root, label);
+    expect(input?.getAttribute("spellcheck")).toBe("false");
+    expect(input?.getAttribute("autocapitalize")).toBe("off");
+    expect(input?.getAttribute("autocorrect")).toBe("off");
+  }
+});

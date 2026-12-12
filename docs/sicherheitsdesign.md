@@ -2831,7 +2831,9 @@ Ein Mitglied schickt einen Eintrag oder einen freien Text an jemanden ohne Konto
    ([P-10](#p-10-einzelnen-eintrag-teilen)).
 2. **Öffnen.** Die Seite `/s/<abruf-ID>` der Web-App braucht kein Konto. Die App nimmt das
    Fragment vor dem ersten Rendern aus Adresse, Verlauf und Router (`takeStartFragment`, wie beim
-   Kit, der Kopplung und der Einladung) und lädt sonst nichts. Erst ein Klick auf **Anzeigen**
+   Kit, der Kopplung und der Einladung) und lädt sonst nichts. Nach einem Abruf, den der Server
+   gezählt hat, merkt sich der Tab im `sessionStorage` die Abruf-ID (nie das Geheimnis), damit
+   die Seite nach einem Neuladen sagen kann, dass der Link hier schon geöffnet wurde. Erst ein Klick auf **Anzeigen**
    ruft `POST /auth/links/<abruf-ID>/open` auf. Zwei Schritte mit Absicht: Linkvorschauen in
    Chats und Mailprogrammen und Scanner, die jede Adresse laden, holen nur die statische Seite,
    und selbst wer sie mit JavaScript rendert, klickt nicht; der Abruf ist ein POST, den kein

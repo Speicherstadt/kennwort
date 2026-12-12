@@ -245,7 +245,7 @@ test.describe("the phone", { tag: "@phone" }, () => {
         ["Schwach", "1"],
         ["Mehrfach verwendet", "0"],
         ["In Datenlecks", "nicht geprüft"],
-        ["Zum Ändern markiert", "0"],
+        ["Nach Austritt zu ändern", "0"],
       ] as const;
       for (const [term, value] of counts) {
         const label = vault.getByRole("term").filter({ hasText: term });

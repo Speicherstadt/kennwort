@@ -10,7 +10,17 @@ import { Button, createToasts, Input, m, Toaster } from "@kennwort/ui";
 import { createSignal, For, Match, Show, Switch, untrack } from "solid-js";
 import { Card } from "../account/form.tsx";
 import { Field } from "../frame/secret-field.tsx";
-import { fetchSecret, openFetched, readSecretLink, type SecretView } from "./secret.ts";
+import {
+  fetchSecret,
+  openFetched,
+  readSecretLink,
+  rememberOpened,
+  type SecretView,
+  startView,
+} from "./secret.ts";
+
+/** What a fetch that went through shows: the server counted it */
+const TAKEN = new Set<SecretView["state"]>(["open", "passphrase", "damaged"]);
 
 const notice = (view: SecretView) =>
   view.state === "gone"
@@ -23,7 +33,9 @@ const notice = (view: SecretView) =>
           ? m.secret_damaged()
           : view.state === "broken"
             ? m.secret_broken()
-            : undefined;
+            : view.state === "reloaded"
+              ? m.secret_reloaded()
+              : undefined;
 
 const PassphraseForm = (props: { wrong: boolean; onSubmit: (passphrase: string) => void }) => {
   const [passphrase, setPassphrase] = createSignal("");
@@ -92,11 +104,15 @@ export const SecretPage = (props: {
   // Deliberately read once: the app renders this page anew for every link it takes
   const link = untrack(() => readSecretLink(props.fetchId, props.hash));
   const toasts = createToasts();
-  const [view, setView] = createSignal<SecretView>(link ? { state: "ready" } : { state: "broken" });
+  const [view, setView] = createSignal<SecretView>(untrack(() => startView(props.fetchId, link)));
   const reveal = async () => {
     if (!link) return;
     setView({ state: "loading" });
-    setView(await fetchSecret(props.fetchLink, link));
+    const fetched = await fetchSecret(props.fetchLink, link);
+    // Only a fetch that went through counted against the link; without one a reload is no reason
+    // to say so
+    if (TAKEN.has(fetched.state)) rememberOpened(link.fetchId);
+    setView(fetched);
   };
   const unlock = async (passphrase: string) => {
     const shown = view();

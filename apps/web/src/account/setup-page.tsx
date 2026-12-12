@@ -1,5 +1,5 @@
 /** The first owner of a company (P-01, P-07): setup code and passphrase, then the recovery kit */
-import { Button, Input, m } from "@kennwort/ui";
+import { Button, Input, m, verbatim } from "@kennwort/ui";
 import { createSignal, Show } from "solid-js";
 import type { Navigation } from "../navigation.ts";
 import type { NewKeys, Session } from "../session/session.ts";
@@ -46,7 +46,11 @@ export const SetupPage = (props: { nav: Navigation; session: Session }) => {
   const [keys, setKeys] = createSignal<NewKeys>();
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
-    const problem = passphraseProblem(passphrase().value, passphrase().repeated);
+    // What is missing first, top to bottom: an empty form is not „too short“ (issue 199)
+    const problem =
+      code().trim() === ""
+        ? ("code-missing" as const)
+        : passphraseProblem(passphrase().value, passphrase().repeated);
     if (problem) return setError(errorText(problem));
     setBusy(true);
     const result = await props.session.setUp(code(), passphrase().value);
@@ -64,6 +68,7 @@ export const SetupPage = (props: { nav: Navigation; session: Session }) => {
               label={m.setup_code()}
               hint={m.setup_code_hint()}
               autocomplete="off"
+              {...verbatim}
               onInput={(event) => setCode(event.currentTarget.value)}
             />
             <PassphraseFields onInput={(value, repeated) => setPassphrase({ value, repeated })} />
