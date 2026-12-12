@@ -8,7 +8,16 @@ import { entryIcon } from "@kennwort/client/entries/entry-icon.ts";
 import { typeLabel } from "@kennwort/client/entries/entry-types.ts";
 import { EXPIRES_FIELD } from "@kennwort/core";
 import { Button, buttonClass, cn, getLocale, Icon, Menu, m, type Toasts } from "@kennwort/ui";
-import { ArrowLeft, Ellipsis, KeyRound, Link2, Pencil, QrCode, Share2 } from "@kennwort/ui/icons";
+import {
+  ArrowLeft,
+  Ellipsis,
+  KeyRound,
+  Link2,
+  Pencil,
+  QrCode,
+  Share2,
+  Trash2,
+} from "@kennwort/ui/icons";
 import type { JSX } from "@solidjs/web";
 import { For, Show } from "solid-js";
 import { entries as demoEntries, vaultName as demoVaultName } from "../demo.ts";
@@ -35,12 +44,14 @@ const date = (time: number) =>
 
 /**
  * The ways to pass the entry on, behind „⋯“ beside the star and „Bearbeiten“ (the one primary
- * action); each greyed out where this account may not use it
+ * action); each greyed out where this account may not use it. „Löschen …“ comes last and only where
+ * this account may delete the entry: who may only read does not see it at all (issue 176)
  */
 const MoreActions = (props: {
   onShare?: (() => void) | undefined;
   onLink?: (() => void) | undefined;
   onLabel?: (() => void) | undefined;
+  onDelete?: (() => void) | undefined;
 }) => (
   <Menu
     label={m.detail_more()}
@@ -62,6 +73,16 @@ const MoreActions = (props: {
       ...(props.onLabel
         ? [{ label: m.detail_label(), icon: QrCode, onSelect: () => props.onLabel?.() }]
         : []),
+      ...(props.onDelete
+        ? [
+            {
+              label: m.detail_delete(),
+              icon: Trash2,
+              danger: true,
+              onSelect: () => props.onDelete?.(),
+            },
+          ]
+        : []),
     ]}
   />
 );
@@ -77,6 +98,7 @@ const Detail = (props: {
   onShare?: (() => void) | undefined;
   onLink?: (() => void) | undefined;
   onLabel?: (() => void) | undefined;
+  onDelete?: (() => void) | undefined;
   onFavorite?: (() => Promise<Saved> | undefined) | undefined;
 }) => (
   <div
@@ -117,7 +139,12 @@ const Detail = (props: {
           >
             <Icon icon={Pencil} /> <span class="hidden sm:inline">{m.detail_edit()}</span>
           </Button>
-          <MoreActions onShare={props.onShare} onLink={props.onLink} onLabel={props.onLabel} />
+          <MoreActions
+            onShare={props.onShare}
+            onLink={props.onLink}
+            onLabel={props.onLabel}
+            onDelete={props.onDelete}
+          />
         </div>
       </div>
       <TagList tags={props.entry.tags} />
@@ -173,6 +200,8 @@ export const EntryDetail = (props: {
   onLink?: ((entry: ShownEntry) => void) | undefined;
   /** A QR label for the device the entry is for (K-605); not for an entry shared with this account */
   onLabel?: ((entry: ShownEntry) => void) | undefined;
+  /** Asks before an entry of a vault this account may edit goes to the trash (issue 176) */
+  onDelete?: ((entry: ShownEntry) => void) | undefined;
   /** Marks an entry of a vault this account may edit as a favorite, or no longer (K-306 part 5) */
   onFavorite?: ((entry: ShownEntry) => Promise<Saved>) | undefined;
   /** The inline editor, shown in this pane instead of the entry while it is open */
@@ -253,6 +282,11 @@ const Shown = (
             onLabel={
               props.onLabel && found.sharedBy === undefined
                 ? () => props.onLabel?.(found)
+                : undefined
+            }
+            onDelete={
+              props.onDelete && found.editable !== false && found.sharedBy === undefined
+                ? () => props.onDelete?.(found)
                 : undefined
             }
             onFavorite={

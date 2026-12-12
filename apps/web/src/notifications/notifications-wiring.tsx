@@ -1,6 +1,6 @@
 /**
  * What the opened app does with notifications (K-602): the bell in the frame, the page, and the
- * live channel. Names come from the vaults' load on this device, never from the server's word.
+ * live channel, which also says when a vault's entries changed. Names come from the vaults' load on this device, never from the server's word.
  */
 import type { NotificationApi } from "@kennwort/client/session/notifications-api.ts";
 import { encodeBytes } from "@kennwort/core";
@@ -43,7 +43,10 @@ export const createNotifications = (
         onOpen={() => void store.reload()}
       />
     ),
-    live: () => <NotificationsLive deps={deps} send={props.api.syncFetch} />,
+    /** onVault: a vault has a new version of an entry, or (no ID) any of them may have (P-21) */
+    live: (onVault?: (vaultIdText?: string) => void) => (
+      <NotificationsLive deps={deps} send={props.api.syncFetch} onVault={onVault} />
+    ),
   };
 };
 

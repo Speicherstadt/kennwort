@@ -84,7 +84,8 @@ export const loadSharedWithMe = async (
   const entries = [...found.values()];
   if (entries.some((e) => (opened.state.versions[e.idText] ?? 0) < e.version))
     await session.updateState(api, higherVersions(entries));
-  return entries;
+  // An entry in the trash is seen (its version counts, E-13) but not shown (P-09)
+  return entries.filter((entry) => entry.content.trashedAt === undefined);
 };
 
 /** The shared entries while the account is open; a load that fails keeps what was there */

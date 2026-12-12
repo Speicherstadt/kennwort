@@ -68,6 +68,8 @@ export const createStores = (props: {
   const store: VaultStore = createVaultStore(props.api, props.session, async (loaded) => {
     await Promise.all([entries.load(loaded.vaults, loaded.trust), sharing.load(loaded)]);
     setEntriesLoaded(true);
+    // Not awaited: what lay in the trash for its thirty days is deleted for good (issue 176)
+    void entries.purgeExpired();
     // Not awaited: the catch-up reloads itself, and waits for an exit that runs (createExits)
     void exits.catchUp(loaded);
     // Emergency grants behind a key rotation are made anew with the current keys (P-14)
