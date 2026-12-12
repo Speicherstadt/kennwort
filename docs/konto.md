@@ -414,7 +414,7 @@ aktiv. Ist eine geprüfte neue Version bereit, zeigt Kennwort **Neue Version ber
 Kennwort hält auf jedem Gerät, auf dem du entsperrt hast, eine verschlüsselte Kopie deines Kontos
 und deiner Tresore. Ist der Server nicht erreichbar – im Keller ohne Netz, im Flugzeug, bei einer
 Störung –, entsperrst du trotzdem mit deiner Passphrase und liest deine Einträge. Kennwort zeigt
-dann unten **Offline – nur lesen** mit der Zeit des letzten Abgleichs. Anlegen, Bearbeiten,
+dann unten **Offline – nur lesen** mit der Zeit des letzten Abgleichs. Anlegen, Bearbeiten, Löschen,
 Favoriten und Teilen gehen erst wieder mit Verbindung; sobald der Server antwortet, gleicht
 Kennwort von selbst ab und der Hinweis verschwindet. Der Hinweis kommt, sobald der Server nicht
 antwortet; meldet dein Browser, dass die Verbindung weg ist, fragt Kennwort gleich nach. Ein Formular, das gerade offen ist, behält

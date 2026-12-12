@@ -13,6 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runOnTerminal, runPiped } from "./run-cli.test-kit.ts";
 import {
   DATEV_PASSWORD,
+  DELETED_ENTRIES,
   JONAS_PASSPHRASE,
   setUpWeber,
   WEBER_ENTRIES,
@@ -116,6 +117,17 @@ describe("kennwort against the real server", { timeout: 120_000 }, () => {
     for (const entry of WEBER_ENTRIES)
       for (const field of entry.fields.filter((f) => f.kind === "secret" || f.kind === "totp"))
         expect(ran.stdout + ran.stderr).not.toContain(field.value);
+  });
+
+  it("shows no entry from the trash and none deleted for good", async () => {
+    for (const entry of DELETED_ENTRIES) {
+      const got = await passphraseStdin(["get", entry.title, "--yes"]);
+      expect(got.code).toBe(4);
+      expect(got.stdout).toBe("");
+      const found = await passphraseStdin(["search", entry.title]);
+      expect(found.code).toBe(4);
+      expect(found.stdout).toBe("");
+    }
   });
 
   it("finds nothing by a password", async () => {

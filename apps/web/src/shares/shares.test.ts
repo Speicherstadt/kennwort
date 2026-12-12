@@ -65,6 +65,21 @@ describe("sharing an entry (P-10)", () => {
     expect(await readsAs(w, reader(w, w.max, "t-max"))).toEqual([]);
   });
 
+  it("shows a shared entry no more once it lies in the trash, and again once it is restored", async () => {
+    const w = await sparkasseInBuero();
+    await share(w, w.anna);
+    const anna = reader(w, w.anna, "t-anna");
+    expect((await readsAs(w, anna))?.length).toBe(1);
+    await w.store.trashEntry(w.vault.idText, w.entryIdText);
+    expect(await readsAs(w, anna)).toEqual([]);
+    // The version counts as seen all the same: the entry from before the trash is a rollback (E-13)
+    expect(anna.state().versions).toEqual({ [w.entryIdText]: 2 });
+    await w.store.restoreEntry(w.vault.idText, w.entryIdText);
+    expect((await readsAs(w, anna))?.map((e) => [e.version, e.content])).toEqual([
+      [3, sparkasseLogin],
+    ]);
+  });
+
   it("refuses a last day that is over and an entry the device holds no key for", async () => {
     const w = await sparkasseInBuero();
     expect(await share(w, w.anna, 1)).toEqual({ ok: false, error: "past" });

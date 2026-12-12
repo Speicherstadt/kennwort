@@ -10,6 +10,7 @@ import {
   type Release,
   type Statement,
   sealRecord,
+  sealTombstone,
 } from "@kennwort/core";
 import {
   anna,
@@ -60,6 +61,19 @@ const record = sealRecord(
   bank,
   entryHash(logEntries[2] as (typeof logEntries)[number]),
 );
+// Issue 176: an entry in the trash and one deleted for good are no part of what emergency access
+// opens
+const lastSeen = entryHash(logEntries[2] as (typeof logEntries)[number]);
+const author = { id: jonas.id, edSecretKey: jonas.ed.secretKey };
+const inTrash = sealRecord(
+  author,
+  ring,
+  new Uint8Array(16).fill(0xe2),
+  2,
+  { ...bank, trashedAt: 1_800_000_000 },
+  lastSeen,
+);
+const tombstone = sealTombstone(author, ring, new Uint8Array(16).fill(0xe3), 3, lastSeen);
 const names = new Map(
   [jonas, anna, max, sandra].map((p, i) => [p, ["Jonas", "Anna", "Max", "Sandra"][i]]),
 );
@@ -126,7 +140,7 @@ export const server = () => {
             ),
           },
         ],
-        records: [record],
+        records: [record, inTrash, tombstone],
       },
     ],
     auditAction: async (_t: string, action: string, subject: string) =>

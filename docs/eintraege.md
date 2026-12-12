@@ -2,7 +2,7 @@
 title: Einträge
 description: >-
   Wie Kennwort Zugänge in Tresoren speichert: die Arten von Einträgen und eigene Felder, einen
-  Eintrag anlegen, ändern und einzeln teilen, das Ablaufdatum mit Erinnerung, frühere Passwörter,
+  Eintrag anlegen, ändern, löschen und einzeln teilen, das Ablaufdatum mit Erinnerung, frühere Passwörter,
   Favoriten, Tags, die Suche und „Zum Ändern“, Passwörter und Passphrasen erzeugen, was ein Gerät prüft, bevor es einen Eintrag
   zeigt, und was der Server davon sieht.
 ---
@@ -129,6 +129,30 @@ Einmalcodes zeigt Kennwort auch hier nie.
 Haben zwei Geräte dasselbe Feld gleichzeitig geändert, kommt der Wert, der nicht bleibt, ebenfalls
 in die früheren Werte des Eintrags; geheime Felder zeigt Kennwort davon unter
 **Frühere Passwörter**.
+
+## Einen Eintrag löschen
+
+**⋯ → Löschen …** im Eintrag fragt nach und legt ihn dann in den **Papierkorb** seines Tresors.
+Er verschwindet aus Liste, Suche, „Zum Ändern“ und Export, die Extension füllt ihn nicht mehr aus,
+und die CLI findet ihn nicht mehr. Auf anderen Geräten, die gerade offen sind, geschieht das sofort.
+
+Unter der Liste eines Tresors (und unter „Alle Einträge“) steht **Papierkorb · N**, sobald dort etwas
+liegt. Darin stehen die gelöschten Einträge mit ihrem Tresor und dem letzten Tag:
+
+- **Wiederherstellen** holt den Eintrag zurück, mit allen Feldern, früheren Passwörtern, Tags und
+  seinen Freigaben.
+- Das Papierkorb-Symbol daneben löscht ihn nach einer zweiten Frage **endgültig**: auf allen
+  Geräten, und der Server wirft alle Versionen des Eintrags und seine Freigaben weg. Das lässt sich
+  nicht zurücknehmen.
+
+Nach 30 Tagen im Papierkorb wird ein Eintrag endgültig gelöscht: Kein Gerät zeigt ihn mehr, und die
+Web-App oder Handy-App der nächsten Person, die im Tresor bearbeiten darf, löscht ihn beim Öffnen
+auch auf dem Server.
+
+Löschen, wiederherstellen und endgültig löschen darf, wer im Tresor bearbeiten oder verwalten darf.
+Wer nur liest, sieht weder **Löschen …** noch den Papierkorb, und der Server nimmt es von ihm nicht
+an. Wer das Passwort eines gelöschten Eintrags gesehen hat, kennt es weiter: Ändere es beim Dienst,
+wenn das eine Rolle spielt.
 
 ## Favoriten und Tags
 
@@ -260,10 +284,14 @@ Einstellung.
 Bevor Kennwort einen Eintrag zeigt, prüft dein Gerät, dass ihn ein Mitglied mit dem Recht zu
 bearbeiten signiert hat, dass er zu diesem Tresor und dieser Stelle gehört und dass er nicht
 älter ist als eine Version, die das Gerät schon kannte. Einen Eintrag, der nicht passt, zeigt es
-nicht. Wie das im Einzelnen geschützt ist, steht im
+nicht. Auch dass ein Eintrag endgültig gelöscht ist, glaubt es nur einem Mitglied, das bearbeiten
+darf, und nicht dem Server: Verschwindet ein Eintrag ohne eine solche Löschung, zeigt dein Gerät ihn
+weiter, wie es ihn kannte; taucht ein endgültig gelöschter wieder auf, zeigt es ihn nicht. Wie das
+im Einzelnen geschützt ist, steht im
 [Sicherheitsdesign](sicherheitsdesign.md#p-09-eintrage-speichern-und-lesen).
 
-Der Server bekommt nur Geheimtexte: Er sieht, dass es einen Eintrag gibt, wie groß er ist und wann
-er sich geändert hat, aber weder Titel noch Benutzername, Passwort oder Website. Einträge und
+Der Server bekommt nur Geheimtexte: Er sieht, dass es einen Eintrag gibt, wie groß er ist, wann
+er sich geändert hat und dass er endgültig gelöscht wurde, aber weder Titel noch Benutzername,
+Passwort oder Website, und auch nicht, ob er im Papierkorb liegt. Einträge und
 ihre Änderungen gibt er nur an Mitglieder des Tresors und einen geteilten Eintrag an die Person,
 mit der er geteilt ist.

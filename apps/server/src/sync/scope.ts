@@ -2,10 +2,10 @@
  * The vaults and entry records of one company (K-204). Like the company scope, every query filters
  * by the session's company: a vault of another company does not exist for these functions.
  */
-import { EntryRecord, encodeBytes } from "@kennwort/core";
-import { and, asc, eq, max, sql } from "drizzle-orm";
+import { EntryRecord, encodeBytes, isTombstone } from "@kennwort/core";
+import { and, asc, eq, lt, max, sql } from "drizzle-orm";
 import type { Db } from "../db/database.ts";
-import { entryRecords, vaults } from "../db/schema.ts";
+import { entryRecords, entryShares, vaults } from "../db/schema.ts";
 
 type Row = typeof entryRecords.$inferSelect;
 
@@ -38,7 +38,7 @@ const toRecord = (row: Row): EntryRecord =>
 
 export type Appended =
   | { stored: true }
-  | { stored: false; current: EntryRecord | undefined; epoch?: true };
+  | { stored: false; current: EntryRecord | undefined; epoch?: true; deleted?: true };
 
 export const syncScope = (db: Db, companyId: string) => {
   const vault = (vaultId: string) =>
@@ -104,7 +104,8 @@ export const syncScope = (db: Db, companyId: string) => {
         : undefined,
     /**
      * Stores a record only as the next version of its entry (P-21) and only in the vault's current
-     * epoch (P-11); else names the current one
+     * epoch (P-11); else names the current one. A tombstone ends the entry (P-09): the versions
+     * before it and the entry's shares are dropped, and only another tombstone follows one
      */
     append: (record: EntryRecord, storedAt: number, epoch: number): Appended | undefined => {
       const vaultId = encodeBytes(record.vaultId);
@@ -113,7 +114,24 @@ export const syncScope = (db: Db, companyId: string) => {
         const current = latestOf(vaultId, encodeBytes(record.entryId));
         if (record.epoch !== epoch) return { stored: false, current, epoch: true as const };
         if ((current?.version ?? 0) + 1 !== record.version) return { stored: false, current };
+        const entryId = encodeBytes(record.entryId);
+        const gone = isTombstone(record);
+        if (current && isTombstone(current) && !gone)
+          return { stored: false, current, deleted: true as const };
         tx.insert(entryRecords).values(toRow(record, storedAt)).run();
+        if (!gone) return { stored: true };
+        tx.delete(entryRecords)
+          .where(
+            and(
+              eq(entryRecords.vaultId, vaultId),
+              eq(entryRecords.entryId, entryId),
+              lt(entryRecords.version, record.version),
+            ),
+          )
+          .run();
+        tx.delete(entryShares)
+          .where(and(eq(entryShares.vaultId, vaultId), eq(entryShares.entryId, entryId)))
+          .run();
         return { stored: true };
       });
     },
