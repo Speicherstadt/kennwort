@@ -1162,6 +1162,7 @@
   "notifications_backup_failed": "Das automatische Backup eures Servers ist gescheitert. Bitte den Betreiber, nachzusehen (kennwort.app/backup.html).",
   "notifications_backup_old": "Das letzte Backup eures Servers ist zu alt. Bitte den Betreiber, eins zu machen (kennwort.app/backup.html).",
   "notifications_new_device": "Ein neues Gerät hat sich bei deinem Konto angemeldet. Warst das nicht du, melde es in der Geräteliste ab.",
+  "notifications_held": "Nur ein Gerät, das dein Konto schon kannte, kann diese Mitteilung als gelesen markieren oder löschen; dieses hier erst nach sieben Tagen.",
   "push_kind_update_available": "Neue Version von Kennwort",
   "push_kind_backup_failed": "Backup gescheitert",
   "push_kind_backup_old": "Backup zu alt",

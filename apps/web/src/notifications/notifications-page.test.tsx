@@ -135,6 +135,38 @@ describe("NotificationsPage", () => {
     expect(server.calls.at(-1)).toBe("read all");
   });
 
+  it("says on a new device why the notice about it stays, and offers neither reading nor deleting it (#196)", async () => {
+    const server = fakeServer([note("n1", { kind: "new-device", subject: null, actor: null, held: true })]);
+    const go = vi.fn();
+    const root = await mount(() => (
+      <NotificationsPage nav={nav(go)} deps={{ api: server.api, session }} names={names} />
+    ));
+    const item = root.querySelector("ul[aria-label='Mitteilungen'] > li");
+    expect(item?.textContent).toContain(
+      "Nur ein Gerät, das dein Konto schon kannte, kann diese Mitteilung als gelesen markieren oder löschen; dieses hier erst nach sieben Tagen.",
+    );
+    expect(button(root, "Gelesen")).toBeUndefined();
+    expect(button(root, "Mitteilung löschen")).toBeUndefined();
+    expect(button(root, "Alle gelesen")).toBeUndefined();
+    // The link still leads to the device list, without a call the server would refuse
+    root.querySelector<HTMLAnchorElement>("a[href='/settings#settings-devices']")?.click();
+    await settle();
+    expect(go).toHaveBeenCalledWith("/settings#settings-devices");
+    expect(server.calls).toEqual([]);
+  });
+
+  it("still offers to read all when a held notice is not the only unread one (#196)", async () => {
+    const server = fakeServer([
+      note("n1", { kind: "new-device", subject: null, actor: null, held: true }),
+      note("n2"),
+    ]);
+    const root = await mount(() => (
+      <NotificationsPage nav={nav()} deps={{ api: server.api, session }} names={names} />
+    ));
+    expect(button(root, "Alle gelesen")).toBeDefined();
+    expect([...root.querySelectorAll("button")].filter((b) => b.textContent === "Gelesen")).toHaveLength(1);
+  });
+
   it("says when there is nothing, and offers the push kinds with the account's choice", async () => {
     const server = fakeServer([]);
     const root = await mount(() => (

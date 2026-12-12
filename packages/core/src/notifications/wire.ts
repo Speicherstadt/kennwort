@@ -49,6 +49,11 @@ export const Notification = z.object({
   actor: IdText.nullable(),
   createdAt: z.number().int().nonnegative(),
   read: z.boolean(),
+  /**
+   * The server refuses this session marking it read or deleting it: a notice of a new device,
+   * on a device the account did not know before it (issue #196). Absent from older servers.
+   */
+  held: z.boolean().optional(),
 });
 export type Notification = z.infer<typeof Notification>;
 
