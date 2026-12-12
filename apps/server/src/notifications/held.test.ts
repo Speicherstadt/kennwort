@@ -6,6 +6,7 @@ import { DEVICE_HEADER, DEVICE_NAME_HEADER } from "../auth/devices.ts";
 import { notifications } from "../db/schema.ts";
 import { ownerWithKeys, quick } from "../testing/owner-with-keys.ts";
 import { NEW_DEVICE_HOLD_MS } from "./held.ts";
+import { LISTED } from "./routes.ts";
 
 const CODE = "setup-code-of-weber-haustechnik";
 const PASSPHRASE = "Heizung-Wasser-Licht-Kupfer";
@@ -14,7 +15,7 @@ const STRANGE_PHONE = "AQEBAQEBAQEBAQEBAQEBAQ";
 const STRANGE_TABLET = "AgICAgICAgICAgICAgICAg";
 const MINUTE = 60_000;
 type Owner = Awaited<ReturnType<typeof ownerWithKeys>>;
-type Note = { id: string; kind: string; read: boolean; held?: boolean };
+type Note = { id: string; kind: string; read: boolean; createdAt: number; held?: boolean };
 type Listed = { notifications: Note[]; unread: number };
 
 /** A sign-in with the passphrase; without a device ID it sends neither header */
@@ -165,6 +166,70 @@ describe("the notice of a new device and the device it warns of (#196)", () => {
     await post(owner, "/api/notifications/read", disguised);
     // Jonas's laptop is still signed in, and the notice about the phone is still unread
     expect(unreadNewDevices(await notesOf(owner, laptop))).toHaveLength(1);
+  });
+
+  it("attack: the new device buries the notice under two hundred notices of its own; it is still there", async () => {
+    const { owner, laptop } = await jonas();
+    const strange = await strangePhone(owner);
+    // Notices it can make itself and clear away again: one-time links of its own, each fetch of
+    // one without an account tells the creator. Two links a minute, ten fetches each, ten minutes
+    for (let minute = 0; minute < 10; minute++) {
+      owner.setup.clock.advance(MINUTE);
+      for (let link = 0; link < 2; link++) {
+        const made = await owner.setup.request("/api/links", {
+          token: strange,
+          body: {
+            ciphertext: encodeBytes(new Uint8Array(120)),
+            expiresInMs: 3_600_000,
+            maxFetches: 10,
+          },
+        });
+        const { fetchId } = (await made.json()) as { fetchId: string };
+        for (let fetched = 0; fetched < 10; fetched++)
+          expect(
+            (await owner.setup.request(`/auth/links/${fetchId}/open`, { method: "POST" })).status,
+          ).toBe(200);
+      }
+    }
+    owner.setup.clock.advance(MINUTE);
+    const clear = async () => {
+      for (const note of (await notesOf(owner, strange)).notifications)
+        await remove(owner, note.id, strange);
+    };
+    await clear();
+    await post(owner, "/api/notifications/read", strange);
+    await clear();
+    const mine = await notesOf(owner, laptop);
+    expect(unreadNewDevices(mine)).toHaveLength(1);
+    expect(mine.unread).toBe(1);
+  });
+
+  it("attack: more newer notices than the list shows do not push the notice off the list", async () => {
+    const { owner, laptop } = await jonas();
+    const strange = await strangePhone(owner);
+    owner.setup.clock.advance(MINUTE);
+    owner.setup.db
+      .insert(notifications)
+      .values(
+        Array.from({ length: LISTED + 20 }, (_, index) => ({
+          id: `newer-${index}`,
+          companyId: encodeBytes(owner.company.companyId),
+          accountId: encodeBytes(owner.owner.accountId),
+          kind: "update-available",
+          subject: null,
+          actor: null,
+          createdAt: owner.setup.clock.now() + index,
+        })),
+      )
+      .run();
+    owner.setup.clock.advance(MINUTE);
+    await post(owner, "/api/notifications/read", strange);
+    const mine = await notesOf(owner, laptop);
+    expect(mine.unread).toBe(1);
+    expect(unreadNewDevices(mine)).toHaveLength(1);
+    // Newest first, as before
+    const times = mine.notifications.map((note) => note.createdAt);
+    expect(times).toEqual([...times].sort((a, b) => b - a));
   });
 
   it("tells the new device that it holds the notice, and the known one that it does not", async () => {
