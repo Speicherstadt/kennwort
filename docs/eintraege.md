@@ -36,7 +36,8 @@ bis du sie aufdeckst. In der Liste steht unter dem Titel das erste ausgefüllte 
 geheim ist, etwa der Benutzername oder der Netzwerkname. Neben einer Adresse wie **Website** öffnet
 **Öffnen** die Seite in einem neuen Tab, aber nur Adressen mit `http` oder `https`; eine Adresse
 ohne Angabe davor wie `sparkasse.de` öffnet Kennwort mit `https`. Alles andere bleibt Text zum
-Kopieren.
+Kopieren, auch eine Adresse mit Benutzername vor dem `@` (`sparkasse.de@beispiel.de` führt zu
+`beispiel.de`).
 
 **Eigene Felder:** Mit **Feld hinzufügen** bekommt ein Eintrag weitere Felder mit eigenem Namen
 und einer Art: Text, Geheim, Adresse (URL), E-Mail, mehrzeiliger Text oder Einmalcode (TOTP). Ein eigenes Feld

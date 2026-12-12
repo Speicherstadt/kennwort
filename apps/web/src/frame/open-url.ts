@@ -17,9 +17,17 @@ const IPV4 = /^\d{1,3}(?:\.\d{1,3}){3}$/;
 const looksLikeHost = (typed: string, host: string) =>
   host === "localhost" || (host.includes(".") && (!IPV4.test(host) || typed.includes(host)));
 
+/**
+ * A user name or password before the host: "sparkasse.test@evil.test" reads like the bank and
+ * opens evil.test, so such an address stays text to copy
+ */
+const hasUserinfo = (url: URL) => url.username !== "" || url.password !== "";
+
 export const openableUrl = (value: string): string | undefined => {
   const address = webAddress(value);
-  return address && (address.explicit || looksLikeHost(value, address.url.hostname))
+  return address &&
+    !hasUserinfo(address.url) &&
+    (address.explicit || looksLikeHost(value, address.url.hostname))
     ? address.url.href
     : undefined;
 };
