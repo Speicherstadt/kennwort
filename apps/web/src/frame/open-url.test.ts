@@ -43,6 +43,25 @@ describe("openableUrl", () => {
     expect(openableUrl("http://2130706433")).toBe("http://127.0.0.1/");
   });
 
+  // Review of issue 199: what stands before an "@" is a user name, the page opened is the host
+  // behind it. "sparkasse.test@evil.test" reads like the bank and opens evil.test.
+  it("offers nothing for an address with a user name or password in it (attack)", () => {
+    const attacks = [
+      "https://sparkasse.test@evil.test",
+      "sparkasse.test@evil.test",
+      "https://sparkasse.test:geheim@evil.test/login",
+      "https://sparkasse.test%2Flogin@evil.test",
+      "https://:geheim@evil.test",
+      "jonas@weber-haustechnik.test",
+    ];
+    for (const value of attacks) expect(openableUrl(value), value).toBeUndefined();
+    // An "@" behind the host is part of the page's address
+    expect(openableUrl("https://sparkasse.test/@weber")).toBe("https://sparkasse.test/@weber");
+    expect(openableUrl("https://sparkasse.test/#@evil.test")).toBe(
+      "https://sparkasse.test/#@evil.test",
+    );
+  });
+
   it("never makes a link of a scheme that runs or reads something (attack)", () => {
     const attacks = [
       "javascript:alert(document.cookie)",
