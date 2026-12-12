@@ -5,12 +5,31 @@
  * the target took it does a tombstone end it in the vault it came from. An entry's ID does not come
  * back after its tombstone, so a move never reuses one: an entry may move back later.
  */
-import { bytes, type Device, encodeBytes, idKey, moveIn, purge, trash } from "@kennwort/core";
+import {
+  bytes,
+  type Device,
+  encodeBytes,
+  idKey,
+  leaving,
+  moveIn,
+  pastExposures,
+  purge,
+  trash,
+} from "@kennwort/core";
 import { randomBytes } from "@kennwort/crypto";
+import { queuedAsBefore } from "./entry-import.ts";
 import type { SaveError, SyncEntries, VaultState } from "./entry-store.ts";
 
-/** pending: moved, but the tombstone in the old vault still waits on this device for its server */
-export type Moved = { moved: { from: string; to: string }[]; pending: string[] };
+/**
+ * moved: in the target now, from the old ID to the new. notMoved: not taken by the target, still
+ * only where it was. notDeleted: moved, but the old vault did not take the tombstone, so the entry
+ * is in both; nothing waits on the device to delete it later, the person was told
+ */
+export type Moved = {
+  moved: { from: string; to: string }[];
+  notMoved: string[];
+  notDeleted: string[];
+};
 type Saved<T> = { ok: true; value: T } | { ok: false; error: SaveError };
 
 /** The IDs that are IDs, once each */
@@ -24,6 +43,26 @@ const withoutQueued = (state: VaultState, entryIds: readonly Uint8Array[]): Vaul
   const ids = new Set(entryIds.map(idKey));
   const queue = state.device.queue.filter((op) => !ids.has(idKey(op.entryId)));
   return { ...state, device: { ...state.device, queue } };
+};
+
+/**
+ * Writes `change` for these entries in one sync. What the server did not take, or all of them when
+ * it did not answer, leaves the queue as it was before: the person hears it was not done and may
+ * leave it at that, so no later write of the vault sends it (as entry-trash.ts does for one entry)
+ */
+const writeNow = async (
+  syncEntries: SyncEntries,
+  current: (vaultIdText: string) => VaultState | undefined,
+  update: (vaultIdText: string, change: (state: VaultState) => VaultState) => void,
+  vaultIdText: string,
+  entryIds: readonly Uint8Array[],
+  change: (device: Device) => Device,
+): Promise<Saved<readonly Uint8Array[]>> => {
+  const before = current(vaultIdText)?.device.queue ?? [];
+  const synced = await syncEntries(vaultIdText, entryIds, change);
+  const unsaved = synced.ok ? synced.value.unsaved : entryIds;
+  update(vaultIdText, (state) => queuedAsBefore(state, before, unsaved));
+  return synced.ok ? { ok: true, value: unsaved } : synced;
 };
 
 export const entryMove = (
@@ -43,9 +82,10 @@ export const entryMove = (
     // Before anything is written to the target: who may not delete here does not move from here
     if (from.vault.role === "read") return { ok: false, error: "read-only" };
     if (from.vault.log.rotationDue) return { ok: false, error: "rotation-due" };
+    const exposures = pastExposures(from.vault.entries);
     const moving = parsed(entryIdTexts).flatMap((entryId) => {
-      const known = from.device.known.get(idKey(entryId));
-      return known && !known.gone ? [{ entryId, to: randomBytes(16), content: known.content }] : [];
+      const content = leaving(from.device, entryId, exposures);
+      return content ? [{ entryId, to: randomBytes(16), content }] : [];
     });
     const targets = moving.map((m) => m.to);
     const added = await syncEntries(toIdText, targets, (device) =>
@@ -57,18 +97,17 @@ export const entryMove = (
     if (!added.ok) return added;
     const left = new Set(notTaken.map(idKey));
     const arrived = moving.filter((m) => !left.has(idKey(m.to)));
-    const removed = await syncEntries(
-      fromIdText,
-      arrived.map((m) => m.entryId),
-      (device) => arrived.reduce((d: Device, m) => purge(d, m.entryId), device),
+    const ended = arrived.map((m) => m.entryId);
+    const removed = await writeNow(syncEntries, current, update, fromIdText, ended, (device) =>
+      ended.reduce(purge, device),
     );
+    const kept = new Set((removed.ok ? removed.value : ended).map(idKey));
     return {
       ok: true,
       value: {
         moved: arrived.map((m) => ({ from: encodeBytes(m.entryId), to: encodeBytes(m.to) })),
-        pending: (removed.ok ? removed.value.unsaved : arrived.map((m) => m.entryId)).map(
-          encodeBytes,
-        ),
+        notMoved: moving.filter((m) => left.has(idKey(m.to))).map((m) => encodeBytes(m.entryId)),
+        notDeleted: ended.filter((id) => kept.has(idKey(id))).map(encodeBytes),
       },
     };
   },
@@ -84,16 +123,16 @@ export const entryMove = (
       const known = state?.device.known.get(idKey(id));
       return known !== undefined && !known.gone && known.content.trashedAt === undefined;
     });
-    const synced = await syncEntries(vaultIdText, ids, (device) =>
+    const synced = await writeNow(syncEntries, current, update, vaultIdText, ids, (device) =>
       ids.reduce((d, id) => trash(d, id, now), device),
     );
     if (!synced.ok) return synced;
-    const left = new Set(synced.value.unsaved.map(idKey));
+    const left = new Set(synced.value.map(idKey));
     return {
       ok: true,
       value: {
         done: ids.filter((id) => !left.has(idKey(id))).map(encodeBytes),
-        left: synced.value.unsaved.map(encodeBytes),
+        left: synced.value.map(encodeBytes),
       },
     };
   },

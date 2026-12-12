@@ -10,6 +10,8 @@ import {
 import { passkeyContent } from "@kennwort/core/webauthn";
 import { flush } from "solid-js";
 import { describe, expect, it } from "vitest";
+import { annaInBuero } from "../vaults/exit.test-kit.ts";
+import { exitVault } from "../vaults/exit.ts";
 import { jonasWithVaults } from "../vaults/vaults.test-kit.ts";
 import { loginContent } from "./entries.test-kit.ts";
 
@@ -107,7 +109,7 @@ describe("moving entries to another vault", () => {
   it("moves an entry with its fields, earlier passwords, tags and favorite", async () => {
     const w = await twoVaults();
     const moved = await w.store.moveEntries(w.buero, [w.bank], w.books);
-    expect(moved).toMatchObject({ ok: true, value: { pending: [] } });
+    expect(moved).toMatchObject({ ok: true, value: { notMoved: [], notDeleted: [] } });
     if (!moved.ok) throw new Error(moved.error);
     const [{ from, to } = { from: "", to: "" }] = moved.value.moved;
     expect(from).toBe(w.bank);
@@ -147,7 +149,7 @@ describe("moving entries to another vault", () => {
     expect(w.inVault(w.store, w.buero)).toEqual([]);
     expect(w.inVault(w.store, w.books)).toEqual(["Großhandel Portal", "Sparkasse", "Telekom"]);
     const back = await w.store.moveEntries(w.books, [moved.value.moved[0]?.to ?? ""], w.buero);
-    expect(back).toMatchObject({ ok: true, value: { pending: [] } });
+    expect(back).toMatchObject({ ok: true, value: { notMoved: [], notDeleted: [] } });
     expect(w.inVault(w.store, w.buero)).toEqual(["Sparkasse"]);
   });
 
@@ -184,7 +186,7 @@ describe("moving entries to another vault", () => {
     expect(await w.store.moveEntries(w.buero, ["nope", "AAAAAAAAAAAAAAAAAAAAAA"], w.books)).toEqual(
       {
         ok: true,
-        value: { moved: [], pending: [] },
+        value: { moved: [], notMoved: [], notDeleted: [] },
       },
     );
     expect(w.byVault.get(w.books)?.pull() ?? []).toEqual([]);
@@ -205,23 +207,94 @@ describe("moving entries to another vault", () => {
     expect(w.byVault.get(w.books)?.pull().length).toBe(1);
   });
 
-  it("says which entries are in both vaults when the old one could not be told, and finishes later", async () => {
+  it("says which entries did not arrive and deletes them nowhere", async () => {
     const w = await twoVaults();
-    const pushes = w.byVault.get(w.buero);
-    if (!pushes) throw new Error("no server");
-    const push = pushes.push;
-    pushes.push = (record) =>
-      isTombstone(record) ? { ok: false, current: undefined } : push(record);
-    const moved = await w.store.moveEntries(w.buero, [w.bank], w.books);
-    expect(moved).toMatchObject({
+    await w.store.moveEntries(w.buero, [w.bank], w.books);
+    const target = w.byVault.get(w.books);
+    if (!target) throw new Error("no server");
+    // The target keeps answering that someone was faster, for every entry
+    target.push = () => ({ ok: false, current: undefined });
+    const moved = await w.store.moveEntries(w.buero, [w.telekom, w.key], w.books);
+    expect(moved).toEqual({
       ok: true,
-      value: { moved: [{ from: w.bank }], pending: [w.bank] },
+      value: { moved: [], notMoved: [w.telekom, w.key], notDeleted: [] },
     });
-    expect(w.inVault(w.store, w.books)).toEqual(["Sparkasse"]);
-    pushes.push = push;
-    // the tombstone still waits and goes out with the next write to the old vault
-    await w.store.save(w.buero, login("Lexware"));
-    expect(w.inVault(w.store, w.buero)).toEqual(["Großhandel Portal", "Lexware", "Telekom"]);
+    expect(w.inVault(w.store, w.buero)).toEqual(["Großhandel Portal", "Telekom"]);
+    expect(w.byVault.get(w.buero)?.pull().filter(isTombstone).length).toBe(1);
+  });
+
+  it("says which entries are in both vaults when the old one did not take the tombstone, and sends it never later", async () => {
+    const w = await twoVaults();
+    const source = w.byVault.get(w.buero);
+    if (!source) throw new Error("no server");
+    const push = source.push;
+    // once a conflict every time, once a refusal (403) as when the role changed meanwhile
+    const refusals = [
+      () => ({ ok: false as const, current: undefined }),
+      () => {
+        throw new Error("push: 403");
+      },
+    ];
+    for (const [i, refuse] of refusals.entries()) {
+      const entry = [w.bank, w.telekom][i] ?? "";
+      source.push = (record) => (isTombstone(record) ? refuse() : push(record));
+      const moved = await w.store.moveEntries(w.buero, [entry], w.books);
+      expect(moved).toMatchObject({
+        ok: true,
+        value: { moved: [{ from: entry }], notMoved: [], notDeleted: [entry] },
+      });
+      source.push = push;
+      // nothing waits on the device: the next write to the old vault goes out, without a tombstone
+      expect((await w.store.save(w.buero, login(`Lexware ${i}`))).ok).toBe(true);
+    }
+    expect(w.inVault(w.store, w.buero)).toEqual([
+      "Großhandel Portal",
+      "Lexware 0",
+      "Lexware 1",
+      "Sparkasse",
+      "Telekom",
+    ]);
+    expect(w.inVault(w.store, w.books)).toEqual(["Sparkasse", "Telekom"]);
+    expect(w.byVault.get(w.buero)?.pull().some(isTombstone)).toBe(false);
+  });
+
+  it("moves the change that waits on the device, not the version the server has", async () => {
+    const w = await twoVaults();
+    w.down.add(w.buero);
+    const changed = { ...login("Sparkasse"), favorite: false, tags: ["Neu"] };
+    expect((await w.store.save(w.buero, changed, w.bank)).ok).toBe(false);
+    w.down.delete(w.buero);
+    const moved = await w.store.moveEntries(w.buero, [w.bank], w.books);
+    if (!moved.ok) throw new Error(moved.error);
+    const there = w.store.entries().find((e) => e.idText === moved.value.moved[0]?.to);
+    expect(there?.content).toEqual(changed);
+    expect(w.inVault(w.store, w.buero)).toEqual(["Großhandel Portal", "Telekom"]);
+  });
+});
+
+describe("moving an entry someone who left could read (P-11)", () => {
+  it("keeps it „Zum Ändern“ for them, as the next write in the old vault would", async () => {
+    const w = await annaInBuero();
+    const books = await newVault(w.api, w.c.session, "Buchhaltung");
+    if (!books.ok) throw new Error(books.error);
+    // Anna leaves, and the rotation leaves the Sparkasse login in the epoch she held the key of
+    const failing = {
+      ...w.exits,
+      rotate: async () => ({ ok: false, error: "unreachable" }) as const,
+    };
+    await exitVault(w.deps, failing, w.vaultOf(), w.loaded.trust, [w.anna.account.accountId]);
+    await w.reload();
+    const moved = await w.store.moveEntries(w.vault.idText, [w.entryIdText], books.value);
+    if (!moved.ok) throw new Error(moved.error);
+    flush();
+    const there = w.store.entries().find((e) => e.idText === moved.value.moved[0]?.to);
+    expect(there?.content.toChange).toEqual([
+      {
+        account: encodeBytes(w.anna.account.accountId),
+        at: expect.any(Number),
+        fields: ["password"],
+      },
+    ]);
   });
 });
 
@@ -246,6 +319,29 @@ describe("several entries to the trash at once", () => {
         .map((r) => r.version)
         .sort(),
     ).toEqual([1, 2, 2]);
+  });
+
+  it("does not send later what the server did not take", async () => {
+    const w = await twoVaults();
+    w.down.add(w.buero);
+    expect(await w.store.trashEntries(w.buero, [w.bank, w.telekom])).toEqual({
+      ok: false,
+      error: "unreachable",
+    });
+    w.down.delete(w.buero);
+    const source = w.byVault.get(w.buero);
+    if (!source) throw new Error("no server");
+    const push = source.push;
+    // the server keeps answering that someone was faster, for Telekom only
+    source.push = (record) =>
+      encodeBytes(record.entryId) === w.telekom ? { ok: false, current: undefined } : push(record);
+    expect(await w.store.trashEntries(w.buero, [w.bank, w.telekom])).toEqual({
+      ok: true,
+      value: { done: [w.bank], left: [w.telekom] },
+    });
+    source.push = push;
+    expect((await w.store.save(w.buero, login("Lexware"))).ok).toBe(true);
+    expect(w.inVault(w.store, w.buero)).toEqual(["Großhandel Portal", "Lexware", "Telekom"]);
   });
 
   it("writes nothing for someone who may only read", async () => {
