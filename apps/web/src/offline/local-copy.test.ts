@@ -1,8 +1,18 @@
-import { type EntryRecord, encodeBytes, recordToWire, type Stored } from "@kennwort/core";
+import { type Opened, stateUpdater } from "@kennwort/client/session/open-account.ts";
+import { withWebLocks } from "@kennwort/client/session/web-locks.test-kit.ts";
+import {
+  type EntryRecord,
+  emptyState,
+  encodeBytes,
+  openState,
+  recordToWire,
+  type Stored,
+  sealState,
+} from "@kennwort/core";
 import { flush } from "solid-js";
 import { describe, expect, it } from "vitest";
 import { memoryKeyValue } from "./key-value.ts";
-import { createLocalCopy } from "./local-copy.ts";
+import { createLocalCopy, type LocalCopy } from "./local-copy.ts";
 
 // K-308 part b: what the device keeps to read without the server – the server's answers it reads
 // from, member names left out, and nothing that is not already on the server
@@ -168,7 +178,7 @@ describe("the kept account", () => {
     expect(await copy.keys(ANNA)).toBeUndefined();
     await copy.keepKeys(ANNA, stored(4));
     expect(await copy.keys(ANNA)).toEqual(stored(4));
-    await copy.keepState(ANNA, { counter: 9, sealed: new Uint8Array([9, 9]) });
+    await copy.keepState(ANNA, () => ({ counter: 9, sealed: new Uint8Array([9, 9]) }));
     expect(await copy.state(ANNA)).toEqual({ counter: 9, sealed: new Uint8Array([9, 9]) });
     expect(await copy.keys(ANNA)).toEqual({
       ...stored(4),
@@ -183,7 +193,7 @@ describe("the kept account", () => {
   it("is only for the account it belongs to", async () => {
     const { copy } = await copyFor();
     await copy.keepKeys(MAX, stored(4));
-    await copy.keepState(MAX, { counter: 1, sealed: new Uint8Array([1]) });
+    await copy.keepState(MAX, () => ({ counter: 1, sealed: new Uint8Array([1]) }));
     expect(await copy.keys(MAX)).toBeUndefined();
     await copy.keepKeys(ANNA, stored(4));
     expect(await copy.keys(MAX)).toBeUndefined();
@@ -300,5 +310,79 @@ describe("the kept records", () => {
     await copy.keepRecords(VAULT, [record(1, 2)], () => true);
     expect(store.data.size).toBe(0);
     expect(await copy.records(VAULT)).toEqual([]);
+  });
+});
+
+// Two tabs keep one account state in the copy: what one writes must not take back what the other
+// saw first, even when the server serves both the same older state (E-07, E-13)
+describe("the kept account state of two tabs", () => {
+  const accountKey = new Uint8Array(32).fill(5);
+  const accountId = new Uint8Array(16); // ANNA
+  const root = new Uint8Array(32).fill(1);
+  const base = emptyState(root);
+  const served = { state: sealState(accountKey, accountId, 0, base), stateCounter: 0 } as Stored;
+  // The server serves counter 0 again and again and takes every write
+  const api = { keys: async () => served, writeState: async () => ({ ok: true as const }) };
+  const tab = (copy: LocalCopy, key = accountKey) => {
+    let opened = {
+      accountKey: key,
+      accountId,
+      token: "t",
+      state: base,
+      keyBlock: { rootFingerprint: root },
+    };
+    return stateUpdater(
+      () => opened as unknown as Opened,
+      (value) => {
+        opened = value as unknown as typeof opened;
+      },
+      copy,
+    );
+  };
+  const keptState = async (copy: LocalCopy) => {
+    const kept = await copy.state(ANNA);
+    const state = kept && openState(accountKey, accountId, kept.counter, kept.sealed);
+    return state?.ok ? state.value : undefined;
+  };
+
+  it("merges the write of one tab with what the other kept meanwhile", async () => {
+    const { copy } = await copyFor();
+    await tab(copy)(api, (state) => ({ ...state, policy: 9 }));
+    await tab(copy)(api, (state) => ({ ...state, neverSave: ["a.test"] }));
+    const kept = await keptState(copy);
+    expect(kept?.policy).toBe(9);
+    expect(kept?.neverSave).toEqual(["a.test"]);
+  });
+
+  it("keeps what the other tab kept when a tab locks before the server answered its write", async () => {
+    const { copy } = await copyFor();
+    await tab(copy)(api, (state) => ({ ...state, policy: 9 }));
+    // The lock overwrites AK (P-03) while the server holds the answer back
+    const key = accountKey.slice();
+    const slow = {
+      keys: api.keys,
+      writeState: async () => {
+        key.fill(0);
+        return { ok: true as const };
+      },
+    };
+    await tab(copy, key)(slow, (state) => ({ ...state, neverSave: ["a.test"] }));
+    expect((await keptState(copy))?.policy).toBe(9);
+  });
+
+  it("loses neither of two writes that keep at the same time", async () => {
+    await withWebLocks(async () => {
+      // Each tab has its own copy over the one store of the origin
+      const { copy, store } = await copyFor();
+      const other = createLocalCopy(store, () => 1_700_000_000_000);
+      await other.useAccount(ANNA);
+      await Promise.all([
+        tab(copy)(api, (state) => ({ ...state, policy: 9 })),
+        tab(other)(api, (state) => ({ ...state, neverSave: ["a.test"] })),
+      ]);
+      const kept = await keptState(copy);
+      expect(kept?.policy).toBe(9);
+      expect(kept?.neverSave).toEqual(["a.test"]);
+    });
   });
 });
