@@ -1,0 +1,166 @@
+import { type ShownEntry, shown } from "@kennwort/client/entries/entries.ts";
+import { setLocale } from "@kennwort/ui";
+import { render } from "@solidjs/web";
+import { createSignal, flush } from "solid-js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Navigation } from "../navigation.ts";
+import type { Route } from "../routes.ts";
+import { createTrash, type TrashDeps, type TrashedEntry, trashOf } from "./entry-trash.tsx";
+
+// Issue 176: „Löschen …“ asks first and moves the entry to the trash of its vault; the trash
+// restores an entry or, after a second question, deletes it for good
+
+let dispose = () => {};
+afterEach(() => {
+  dispose();
+  document.body.innerHTML = "";
+});
+
+const bank: ShownEntry = shown({
+  idText: "e1",
+  vaultIdText: "v1",
+  role: "edit",
+  version: 1,
+  content: {
+    type: "login",
+    title: "Sparkasse",
+    fields: [],
+    tags: [],
+    favorite: false,
+    history: [],
+  },
+});
+// 2027-01-01 00:00 UTC; thirty days later is the 31st
+const T = Date.UTC(2027, 0, 1, 12) / 1000;
+const inTrash: TrashedEntry[] = [
+  { id: "e1", title: "Sparkasse", vault: "v1", trashedAt: T },
+  { id: "e2", title: "Telekom", vault: "v2", trashedAt: T },
+];
+
+const setup = (route: Route = { page: "entries", filter: { kind: "all" }, entry: "e1" }) => {
+  setLocale("de", { reload: false });
+  const [trashed, setTrashed] = createSignal(inTrash);
+  const ok = async (_vault: string, id: string) => ({ ok: true as const, value: id });
+  const deps = {
+    trashed,
+    trashEntry: vi.fn(ok),
+    restoreEntry: vi.fn(ok),
+    purgeEntry: vi.fn(ok),
+    vaultName: (id: string) => (id === "v1" ? "Büro" : "Buchhaltung"),
+  } satisfies TrashDeps;
+  const went: string[] = [];
+  const nav = {
+    route: () => route,
+    go: (path: string) => went.push(path),
+  } as unknown as Navigation;
+  const root = document.createElement("div");
+  document.body.append(root);
+  const trash = createTrash(deps, nav);
+  dispose = render(() => trash.dialogs(), root);
+  const button = (name: string) =>
+    [...document.querySelectorAll("button")].find(
+      (b) => (b.getAttribute("aria-label") ?? b.textContent?.trim()) === name,
+    );
+  const click = async (name: string) => {
+    const found = button(name);
+    expect(found, name).toBeDefined();
+    found?.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    flush();
+  };
+  const dialogs = () => [...document.querySelectorAll("dialog")].map((d) => d.textContent ?? "");
+  return { deps, trash, went, click, button, dialogs, setTrashed };
+};
+
+describe("„Löschen …“", () => {
+  it("asks first, names the vault and the days, then moves the entry to the trash and leaves it", async () => {
+    const s = setup();
+    expect(s.dialogs()).toEqual([]);
+    s.trash.startDelete(bank);
+    flush();
+    expect(s.dialogs()[0]).toContain("„Sparkasse“ löschen?");
+    expect(s.dialogs()[0]).toContain("Papierkorb des Tresors Büro");
+    expect(s.dialogs()[0]).toContain("30 Tage");
+    expect(s.deps.trashEntry).not.toHaveBeenCalled();
+    await s.click("Löschen");
+    expect(s.deps.trashEntry).toHaveBeenCalledWith("v1", "e1");
+    expect(s.dialogs()).toEqual([]);
+    expect(s.went).toEqual(["/entries"]);
+  });
+
+  it("does nothing on „Abbrechen“", async () => {
+    const s = setup();
+    s.trash.startDelete(bank);
+    flush();
+    await s.click("Abbrechen");
+    expect(s.deps.trashEntry).not.toHaveBeenCalled();
+    expect(s.dialogs()).toEqual([]);
+    expect(s.went).toEqual([]);
+  });
+
+  it("stays open and says why when the entry was not moved", async () => {
+    const s = setup();
+    s.deps.trashEntry.mockResolvedValueOnce({ ok: false, error: "unreachable" } as never);
+    s.trash.startDelete(bank);
+    flush();
+    await s.click("Löschen");
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+      "Der Server ist nicht erreichbar",
+    );
+    expect(s.went).toEqual([]);
+    await s.click("Löschen");
+    expect(s.dialogs()).toEqual([]);
+  });
+});
+
+describe("the trash", () => {
+  it("is a vault's own under the vault, every vault's under „Alle Einträge“, and nowhere else", () => {
+    expect(trashOf(inTrash, { kind: "vault", id: "v2" }).map((e) => e.title)).toEqual(["Telekom"]);
+    expect(trashOf(inTrash, { kind: "all" }).length).toBe(2);
+    for (const kind of ["favorites", "to-change", "shared"] as const)
+      expect(trashOf(inTrash, { kind })).toEqual([]);
+    const s = setup();
+    expect(s.trash.count({ kind: "vault", id: "v1" })).toBe(1);
+  });
+
+  it("lists what was deleted with its vault and the day it goes for good, and restores it", async () => {
+    const s = setup();
+    s.trash.open({ kind: "all" });
+    flush();
+    const text = s.dialogs()[0] ?? "";
+    expect(text).toContain("Tresor Büro · bis 31.01.2027");
+    expect(text).toContain("Telekom");
+    await s.click("Telekom wiederherstellen");
+    expect(s.deps.restoreEntry).toHaveBeenCalledWith("v2", "e2");
+    s.setTrashed(inTrash.slice(0, 1));
+    flush();
+    expect(s.dialogs()[0]).not.toContain("Telekom");
+    s.setTrashed([]);
+    flush();
+    expect(s.dialogs()[0]).toContain("Der Papierkorb ist leer.");
+  });
+
+  it("deletes for good only after a second question", async () => {
+    const s = setup();
+    s.trash.open({ kind: "vault", id: "v1" });
+    flush();
+    await s.click("Sparkasse endgültig löschen …");
+    expect(s.deps.purgeEntry).not.toHaveBeenCalled();
+    expect(s.dialogs().some((d) => d.includes("„Sparkasse“ endgültig löschen?"))).toBe(true);
+    expect(s.dialogs().join()).toContain("lässt sich nicht wiederherstellen");
+    await s.click("Endgültig löschen");
+    expect(s.deps.purgeEntry).toHaveBeenCalledWith("v1", "e1");
+    expect(s.dialogs().some((d) => d.includes("endgültig löschen?"))).toBe(false);
+  });
+
+  it("says why an entry was not restored", async () => {
+    const s = setup();
+    s.deps.restoreEntry.mockResolvedValueOnce({ ok: false, error: "not-saved" } as never);
+    s.trash.open({ kind: "all" });
+    flush();
+    await s.click("Sparkasse wiederherstellen");
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+      "inzwischen geändert oder gelöscht",
+    );
+  });
+});

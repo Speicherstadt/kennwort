@@ -4,6 +4,8 @@
  * offline, the app's limits in K-708) is opened again after a pause that doubles up to 30 s and
  * starts over once a stream stayed open that long after its "ready" (a server that ends each stream
  * right after it, or floods it into the app's limit, gets the long pause); it stops with the frame, at the lock and the logout.
+ * The same stream names a vault that has a new version of an entry (P-21): `onVault` pulls it, and
+ * every vault (no ID) once a stream comes back, since anything may have changed while it was away.
  */
 import { watchNotifications } from "@kennwort/client/session/notifications-api.ts";
 import { useQueryClient } from "@tanstack/solid-query";
@@ -29,26 +31,35 @@ export const NotificationsLive = (props: {
   send: typeof fetch;
   /** Each event of the stream, for what else loads anew on news (vault-news.ts) */
   onNews?: (event: "ready" | "notification") => void;
+  onVault?: ((vaultIdText?: string) => void) | undefined;
 }) => {
   const client = useQueryClient();
   onSettled(() => {
     const stop = new AbortController();
     let failures = 0;
     let readyAt: number | undefined;
-    const onEvent = (event: string) => {
-      if (event === "ready") readyAt = Date.now();
+    /** again: not the first stream, which opens right after the load pulled every vault itself */
+    const onEvent = (again: boolean) => (event: string, vaultIdText?: string) => {
+      if (event === "vault") return props.onVault?.(vaultIdText);
+      if (event === "ready") {
+        readyAt = Date.now();
+        if (again) props.onVault?.();
+      }
       if (event === "ready" || event === "notification") props.onNews?.(event);
       void client.invalidateQueries({ queryKey: queryKeys.notifications });
     };
+    /** One stream until it ends, then the pause before the next */
+    const listen = async (again: boolean) => {
+      const token = tokenOf(props.deps.session);
+      readyAt = undefined;
+      if (token) await watchNotifications(props.send, token, onEvent(again), stop.signal);
+      if (readyAt !== undefined && Date.now() - readyAt >= RECONNECT_MS) failures = 0;
+      await pause(reconnectDelay(failures, RECONNECT_MS), stop.signal);
+      failures += 1;
+    };
     void (async () => {
-      while (!stop.signal.aborted) {
-        const token = tokenOf(props.deps.session);
-        readyAt = undefined;
-        if (token) await watchNotifications(props.send, token, onEvent, stop.signal);
-        if (readyAt !== undefined && Date.now() - readyAt >= RECONNECT_MS) failures = 0;
-        await pause(reconnectDelay(failures, RECONNECT_MS), stop.signal);
-        failures += 1;
-      }
+      await listen(false);
+      while (!stop.signal.aborted) await listen(true);
     })();
     return () => stop.abort();
   });

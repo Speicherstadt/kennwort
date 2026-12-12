@@ -65,7 +65,10 @@ const readVault = (served: Served, log: LogState, rings: Rings, trust: Trust): O
   const entries = served.records.flatMap((record) => {
     const ring = all.find((r) => r.epoch === record.epoch);
     const content = ring ? openRecord(record, ring, log, trust, 0) : undefined;
-    return content?.ok ? [{ id: encodeBytes(record.entryId), content: content.value }] : [];
+    // What its owner deleted, to the trash or for good, is not opened for anyone else (P-09)
+    return content?.ok && content.value.trashedAt === undefined
+      ? [{ id: encodeBytes(record.entryId), content: content.value }]
+      : [];
   });
   return { idText: encodeBytes(served.id), name: name.value, entries };
 };

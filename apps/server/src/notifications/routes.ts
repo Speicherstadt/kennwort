@@ -112,8 +112,12 @@ const liveRoute = ({ hub, keepAliveMs = 20_000 }: NotificationRouteDeps) =>
         if (!stayed) stream.abort();
         return stayed;
       };
-      const unsubscribe = hub.subscribe(c.var.session.accountId, () => {
-        if (stillIn()) void stream.writeSSE({ event: "notification", data: "" });
+      const unsubscribe = hub.subscribe(c.var.session.accountId, (event) => {
+        if (!stillIn()) return;
+        // A vault's change names only the vault; who may hear it the sync worked out (P-21)
+        void stream.writeSSE(
+          event ? { event: "vault", data: event.vault } : { event: "notification", data: "" },
+        );
       });
       stream.onAbort(unsubscribe);
       await stream.writeSSE({ event: "ready", data: "" });

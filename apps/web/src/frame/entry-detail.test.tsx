@@ -31,7 +31,11 @@ const entry = (role: "read" | "edit") =>
     content: { type: "login", title: "Bank", fields: [], tags: [], favorite: false, history: [] },
   });
 
-const shownIn = (found: ShownEntry, onShare: (e: ShownEntry) => void) => {
+const shownIn = (
+  found: ShownEntry,
+  onShare: (e: ShownEntry) => void,
+  onDelete?: (e: ShownEntry) => void,
+) => {
   setLocale("de", { reload: false });
   const root = document.createElement("div");
   document.body.append(root);
@@ -46,6 +50,7 @@ const shownIn = (found: ShownEntry, onShare: (e: ShownEntry) => void) => {
         entries={[found]}
         vaultName={() => "Büro"}
         onShare={onShare}
+        onDelete={onDelete}
       />
     ),
     root,
@@ -84,5 +89,52 @@ describe("entry detail: sharing", () => {
     expect(root.textContent).toContain("Geteilt von Jonas");
     expect(root.textContent).not.toContain("Büro");
     expect(button?.disabled).toBe(true);
+  });
+});
+
+// Issue 176: „Löschen …“ is in the ⋯ menu of an entry this account may change, and of no other
+describe("entry detail: deleting", () => {
+  const deleteItem = () =>
+    [...document.querySelectorAll("button")].find((b) => b.textContent?.includes("Löschen"));
+
+  it("asks to delete an entry of a vault this account may edit", () => {
+    const asked: string[] = [];
+    shownIn(
+      entry("edit"),
+      () => {},
+      (e) => asked.push(e.id),
+    );
+    openMore();
+    expect(deleteItem()?.textContent).toContain("Löschen …");
+    deleteItem()?.click();
+    expect(asked).toEqual(["e1"]);
+  });
+
+  it("shows no „Löschen“ to a reader, on a shared entry, or while a key change is due", () => {
+    shownIn(
+      entry("read"),
+      () => {},
+      () => {},
+    );
+    expect(deleteItem()).toBeUndefined();
+    dispose();
+    shownIn(
+      { ...entry("edit"), sharedBy: "Jonas" },
+      () => {},
+      () => {},
+    );
+    expect(deleteItem()).toBeUndefined();
+    dispose();
+    shownIn(
+      { ...entry("edit"), editable: false },
+      () => {},
+      () => {},
+    );
+    expect(deleteItem()).toBeUndefined();
+  });
+
+  it("shows no „Löschen“ where the app cannot delete (offline, the demo)", () => {
+    shownIn(entry("edit"), () => {});
+    expect(deleteItem()).toBeUndefined();
   });
 });

@@ -45,3 +45,38 @@ describe("merging into the device as it is now", () => {
     expect(withPulled(device(later), device(rotated)).known.get("e1")).toBe(later);
   });
 });
+
+// P-09: what is gone stays gone, also where a pull or a sync that started before this device held
+// the tombstone meets the device as it is now. A server that kept an editor from the tombstone
+// holds her later versions; it answers a pull late, after the deletion, and that pull, which
+// started from the entry as it was, cannot tell them from an honest change.
+describe("merging into a device that holds a tombstone", () => {
+  const tombstone: Known = {
+    entryId,
+    version: 3,
+    content: content(""),
+    key: { entryKey: new Uint8Array(), epoch: 0 },
+    gone: true,
+  };
+  const playedBack = known(4, 0, "played back");
+
+  it("keeps the entry gone against a pull's newer version that is no tombstone", () => {
+    expect(withPulled(device(tombstone), device(playedBack)).known.get("e1")).toBe(tombstone);
+  });
+
+  it("and against a sync's", () => {
+    const now = device(tombstone);
+    expect(withSynced(now, now, device(playedBack), 0).known.get("e1")).toBe(tombstone);
+  });
+
+  it("still takes a newer tombstone, and a tombstone above an entry", () => {
+    const resigned: Known = {
+      ...tombstone,
+      version: 4,
+      key: { entryKey: new Uint8Array(), epoch: 1 },
+    };
+    expect(withPulled(device(tombstone), device(resigned)).known.get("e1")).toBe(resigned);
+    const entry = known(2, 0, "entry");
+    expect(withPulled(device(entry), device(tombstone)).known.get("e1")).toBe(tombstone);
+  });
+});
