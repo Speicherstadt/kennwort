@@ -29,6 +29,9 @@ export const NOTIFICATION_KINDS = Object.freeze([
   "member-enrolled",
   // To owners and admins: a newer release of Kennwort is out (K-703)
   "update-available",
+  // To owners and admins: the server's own backup failed, or the last one is too old (#188)
+  "backup-failed",
+  "backup-old",
 ] as const);
 export const NotificationKind = z.enum(NOTIFICATION_KINDS);
 export type NotificationKind = z.infer<typeof NotificationKind>;

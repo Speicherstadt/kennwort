@@ -1,13 +1,13 @@
 /**
  * The security overview (K-603) as data: from the entries this account sees, already marked weak
- * and reused by „Zum Ändern“ (to-change.ts), the lists of what to change, and the monthly report
+ * and reused by „Zum Ändern“ (to-change.ts), the lists of what to change or renew, and the monthly report
  * as counts per vault. Entries shared with this account are left out, as under „Zum Ändern“: they
  * can only be read here and are changed in their own vault. Nothing here holds a password beyond
  * the entries it is given; the report holds no title at all.
  */
 import type { ShownEntry } from "@kennwort/client/entries/entries.ts";
 import type { LeakCounts } from "@kennwort/core";
-import { checkedPasswords } from "../entries/to-change.ts";
+import { checkedPasswords, expiresSoon } from "../entries/to-change.ts";
 
 /** How often the list of leaked passwords has an entry's password, by entry ID */
 export type LeakedEntries = ReadonlyMap<string, number>;
@@ -17,6 +17,8 @@ export type Overview = {
   reused: ShownEntry[];
   leaked: ShownEntry[];
   marked: ShownEntry[];
+  /** Within 30 days of their expiry or past it (#193), the nearest first */
+  expiring: ShownEntry[];
 };
 
 const own = (entries: readonly ShownEntry[]) =>
@@ -47,6 +49,8 @@ export const overviewOf = (entries: readonly ShownEntry[], leaked: LeakedEntries
     reused: mine.filter((entry) => entry.reused > 1),
     leaked: mine.filter((entry) => leaked.has(entry.id)),
     marked: mine.filter(isMarked),
+    // Sorted by title already; the sort is stable, so entries of one day stay in that order
+    expiring: mine.filter(expiresSoon).sort((a, b) => (a.expiresIn ?? 0) - (b.expiresIn ?? 0)),
   };
 };
 

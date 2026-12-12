@@ -76,6 +76,23 @@ const contentScripts = [
   },
 ];
 
+/**
+ * One keyboard shortcut, and it only opens the popup (#183): filling in still takes the choice of
+ * an entry in the inline menu on the exact host (P-17), so there is no command that fills. The keys
+ * are the ones Bitwarden suggests for the same command (bitwarden/clients,
+ * apps/browser/src/manifest.v3.json): Ctrl+Shift+Y, which Chrome and Safari read as Command+Shift+Y
+ * on a Mac, and Ctrl+Shift+U on Linux, where Firefox opens its downloads on Ctrl+Shift+Y. The
+ * browser drops the suggestion where another extension has the keys, and the person changes them in
+ * the browser's own settings. Firefox for Android has no commands and ignores the key (MDN
+ * browser-compat-data, webextensions.manifest.commands).
+ */
+export const COMMANDS = {
+  _execute_action: {
+    suggested_key: { default: "Ctrl+Shift+Y", linux: "Ctrl+Shift+U" },
+    description: "__MSG_extension_action__", // i18n-ignore: a reference into _locales
+  },
+};
+
 const common = {
   manifest_version: 3,
   name: "__MSG_extension_name__",
@@ -84,6 +101,7 @@ const common = {
   // Browsers take only dotted numbers: a release candidate (0.2.0-rc.1) ships as 0.2.0
   version: rootPackage.version.split("-")[0] ?? rootPackage.version,
   action: { default_popup: "popup.html", default_title: "__MSG_extension_action__" },
+  commands: COMMANDS,
   // The session area for unlocked keys, the lock alarm, the address of the active tab only after
   // a click on the button (activeTab), and the browser's frame tree, from which the service worker
   // learns which frame a menu sits in and what address it has when it fills (webNavigation, K-403)

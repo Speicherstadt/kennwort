@@ -146,3 +146,92 @@ describe("EntryEditor inline", () => {
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ title: "Sparkasse" }), undefined);
   });
 });
+
+// Issue 199: without a connection the form says one thing. Offline it does not save (the app's
+// notice „Offline – nur lesen“ says why), and what was typed stays until the connection is back
+describe("EntryEditor without a connection", () => {
+  const mount = (
+    saved: { ok: false; error: "unreachable" | "read-only" },
+    startOffline = false,
+  ) => {
+    setLocale("de", { reload: false });
+    const onSave = vi.fn(async () => saved);
+    const onClose = vi.fn();
+    const [offline, setOffline] = createSignal(startOffline);
+    const root = document.createElement("div");
+    document.body.append(root);
+    dispose = render(
+      () => (
+        <EntryEditor
+          title="Eintrag bearbeiten"
+          initial={{ ...newInput("login"), title: "Sparkasse" }}
+          offline={offline()}
+          onSave={onSave}
+          onClose={onClose}
+        />
+      ),
+      root,
+    );
+    flush();
+    const form = root.querySelector("form") as HTMLFormElement;
+    const save = () => root.querySelector("button[type=submit]") as HTMLButtonElement;
+    const submit = async () => {
+      form.requestSubmit();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      flush();
+    };
+    const alerts = () => [...root.querySelectorAll('[role="alert"]')].map((a) => a.textContent);
+    const go = (next: boolean) => {
+      setOffline(next);
+      flush();
+    };
+    return { form, save, submit, alerts, onSave, onClose, go };
+  };
+
+  it("does not save while offline, by button or by Ctrl+Enter, and says nothing of its own", async () => {
+    const e = mount({ ok: false, error: "unreachable" }, true);
+    expect(e.save().disabled).toBe(true);
+    await e.submit();
+    expect(e.onSave).not.toHaveBeenCalled();
+    expect(e.alerts()).toEqual([]);
+    expect(e.onClose).not.toHaveBeenCalled();
+  });
+
+  it("locks saving when the connection drops while the form is open, and frees it again", () => {
+    const e = mount({ ok: false, error: "unreachable" });
+    expect(e.save().disabled).toBe(false);
+    e.go(true);
+    expect(e.save().disabled).toBe(true);
+    e.go(false);
+    expect(e.save().disabled).toBe(false);
+  });
+
+  it("leaves the message to the offline notice when a save finds the server gone", async () => {
+    const e = mount({ ok: false, error: "unreachable" });
+    await e.submit();
+    expect(e.onSave).toHaveBeenCalledOnce();
+    // The failed request is what tells the app it is offline
+    e.go(true);
+    expect(e.alerts()).toEqual([]);
+    expect(e.onClose).not.toHaveBeenCalled();
+    // Back online, that failed try does not come up as an error now
+    e.go(false);
+    expect(e.alerts()).toEqual([]);
+    expect(e.save().disabled).toBe(false);
+  });
+
+  it("says that nothing was saved where no offline notice can (a device without a copy)", async () => {
+    const e = mount({ ok: false, error: "unreachable" });
+    await e.submit();
+    expect(e.alerts()).toEqual([
+      "Der Server ist nicht erreichbar. Der Eintrag ist nicht gespeichert; deine Eingaben bleiben hier stehen, bis du es noch einmal versuchst.",
+    ]);
+  });
+
+  it("still says why a vault takes no change while offline", async () => {
+    const e = mount({ ok: false, error: "read-only" });
+    await e.submit();
+    e.go(true);
+    expect(e.alerts()).toEqual(["In diesem Tresor darfst du nur lesen."]);
+  });
+});
