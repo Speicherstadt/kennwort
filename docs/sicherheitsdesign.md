@@ -991,16 +991,32 @@ Passphrase und Secret Key oder das Kit hat. Wer einmal angemeldet war, kann stil
 unter der eigenen ID, wenn er sich selbst abgemeldet hat, bevor die Person es tut. Ihn schließt
 erst die [Erneuerung der Schlüssel](konto.md#schlussel-erneuern) aus, zu der die Mitteilung rät.
 
-Das Gerät, vor dem die Mitteilung warnt, hat im selben Augenblick eine Sitzung des Kontos. Damit
-es die Mitteilung nicht selbst entfernt, darf sie sieben Tage lang nur ein Gerät als gelesen
-markieren oder löschen, das das Konto schon vor ihr kannte: nicht das neue Gerät, kein weiteres
-neues nach ihm und keine Sitzung ohne Geräte-ID; „Alle gelesen“ lässt sie aus. Mitteilung und
+Das Gerät, vor dem die Mitteilung warnt, hat im selben Augenblick eine Sitzung des Kontos und
+könnte die Mitteilung sonst selbst entfernen. Eine Mitteilung `new-device` ist deshalb sieben Tage
+lang **gehalten**. Wer in dieser Zeit eine gehaltene als gelesen markieren oder löschen darf, hängt
+an der **ältesten** gehaltenen Mitteilung des Kontos:
+
+| Sitzung | darf eine gehaltene Mitteilung entfernen |
+| --- | --- |
+| eines Geräts, das das Konto schon vor der ältesten gehaltenen Mitteilung kannte | ja, jede |
+| eines Geräts, vor dem eine gehaltene Mitteilung warnt, oder das nach der ältesten bekannt wurde – auch eines, das von einem anderen abgemeldet wurde und sich neu angemeldet hat | nein, keine, auch nicht die über spätere Geräte |
+| ohne Geräte-ID | nein, keine |
+| jede, wenn die Mitteilung älter als sieben Tage ist | ja: Sie ist nicht mehr gehalten |
+
+Die älteste gehaltene Mitteilung endet auf zwei Wegen: nach sieben Tagen, damit niemand, dem nur
+ein neues Gerät geblieben ist, sie für immer behält, oder wenn ein Gerät aus der ersten Zeile sie
+löscht – das ist das Wort der Person, dass das neue Gerät ihres ist; als gelesen markieren genügt
+dafür nicht. Danach ist die nächste die älteste. Ein neues Gerät zählt also erst als bekannt, wenn
+seine eigene Mitteilung und jede ältere sieben Tage alt oder so gelöscht ist; bis dahin räumt es
+auch die Mitteilungen späterer Anmeldungen nicht ab, die es selbst auslösen kann. Mitteilung und
 Gerät tragen denselben Zeitpunkt, damit ein Gerät nie vor seiner eigenen Mitteilung bekannt ist.
-Solange sie gehalten ist, verdrängt sie auch nichts: Die Obergrenze von 200 Mitteilungen je Konto
-und die Länge der Liste zählen solche Mitteilungen für sich, sonst begrübe das neue Gerät sie unter
-Mitteilungen, die es selbst auslöst (etwa durch Abrufe eigener Einmal-Links). Das neue Gerät zeigt
-die Mitteilung mit dem Grund, warum sie bleibt. Nach sieben Tagen darf jede Sitzung sie entfernen,
-sonst bliebe sie für immer bei jemandem, der nur noch ein neues Gerät hat. Ein
+
+Auch sonst entfernt nichts eine gehaltene Mitteilung: Die Obergrenze von 200 Mitteilungen je Konto
+zählt gehaltene für sich und löscht von ihnen nie die älteste, nur die mittleren; die Liste zeigt
+die älteste immer, dazu die neuesten. Sonst begrübe das neue Gerät die Mitteilung unter solchen,
+die es selbst auslöst (Abrufe eigener Einmal-Links, weitere Anmeldungen). „Alle gelesen“ lässt
+gehaltene aus, und das Gerät zeigt sie mit dem Grund, warum sie bleiben. Jede Anmeldung eines
+unbekannten Geräts schreibt weiter ihre eigene Mitteilung; zusammengefasst werden sie nicht. Ein
 bösartiger Server kann die Mitteilung weglassen (Restrisiko von P-24).
 Umgesetzt in `apps/server/src/auth/devices.ts`, `apps/server/src/notifications/held.ts` und
 `apps/web/src/frame/devices-section.tsx`.
