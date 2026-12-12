@@ -2,8 +2,8 @@
 title: Einträge
 description: >-
   Wie Kennwort Zugänge in Tresoren speichert: die Arten von Einträgen und eigene Felder, einen
-  Eintrag anlegen, ändern und einzeln teilen, frühere Passwörter, Favoriten, Tags, die Suche und
-  „Zum Ändern“, Passwörter und Passphrasen erzeugen, was ein Gerät prüft, bevor es einen Eintrag
+  Eintrag anlegen, ändern und einzeln teilen, das Ablaufdatum mit Erinnerung, frühere Passwörter,
+  Favoriten, Tags, die Suche und „Zum Ändern“, Passwörter und Passphrasen erzeugen, was ein Gerät prüft, bevor es einen Eintrag
   zeigt, und was der Server davon sieht.
 ---
 
@@ -39,6 +39,25 @@ geheim ist, etwa der Benutzername oder der Netzwerkname.
 und einer Art: Text, Geheim, Adresse (URL), E-Mail, mehrzeiliger Text oder Einmalcode (TOTP). Ein eigenes Feld
 entfernst du mit dem Papierkorb daneben; ein neues Feld, dem du keinen Namen gibst, speichert
 Kennwort nicht.
+
+## Ablaufdatum
+
+Zertifikate, Lizenzen, Domains und Zugänge mit Pflichtwechsel laufen ab. Jede Art von Eintrag hat
+dafür unter ihren Feldern **Läuft ab am**: Beim Bearbeiten wählst du den Tag, und leerst du das
+Feld wieder, ist das Ablaufdatum weg. Im Eintrag steht der Tag als Datum.
+
+30 Tage vorher erscheint der Eintrag unter [Zum Ändern](#zum-andern) und in der
+[Sicherheits-Übersicht](sicherheit.md#was-die-seite-zeigt) unter „Läuft bald ab“, mit dem Hinweis
+„Läuft in 12 Tagen ab, am 31.12.2026.“; in den letzten 7 Tagen und nach dem Tag ist das Schild
+„ändern“ in der Liste rot. Der Hinweis bleibt, bis du einen späteren Tag einträgst oder das Feld
+leerst.
+
+Die Tage zählt dein Gerät nach seinem eigenen Kalender, auch wenn die App über Mitternacht offen
+bleibt. Das Datum ist ein Feld des Eintrags wie jedes andere: verschlüsselt, für den Server
+unlesbar und im [Export](import-export.md#export) enthalten. Der Server weiß deshalb nicht, wann
+etwas abläuft, und schickt dafür weder Push noch E-Mail; du siehst die Erinnerung, wenn du
+Kennwort öffnest. Der [Import](import-export.md#formate) aus Team Password Manager und KeePass
+übernimmt das Ablaufdatum. „Gültig bis“ einer Karte bleibt ein eigenes Feld ohne Erinnerung.
 
 ## Einmalcodes (TOTP)
 
@@ -82,8 +101,13 @@ denselben Eintrag gleichzeitig geändert, führt Kennwort beide Stände zusammen
 stillschweigend zu verwerfen. In einem Tresor, in dem du nur lesen darfst, ist **Bearbeiten**
 ausgegraut.
 
-Erreicht dein Gerät den Server gerade nicht, sagt Kennwort das; die Änderung wartet auf dem Gerät,
-bis du es wieder versuchst.
+Geheime Felder tippst du verdeckt; das Auge neben dem Feld zeigt, was dort steht, und verdeckt es
+wieder.
+
+Verliert dein Gerät die Verbindung, während das Formular offen ist, zeigt Kennwort **Offline – nur
+lesen** und sperrt **Speichern**, bis der Server wieder antwortet. Deine Eingaben bleiben so lange
+im Formular stehen; gespeichert ist nichts, und nichts wartet im Hintergrund
+([Ohne Verbindung](konto.md#ohne-verbindung)).
 
 ### Frühere Passwörter
 
@@ -128,11 +152,13 @@ Eintrag es steht. Die Suche läuft auf deinem Gerät, der Server sieht sie nicht
 ## Zum Ändern
 
 **Zum Ändern** sammelt Einträge, deren Passwort schwach ist oder in mehr als einem Eintrag steht,
-den du sehen kannst, und Einträge, deren geheime Felder jemand lesen konnte, der den Tresor
-verlassen hat; die Seitenleiste zeigt, wie viele es sind, am Handy der Filter „Zum Ändern · N“. In
+den du sehen kannst, Einträge, deren geheime Felder jemand lesen konnte, der den Tresor
+verlassen hat, und Einträge, die in höchstens 30 Tagen [ablaufen](#ablaufdatum) oder abgelaufen
+sind; die Seitenleiste zeigt, wie viele es sind, am Handy der Filter „Zum Ändern · N“. In
 der Liste tragen sie den Hinweis „ändern“, und im Eintrag steht, warum: „Das Passwort ist schwach
-…“, „Dasselbe Passwort steht in N Einträgen.“ oder „Anna hatte Zugriff bis 20.11.2026. Ändere:
-Passwort.“ Sobald du das Passwort änderst, verschwindet der Eintrag aus der Liste.
+…“, „Dasselbe Passwort steht in N Einträgen.“, „Anna hatte Zugriff bis 20.11.2026. Ändere:
+Passwort.“ oder „Läuft in 12 Tagen ab, am 31.12.2026.“ Sobald du das Passwort änderst oder das
+Ablaufdatum verlängerst, verschwindet der Eintrag aus der Liste.
 
 Den Hinweis auf jemanden, der gegangen ist, setzt das Gerät, das nach dem Austritt den
 Tresor-Schlüssel wechselt ([Wenn jemand geht](tresore.md#wenn-jemand-geht)), und danach jedes
@@ -217,9 +243,11 @@ erraten, der deine Einstellungen kennt. Unter 60 Bit gilt als schwach, ab 80 Bit
 Passwort mit 20 Zeichen und allen Arten hat 124 Bit, eine Passphrase aus fünf Wörtern 64 Bit.
 **Neu erzeugen** würfelt neu, **Kopieren** legt das Ergebnis in die Zwischenablage.
 
-Kennwort merkt sich auf diesem Gerät die Einstellungen, nie ein erzeugtes Passwort. Im Dialog
+Kennwort merkt sich auf diesem Gerät die Einstellungen, nie ein erzeugtes Passwort. Im Formular
 eines Eintrags füllt **Passwort erzeugen** (bei SSH-Schlüsseln **Passphrase erzeugen**) das Feld
-mit den zuletzt gewählten Einstellungen für Passwörter.
+mit den zuletzt gewählten Einstellungen für Passwörter und zeigt es an. Darunter stehen dann Länge
+und Zeichenarten wie im Generator; änderst du sie, würfelt Kennwort neu und merkt sich die
+Einstellung.
 
 ## Was dein Gerät prüft
 

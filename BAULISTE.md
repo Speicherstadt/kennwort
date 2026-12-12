@@ -756,7 +756,13 @@ Nicht auf dem Weg des Loops; alles erst nach der letzten Phase.
   geschrieben, aber unübersetzt (`apps/mobile/plugins/autofill/ios`): in Xcode als Target
   hinzufügen, `swift test` für den Kern laufen lassen und bauen, wie `docs/handy.md`, „iOS-AutoFill
   bauen“, beschreibt
-- [ ] Signatur-Schlüssel für Release-Manifest, Extension und Apps
+- [ ] **Echter Signatur-Schlüssel, Bedingung für 1.0**: Signatur-Schlüssel für Release-Manifest,
+  Extension und Apps erzeugen und verwahren; `release.yml` bekommt den Seed für das Release-Manifest
+  als `KENNWORT_RELEASE_KEY`. Bis dahin signiert jedes Release die Web-App mit dem Test-Schlüssel,
+  dessen Seed öffentlich im Repository steht (`apps/web/scripts/release-build.ts`), und sagt das;
+  Version 1.0 erscheint nicht mit dem Test-Schlüssel. Die Build-Provenance des Images
+  (`docs/updates.md`, „Ein Release prüfen“) ersetzt ihn nicht: Sie belegt, wo das Image gebaut
+  wurde, nicht, welchem Schlüssel der Service Worker vertraut
 - [ ] Store-Einreichungen und Antworten auf Reviews
 - [ ] Pilotbetrieb bei einem echten Betrieb
 - [ ] Externes Audit vor der Veröffentlichung

@@ -133,14 +133,64 @@ ihre Version aus derselben `package.json`:
    [Kommandozeile](cli.md) für Linux, macOS und Windows, dazu `SHA256SUMS`.
 3. Das Image entsteht je Plattform auf einem eigenen Runner (arm64 nativ) und geht nach
    `ghcr.io/speicherstadt/kennwort`. Vorher baut der Workflow die Web-App im Image und vergleicht
-   `release.json` und `release.sig` Byte für Byte mit den Release-Dateien.
-4. Das GitHub-Release bekommt alle Dateien und die Notizen seit dem letzten Release.
-5. Nach einer fertigen Version (kein Release Candidate) hebt ein Pull Request die Version an, die
+   `release.json` und `release.sig` Byte für Byte mit den Release-Dateien. Jedes Plattform-Image
+   bekommt beim Bauen eine Stückliste (SBOM).
+4. Die Plattform-Images werden zu einem Manifest verbunden, das auch nach Docker Hub
+   (`tristanteu/kennwort`) geht. Für dessen Digest stellt der Workflow eine signierte
+   Build-Provenance aus: [Ein Release prüfen](#ein-release-pruefen).
+5. Das GitHub-Release bekommt alle Dateien und die Notizen seit dem letzten Release.
+6. Nach einer fertigen Version (kein Release Candidate) hebt ein Pull Request die Version an, die
    die Beispiele installieren: in `docker/compose.yaml`, `docker/quadlet/kennwort.container` und
    `docker/kennwort.env.example`. Ein Test hält die drei gleich und lässt sie der Version in
    `package.json` nie vorauslaufen; der Bump-Workflow hebt sie nicht an.
 
-Bis die echten Signatur-Schlüssel erzeugt sind, signiert der Workflow mit dem Test-Schlüssel, und
-das Release sagt das. Die Schlüssel erzeugt und verwahrt ein Mensch (Projektplan, „Schritte für
-Menschen“). Jeder kann ein Release nachbauen und vergleichen:
-[Nachbauen und vergleichen](sicherheitsdesign.md#nachbauen-und-vergleichen-k-408).
+Bis die echten Signatur-Schlüssel erzeugt sind, signiert der Workflow die Web-App mit dem
+Test-Schlüssel, und das Release sagt das. Die Schlüssel erzeugt und verwahrt ein Mensch; das ist
+eine Bedingung für Version 1.0
+([Bauliste](https://github.com/Speicherstadt/kennwort/blob/main/BAULISTE.md), „Schritte für
+Menschen“).
+
+Was die Workflows dieses Repositorys aufrufen, ist festgenagelt: Jede Action und jeder
+wiederverwendete Workflow steht mit dem vollen Commit da, jedes Image mit seinem Digest (die
+Basis-Images und BuildKit, das die Images baut), und `bun run lint` scheitert an einem Tag. Renovate
+schlägt neue Stände vor; an den Workflows mergt es nichts selbst. Innerhalb der wiederverwendeten
+Workflows (Werkbank, `firsttris/workflows`) stehen die Actions noch per Tag.
+
+## Ein Release prüfen { #ein-release-pruefen }
+
+Drei Dinge lassen sich prüfen, ohne dem Server zu vertrauen, auf dem Kennwort läuft.
+
+**Wo das Image gebaut wurde.** Releases nach 0.2.0-rc.1 tragen eine signierte Build-Provenance
+(SLSA, über GitHubs Artifact Attestations und Sigstore, ohne langlebigen Schlüssel). Sie bindet den
+Digest des Images an dieses Repository, den Workflow `release.yml` und den Commit des Tags. Mit der
+[GitHub CLI](https://cli.github.com/):
+
+```sh
+gh attestation verify oci://ghcr.io/speicherstadt/kennwort:1.2.3 --repo Speicherstadt/kennwort
+```
+
+Mit `--source-ref refs/tags/v1.2.3` verlangt die Prüfung zusätzlich genau dieses Tag. Das Image
+auf Docker Hub hat denselben Digest und besteht dieselbe Prüfung
+(`oci://docker.io/tristanteu/kennwort:1.2.3`). Die Provenance sagt, woraus und wo das Image gebaut
+wurde, nicht, dass der Quelltext fehlerfrei ist.
+
+**Was im Image steckt.** Die Stückliste (SBOM, SPDX) liegt als Attestierung neben dem Image, je
+Plattform: ein Dokument für das Image selbst und ein weiteres für die Bau-Stufe, in der Server und
+Web-App entstehen.
+
+```sh
+# das Image
+docker buildx imagetools inspect ghcr.io/speicherstadt/kennwort:1.2.3 \
+  --format '{{ json (index .SBOM "linux/amd64").SPDX }}'
+# die Bau-Stufe
+docker buildx imagetools inspect ghcr.io/speicherstadt/kennwort:1.2.3 \
+  --format '{{ json (index .SBOM "linux/amd64").AdditionalSPDXs }}'
+```
+
+Die Stückliste ist nicht einzeln signiert; sie gehört zum Manifest, dessen Digest die Provenance
+nennt. Was der Server zur Laufzeit an Paketen enthält, steht verbindlich in `bun.lock` des Commits.
+
+**Dass die Web-App aus dem Quelltext stammt.** Der Build ist reproduzierbar, jeder kann ihn
+nachbauen und mit `release.json` vergleichen:
+[Nachbauen und vergleichen](sicherheitsdesign.md#nachbauen-und-vergleichen-k-408). Die übrigen
+Release-Dateien prüfst du mit `sha256sum -c SHA256SUMS`.

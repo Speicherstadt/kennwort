@@ -18,6 +18,8 @@ export const launchExtension = async (
   deviceScaleFactor = 1,
   /** The profile of an earlier launch, for a restart of the browser; `close` removes it */
   profile?: string,
+  /** An X display to show a real window on (":99"), for input the browser itself handles */
+  display?: string,
 ) => {
   const extension = join(dist, build);
   const userDataDir = profile ?? mkdtempSync(join(tmpdir(), "kennwort-extension-"));
@@ -29,6 +31,7 @@ export const launchExtension = async (
     colorScheme,
     viewport: { width: 360, height: 600 },
     deviceScaleFactor,
+    ...(display ? { headless: false, env: { ...process.env, DISPLAY: display } } : {}),
     args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
   });
   return {

@@ -6,13 +6,16 @@
  * KeePassXC keeps the one-time code as `otp` (older versions `TOTP Seed`) and more links as
  * `KP2A_URL…`, KeePass 2.47+ its own TOTP secret as `TimeOtp-Secret-Base32`. Times are ISO 8601 in
  * the export and Base64 seconds in KDBX 4. The recycle bin (`Meta/RecycleBinUUID`) stays out; the
- * folder is the group path below the root group. Sources: keepassxreboot/keepassxc,
+ * folder is the group path below the root group. An entry that expires (`Times/Expires`) brings its
+ * `ExpiryTime` as „Läuft ab am“. Sources: keepassxreboot/keepassxc,
  * src/format/KdbxXmlReader.cpp, src/core/Totp.h and src/core/EntryAttributes.cpp; Bitwarden's
  * keepass2-xml test data.
  */
+
+import { EXPIRES_FIELD, isDay, utcDayOf } from "../expiry.ts";
 import { err, ok } from "../result.ts";
 import { fromBase64 } from "./base64.ts";
-import { custom, type DraftField, login } from "./entry.ts";
+import { custom, type DraftField, known, login } from "./entry.ts";
 import { decodeText } from "./text.ts";
 import type { ImportedEntry, ImportResult, Parser } from "./types.ts";
 import { child, children, childText, parseXml, type XmlElement } from "./xml.ts";
@@ -53,6 +56,20 @@ const timeOf = (text: string): number => {
   return Math.max(0, (since1 - SECONDS_BEFORE_1970) * 1000);
 };
 
+/**
+ * The entry's expiry as „Läuft ab am“ (#193): KeePass keeps a moment (`Times/ExpiryTime`) and
+ * whether it counts (`Times/Expires`, KdbxXmlReader::parseTimes); Kennwort keeps its day in UTC
+ */
+const expiryOf = (entry: XmlElement): DraftField[] => {
+  const times = child(entry, "Times");
+  const time = timeOf(childText(times, "ExpiryTime"));
+  const day = utcDayOf(time);
+  // A moment past the year 9999, or past what a date can hold, has no day to write
+  return TRUE.test(childText(times, "Expires")) && time > 0 && isDay(day)
+    ? [known(EXPIRES_FIELD, day)]
+    : [];
+};
+
 const isExtraUrl = (key: string) => key.startsWith("KP2A_URL");
 
 /** Older passwords from the entry's history, newest last as KeePass keeps them */
@@ -77,7 +94,7 @@ const entryOf = (entry: XmlElement, folder: string): ImportedEntry => {
     password: value("Password"),
     urls: [value("URL"), ...strings.filter((s) => isExtraUrl(s.key)).map((s) => s.value)],
     totp: strings.find((s) => TOTP_KEYS.has(s.key))?.value,
-    fields: own,
+    fields: [...own, ...expiryOf(entry)],
     notes: value("Notes"),
     tags: childText(entry, "Tags").split(/[;,]/),
     folders: [folder],

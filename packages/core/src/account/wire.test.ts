@@ -67,17 +67,25 @@ describe("the pairing answers", () => {
     ])
       expect(AnnouncedWire.safeParse(bad).success).toBe(false);
     expect(PollWire.parse({ state: "waiting" })).toEqual({ state: "waiting" });
-    expect(PollWire.parse({ state: "package", package: b(3) })).toEqual({
-      state: "package",
-      package: new Uint8Array(3).fill(1),
+    // Before the confirmation: the comparison code, and no package (issue 175)
+    expect(PollWire.parse({ state: "answered", code: "012345" })).toEqual({
+      state: "answered",
+      code: "012345",
     });
+    expect(PollWire.parse({ state: "answered", code: "012345", package: b(3) })).not.toHaveProperty(
+      "package",
+    );
     expect(PollWire.parse({ state: "confirmed", package: b(3), token: "t" })).toMatchObject({
       token: "t",
     });
     for (const bad of [
       { state: "confirmed", package: b(3), token: "" },
       { state: "confirmed", package: b(3) },
-      { state: "package" },
+      { state: "package", package: b(3) },
+      { state: "answered" },
+      { state: "answered", code: "12345" },
+      { state: "answered", code: "1234567" },
+      { state: "answered", code: "12345a" },
       { state: "other" },
     ])
       expect(PollWire.safeParse(bad).success).toBe(false);

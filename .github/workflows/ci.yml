@@ -34,7 +34,7 @@ jobs:
       image: ${{ steps.filter.outputs.image }}
     steps:
       # The pull request's merge commit and its first parent, the base
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
           persist-credentials: false
@@ -59,11 +59,11 @@ jobs:
     if: ${{ !cancelled() && !github.event.pull_request.draft && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The whole history: `checks pr` compares the branch with its base
           fetch-depth: 0
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
@@ -72,8 +72,9 @@ jobs:
       # The shared rule checks of firsttris/workflows (checks.json: files past 400 lines, functions past 80,
       # rings of imports between packages, Paraglide texts). Installed without saving: Bun fetches a GitHub
       # dependency as a tarball from api.github.com, which the agents' sandbox cannot reach, so it stays out of
-      # package.json and bun.lock (a frozen install there would fail).
-      - run: bun add --dev --no-save "github:firsttris/workflows#v1"
+      # package.json and bun.lock (a frozen install there would fail). By commit like the actions
+      # (scripts/pins.ts); Renovate raises it when v1 moves.
+      - run: bun add --dev --no-save "github:firsttris/workflows#020f3335e801ed2e1c05d70e7a46ebf723caba3f" # v1
       - run: bunx checks
       - if: github.event_name == 'pull_request'
         run: bunx checks pr
@@ -100,8 +101,8 @@ jobs:
         shard: [1, 2, 3]
     name: e2e (${{ matrix.shard }}/3)
     steps:
-      - uses: actions/checkout@v7
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
@@ -111,7 +112,7 @@ jobs:
       - id: playwright
         run: echo "version=$(bunx playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
       - id: browsers
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}-chromium
@@ -132,8 +133,8 @@ jobs:
     # free runner as long as it runs whenever several pull requests are open (five-minute rule)
     name: engines (firefox, webkit)
     steps:
-      - uses: actions/checkout@v7
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
@@ -141,7 +142,7 @@ jobs:
       - id: playwright
         run: echo "version=$(bunx playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
       - id: browsers
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}-firefox-webkit
@@ -159,22 +160,28 @@ jobs:
     if: ${{ !cancelled() && needs.changes.outputs.image == 'true' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Caddyfiles and compose.yaml
         working-directory: docker
         run: |
           set -euo pipefail
+          # The Caddy of compose.yaml, pinned by digest there
+          caddy="$(sed -n 's/^ *image: *\(caddy:.*\)$/\1/p' compose.yaml)"
           for file in Caddyfile Caddyfile.static; do
-            docker run --rm -e KENNWORT_DOMAIN=kennwort.example.org -v "$PWD:/etc/kennwort:ro" caddy:2.10 \
+            docker run --rm -e KENNWORT_DOMAIN=kennwort.example.org -v "$PWD:/etc/kennwort:ro" "$caddy" \
               caddy validate --adapter caddyfile --config "/etc/kennwort/$file"
           done
           printf 'KENNWORT_DOMAIN=kennwort.example.org\nKENNWORT_AUTH_SECRET=%s\n' "$(openssl rand -hex 32)" > .env
           docker compose config --quiet
           rm .env
-      - uses: docker/setup-buildx-action@v4
-      - uses: docker/build-push-action@v7
+      # BuildKit runs as a privileged container: by digest like every image (scripts/pins.ts), at the
+      # stand of the tag buildx-stable-1 the action would follow by itself (v0.35.2)
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: image=moby/buildkit:buildx-stable-1@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: docker/Dockerfile
