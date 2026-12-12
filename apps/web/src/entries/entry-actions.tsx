@@ -1,0 +1,43 @@
+/**
+ * What the open app does to entries beyond editing them (issue 176): deleting to the trash, the
+ * trash itself, and moving to another vault, for the entry on screen and for several chosen in the
+ * list. One place hands the frame its handlers and the dialogs that go with them.
+ */
+import type { ShownEntry } from "@kennwort/client/entries/entries.ts";
+import type { Navigation } from "../navigation.ts";
+import type { VaultStore } from "../vaults/vault-store.ts";
+import { type createEntries, writableVaults } from "./entries-wiring.tsx";
+import { createMove } from "./entry-move.tsx";
+import { createTrash } from "./entry-trash.tsx";
+
+type Entries = Pick<ReturnType<typeof createEntries>, "trash" | "moveEntries">;
+
+export const createEntryActions = (
+  entries: Entries,
+  store: VaultStore,
+  vaultName: (id: string) => string,
+  nav: Navigation,
+) => {
+  const trash = createTrash({ ...entries.trash, vaultName }, nav);
+  const targets = () => writableVaults(store);
+  const move = createMove({ targets, moveEntries: entries.moveEntries }, nav);
+  /** Moving is offered once there is a second vault to write in */
+  const movable = () => targets().length > 1;
+  return {
+    trash,
+    startDelete: trash.startDelete,
+    /** „Verschieben …“ for the entry on screen; none without a vault to move to */
+    moveOne: () => (movable() ? (entry: ShownEntry) => move.start([entry]) : undefined),
+    /** What the list does with several entries at once */
+    bulk: () => ({
+      onDelete: trash.startDeleteMany,
+      onMove: movable() ? move.start : undefined,
+    }),
+    dialogs: () => (
+      <>
+        {trash.dialogs()}
+        {move.dialog()}
+      </>
+    ),
+  };
+};
