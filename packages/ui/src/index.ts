@@ -29,6 +29,7 @@ export { TooltipIconButton } from "./components/tooltip-button.tsx";
 export { cn } from "./lib/cn.ts";
 export { copyPlain, copyText, resumeClearing } from "./lib/copy.ts";
 export { nextIndex, type Orientation } from "./lib/keys.ts";
+export { createSecondClock, groupedCode } from "./lib/one-time-code.ts";
 export { type VariantProps, variants } from "./lib/variants.ts";
 export { m } from "./paraglide/messages.js";
 export type { Locale } from "./paraglide/runtime.js";

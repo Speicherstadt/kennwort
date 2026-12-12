@@ -3,7 +3,10 @@ import { createToasts, type Locale, setLocale } from "@kennwort/ui";
 import { render } from "@solidjs/web";
 import { createSignal, flush } from "solid-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { memoryArea } from "../account/popup.test-kit.ts";
 import type { PopupAccount } from "../account/popup-account.ts";
+import { SETTINGS_ITEM } from "../settings.ts";
+import { expectedCode, KEY_TEXT, spaced, withTotp } from "../totp/totp.test-kit.ts";
 import texts from "./popup.test-data.json";
 import { VaultScreen } from "./vault-screen.tsx";
 
@@ -82,14 +85,41 @@ const settle = async () => {
   flush();
 };
 
-const show = async (host: string | undefined, locale: Locale = "de") => {
+/** Five seconds into a step of 30, so a one-time code holds 25 more (#183) */
+const AT = 1_765_000_025_000;
+
+const show = async (
+  host: string | undefined,
+  locale: Locale = "de",
+  shortcut: string | undefined = "Ctrl+Shift+Y",
+) => {
   setLocale(locale, { reload: false });
   const root = document.createElement("div");
   document.body.append(root);
   const toasts = createToasts();
-  dispose = render(() => <VaultScreen account={account} host={() => host} toasts={toasts} />, root);
+  const area = memoryArea();
+  // The popup's head opens and closes the settings (shell.tsx)
+  const [settingsOpen, setSettingsOpen] = createSignal(false);
+  dispose = render(
+    () => (
+      <VaultScreen
+        account={account}
+        host={() => host}
+        toasts={toasts}
+        now={() => AT}
+        settings={{ area, shortcut: async () => shortcut }}
+        settingsOpen={settingsOpen()}
+        onSettingsClose={() => setSettingsOpen(false)}
+      />
+    ),
+    root,
+  );
   await settle();
-  return { root, toasts };
+  const settings = async (open: boolean) => {
+    setSettingsOpen(open);
+    await settle();
+  };
+  return { root, toasts, area, settings };
 };
 
 const sections = (root: HTMLElement) =>
@@ -183,5 +213,133 @@ describe("the open popup", () => {
     const { root } = await show("bank.test");
     expect(root.querySelector("[role=alert]")?.textContent).toContain("Firmen-Schlüssel");
     expect(root.querySelectorAll("li")).toHaveLength(0);
+  });
+});
+
+// #183: one-time codes in the popup, and the person's choice to copy one after a fill
+describe("one-time codes in the popup", () => {
+  const COPY = "Einmalcode von DATEV kopieren";
+  beforeEach(() => {
+    loaded.entries = [
+      withTotp(
+        "DATEV",
+        "https://datev.test/login",
+        `otpauth://totp/DATEV:jonas?secret=${KEY_TEXT}`,
+      ),
+      stored("Bank", "https://bank.test", "Heizung-Wasser-42"),
+    ];
+  });
+
+  it("shows the code of a match for the page with the seconds it holds, never its key", async () => {
+    const { root } = await show("datev.test");
+    const [page] = sections(root);
+    expect(page?.text).toContain(spaced(expectedCode(AT)));
+    expect(page?.text).toContain("noch 25 s");
+    expect(root.innerHTML).not.toContain(KEY_TEXT);
+    expect(root.innerHTML).not.toContain("otpauth");
+  });
+
+  it("shows no code on a page of another host, not even a subdomain", async () => {
+    const { root } = await show("www.datev.test");
+    expect(root.textContent).not.toContain(spaced(expectedCode(AT)));
+    expect(root.innerHTML).not.toContain(KEY_TEXT);
+  });
+
+  it("copies the code on a click, for a match and in the list", async () => {
+    const writeText = vi.fn(async (_text: string) => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const { root, toasts } = await show("datev.test");
+    const buttons = [...root.querySelectorAll("button")].filter(
+      (b) => b.getAttribute("aria-label") === COPY,
+    );
+    expect(buttons).toHaveLength(2);
+    for (const copy of buttons) {
+      writeText.mockClear();
+      copy.click();
+      await settle();
+      expect(writeText).toHaveBeenLastCalledWith(expectedCode(AT));
+    }
+    // The popup copies a code like any secret (copyText): the toast names the clearing
+    expect(toasts.toasts().map((t) => t.text)).toContain(
+      "Einmalcode kopiert. Die Zwischenablage wird nach 30 Sekunden geleert, wenn Kennwort dann im Vordergrund ist.",
+    );
+    expect(button(root, "Einmalcode von Bank kopieren")).toBeUndefined();
+  });
+
+  it("offers nothing to copy for a key that is no key", async () => {
+    loaded.entries = [withTotp("DATEV", "https://datev.test", "kein schlüssel")];
+    const { root } = await show("datev.test");
+    expect(button(root, COPY)).toBeUndefined();
+  });
+});
+
+describe("the popup's settings", () => {
+  const toggle = (root: HTMLElement) =>
+    root.querySelector<HTMLInputElement>('input[role="switch"]') as HTMLInputElement;
+
+  it.each(["de", "en"] as const)("copy no code after a fill by default, in %s", async (locale) => {
+    const { root, area, settings } = await show(undefined, locale);
+    await settings(true);
+    expect(root.querySelector("h1")?.textContent).toBe(texts[locale].settings);
+    expect(root.textContent).toContain(texts[locale].copyCode);
+    expect(toggle(root).checked).toBe(false);
+    expect(area.items.has(SETTINGS_ITEM)).toBe(false);
+  });
+
+  it("remember the choice to copy the code after a fill", async () => {
+    const { root, area, settings } = await show(undefined);
+    await settings(true);
+    toggle(root).click();
+    await settle();
+    expect(area.items.get(SETTINGS_ITEM)).toEqual({ copyCodeAfterFill: true });
+    expect(toggle(root).checked).toBe(true);
+    toggle(root).click();
+    await settle();
+    expect(area.items.get(SETTINGS_ITEM)).toEqual({ copyCodeAfterFill: false });
+  });
+
+  it("show the switch as it was when the browser did not take the choice", async () => {
+    const { root, area, settings } = await show(undefined);
+    area.set = async () => Promise.reject(new Error("no area"));
+    await settings(true);
+    toggle(root).click();
+    await settle();
+    expect(toggle(root).checked).toBe(false);
+    expect(area.items.has(SETTINGS_ITEM)).toBe(false);
+  });
+
+  it("show what was chosen before", async () => {
+    const { root, area, settings } = await show(undefined);
+    area.items.set(SETTINGS_ITEM, { copyCodeAfterFill: true });
+    await settings(true);
+    expect(toggle(root).checked).toBe(true);
+  });
+
+  it("name the keyboard shortcut the browser has for the popup", async () => {
+    const { root, settings } = await show(undefined);
+    await settings(true);
+    expect(root.querySelector("kbd")?.textContent).toBe("Ctrl+Shift+Y");
+  });
+
+  it("say so when the browser has no shortcut for the popup", async () => {
+    const { root, settings } = await show(undefined, "de", "");
+    await settings(true);
+    expect(root.querySelector("kbd")).toBeNull();
+    expect(root.textContent).toContain(texts.de.noShortcut);
+  });
+
+  it("go back to the entries, and make way for the generator", async () => {
+    const { root, settings } = await show(undefined);
+    await settings(true);
+    expect(root.querySelector("input[type=search]")).toBeNull();
+    await settings(false);
+    expect(root.querySelector("input[type=search]")).not.toBeNull();
+    await settings(true);
+    button(root, texts.de.generator).click();
+    await settle();
+    expect(root.querySelector("h1")?.textContent).toBe(texts.de.generator);
+    button(root, texts.de.generator).click();
+    await settle();
+    expect(root.querySelector("input[type=search]")).not.toBeNull();
   });
 });

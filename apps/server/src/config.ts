@@ -1,14 +1,21 @@
 /** The server's settings from the environment, parsed with Zod like every other boundary */
+import { isAbsolute, resolve } from "node:path";
 import { z } from "zod";
 import { type OidcSettings, readOidcSettings } from "./oidc/settings.ts";
+import type { BackupSettings } from "./operations/auto-backup.ts";
 
-const Config = z.object({
-  KENNWORT_PORT: z
+const HOUR_MS = 60 * 60 * 1000;
+
+/** A whole number from the environment within the given bounds */
+const whole = (min: number, max: number) =>
+  z
     .string()
     .regex(/^\d{1,5}$/)
     .transform(Number)
-    .pipe(z.number().min(1).max(65535))
-    .default(8100),
+    .pipe(z.number().min(min).max(max));
+
+const Config = z.object({
+  KENNWORT_PORT: whole(1, 65535).default(8100),
   KENNWORT_DATABASE: z.string().min(1).default("data/kennwort.db"),
   KENNWORT_LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
   // The address people open; passkeys are bound to its host name (WebAuthn relying party)
@@ -43,6 +50,23 @@ const Config = z.object({
   // The update notice (K-703): once a day a plain GET to GitHub's API for the newest release;
   // "false" and the server never asks (docs/plan.md, Entscheidungen: "Update-Hinweis")
   KENNWORT_UPDATE_CHECK: z.enum(["true", "false"]).default("true"),
+  // Automatic backups (#188): the directory the server writes them into, an absolute path it
+  // may write to, best on another volume or disk; without it the server makes none
+  KENNWORT_BACKUP_DIR: z
+    .string()
+    .min(1)
+    .refine((path) => isAbsolute(path) && !path.includes("\0"))
+    .transform((path) => resolve(path))
+    .optional(),
+  // A backup every so many hours, and how many of them stay in the directory
+  KENNWORT_BACKUP_INTERVAL_HOURS: whole(1, 720).default(24),
+  KENNWORT_BACKUP_KEEP: whole(1, 365).default(7),
+  // Owners and admins are told when the last backup is older than this; with a directory three
+  // intervals unless set, without one only when set (for backups made by `backup` and cron)
+  KENNWORT_BACKUP_MAX_AGE_HOURS: whole(1, 8760).optional(),
+  // Opens the operator's status (#197, GET /operator/status) as a bearer token; at least 32
+  // characters, never written to a log. Without it the route does not exist.
+  KENNWORT_OPERATOR_TOKEN: z.string().min(32).optional(),
 });
 
 export type Config = {
@@ -62,12 +86,45 @@ export type Config = {
   pwnedUrl: string | undefined;
   /** Asks GitHub once a day for the newest release and tells owners and admins (K-703) */
   updateCheck: boolean;
+  /** Automatic backups and the notice about an old one (#188) */
+  backup: BackupSettings;
+  /** The token for the operator's status (#197), undefined when the route is off */
+  operatorToken: string | undefined;
   /** Sign-in with OpenID Connect (K-604), undefined without an issuer */
   oidc: OidcSettings | undefined;
 };
 
+/** Without a limit of its own a backup is old after three intervals, where the server makes them */
+const backupSettings = (
+  dir: string | undefined,
+  intervalHours: number,
+  keep: number,
+  maxAgeHours: number | undefined,
+): BackupSettings => {
+  const limit = maxAgeHours ?? (dir ? 3 * intervalHours : undefined);
+  return {
+    dir,
+    intervalMs: intervalHours * HOUR_MS,
+    keep,
+    maxAgeMs: limit === undefined ? undefined : limit * HOUR_MS,
+  };
+};
+
 export const readConfig = (env: Record<string, string | undefined>) => {
-  const parsed = Config.safeParse(env);
+  // One secret, one job: the token that only reads a status never doubles as the one that signs sessions
+  const parsed = Config.refine(
+    (data) => data.KENNWORT_OPERATOR_TOKEN !== data.KENNWORT_AUTH_SECRET,
+    { path: ["KENNWORT_OPERATOR_TOKEN"] },
+  )
+    // A backup is never old before the next one is due, or every day brought a notice (#188)
+    .refine(
+      (data) =>
+        !data.KENNWORT_BACKUP_DIR ||
+        data.KENNWORT_BACKUP_MAX_AGE_HOURS === undefined ||
+        data.KENNWORT_BACKUP_MAX_AGE_HOURS >= data.KENNWORT_BACKUP_INTERVAL_HOURS,
+      { path: ["KENNWORT_BACKUP_MAX_AGE_HOURS"] },
+    )
+    .safeParse(env);
   const oidc = readOidcSettings(env);
   if (!parsed.success || !oidc.ok)
     // Each setting once, though a union reports one issue per branch
@@ -100,6 +157,13 @@ export const readConfig = (env: Record<string, string | undefined>) => {
         : undefined,
     pwnedUrl: data.KENNWORT_PWNED_URL === "off" ? undefined : data.KENNWORT_PWNED_URL,
     updateCheck: data.KENNWORT_UPDATE_CHECK === "true",
+    backup: backupSettings(
+      data.KENNWORT_BACKUP_DIR,
+      data.KENNWORT_BACKUP_INTERVAL_HOURS,
+      data.KENNWORT_BACKUP_KEEP,
+      data.KENNWORT_BACKUP_MAX_AGE_HOURS,
+    ),
+    operatorToken: data.KENNWORT_OPERATOR_TOKEN,
     oidc: oidc.value,
   };
   return { ok: true as const, value };

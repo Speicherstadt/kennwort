@@ -167,3 +167,116 @@ describe("the inline menu in the page", () => {
     expect(document.activeElement).toBe(field("pass"));
   });
 });
+
+// #183: the one-time code is treated like the password: only on the worker's message for the menu
+// this script opened, only on its own host, only while the menu shows, only into the code field
+describe("the inline menu and one-time codes", () => {
+  const withCode = (overrides: Partial<InlineMenuDeps> = {}) => {
+    const kit = setup(overrides);
+    document.body.innerHTML = `<form><input id="user"><input id="pass" type="password"></form>
+      <form><input id="otp" autocomplete="one-time-code"></form>`;
+    return kit;
+  };
+  const code = (extra: object = {}) => ({
+    type: "kennwort-fill-code",
+    nonce: NONCE,
+    host: HOST,
+    code: "287082",
+    ...extra,
+  });
+  const values = (field: (id: string) => HTMLInputElement) =>
+    ["user", "pass", "otp"].map((id) => field(id).value);
+
+  it("opens on a code field the user focuses and tells the worker what kind it is", () => {
+    const { frame, menu, field } = withCode();
+    menu.onFocusIn(event(field("otp")));
+    expect(frame.open).toHaveBeenCalledWith(field("otp"), NONCE);
+    expect(menu.onMessage({ type: "kennwort-owns", nonce: NONCE }, WORKER)).toEqual({
+      ok: true,
+      field: "code",
+    });
+  });
+
+  it("fills the code on the worker's message, closes and hands the keyboard back", () => {
+    const { frame, menu, field } = withCode();
+    menu.onFocusIn(event(field("otp")));
+    expect(menu.onMessage(code(), WORKER)).toEqual({ ok: true });
+    expect(values(field)).toEqual(["", "", "287082"]);
+    expect(frame.close).toHaveBeenCalled();
+  });
+
+  it("fills nothing when the page loads, focuses the field itself or makes up events", () => {
+    const { frame, menu, field } = withCode();
+    // No menu was opened by the user: a code message has nowhere to go
+    expect(menu.onMessage(code(), WORKER)).toBeUndefined();
+    menu.onFocusIn(event(field("otp"), {}, false));
+    expect(frame.open).not.toHaveBeenCalled();
+    expect(menu.onMessage(code(), WORKER)).toBeUndefined();
+    expect(values(field)).toEqual(["", "", ""]);
+  });
+
+  it("fills no code for another host than this document's", () => {
+    const { menu, field } = withCode();
+    menu.onFocusIn(event(field("otp")));
+    for (const host of ["evil.test", `www.${HOST}`, "weber-haustechnik.test"])
+      expect(menu.onMessage(code({ host }), WORKER)).toEqual({ ok: false, error: "menu-moved" });
+    expect(values(field)).toEqual(["", "", ""]);
+  });
+
+  it("fills no code while the menu is covered or faded", () => {
+    const { frame, menu, field } = withCode();
+    menu.onFocusIn(event(field("otp")));
+    frame.isClear.mockReturnValue(false);
+    expect(menu.onMessage(code(), WORKER)).toEqual({ ok: false, error: "menu-hidden" });
+    expect(values(field)).toEqual(["", "", ""]);
+  });
+
+  it("fills no code in a frame that may not open a menu", () => {
+    const { frame, menu, field } = withCode({ mayOpen: () => false });
+    menu.onFocusIn(event(field("otp")));
+    expect(frame.open).not.toHaveBeenCalled();
+    expect(menu.onMessage(code(), WORKER)).toBeUndefined();
+    expect(values(field)).toEqual(["", "", ""]);
+  });
+
+  it("ignores a code of another menu, of a tab or of another extension", () => {
+    const { menu, field } = withCode();
+    menu.onFocusIn(event(field("otp")));
+    expect(menu.onMessage(code({ nonce: "cd".repeat(16) }), WORKER)).toBeUndefined();
+    expect(menu.onMessage(code(), { id: ID, tab: { id: 1 } })).toBeUndefined();
+    expect(menu.onMessage(code(), { id: "another-extension" })).toBeUndefined();
+    expect(values(field)).toEqual(["", "", ""]);
+  });
+
+  it("writes a code only into a code field, and a login only into login fields", () => {
+    const { menu, field } = withCode();
+    menu.onFocusIn(event(field("pass")));
+    expect(menu.onMessage(code(), WORKER)).toEqual({ ok: false, error: "no-field" });
+    expect(values(field)).toEqual(["", "", ""]);
+    menu.onFocusIn(event(field("otp")));
+    expect(menu.onMessage(fill({ nonce: NONCE }), WORKER)).toEqual({
+      ok: false,
+      error: "no-field",
+    });
+    expect(values(field)).toEqual(["", "", ""]);
+  });
+
+  it("fills no code into a field the page hid after the menu opened", () => {
+    const { menu, field } = withCode();
+    menu.onFocusIn(event(field("otp")));
+    field("otp").style.opacity = "0";
+    expect(menu.onMessage(code(), WORKER)).toEqual({ ok: false, error: "no-field" });
+    expect(field("otp").value).toBe("");
+  });
+
+  it("keeps the menu open after a fill only when the worker says so", () => {
+    const { frame, menu, field } = withCode();
+    menu.onFocusIn(event(field("pass")));
+    expect(menu.onMessage(fill({ keep: true }), WORKER)).toEqual({ ok: true });
+    expect(field("pass").value).toBe("Kupfer-Rohr-17!");
+    expect(frame.close).not.toHaveBeenCalled();
+    // The menu closes itself once it has copied the code
+    menu.onMessage({ type: "kennwort-menu-close", nonce: NONCE }, WORKER);
+    expect(frame.close).toHaveBeenCalled();
+  });
+});

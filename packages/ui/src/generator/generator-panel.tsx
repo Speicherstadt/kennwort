@@ -115,7 +115,8 @@ type OptionsProps = {
   change: (update: (now: GeneratorSettings) => GeneratorSettings) => void;
 };
 
-const PasswordOptionsForm = (props: OptionsProps) => {
+/** Length and kinds of characters of a password; also under a generated field of the entry form */
+export const PasswordOptionsForm = (props: OptionsProps) => {
   const set = (part: Partial<GeneratorSettings["password"]>) =>
     props.change((now) => ({ ...now, password: { ...now.password, ...part } }));
   return (

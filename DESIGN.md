@@ -33,7 +33,7 @@ Tailwind 4 mit Zinc als Grundpalette; alle Werte als CSS-Variablen, hell und dun
 | `--success-surface` | `#dcfce7` | `#052e16` | Chip „Mitgliedschaft signiert · Kette geprüft“, kurze Bestätigung nach Aufnahme |
 | `--warning` | `#b45309` | `#fbbf24` | „Zum Ändern“, Hinweise |
 | `--warning-surface` | `#fef3c7` | `#422006` | Badge „ändern“, Befristung |
-| `--danger` | `#b91c1c` | `#f87171` | Löschen, Fehler, Phishing-Warnung |
+| `--danger` | `#b91c1c` | `#f87171` | Löschen, Fehler, Phishing-Warnung, Badge „ändern“ in den letzten 7 Tagen vor dem Ablauf eines Eintrags und danach |
 | `--danger-foreground` | `#fafafa` | `#09090b` | Text auf `--danger` (mindestens 4,5:1) |
 | `--danger-surface` | `#fee2e2` | `#450a0a` | destruktive Hervorhebung im Menü und Dialog |
 | `--info` | `#1d4ed8` | `#93c5fd` | offene Zugriffsanfragen, Ziffern im Generator |
@@ -77,8 +77,14 @@ rechts Zugriff und Verlauf.
 des Eintrags, mittig in derselben Spalte wie die Anzeige (nichts springt beim Öffnen; zwei Spalten nur, wenn der Eintrag Zugriff und Verlauf zeigt), mit demselben Kopf
 (Symbol, Titel) und denselben Abschnitten (Überschrift klein in Großbuchstaben, darunter eine Karte mit einer Zeile je Feld, Trennlinien und grauen Labels wie in der Anzeige);
 am Handy ein eigener Screen ohne Liste. Titel (`h1`, „Neuer Eintrag“ oder „Eintrag
-bearbeiten“) mit dem Tastenhinweis darunter, dann Panels: Allgemein (Tresor und Art beim Anlegen,
-Titel), Felder (mit „Feld hinzufügen“ als Ghost-Knopf), Tags. Unten klebt die Leiste mit dem Badge
+bearbeiten“) mit dem Tastenhinweis darunter (erst ab `md`, wie das Kürzel der Suche: am Handy gibt es
+keine Tastatur dafür), dann Panels: Allgemein (Tresor und Art beim Anlegen,
+Titel), Felder (mit „Feld hinzufügen“ als Ghost-Knopf), Tags. Ein geheimes Feld ist verdeckt und hat
+rechts ein Auge (Ghost-Icon-Knopf mit `aria-pressed`, „… aufdecken“/„… verdecken“); aufgedeckt steht
+es in Geist Mono. Der Zauberstab daneben erzeugt ein Passwort, deckt es auf und zeigt darunter auf
+`--muted` Länge und Zeichenarten des Generators. Icon-Knöpfe neben Feldern sind am Handy 44 px.
+Offline ist „Speichern“ gesperrt; die eine Meldung ist der Hinweis „Offline – nur lesen“, das
+Formular bleibt mit den Eingaben offen. Unten klebt die Leiste mit dem Badge
 „Nicht gespeichert“, sobald sich etwas geändert hat, „Abbrechen“ und dem Hauptknopf „Speichern“.
 Esc bricht ab, Strg/Cmd+Enter speichert, Enter in einem Feld speichert wie gewohnt. Wer mit
 Änderungen geht (Abbrechen, Esc, ein Link in der App, Schließen des Tabs), wird gefragt: „Änderungen
@@ -89,7 +95,7 @@ verwerfen?“ mit „Weiter bearbeiten“ (Fokus) und „Verwerfen“ in `--dang
 darunter): `pageClass()` aus `packages/ui` legt alles in eine zentrierte Spalte, nie halb leer an
 den linken Rand gedrückt. `reading` (768 px) für Formulare und Texte, `wide` (1152 px) für Seiten mit
 zwei Spalten: Mitglieder mit der Liste links und den Firmen-Regeln rechts (ab `xl`), Mitteilungen mit
-der Liste links und den Push-Einstellungen rechts (ab `lg`), Sicherheit mit den vier Zahlen oben und
+der Liste links und den Push-Einstellungen rechts (ab `lg`), Sicherheit mit den fünf Zahlen oben und
 den Listen in zwei Spalten (ab `lg`). Kopf jeder Seite: Titel, darunter ein Satz in
 `--muted-foreground` (`introClass`). Ein Abschnitt ist ein Panel (`panelClass`, `panelTitleClass`):
 Rahmen, Radius 12 px, 16–20 px innen, Titel 14 px halbfett. Leere Listen stehen in einem gestrichelten
@@ -114,7 +120,7 @@ Einmal-Links, Firmen, Datenschutz, Schlüssel erneuern) markieren „Einstellung
 und haben oben den Link „← Einstellungen“.
 
 **Einstellungen**: Gruppen mit Titel und einem Satz – Allgemein, Firma, Daten, Konto, Geräte und
-Anmeldung, zuletzt die **Gefahrenzone** mit rotem Rahmen (Sperren). Jede Gruppe ist eine Karte aus
+Anmeldung. Sperren ist keine Einstellung (Rail, am Handy Kopfzeile). Jede Gruppe ist eine Karte aus
 Zeilen: links Name und Hilfe, rechts die Steuerung; eine Zeile, die eine eigene Seite öffnet, ist
 ganz anklickbar, mit Icon und Chevron; der Knopf darin heißt nur wie die Zeile. Die Gruppen wechseln
 über Tabs (`role="tablist"` mit Pfeiltasten und roving `tabindex`): ab `md` als klebende vertikale
@@ -125,17 +131,25 @@ Konto, Sonstiges –, je Gruppe ein Titel in 11 px Großbuchstaben und Trennlini
 Rahmen; jede Zeile hat links den Namen und einen kurzen Satz, rechts einen Switch. Ebenso
 einzelne Schalter wie der Datenleck-Abgleich und die Aufnahme über den Anmeldedienst.
 
-**Handy (unter `md`)**: ein Screen zur Zeit, über die URL gewählt; oben bei offenem Konto eine
-schmale Kopfzeile mit der Mitteilungen-Glocke (44 px, Zähler als Badge), großer Titel, Suchfeld,
-Filter-Chips („Alle“, „Favoriten“, „Zum Ändern · 3“, „Mit mir geteilt“ wie in der Seitenleiste),
-Liste mit 40-px-Icons; Eintrag mit Zurück-Link, großem Icon, Feldkarte; unten Tab-Leiste mit 5 Tabs
+**Handy (unter `md`)**: ein Screen zur Zeit, über die URL gewählt; oben auf jeder Seite eine
+schmale Kopfzeile mit der Mitteilungen-Glocke (bei offenem Konto; 44 px, Zähler als Badge) und rechts
+daneben dem Schloss zum Sperren (44 px), großer Titel, Suchfeld,
+Filter-Chips („Alle“, „Favoriten“, „Zum Ändern · 3“, „Mit mir geteilt“ wie in der Seitenleiste) und
+daneben die Auswahl „Alle Tresore“ für einen einzelnen Tresor,
+Liste mit 40-px-Icons, jede Zeile mit dem Namen ihres Tresors (bei einem mit mir geteilten Eintrag „Geteilt von …“) vor dem Benutzernamen; Eintrag mit Zurück-Link, großem Icon, Feldkarte; unten Tab-Leiste mit 5 Tabs
 (Einträge, Generator, „Links“ für die Einmal-Links, Team, Einstellungen) und Safe-Area-Abstand.
-Berührungsziele mindestens 44 px.
+Berührungsziele mindestens 44 px. Der Hinweis „Offline – nur lesen“ schwebt hier nicht: Er ist ein
+Band über der Tab-Leiste und nimmt sich seinen Platz; eine Tabelle,
+deren Spalten nicht passen (Monatsbericht), wird je Zeile eine Karte mit beschrifteten Werten; in
+einer Listenzeile mit Steuerung (Mitglieder) bekommt die Steuerung eine eigene Zeile unter dem Namen.
 
-**Extension-Popup (360 × 600)**: Kopf mit Logo und Sperren, Suche, Filter-Chips „Alle“ und
-„Favoriten“, „Für <Host>“ mit Treffern (Kopieren von Benutzername und Passwort als Icon-Knöpfe; ausgefüllt
-wird im Inline-Menü), darunter alle Einträge, Fußzeile mit „Generator“, Sperrzeit und Link zur
-Web-App. Gesperrt: Schloss, „Kennwort ist gesperrt“, der Server darunter in Geist Mono, die
+**Extension-Popup (360 × 600)**: Kopf mit Logo, Einstellungen (Zahnrad) und Sperren, Suche, Filter-Chips „Alle“ und
+„Favoriten“, „Für <Host>“ mit Treffern (Kopieren von Benutzername, Passwort und Einmalcode als
+Icon-Knöpfe; ausgefüllt wird im Inline-Menü), darunter alle Einträge, Fußzeile mit „Generator“,
+Sperrzeit und Link zur Web-App. Ein Treffer mit Einmalcode zeigt
+ihn als dritte Zeile: Geist Mono 13 px in zwei Gruppen, daneben klein „noch 25 s“. Generator und
+Einstellungen ersetzen die Liste, ihr Knopf ist dann gedrückt; die Einstellungen sind Schalter mit
+Titel und einer Zeile Erklärung, darunter das Tastenkürzel als `kbd`. Gesperrt: Schloss, „Kennwort ist gesperrt“, der Server darunter in Geist Mono, die
 Passphrase mit dem Hauptknopf „Entsperren“, Link „Anderes Konto“; „Mit Passkey entsperren“ wird der
 Hauptknopf, sobald es Entsperren per Passkey gibt. Noch nicht verbunden: „Mit Kennwort verbinden“
 mit Server, Konto-ID, Secret Key und Passphrase.
@@ -143,7 +157,10 @@ mit Server, Konto-ID, Secret Key und Passphrase.
 **Inline-Menü**: schwebt unter dem Feld (über ihm, wenn unten kein Platz ist), 320 px breit, Radius
 12 px mit Schatten; Kopf mit Logo und Host in Geist Mono, Treffer mit Titel und Benutzername, mit
 Tastatur wählbar (↓ im Feld, dann ↑↓, Enter, Esc), Fußzeile mit Tastenhinweis („Neues Login“ ab
-K-404). Gesperrt: „Kennwort ist gesperrt“ und der Hauptknopf „Zum Entsperren öffnen“. Ein
+K-404). Ein Treffer mit Einmalcode zeigt darunter den Code (Geist Mono 13 px, zwei Gruppen, „noch
+25 s“) und rechts den Icon-Knopf „Kopieren“; unter einem Feld für den Einmalcode stehen nur
+Treffer mit Code, der Code an der Stelle des Benutzernamens, und Enter füllt ihn ein. Was das Menü
+gerade getan hat („Einmalcode kopiert“), steht in `--success` über der Liste. Gesperrt: „Kennwort ist gesperrt“ und der Hauptknopf „Zum Entsperren öffnen“. Ein
 verweigertes Ausfüllen nennt den Grund in Rot über der Liste. Es ist ein iFrame der Extension in
 einem geschlossenen Shadow DOM.
 
@@ -189,7 +206,7 @@ Eigene Komponenten in `packages/ui`, ohne Bibliothek, auf nativen Elementen:
 | Menü, Popover, Tooltip | Popover-API, CSS Anchor Positioning | Tastatur selbst: Pfeile, Home/End, Esc; `aria-expanded` am Auslöser |
 | Combobox | `<input>` + Popover | Rolle `combobox`, `aria-activedescendant`, Auswahl auf `click` |
 | Toast | eigener Bereich mit `aria-live="polite"` | verschwindet nicht, solange Fokus darin ist; Fehler-Toasts mit `role="alert"` |
-| Badge | `<span>` mit `badgeVariants` | wie shadcn: `rounded-md`, `px-2.5 py-0.5`, 12 px halbfett; `default`, `secondary`, `outline`, `destructive`, dazu `warning` („ändern“: dezent umrandet mit einem Punkt in `--warning`, keine gefüllte Pille) und `success` („Bestätigt“). Jedes Etikett, jede Rolle, jeder Status und jeder Zähler (in der Seitenleiste `outline`) nutzt sie |
+| Badge | `<span>` mit `badgeVariants` | wie shadcn: `rounded-md`, `px-2.5 py-0.5`, 12 px halbfett; `default`, `secondary`, `outline`, `destructive`, dazu `warning` („ändern“: dezent umrandet mit einem Punkt in `--warning`, keine gefüllte Pille; in den letzten 7 Tagen vor dem Ablauf eines Eintrags und danach `destructive`) und `success` („Bestätigt“). Jedes Etikett, jede Rolle, jeder Status und jeder Zähler (in der Seitenleiste `outline`) nutzt sie |
 | Filter-Chip | `toggleVariants` (wie shadcn Toggle/ToggleGroup) | `h-8`, `rounded-md`, Rahmen, `px-3`, 14 px; ausgewählt `bg-accent`, gelesen aus `aria-pressed` (Knopf), `aria-current="page"` (Link) oder `data-state="on"`. Am Handy im 44-px-Link, im Popup als Knopf mit `aria-pressed` |
 | Zähler an der Glocke | `CountDot` | kleiner runder Punkt in `--primary`, „99+“ ab 100; nur Anzeige, den Namen trägt der Link |
 | Geheimnisfeld | Text + Aufdecken + Kopieren | Punkte in Geist Mono (`translate="no"`), 44-px-Knöpfe am Handy |

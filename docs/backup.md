@@ -1,16 +1,97 @@
 ---
 title: Backups
 description: >-
-  Kennwort sichern und wiederherstellen: ein konsistentes Backup der SQLite-Datenbank bei laufendem
-  Server, was darin steht (nur Chiffretext, keine Schlüssel) und wie man es zurückspielt.
+  Kennwort sichern und wiederherstellen: automatische Backups mit Aufbewahrung, Auslagern, die
+  Mitteilung bei altem oder gescheitertem Backup, Prüfen mit verify und eine Probe der
+  Wiederherstellung.
 ---
 
 # Backups
 
 Alles, was der Server weiß, steht in einer SQLite-Datei (`/data/kennwort.db` im Image). Ein Backup
-ist eine Kopie dieser Datei; der Server macht sie selbst, während er läuft.
+ist eine Kopie dieser Datei; der Server macht sie selbst, während er läuft: in festen Abständen
+oder auf Befehl.
 
-## Backup machen
+## Automatische Backups einrichten
+
+Mit einem Verzeichnis für Backups sichert der Server selbst, ohne cron:
+
+```sh
+KENNWORT_BACKUP_DIR=/backups
+```
+
+| Einstellung | Standard | Bedeutung |
+| --- | --- | --- |
+| `KENNWORT_BACKUP_DIR` | – | Verzeichnis für die Backups, als absoluter Pfad; ohne sichert der Server nicht selbst |
+| `KENNWORT_BACKUP_INTERVAL_HOURS` | `24` | Abstand zwischen zwei Backups in Stunden |
+| `KENNWORT_BACKUP_KEEP` | `7` | so viele Backups bleiben liegen; ältere löscht der Server |
+| `KENNWORT_BACKUP_MAX_AGE_HOURS` | drei Abstände | ab diesem Alter des letzten Backups bekommen Inhaber und Admins eine [Mitteilung](#die-mitteilung); nie kleiner als der Abstand |
+
+Das erste Backup entsteht eine Minute nach dem Start, danach eins je Abstand, gerechnet vom letzten
+Backup, auch über einen Neustart hinweg. Die Dateien heißen `kennwort-<JJJJMMTT>T<hhmmss>Z.db`
+(Zeit in UTC) und sind so gebaut und geprüft wie die von [`backup`](#backup-von-hand). Der Server
+löscht nur Dateien mit genau diesem Namen direkt im Verzeichnis; alles andere dort bleibt liegen.
+Während ein Backup entsteht, beantwortet der Server kurz keine Anfragen: bei den Datenbanken
+kleiner Betriebe ein Augenblick.
+
+Das Verzeichnis gehört auf einen **anderen Datenträger** als die Datenbank; ein Backup im selben
+Volume übersteht einen Fehler in der Datenbank, aber nicht den Verlust des Volumes. Der Server muss
+hineinschreiben dürfen (Benutzer 65532 im Image):
+
+```yaml
+# Docker Compose: compose.override.yaml neben compose.yaml
+services:
+  kennwort:
+    environment:
+      KENNWORT_BACKUP_DIR: /backups
+    volumes:
+      - /mnt/backup/kennwort:/backups   # chown 65532:65532, chmod 700
+```
+
+```ini
+# Podman Quadlet: in [Container] von kennwort.container, KENNWORT_BACKUP_DIR=/backups in kennwort.env
+Volume=/mnt/backup/kennwort:/backups:Z
+```
+
+## Die Backups auslagern
+
+Auch eine zweite Platte im selben Rechner verbrennt mit. Hol die Dateien regelmäßig vom Server;
+sie enthalten nur Geheimtext ([Was ein Backup enthält](#was-ein-backup-enthalt)), gehören aber
+trotzdem nur in Hände, denen du die Datenbank gäbest.
+
+```sh
+# rsync auf einen anderen Rechner; --ignore-existing fasst vorhandene Kopien nie an
+rsync -a --ignore-existing --exclude '*.partial-*' /mnt/backup/kennwort/ backup@nas.example.de:kennwort/
+
+# restic: verschlüsselt, dedupliziert, mit eigener Aufbewahrung
+restic -r sftp:backup@nas.example.de:/srv/restic/kennwort backup --exclude '*.partial-*' /mnt/backup/kennwort
+restic -r sftp:backup@nas.example.de:/srv/restic/kennwort forget --keep-daily 14 --keep-monthly 12 --prune
+```
+
+Beides läuft auf dem Host, etwa als systemd-Timer einmal am Tag; die Uhrzeit des Backups wandert
+(nach einem Neustart, einem Fehlschlag oder einem Backup von Hand), darauf abstimmen muss man
+nichts. Eine fertige Datei ändert sich nie mehr: Der Server schreibt jedes Backup zuerst als
+`….partial-…`, deshalb der Ausschluss, und benennt es erst um, wenn es geprüft ist.
+
+## Die Mitteilung { #die-mitteilung }
+
+Inhaber und Admins jeder Firma auf dem Server bekommen eine [Mitteilung](mitteilungen.md), in der
+Glocke und, wo eingeschaltet, als Push, wenn
+
+- ein automatisches Backup **scheitert** (Verzeichnis fehlt, kein Platz, kein Schreibrecht); der
+  Server versucht es danach jede Stunde wieder, oder
+- das letzte Backup **älter als die Frist** ist (`KENNWORT_BACKUP_MAX_AGE_HOURS`); solange nie eins
+  lief, zählt die Zeit seit dem Start des Servers.
+
+Jede Störung wird einmal gemeldet und erst wieder, wenn zwischendurch ein Backup gelang.
+Mitglieder bekommen nichts. Das Log nennt den Grund (`automatic backup failed`), die
+[Betreiber-Auskunft](verwaltung.md#betreiber-auskunft) den Zeitpunkt des letzten Backups.
+
+Ohne `KENNWORT_BACKUP_DIR` gibt es die Mitteilung zum Alter nur, wenn du die Frist setzt: für
+Server, die mit `backup` und cron sichern. Wer anders sichert, etwa mit Snapshots des Volumes,
+lässt beides weg; davon erfährt Kennwort nichts.
+
+## Backup von Hand { #backup-von-hand }
 
 ```sh
 # Docker Compose
@@ -27,14 +108,29 @@ Einträge speichern; eine halbe Transaktion kommt nie hinein. Die Kopie entsteht
 anderen Namen, wird mit `PRAGMA integrity_check` geprüft und erst dann umbenannt: Eine Datei unter
 dem Namen des Backups ist immer ganz. Eine vorhandene Datei überschreibt `backup` nie, und die
 Kopie darf nur ihr Besitzer lesen (0600). Der Befehl braucht nur `KENNWORT_DATABASE`, nicht das
-Sitzungsgeheimnis.
+Sitzungsgeheimnis. Den Zeitpunkt vermerkt er in der Datenbank; die
+[Betreiber-Auskunft](verwaltung.md#betreiber-auskunft) nennt ihn als `lastBackupAt`.
 
 Einfach die Datei kopieren, während der Server läuft, ist kein Backup: Im WAL-Modus liegt ein Teil
 der Daten in `kennwort.db-wal`, und die Kopie kann mitten in einem Schreibvorgang liegen.
 
-Am besten jede Nacht per cron oder systemd-Timer, die Kopie anschließend auf einen anderen Rechner
-und alte Kopien nach einer Frist löschen. Ein Backup im selben Volume schützt nicht vor dem Verlust
-des Servers.
+## Ein Backup prüfen
+
+```sh
+docker compose exec kennwort /app/kennwort-server verify /backups/kennwort-20261211T030100Z.db
+# {"time":"…","level":"info","message":"backup intact","file":"…","migrations":29}
+```
+
+`verify` liest die Datei, ohne sie oder die Datenbank zu ändern, und braucht keine Einstellung: Es
+meldet `backup intact` (Code 0) oder `backup not usable` (Code 1) mit dem Grund: `no-backup` (keine
+Datei), `damaged-backup` (beschädigt), `not-kennwort` (keine Datenbank von Kennwort) oder
+`newer-schema` (von einer neueren Version).
+
+Geprüft wird der Aufbau der Datei mit SQLites `integrity_check` (Seiten, Indexe, Verweise) und das
+Schema, also ob `restore` sie annähme. Ein einzelnes verfälschtes Byte im Inhalt eines Eintrags
+erkennt das nicht sicher. Gegen Fehler beim Übertragen hilft eine Prüfsumme: `sha256sum` vor und
+nach dem Kopieren vergleichen oder `restic check --read-data`. Verfälschten Geheimtext lehnt
+spätestens das Gerät ab, das ihn entschlüsseln will.
 
 ## Was ein Backup enthält
 
@@ -69,7 +165,7 @@ docker compose up -d
 # Podman Quadlet
 systemctl stop kennwort-caddy kennwort
 podman run --rm -v kennwort-data:/data -v "$PWD/kennwort-2026-11-23.db:/restore.db:ro,Z" \
-  ghcr.io/speicherstadt/kennwort:latest restore /restore.db
+  ghcr.io/speicherstadt/kennwort:<version> restore /restore.db   # die Version aus kennwort.container
 systemctl start kennwort-caddy
 ```
 
@@ -85,6 +181,31 @@ Gerät, das schon einen neueren Stand eines Tresor-Protokolls oder seines Kontoz
 nimmt keinen älteren an und zeigt, was er betrifft, nicht an, statt ihm zu trauen (E-07, E-13 im
 [Sicherheitsdesign](sicherheitsdesign.md)). Nimm deshalb immer das jüngste Backup, und mach eins
 vor jedem Update.
+
+## Die Wiederherstellung proben
+
+Ein Backup, das nie zurückgespielt wurde, ist eine Hoffnung. Zweimal im Jahr, auf einem anderen
+Rechner und ohne den echten Server anzufassen:
+
+1. Ein ausgelagertes Backup holen und prüfen: `kennwort-server verify <datei>`.
+2. In ein leeres Verzeichnis zurückspielen und einen Server darauf starten, mit dem echten
+   `KENNWORT_AUTH_SECRET` und nur lokal erreichbar. Mit einer anderen Adresse gelingt die Anmeldung
+   mit Passphrase und Secret Key, nicht mit Passkey:
+
+    ```sh
+    docker run --rm -v "$PWD/probe:/data" -v "$PWD/kennwort-20261211T030100Z.db:/restore.db:ro" \
+      ghcr.io/speicherstadt/kennwort:<version> restore /restore.db
+    docker run --rm -v "$PWD/probe:/data" -p 127.0.0.1:8100:8100 \
+      -e KENNWORT_AUTH_SECRET -e KENNWORT_UPDATE_CHECK=false -e KENNWORT_PUSH=false \
+      ghcr.io/speicherstadt/kennwort:<version>
+    ```
+
+    Das Verzeichnis `probe` und die Backup-Datei müssen dem Benutzer 65532 gehören: Die Datei darf
+    nur ihr Besitzer lesen (0600), und eine Datei, die der Server nicht lesen kann, meldet er als
+    `damaged-backup`.
+
+3. Unter `http://localhost:8100` anmelden, einen Tresor öffnen, einen Eintrag lesen.
+4. Den Container stoppen und `probe` löschen. Notieren, wie lange es gedauert hat.
 
 Geprüft wird beides in CI: ein Test macht ein Backup eines laufenden Servers mit Weber Haustechnik,
 spielt es in einen frischen Server zurück und öffnet Jonas' Konto dort wie die Kommandozeile, mit
