@@ -9,6 +9,7 @@ import { createToasts, Icon, type Locale, m, Toaster, type Toasts } from "@kennw
 import { Lock } from "@kennwort/ui/icons";
 import type { JSX } from "@solidjs/web";
 import { Match, Show, Switch } from "solid-js";
+import type { Waiting } from "../members/own-status.ts";
 import type { Navigation } from "../navigation.ts";
 import type { FrameNotifications } from "../notifications/notifications-wiring.tsx";
 import { EntryDetail } from "./entry-detail.tsx";
@@ -46,6 +47,9 @@ type FrameProps = {
   entries?: (() => ShownEntry[] | undefined) | undefined;
   vaultName?: ((id: string) => string) | undefined;
   onNewEntry?: (() => void) | undefined;
+  /** The first start (#179): an owner's first steps, and whom a new member waits for */
+  firstSteps?: boolean | undefined;
+  waiting?: Waiting | undefined;
   onEditEntry?: ((entry: ShownEntry) => void) | undefined;
   /** The inline editor (entries-wiring.tsx): while it is open it takes the entry pane */
   editing?: (() => boolean) | undefined;
@@ -147,17 +151,13 @@ export const Frame = (props: FrameProps) => {
               })()}
               fallback={
                 <>
-                  <Sidebar
-                    nav={props.nav}
-                    vaults={props.vaults?.()}
-                    entries={props.entries?.()}
-                    security={Boolean(props.securityPage)}
-                    companies={props.companies}
-                  />
+                  {sidebar()}
                   <main id="main-content" tabindex={-1} class="flex min-h-0 flex-1">
                     <EntryList
                       entries={props.entries?.()}
                       onNew={props.onNewEntry}
+                      firstSteps={props.firstSteps}
+                      waiting={props.waiting}
                       nav={props.nav}
                       filter={entries().filter}
                       selected={entries().entry}

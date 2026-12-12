@@ -22,6 +22,10 @@ Wer einen Kennwort-Server betreibt, setzt in seinen Einstellungen einen Einricht
    auch der Betreiber nicht.
 3. Das Recovery-Kit sichern (unten) und bestätigen.
 
+Danach zeigt die leere Liste dem Inhaber drei **erste Schritte**: den ersten Eintrag anlegen, aus
+einem anderen Passwortmanager [importieren](import-export.md) und das
+[Team einladen](#mitglieder-einladen). Sie verschwinden mit dem ersten Eintrag.
+
 Ein IT-Dienstleister legt mit demselben Code weitere Firmen auf seinem Server an. Eine bestehende
 Firma öffnet der Code nicht: In eine Firma kommt man nur mit einer Einladung.
 
@@ -115,6 +119,11 @@ Server nie. Er enthält den Fingerabdruck des Firmenschlüssels, an dem dein Ger
 und ein Geheimnis, mit dem dein Gerät deine Schlüssel an diese Einladung bindet. Erst wenn das
 Gerät des Einladenden diese Bindung geprüft hat, bestätigt es deine Schlüssel für die Firma; einem
 Schlüssel, den der Server unterschiebt, fehlt sie.
+
+Bis dahin steht über deiner Liste, wer dich noch bestätigen muss: mit Namen, wenn die
+Mitgliederliste für die Person einen hat, sonst „Wer dich eingeladen hat“. Solange kannst du keine
+Einträge anlegen, auch keine eigenen: Dein persönlicher Tresor entsteht erst mit der Bestätigung.
+Der Hinweis verschwindet von selbst, sobald du bestätigt bist; neu laden musst du nichts.
 
 ## Das Recovery-Kit
 

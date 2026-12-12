@@ -33,6 +33,7 @@ import { createLabels } from "./labels/label-wiring.tsx";
 import { SecretPage } from "./links/secret-page.tsx";
 import type { MemberExits } from "./members/member-exit.tsx";
 import { MembersPage } from "./members/members-page.tsx";
+import { createOwnStatus } from "./members/own-status.ts";
 import type { Navigation, TakenFragment } from "./navigation.ts";
 import { createNotifications } from "./notifications/notifications-wiring.tsx";
 import type { LocalCopy } from "./offline/local-copy.ts";
@@ -72,13 +73,14 @@ const OpenedFrame = (props: {
   autofill: AutofillHost | undefined;
 }) => {
   const queries = createAccountQueries();
-  const { entries, sharing, exits, store, exporting, links } = createStores(props);
+  const { entries, sharing, exits, store, exporting, links, entriesLoaded } = createStores(props);
   // Loaded once the frame is on screen: an effect's compute would load anew on every change of the
   // account state, and the frame lives only as long as the account is open
   onSettled(() => void store.reload());
   const reload = () => store.reload().then(() => undefined);
   const { offline, online } = createOfflineView(() => props.copy, props.session, reload);
   const { canWrite, vaultName, shownVaults } = vaultViews(store);
+  const own = createOwnStatus(store, () => props.session.opened()?.accountId, entriesLoaded);
   const today = createToday();
   /**
    * Every entry this account sees, marked „Zum Ändern“ against all of them (K-306 part 5) and
@@ -124,6 +126,8 @@ const OpenedFrame = (props: {
         entries={allEntries}
         vaultName={vaultName}
         onNewEntry={canWrite() ? online(entries.startNew) : undefined}
+        firstSteps={own.firstSteps()}
+        waiting={own.waiting()}
         onEditEntry={online(entries.startChange)}
         editing={entries.editing}
         editor={() => <Editor nav={props.nav} vaults={store} offline={offline()} />}
