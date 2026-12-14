@@ -84,7 +84,8 @@ Versionen aller Einträge der Firma. Der persönliche Tresor jedes Mitglieds zä
 Ist eine Grenze erreicht, lehnt der Server ab, und die App sagt, welche es ist: beim Speichern
 eines Eintrags (zu groß, zu viele Versionen, Speicher voll) und beim Anlegen eines Tresors. Bei vollem Speicher bleibt eine abgelehnte Änderung auf dem Gerät
 und wird gespeichert, sobald wieder Platz ist. Der Server löscht von sich aus keine Version: Platz
-entsteht erst, wenn du die Grenze anhebst und den Server neu startest. Ein Eintrag, der seine
+entsteht erst, wenn Einträge endgültig gelöscht werden (dann fallen frühere Versionen weg, auch über
+einer vollen Grenze) oder du die Grenze anhebst und den Server neu startest. Ein Eintrag, der seine
 höchste Zahl an Versionen erreicht hat, lässt sich nicht mehr ändern; lege ihn dann neu an.
 
 Eine Ausnahme macht der Schlüsselwechsel: Verlässt jemand einen Tresor, schreibt Kennwort jeden
@@ -97,7 +98,7 @@ alten Schlüssel lesbar, bis du die Grenze anhebst.
 
 Der Speicher gilt für die Firma als Ganzes: Ein einzelnes Mitglied mit Schreibrecht, oder wer
 dessen Sitzung gestohlen hat, kann ihn ausschöpfen. Danach speichert in der Firma niemand mehr, bis
-du die Grenze anhebst.
+Einträge endgültig gelöscht werden oder du die Grenze anhebst.
 
 ## Den Server betreiben
 
