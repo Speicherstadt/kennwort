@@ -186,7 +186,13 @@ describe("storage per company (#181)", () => {
     ]);
     // A normal tombstone frees space and lets another entry be stored
     const normal = recordToWire(
-      sealTombstone(contextFor(jonas).author, contextFor(jonas).ring, id(0xe1), 2, new Uint8Array()),
+      sealTombstone(
+        contextFor(jonas).author,
+        contextFor(jonas).ring,
+        id(0xe1),
+        2,
+        new Uint8Array(),
+      ),
     );
     expect(await put(setup, "t-jonas", normal)).toEqual([200, { stored: true }]);
     expect((await put(setup, "t-jonas", recordBy(jonas, 0xe3, 1)))[0]).toBe(200);
@@ -195,7 +201,10 @@ describe("storage per company (#181)", () => {
   it("usageMeter.add does not double-count or go negative when the cache expires between read and add", () => {
     let time = 0;
     let stored = 1000;
-    const meter = usageMeter(() => stored, () => time);
+    const meter = usageMeter(
+      () => stored,
+      () => time,
+    );
     expect(meter.bytes("c1")).toBe(1000);
     // Write happens right as the 10-minute cache expires: DB already holds the new total
     time = USAGE_MAX_AGE_MS;
