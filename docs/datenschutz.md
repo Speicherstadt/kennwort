@@ -29,7 +29,7 @@ findest du dasselbe unter **Einstellungen → Datenschutz**.
 | Mitgliedschafts-Logs der Tresore | wer Mitglied ist, signiert von den Verwaltern | ja |
 | Zugriffsanfragen, geteilte Einträge, Notfallzugriff, Einmal-Links, Einladungen | die Funktionen dahinter | IDs und Zeiten; die Inhalte nur verschlüsselt; die Beschriftung einer Einladung im Klartext |
 | mit OpenID Connect: Issuer, `sub` und Name beim Anmeldedienst | Anmelden über den Anmeldedienst | ja |
-| Audit-Log der Firma: wer wann was getan hat, auch wenn ein Konto nach falschen Anmeldungen gesperrt wurde | Nachvollziehbarkeit für Inhaber und Admins | ja, mit Konto-IDs, ohne IP-Adressen |
+| Audit-Log der Firma: wer wann was getan hat, auch wenn eine Herkunft nach falschen Anmeldungen gesperrt wurde | Nachvollziehbarkeit für Inhaber und Admins | ja, mit Konto-IDs, ohne IP-Adressen |
 
 ## Das Log des Servers { #das-log-des-servers }
 

@@ -681,7 +681,7 @@ Geheimtexten.
   Schein-Salt, sodass sich Konten nicht erfragen lassen. Auch eine Einladung verrät nichts über
   Konten: Erst das gültige Token, dann die Frage, ob die Konto-ID schon vergeben ist.
 - **Sichtbar** für den Betreiber: Jeder Fehlversuch (`sign-in-failed`), die Sperre
-  (`sign-in-locked`), jeder Versuch auf ein gesperrtes Konto (`sign-in-while-locked`) und jedes
+  (`sign-in-locked`), jeder Versuch aus einer gesperrten Herkunft (`sign-in-while-locked`) und jedes
   erreichte Limit einer Route unter `/auth` (`rate-limited`, auch Better Auths eigenes) ist eine
   Log-Zeile `security` mit dieser Adresse, für fail2ban
   ([Verwaltung](verwaltung.md#sicherheits-log)); `KENNWORT_LOG_ADDRESSES=false` lässt die Adresse
@@ -3199,7 +3199,7 @@ eingeschobene Zeile.
 
 Ein Ereignis ist `enc("kennwort/audit-event/v1", firma, nr, zeit, wer, was, worum, signatur)`; die
 Kette beginnt bei 32 Null-Bytes und hat je Firma eigene Nummern ab 0. Der Server schreibt selbst:
-Anmeldung (jede neue Sitzung), die Sperre eines Kontos nach einer Serie falscher Anmeldungen
+Anmeldung (jede neue Sitzung), die Sperre einer Herkunft nach einer Serie falscher Anmeldungen
 (`sign-in-locked`; `wer` ist das Konto, `worum` der Weg: `passphrase`, `recovery` oder `delete`),
 Einladung erstellt und angenommen, Tresor angelegt und gelöscht (`vault-deleted`, wenn er das
 signierte `löschen` eines Verwalters speichert, P-06), eine geänderte Passphrase
