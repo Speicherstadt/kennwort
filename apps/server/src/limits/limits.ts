@@ -70,8 +70,10 @@ export const usageMeter = (measure: (companyId: string) => number, now: () => nu
   return {
     bytes: (companyId: string) => usage(companyId).bytes,
     add: (companyId: string, bytes: number) => {
-      const kept = usage(companyId);
-      known.set(companyId, { ...kept, bytes: kept.bytes + bytes });
+      const kept = known.get(companyId);
+      if (kept && now() - kept.at < USAGE_MAX_AGE_MS)
+        known.set(companyId, { ...kept, bytes: kept.bytes + bytes });
+      else known.delete(companyId);
     },
   };
 };
