@@ -1,7 +1,7 @@
 // #181: what a member, or whoever stole a session, can store is bounded per company and account,
 // so one of them cannot fill the disk for every company on the server.
 import { describe, expect, it } from "bun:test";
-import { encodeBytes, recordToWire, sealRecord } from "@kennwort/core";
+import { encodeBytes, recordToWire, sealRecord, sealTombstone } from "@kennwort/core";
 import { anna, bank, contextFor, id, jonas, withField } from "@kennwort/core/testing";
 import { entryRecords } from "../db/schema.ts";
 import { syncSetup, vaultId } from "../testing/sync-setup.ts";
@@ -163,6 +163,33 @@ describe("storage per company (#181)", () => {
     await put(setup, "t-jonas", recordBy(jonas, 0xe1, 1));
     await put(setup, "t-jonas", recordBy(jonas, 0xe2, 1));
     expect((await put(setup, "t-jonas", recordBy(jonas, 0xe1, 1)))[0]).toBe(409);
+  });
+
+  it("attack: an oversized tombstone does not bypass the storage limit, while a normal one frees space", async () => {
+    const setup = syncSetup({ limits });
+    await setup.openBuero();
+    expect((await put(setup, "t-jonas", recordBy(jonas, 0xe1, 1)))[0]).toBe(200);
+    expect((await put(setup, "t-jonas", recordBy(jonas, 0xe2, 1)))[0]).toBe(200);
+    // Stuffed lastSeen: validly signed tombstone that is far larger than the record it deletes
+    const bloated = recordToWire(
+      sealTombstone(
+        contextFor(jonas).author,
+        contextFor(jonas).ring,
+        id(0xe1),
+        2,
+        new Uint8Array(100_000).fill(1),
+      ),
+    );
+    expect(await put(setup, "t-jonas", bloated)).toEqual([
+      403,
+      { error: "limit", limit: "storage" },
+    ]);
+    // A normal tombstone frees space and lets another entry be stored
+    const normal = recordToWire(
+      sealTombstone(contextFor(jonas).author, contextFor(jonas).ring, id(0xe1), 2, new Uint8Array()),
+    );
+    expect(await put(setup, "t-jonas", normal)).toEqual([200, { stored: true }]);
+    expect((await put(setup, "t-jonas", recordBy(jonas, 0xe3, 1)))[0]).toBe(200);
   });
 });
 
