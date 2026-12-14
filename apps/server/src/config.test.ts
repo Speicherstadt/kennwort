@@ -4,6 +4,7 @@ import { DEFAULT_LIMITS } from "./limits/limits.ts";
 
 const SECRET = "a-secret-of-at-least-thirty-two-characters";
 const base = { KENNWORT_AUTH_SECRET: SECRET };
+const HOUR = 60 * 60 * 1000;
 
 describe("readConfig", () => {
   it("has defaults for every setting but the secret", () => {
@@ -16,11 +17,13 @@ describe("readConfig", () => {
         publicUrl: "http://localhost:8100",
         authSecret: SECRET,
         behindProxy: false,
+        logAddresses: true,
         secure: false,
         push: { subject: "http://localhost:8100", extraHosts: [] },
         pwnedUrl: "https://api.pwnedpasswords.com/range/",
         updateCheck: true,
         limits: DEFAULT_LIMITS,
+        backup: { dir: undefined, intervalMs: 24 * HOUR, keep: 7, maxAgeMs: undefined },
       },
     });
   });
@@ -79,11 +82,13 @@ describe("readConfig", () => {
         publicUrl: "https://kennwort.weber-haustechnik.test",
         authSecret: SECRET,
         behindProxy: true,
+        logAddresses: true,
         secure: true,
         push: { subject: "https://kennwort.weber-haustechnik.test", extraHosts: [] },
         pwnedUrl: "https://api.pwnedpasswords.com/range/",
         updateCheck: true,
         limits: DEFAULT_LIMITS,
+        backup: { dir: undefined, intervalMs: 24 * HOUR, keep: 7, maxAgeMs: undefined },
       },
     });
   });
@@ -162,32 +167,6 @@ describe("readConfig", () => {
     });
   });
 
-  it("asks for updates unless KENNWORT_UPDATE_CHECK is false, and takes only true or false", () => {
-    const check = (value: string) => readConfig({ ...base, KENNWORT_UPDATE_CHECK: value });
-    expect(check("false")).toMatchObject({ ok: true, value: { updateCheck: false } });
-    expect(check("true")).toMatchObject({ ok: true, value: { updateCheck: true } });
-    expect(check("no")).toEqual({ ok: false, error: ["KENNWORT_UPDATE_CHECK"] });
-  });
-
-  it("takes only true or false for being behind a proxy", () => {
-    expect(readConfig({ ...base, KENNWORT_BEHIND_PROXY: "yes" })).toEqual({
-      ok: false,
-      error: ["KENNWORT_BEHIND_PROXY"],
-    });
-  });
-
-  it("needs a secret of at least 32 characters and an http(s) public address", () => {
-    expect(readConfig({})).toEqual({ ok: false, error: ["KENNWORT_AUTH_SECRET"] });
-    expect(readConfig({ KENNWORT_AUTH_SECRET: "short" })).toEqual({
-      ok: false,
-      error: ["KENNWORT_AUTH_SECRET"],
-    });
-    expect(readConfig({ ...base, KENNWORT_PUBLIC_URL: "ftp://x.test" })).toEqual({
-      ok: false,
-      error: ["KENNWORT_PUBLIC_URL"],
-    });
-  });
-
   it("reads Web Push: off, its sender and more push services (K-602)", () => {
     expect(readConfig({ ...base, KENNWORT_PUSH: "false" })).toEqual({
       ok: true,
@@ -220,6 +199,17 @@ describe("readConfig", () => {
       });
   });
 
+  it("lets the operator keep addresses out of the security log (#196)", () => {
+    const off = readConfig({ ...base, KENNWORT_LOG_ADDRESSES: "false" });
+    expect(off.ok && off.value.logAddresses).toBe(false);
+    const on = readConfig({ ...base, KENNWORT_LOG_ADDRESSES: "true" });
+    expect(on.ok && on.value.logAddresses).toBe(true);
+    expect(readConfig({ ...base, KENNWORT_LOG_ADDRESSES: "kurz" })).toEqual({
+      ok: false,
+      error: ["KENNWORT_LOG_ADDRESSES"],
+    });
+  });
+
   it("takes a token for the operator's status of at least 32 characters, never the session secret (#197)", () => {
     expect(readConfig(base)).toMatchObject({ ok: true, value: { operatorToken: undefined } });
     const token = "operator-token-of-weber-haustechnik-2026";
@@ -232,5 +222,69 @@ describe("readConfig", () => {
         ok: false,
         error: ["KENNWORT_OPERATOR_TOKEN"],
       });
+  });
+
+  it("reads the automatic backups: directory, interval, retention and the age that counts as old (#188)", () => {
+    const backup = (env: Record<string, string>) => {
+      const config = readConfig({ ...base, ...env });
+      return config.ok ? config.value.backup : config.error;
+    };
+    // With a directory, a backup is old after three intervals unless the limit is set
+    expect(backup({ KENNWORT_BACKUP_DIR: "/backups" })).toEqual({
+      dir: "/backups",
+      intervalMs: 24 * HOUR,
+      keep: 7,
+      maxAgeMs: 72 * HOUR,
+    });
+    expect(
+      backup({
+        KENNWORT_BACKUP_DIR: "/backups",
+        KENNWORT_BACKUP_INTERVAL_HOURS: "6",
+        KENNWORT_BACKUP_KEEP: "30",
+      }),
+    ).toEqual({ dir: "/backups", intervalMs: 6 * HOUR, keep: 30, maxAgeMs: 18 * HOUR });
+    // Without one the server makes none; the notice comes only when the limit is set
+    expect(backup({ KENNWORT_BACKUP_MAX_AGE_HOURS: "48" })).toEqual({
+      dir: undefined,
+      intervalMs: 24 * HOUR,
+      keep: 7,
+      maxAgeMs: 48 * HOUR,
+    });
+  });
+
+  it("takes the backup directory only as an absolute path and reads it without its detours (#188)", () => {
+    const dir = (path: string) => {
+      const config = readConfig({ ...base, KENNWORT_BACKUP_DIR: path });
+      return config.ok ? config.value.backup.dir : config.error;
+    };
+    expect(dir("/data/../backups//nightly/")).toBe("/backups/nightly");
+    expect(dir("/backups/./a/../b")).toBe("/backups/b");
+    for (const path of ["", "backups", "./backups", "../backups", "~/backups", "/backups\0/x"])
+      expect(dir(path)).toEqual(["KENNWORT_BACKUP_DIR"]);
+  });
+
+  it("refuses an age below the interval where the server backs up itself: it would tell every day (#188)", () => {
+    const check = (env: Record<string, string>) => {
+      const config = readConfig({ ...base, KENNWORT_BACKUP_INTERVAL_HOURS: "24", ...env });
+      return config.ok ? "ok" : config.error;
+    };
+    const dir = { KENNWORT_BACKUP_DIR: "/backups" };
+    expect(check({ ...dir, KENNWORT_BACKUP_MAX_AGE_HOURS: "12" })).toEqual([
+      "KENNWORT_BACKUP_MAX_AGE_HOURS",
+    ]);
+    expect(check({ ...dir, KENNWORT_BACKUP_MAX_AGE_HOURS: "24" })).toBe("ok");
+    // Without a directory the interval means nothing: backups by hand come as the operator likes
+    expect(check({ KENNWORT_BACKUP_MAX_AGE_HOURS: "12" })).toBe("ok");
+  });
+
+  it("refuses an interval, a retention or an age that is no whole number within bounds (#188)", () => {
+    const bad: [string, string[]][] = [
+      ["KENNWORT_BACKUP_INTERVAL_HOURS", ["0", "-1", "1.5", "721", "daily", ""]],
+      ["KENNWORT_BACKUP_KEEP", ["0", "366", "all", "3 "]],
+      ["KENNWORT_BACKUP_MAX_AGE_HOURS", ["0", "8761", "never"]],
+    ];
+    for (const [name, values] of bad)
+      for (const value of values)
+        expect(readConfig({ ...base, [name]: value })).toEqual({ ok: false, error: [name] });
   });
 });

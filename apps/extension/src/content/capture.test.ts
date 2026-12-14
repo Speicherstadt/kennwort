@@ -47,6 +47,20 @@ describe("submittedLogin", () => {
     });
   });
 
+  // #183: a one-time code is no password to save and no user name, whatever type its field has
+  it("reads no one-time code as a password or a user name", () => {
+    expect(submittedLogin(form("password|287082|one-time-code"))).toBeUndefined();
+    expect(submittedLogin(form("text|287082|ONE-TIME-CODE"))).toBeUndefined();
+    expect(
+      submittedLogin(form("text|jonas.weber", "text|287082|one-time-code", "password|Rohr-17!")),
+    ).toEqual({ username: "jonas.weber", password: "Rohr-17!" });
+    expect(
+      submittedLogin(
+        form("text|jonas.weber", "password|Rohr-17!", "password|287082|one-time-code"),
+      ),
+    ).toEqual({ username: "jonas.weber", password: "Rohr-17!" });
+  });
+
   it("reads nothing without a filled password field", () => {
     expect(submittedLogin(form("text|jonas.weber", "password|"))).toBeUndefined();
     expect(submittedLogin(form("text|jonas.weber"))).toBeUndefined();

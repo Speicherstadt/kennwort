@@ -217,6 +217,8 @@ export const createCompanies = (deps: CompaniesDeps, lock: CompaniesLock, update
     activeId: () => ownId(lock.opened()),
     /** Whether the company on screen is the home's */
     atHome: () => atHome() !== undefined,
+    /** The account the person unlocks with the passphrase, open whichever company is on screen */
+    home: () => lock.home(),
     switchTo: switcher(deps, lock),
     ...linkers(deps, update, atHome),
     /**

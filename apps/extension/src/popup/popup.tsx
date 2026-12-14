@@ -10,6 +10,7 @@ import { createSignal, Match, onSettled, Show, Switch } from "solid-js";
 import type { PopupAccount } from "../account/popup-account.ts";
 import { ConnectScreen } from "./connect-screen.tsx";
 import { LockedScreen } from "./locked-screen.tsx";
+import type { SettingsDeps } from "./settings-panel.tsx";
 import { Shell } from "./shell.tsx";
 import { VaultScreen } from "./vault-screen.tsx";
 
@@ -17,9 +18,12 @@ export const Popup = (props: {
   account: PopupAccount;
   /** The address of the page in the active tab, if the browser reveals it */
   pageUrl: () => Promise<string | undefined>;
+  settings: SettingsDeps;
 }) => {
   const toasts = createToasts();
   const [host, setHost] = createSignal<string>();
+  const [settingsOpen, setSettingsOpen] = createSignal(false);
+  const open = () => props.account.phase() === "open";
   onSettled(() => {
     void props.account.restore();
     void props.pageUrl().then((url) => setHost(pageHost(url)));
@@ -27,7 +31,20 @@ export const Popup = (props: {
   return (
     <Shell
       toasts={toasts}
-      onLock={props.account.phase() === "open" ? () => void props.account.lock() : undefined}
+      onLock={
+        open()
+          ? () => {
+              // The next unlock shows the entries, not the settings left open
+              setSettingsOpen(false);
+              void props.account.lock();
+            }
+          : undefined
+      }
+      settings={
+        open()
+          ? { open: settingsOpen(), onToggle: () => setSettingsOpen(!settingsOpen()) }
+          : undefined
+      }
       onUse={() => props.account.touch()}
     >
       <Switch>
@@ -44,7 +61,14 @@ export const Popup = (props: {
           )}
         </Match>
         <Match when={props.account.phase() === "open"}>
-          <VaultScreen account={props.account} host={host} toasts={toasts} />
+          <VaultScreen
+            account={props.account}
+            host={host}
+            toasts={toasts}
+            settings={props.settings}
+            settingsOpen={settingsOpen()}
+            onSettingsClose={() => setSettingsOpen(false)}
+          />
         </Match>
       </Switch>
       <Show when={props.account.phase() === "starting"}>

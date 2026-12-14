@@ -30,6 +30,17 @@ const assertLength = (bytes: Uint8Array, length: number, name: string) => {
   if (bytes.length !== length) throw new RangeError(`${name} must be ${length} bytes`);
 };
 
+/**
+ * Locking overwrites AK in memory with zeros (P-03), and a step begun before may still be under
+ * way. Zeros are a key anyone knows: nothing is sealed under them or handed on, nothing opened.
+ */
+export const overwritten = (key: Uint8Array) => key.every((byte) => byte === 0);
+
+/** Throws for an overwritten AK, where a sealing step would otherwise go on with zeros */
+export const assertNotOverwritten = (accountKey: Uint8Array) => {
+  if (overwritten(accountKey)) throw new RangeError("account key is overwritten");
+};
+
 export const newAccountKey = () => randomBytes(ACCOUNT_KEY_LENGTH);
 export const newRecoveryKey = () => randomBytes(32);
 
@@ -46,6 +57,7 @@ const keyBlockPlace = (accountId: Uint8Array) => ({ purpose: "key-block", contex
 
 export const sealKeyBlock = (accountKey: Uint8Array, accountId: Uint8Array, block: KeyBlock) => {
   assertLength(block.rootFingerprint, 32, "root fingerprint");
+  assertNotOverwritten(accountKey);
   return seal(
     accountKey,
     encode(block.xwing.secretKey, block.ed.secretKey, block.rootFingerprint),
@@ -60,6 +72,7 @@ export const openKeyBlock = (
   accountId: Uint8Array,
   sealed: Uint8Array,
 ): Result<KeyBlock, KeyBlockError> => {
+  if (overwritten(accountKey)) return err("not-authentic");
   const opened = open(accountKey, sealed, keyBlockPlace(accountId));
   if (!opened.ok) return err("not-authentic");
   const parts = decode(opened.value);
@@ -102,6 +115,7 @@ export const sealAccountKey = (
   path: UnlockPath,
 ) => {
   assertLength(accountKey, ACCOUNT_KEY_LENGTH, "account key");
+  assertNotOverwritten(accountKey);
   return seal(unlockKey, accountKey, accountKeyPlace(accountId, path));
 };
 

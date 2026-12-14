@@ -5,8 +5,9 @@
  * nonce: the browser's frame tree does not list the extension's own frames, and only the content
  * script that opened the menu knows its nonce. That one frame must pass frames.ts, and a password
  * goes only to its document, by frameId and documentId, after checking the frame's address against
- * the entry's stored addresses once more (page/matches.ts). It keeps nothing between requests: a
- * worker the browser stopped and woke again answers the same.
+ * the entry's stored addresses once more (page/matches.ts). A one-time code (#183) goes the same
+ * way under the same checks. It keeps nothing between requests: a worker the browser stopped and
+ * woke again answers the same.
  */
 import { fillAllowed, pageHost } from "@kennwort/client/autofill/matches.ts";
 import { type FillTarget, type FrameInfo, fillTarget, webFrames } from "./frames.ts";
@@ -65,6 +66,9 @@ export const targetOf = (frame: FrameInfo): FillTarget =>
 const said = (answer: unknown) =>
   typeof answer === "object" && answer !== null && (answer as { ok?: unknown }).ok === true;
 
+/** Whether the content script that owns the menu opened it on a field for a one-time code */
+const onCodeField = (answer: unknown) => (answer as { field?: unknown }).field === "code";
+
 const refuse = (error: Extract<MenuAnswer, { ok: false }>["error"]): MenuAnswer => ({
   ok: false,
   error,
@@ -98,17 +102,22 @@ export const createFillBroker = (deps: BrokerDeps) => {
     const answers = await Promise.all(
       candidates.map((frame) => deliver(tabId, { type: "kennwort-owns", nonce }, targetOf(frame))),
     );
-    return candidates.filter((_, index) => said(answers[index]));
+    return candidates.flatMap((frame, index) =>
+      said(answers[index]) ? [{ frame, code: onCodeField(answers[index]) }] : [],
+    );
   };
 
   const handle = async (
     request: Exclude<MenuRequest, { type: "menu-unlock" }>,
     tabId: number,
     target: FillTarget,
+    code: boolean,
   ): Promise<MenuAnswer> => {
     switch (request.type) {
-      case "menu-page":
-        return { ok: true, host: pageHost(target.url) ?? "" };
+      case "menu-page": {
+        const host = pageHost(target.url) ?? "";
+        return code ? { ok: true, host, field: "code" } : { ok: true, host };
+      }
       case "menu-size":
       case "menu-close": {
         const message: ContentMessage =
@@ -122,7 +131,20 @@ export const createFillBroker = (deps: BrokerDeps) => {
         const host = pageHost(target.url);
         if (!host || !fillAllowed(target.url, request.addresses)) return refuse("no-match");
         const { nonce, username, password } = request;
-        const message: ContentMessage = { type: "kennwort-fill", nonce, host, username, password };
+        const fill = { type: "kennwort-fill" as const, nonce, host, username, password };
+        const message: ContentMessage = request.keep ? { ...fill, keep: true } : fill;
+        return contentAnswer(await deliver(tabId, message, target));
+      }
+      case "menu-fill-code": {
+        // The code is treated like the password: the exact host of a stored address, again now
+        const host = pageHost(target.url);
+        if (!host || !fillAllowed(target.url, request.addresses)) return refuse("no-match");
+        const message: ContentMessage = {
+          type: "kennwort-fill-code",
+          nonce: request.nonce,
+          host,
+          code: request.code,
+        };
         return contentAnswer(await deliver(tabId, message, target));
       }
     }
@@ -141,9 +163,10 @@ export const createFillBroker = (deps: BrokerDeps) => {
     // The frame tree as it is now, for this one request: the URL check happens at fill time
     const frames = (await deps.frames(menu.tabId).catch(() => undefined)) ?? [];
     const owners = await ownersOf(menu.tabId, frames, request.nonce);
-    if (owners.length !== 1) return refuse("unknown-frame");
-    const target = fillTarget(frames, (owners[0] as FrameInfo).frameId);
+    const [owner] = owners;
+    if (!owner || owners.length !== 1) return refuse("unknown-frame");
+    const target = fillTarget(frames, owner.frame.frameId);
     if (!target.ok) return refuse(target.error);
-    return handle(request, menu.tabId, target.value);
+    return handle(request, menu.tabId, target.value, owner.code);
   };
 };

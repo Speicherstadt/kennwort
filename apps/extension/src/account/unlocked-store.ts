@@ -8,9 +8,10 @@
  * #189).
  */
 import type { Api } from "@kennwort/client/session/api.ts";
-import { withKeptState } from "@kennwort/client/session/kept-state.ts";
+import { keptExclusively, withKeptState } from "@kennwort/client/session/kept-state.ts";
 import type { Opened } from "@kennwort/client/session/open-account.ts";
 import type { KeptState } from "@kennwort/client/session/state-sync.ts";
+import { playedBack } from "@kennwort/client/session/unlock.ts";
 import { type Stored, unlockWithAccountKey } from "@kennwort/core";
 import { type DiskArea, STATE_ITEM } from "../disk-state.ts";
 import {
@@ -44,35 +45,52 @@ export const createUnlockedStore = (
     const read = await state.read();
     return read.ok && read.value ? keptFromKeys(read.value) : undefined;
   };
-  const keepState = async (kept: KeptState) => (await state.store(keptToKeys(kept))).ok;
+  /**
+   * Keeps what `merged` makes of the kept state, one page at a time: the popup, the inline menu and
+   * the bar each keep, and none may write over what another kept meanwhile
+   */
+  const keepMerged = <T>(
+    merge: (known: KeptState | undefined) => { kept: KeptState | undefined; value: T },
+  ) =>
+    keptExclusively(async () => {
+      const { kept, value } = merge(await readKept());
+      // Nothing to keep: the account was locked meanwhile (packages/client, kept-state.ts)
+      return { ok: !kept || (await state.store(keptToKeys(kept))).ok, value };
+    });
+  const keepState = async (merged: (known: KeptState | undefined) => KeptState | undefined) =>
+    (await keepMerged((known) => ({ kept: merged(known), value: undefined }))).ok;
 
   /**
    * The served state with the kept one merged in, kept again under the higher counter; a kept
    * state of another account or a damaged one does not open and is replaced (packages/client)
    */
   const withKept = async (opened: Opened, served: Stored): Promise<Opened> => {
-    const { state: value, kept } = withKeptState(opened, await readKept(), served.stateCounter);
     // Closed to content scripts where the browser can do that for this area: Chrome and Edge from
     // 140, Safari from 27.2, not Firefox (MDN browser-compat-data, StorageArea.setAccessLevel;
     // docs/sicherheitsdesign.md, "Je Browser"); it is a ciphertext either way
     await restrictToTrustedContexts(disk);
-    await keepState(kept);
+    const { value } = await keepMerged((known) => {
+      const { state: merged, kept } = withKeptState(opened, known, served.stateCounter);
+      return { kept, value: merged };
+    });
     return { ...opened, state: value };
   };
 
   return {
     /**
      * Device and keys after an unlock, and the open account with the kept state merged in;
-     * undefined when they could not be kept safely
+     * undefined when they could not be kept safely, "rolled-back" when the box of AK it was opened
+     * from is one the merged state saw replaced by a new passphrase (issue #185): nothing is kept
      */
     keep: async (
       record: DeviceRecord,
       opened: Opened,
       served: Stored,
       now: number,
-    ): Promise<Opened | undefined> => {
+    ): Promise<Opened | "rolled-back" | undefined> => {
       if (!(await restrictToTrustedContexts(area)).ok) return undefined;
       const value = await withKept(opened, served);
+      if (playedBack(value.state, served)) return "rolled-back";
       // Set before the keys go in: without it the next popup would refuse them
       await scheduleLock(alarms, value.state.policyLock * MINUTE, now);
       const unlocked = { accountKey: value.accountKey, token: value.token };

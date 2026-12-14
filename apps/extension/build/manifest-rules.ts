@@ -32,6 +32,11 @@ const commonProblems = (manifest: Json, e2e: boolean): string[] => {
   if (JSON.stringify(manifest.host_permissions) !== hosts)
     problems.push(e2e ? "host permissions other than the test pages" : "host permissions");
   if (JSON.stringify(manifest).includes("<all_urls>")) problems.push("<all_urls>");
+  // The one shortcut opens the popup; a command of the extension's own could act without a choice
+  const commands = Object.keys(asObject(manifest.commands));
+  if (!commands.includes("_execute_action")) problems.push("no shortcut that opens the popup");
+  if (commands.some((name) => name !== "_execute_action"))
+    problems.push("a command besides the one that opens the popup");
   const resources = resourcesOf(manifest).flatMap((entry) =>
     Array.isArray(entry.resources) ? entry.resources : [],
   );

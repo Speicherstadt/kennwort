@@ -1,3 +1,5 @@
+import { withWebLocks } from "@kennwort/client/session/web-locks.test-kit.ts";
+import { retiredBoxId } from "@kennwort/core";
 import { flush } from "solid-js";
 import { describe, expect, it, vi } from "vitest";
 import { STATE_ITEM } from "../disk-state.ts";
@@ -278,6 +280,26 @@ describe("opening the popup again", () => {
     expect(account.lockMinutes()).toBe(5);
   });
 
+  it("stays locked when the server plays back a box of AK a new passphrase replaced (issue #185)", async () => {
+    // The state this device kept names the box as replaced; the server serves the box, its old
+    // state and accepts the old passphrase again
+    const { account, input, server, area } = setup();
+    await account.connect(input);
+    const served = await server.api.keys(account.opened()?.token ?? "");
+    if (!served) throw new Error("no keys");
+    const written = await account.updateState(
+      { keys: server.api.keys, writeState: async () => ({ ok: true as const }) },
+      (state) => ({ ...state, retiredUnlock: [retiredBoxId(served.unlock.passphrase)] }),
+    );
+    expect(written.ok).toBe(true);
+    await account.lock();
+    expect(await account.unlock(PASSPHRASE)).toEqual({ ok: false, error: "rolled-back" });
+    flush();
+    expect(account.opened()).toBeUndefined();
+    expect(account.phase()).toBe("locked");
+    expect(area.items.has(KEYS_ITEM)).toBe(false);
+  });
+
   it("asks to connect when the session area holds no device or a damaged one", async () => {
     const { reopen, area } = setup();
     area.items.set(DEVICE_ITEM, { server: [1, 2] });
@@ -315,5 +337,97 @@ describe("opening the account in the inline menu", () => {
     flush();
     expect(menu.phase()).toBe("locked");
     expect(stored(area)).toBe(before);
+  });
+});
+
+// The popup, the inline menu and the bar keep one account state on the disk: what one of them
+// writes there must not take back what another one saw first (E-07, E-13)
+describe("keeping the account state from more than one page", () => {
+  const accepting = (server: ReturnType<typeof setup>["server"]) => ({
+    keys: server.api.keys,
+    writeState: async () => ({ ok: true as const }),
+  });
+
+  it("merges the popup's write with what the menu kept meanwhile", async () => {
+    const { account, input, deps, server, restart } = setup();
+    await account.connect(input);
+    // The menu sees a newer state of the server (policy 9) and keeps it
+    const menu = createPopupAccount({ ...deps, movesLock: false });
+    await menu.restore();
+    expect((await menu.updateState(server.api, (state) => ({ ...state, policy: 9 }))).ok).toBe(
+      true,
+    );
+    // The server serves the popup its older state again and takes the popup's write
+    server.rollBack();
+    const written = await account.updateState(accepting(server), (state) => ({
+      ...state,
+      neverSave: ["popup.example"],
+    }));
+    expect(written.ok).toBe(true);
+    // After the browser restarted the server still plays back the old state
+    const { account: again } = restart();
+    expect(await again.connect(input)).toEqual({ ok: true });
+    flush();
+    expect(again.opened()?.state.policy).toBe(9);
+    expect(again.opened()?.state.neverSave).toEqual(["popup.example"]);
+  });
+
+  it("keeps what the menu kept when the popup locks before the server answered its write", async () => {
+    const { account, input, deps, server, restart } = setup();
+    await account.connect(input);
+    const menu = createPopupAccount({ ...deps, movesLock: false });
+    await menu.restore();
+    expect((await menu.updateState(server.api, (state) => ({ ...state, policy: 9 }))).ok).toBe(
+      true,
+    );
+    server.rollBack();
+    // The server holds its answer back until the popup has locked (P-03: AK overwritten)
+    const slow = {
+      keys: server.api.keys,
+      writeState: async () => {
+        await account.lock();
+        return { ok: true as const };
+      },
+    };
+    await account.updateState(slow, (state) => ({ ...state, neverSave: ["popup.example"] }));
+    const { account: again } = restart();
+    expect(await again.connect(input)).toEqual({ ok: true });
+    flush();
+    expect(again.opened()?.state.policy).toBe(9);
+  });
+
+  it("keeps nothing of an account that was forgotten before the server answered its write", async () => {
+    const { account, input, disk, server } = setup();
+    await account.connect(input);
+    // "Anderes Konto" while the server holds its answer back: locked, the kept state gone
+    const slow = {
+      keys: server.api.keys,
+      writeState: async () => {
+        await account.forget();
+        return { ok: true as const };
+      },
+    };
+    await account.updateState(slow, (state) => ({ ...state, neverSave: ["popup.example"] }));
+    expect(disk.items.size).toBe(0);
+  });
+
+  it("loses neither of two writes that keep at the same time", async () => {
+    await withWebLocks(async () => {
+      const { account, input, deps, server, restart } = setup();
+      await account.connect(input);
+      const menu = createPopupAccount({ ...deps, movesLock: false });
+      await menu.restore();
+      server.rollBack();
+      const both = await Promise.all([
+        account.updateState(accepting(server), (state) => ({ ...state, neverSave: ["a.test"] })),
+        menu.updateState(accepting(server), (state) => ({ ...state, policy: 9 })),
+      ]);
+      expect(both.every((result) => result.ok)).toBe(true);
+      const { account: again } = restart();
+      expect(await again.connect(input)).toEqual({ ok: true });
+      flush();
+      expect(again.opened()?.state.policy).toBe(9);
+      expect(again.opened()?.state.neverSave).toEqual(["a.test"]);
+    });
   });
 });

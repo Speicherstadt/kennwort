@@ -21,7 +21,7 @@ import {
   type RecoveryGrantError,
   recoveryPolicy,
 } from "@kennwort/core";
-import { ed25519KeyPair } from "@kennwort/crypto";
+import { ed25519KeyPair, overwritten } from "@kennwort/crypto";
 import type { MembersApi } from "../session/members-api.ts";
 import type { Opened } from "../session/open-account.ts";
 import type { RecoveryApi } from "../session/recovery-api.ts";
@@ -39,9 +39,17 @@ export type RecoveryDeps = PolicyDeps & Pick<MembersApi, "members"> & RecoveryAp
 /**
  * - off: the policy has company recovery off; other-key: the server serves no key or one the
  *   policy does not name, so nothing is deposited; kept: the server holds this account's deposit
- *   for the key in force; deposited: deposited just now; unreachable, invalid: no valid policy
+ *   for the key in force; deposited: deposited just now; unreachable, invalid: no valid policy;
+ *   locked: locking overwrote AK while the server answered (P-03), so nothing is deposited
  */
-export type DepositStatus = "off" | "other-key" | "kept" | "deposited" | "unreachable" | "invalid";
+export type DepositStatus =
+  | "off"
+  | "other-key"
+  | "kept"
+  | "deposited"
+  | "unreachable"
+  | "invalid"
+  | "locked";
 
 export const keepDeposit = async (
   api: Pick<RecoveryDeps, "company" | "heldDeposit" | "saveDeposit">,
@@ -51,6 +59,7 @@ export const keepDeposit = async (
   if (!loaded.ok) return loaded.error === "unreachable" ? "unreachable" : "invalid";
   const { policy, recoveryPublicKey } = loaded.value;
   const held = policy.companyRecovery.enabled ? await api.heldDeposit(opened.token) : undefined;
+  if (overwritten(opened.accountKey)) return "locked";
   const decided = depositFor(policy, recoveryPublicKey, held, opened);
   if (decided.kind !== "deposit") return decided.kind;
   return (await api.saveDeposit(opened.token, decided.deposit)) ? "deposited" : "unreachable";

@@ -63,6 +63,18 @@ export const WEBER_ENTRIES: EntryContent[] = [
   ]),
 ];
 
+/** Deleted by Jonas: the first lies in the trash, the second is gone for good (issue 176) */
+export const DELETED_ENTRIES: EntryContent[] = [
+  content("login", "Alter Stromvertrag", [
+    field("username", "text", "strom@weber-haustechnik.de"),
+    field("password", "secret", "Zaehler-Strom-Alt-3"),
+  ]),
+  content("login", "Dublette DATEV", [
+    field("username", "text", "dublette@weber-haustechnik.de"),
+    field("password", "secret", "Dublette-Alt-11"),
+  ]),
+];
+
 /** Jonas's company with the vault "Büro" and its entries; gives what his recovery kit shows */
 export const setUpWeber = async (server: string, setupCode: string) => {
   const api = createApi(serverFetch(server, fetch), {
@@ -94,6 +106,14 @@ export const setUpWeber = async (server: string, setupCode: string) => {
   for (const entry of WEBER_ENTRIES) {
     const saved = await store.save(vault.value, entry);
     if (!saved.ok) throw new Error(`entry not saved: ${saved.error}`);
+  }
+  // Issue 176: one entry lies in the trash, one is deleted for good; the CLI shows neither
+  for (const [index, entry] of DELETED_ENTRIES.entries()) {
+    const saved = await store.save(vault.value, entry);
+    if (!saved.ok) throw new Error(`entry not saved: ${saved.error}`);
+    const trashed = await store.trashEntry(vault.value, saved.value);
+    const purged = index === 0 || (await store.purgeEntry(vault.value, saved.value)).ok;
+    if (!trashed.ok || !purged) throw new Error("entry not deleted");
   }
   return { api, token: token.value, accountId: owner.accountId, secretKey: owner.secretKey };
 };

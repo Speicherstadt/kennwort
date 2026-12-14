@@ -1,9 +1,11 @@
 /**
  * Notifications on the server (K-602, P-24): the account's list, marking read, deleting, which
  * kinds go out as push, and this device's push subscription. Only IDs come back; every answer is
- * parsed before it is used. The live channel only says that something is new (watchNotifications).
+ * parsed before it is used. The live channel only says that something is new, or which vault has a
+ * new version to pull (watchNotifications).
  */
 import {
+  bytes,
   type NotificationList,
   NotificationList as NotificationListSchema,
   NotificationPrefs,
@@ -49,15 +51,16 @@ export type NotificationApi = ReturnType<typeof notificationCalls>;
 
 /**
  * Listens to the account's live channel until the signal aborts or the stream ends; calls `onEvent`
- * once it listens ("ready", so nothing between the last load and now is missed) and for each new
- * notification. The event carries nothing; the app loads the list over its session.
+ * once it listens ("ready", so nothing between the last load and now is missed), for each new
+ * notification, and for a vault of the account with a new version of an entry ("vault", with the
+ * vault's ID; P-21). A notification carries nothing; the app loads the list over its session.
  */
-export type LiveEvent = "ready" | "notification";
+export type LiveEvent = "ready" | "notification" | "vault";
 
 export const watchNotifications = async (
   send: typeof fetch,
   token: string,
-  onEvent: (event: LiveEvent) => void,
+  onEvent: (event: LiveEvent, vaultIdText?: string) => void,
   signal: AbortSignal,
 ): Promise<void> => {
   try {
@@ -73,8 +76,10 @@ export const watchNotifications = async (
       if (done) return;
       const parsed = parseSse(rest + value);
       rest = parsed.rest;
-      for (const { event } of parsed.events)
+      for (const { event, data } of parsed.events)
         if (event === "ready" || event === "notification") onEvent(event);
+        // Only an ID goes on: what the app does with it is a pull of that vault, nothing else
+        else if (event === "vault" && bytes(16).safeParse(data).success) onEvent(event, data);
     }
   } catch {
     // Offline or stopped: the app loads the list again when it comes back

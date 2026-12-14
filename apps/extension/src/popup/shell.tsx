@@ -1,16 +1,18 @@
 /**
- * The popup's frame (DESIGN.md, Extension-Popup, 360 × 600): logo and name, the lock button while
- * the account is open, the screen, and the toasts. Every key press or click inside counts as use
+ * The popup's frame (DESIGN.md, Extension-Popup, 360 × 600): logo and name, the buttons for the
+ * settings and the lock while the account is open, the screen, and the toasts. Every key press or click inside counts as use
  * and pushes the automatic lock back.
  */
 import { Icon, IconButton, m, Toaster, type Toasts } from "@kennwort/ui";
-import { Lock } from "@kennwort/ui/icons";
+import { Lock, Settings } from "@kennwort/ui/icons";
 import type { JSX } from "@solidjs/web";
 import { onSettled, Show } from "solid-js";
 
 export const Shell = (props: {
   toasts: Toasts;
   onLock?: (() => void) | undefined;
+  /** The settings in place of the entries, and the button that shows and hides them (#183) */
+  settings?: { open: boolean; onToggle: () => void } | undefined;
   onUse?: () => void;
   children: JSX.Element;
 }) => {
@@ -31,6 +33,17 @@ export const Shell = (props: {
           <Icon icon={Lock} size={14} />
         </span>
         <span class="flex-1 text-[13px] font-semibold">{m.app_name()}</span>
+        <Show when={props.settings}>
+          {(settings) => (
+            <IconButton
+              label={m.nav_settings()}
+              aria-pressed={settings().open ? "true" : "false"}
+              onClick={() => settings().onToggle()}
+            >
+              <Icon icon={Settings} />
+            </IconButton>
+          )}
+        </Show>
         <Show when={props.onLock}>
           {(lock) => (
             <IconButton label={m.lock()} onClick={() => lock()()}>

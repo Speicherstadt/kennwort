@@ -20,6 +20,16 @@ describe("the manifest rules", () => {
     expect(manifestProblems(browser, source(browser))).toEqual([]);
   });
 
+  // #183: the shortcut opens the popup; a command of its own could fill in without a choice
+  it.each(BROWSERS)("want the shortcut for the popup and no other command in %s", (browser) => {
+    const { commands: _, ...without } = source(browser);
+    expect(manifestProblems(browser, without)).toEqual(["no shortcut that opens the popup"]);
+    const commands = { ...(source(browser).commands as object), "fill-login": {} };
+    expect(manifestProblems(browser, { ...source(browser), commands })).toEqual([
+      "a command besides the one that opens the popup",
+    ]);
+  });
+
   it("allow the test hosts only in the end-to-end build", () => {
     const e2e = manifest("chrome", true);
     expect(manifestProblems("chrome", e2e, true)).toEqual([]);

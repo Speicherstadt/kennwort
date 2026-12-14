@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   statSync,
   symlinkSync,
@@ -191,6 +192,7 @@ describe("parseCommand", () => {
     expect(parseCommand(["status"])).toEqual({ kind: "status" });
     expect(parseCommand(["backup", "/data/b.db"])).toEqual({ kind: "backup", file: "/data/b.db" });
     expect(parseCommand(["restore", "b.db"])).toEqual({ kind: "restore", file: "b.db" });
+    expect(parseCommand(["verify", "b.db"])).toEqual({ kind: "verify", file: "b.db" });
   });
 
   it("shows the usage for anything else", () => {
@@ -350,6 +352,50 @@ describe("runCommand", () => {
     } finally {
       db.$client.close();
     }
+  });
+
+  it("verifies a backup: whole ones pass, a damaged one is named, nothing is changed (#188)", async () => {
+    const dir = scratch();
+    const { path, stop } = liveDatabase(dir);
+    stop();
+    const file = join(dir, "b.db");
+    expect(await runCommand({ kind: "backup", file }, deps({ KENNWORT_DATABASE: path }))).toBe(0);
+    const reasons: (string | undefined)[] = [];
+    const verify = async (target: string) => {
+      const logged: { message: string; fields: Record<string, unknown> | undefined }[] = [];
+      const code = await runCommand(
+        { kind: "verify", file: target },
+        // Without any setting: verify needs neither the database nor a secret
+        { ...deps({}), log: (_level, message, fields) => void logged.push({ message, fields }) },
+      );
+      reasons.push(logged[0]?.fields?.reason as string | undefined);
+      return { code, message: logged[0]?.message };
+    };
+    const before = readFileSync(file);
+    expect(await verify(file)).toEqual({ code: 0, message: "backup intact" });
+    expect(readFileSync(file).equals(before)).toBe(true);
+    expect(readdirSync(dir).sort()).toEqual(["b.db", "data"]);
+
+    // Damaged in the middle, as a bad disk or a broken transfer leaves it
+    const damaged = join(dir, "damaged.db");
+    const bytes = Buffer.from(before);
+    bytes.fill(0xff, 4096 + 100, 4096 * 3);
+    writeFileSync(damaged, bytes);
+    expect(await verify(damaged)).toEqual({ code: 1, message: "backup not usable" });
+    const cut = join(dir, "cut.db");
+    writeFileSync(cut, before.subarray(0, before.length - 4096 * 2));
+    expect(await verify(cut)).toEqual({ code: 1, message: "backup not usable" });
+    const other = join(dir, "other.db");
+    new Database(other, { create: true }).exec("CREATE TABLE notes (text)");
+    expect(await verify(other)).toEqual({ code: 1, message: "backup not usable" });
+    expect(await verify(join(dir, "none.db"))).toEqual({ code: 1, message: "backup not usable" });
+    expect(reasons).toEqual([
+      undefined,
+      "damaged-backup",
+      "damaged-backup",
+      "not-kennwort",
+      "no-backup",
+    ]);
   });
 
   it("backs up and restores the configured database, without the auth secret", async () => {

@@ -34,7 +34,7 @@ import {
   releaseAt,
   releaseState,
 } from "./emergency-store.ts";
-import { emergencyVaults } from "./emergency-vaults.ts";
+import { emergencyVaults, withoutDeleted } from "./emergency-vaults.ts";
 
 type Deps = { db: Db; now: () => number; notify?: Notify };
 type Env = Context<TenantEnv>;
@@ -268,7 +268,7 @@ const release = (deps: Deps) => (c: Env) => {
   const grant = EmergencyGrant.parse(JSON.parse(row.grant));
   const keyBlock = grant.scope === "full" ? keysOf(deps.db, row.grantor)?.keyBlock : undefined;
   return c.json({
-    packages: JSON.parse(row.packages),
+    packages: withoutDeleted(c.var.scope, JSON.parse(row.packages)),
     request: JSON.parse(row.request ?? "null"),
     approval: row.approval === null ? null : JSON.parse(row.approval),
     keyBlock: keyBlock ? encodeBytes(new Uint8Array(keyBlock)) : null,

@@ -27,6 +27,7 @@ describe("the query cache", () => {
     expect(Object.values(queryKeys).flat()).toEqual([
       "devices",
       "emergency",
+      "invitations",
       "members",
       "notifications",
       "notification-prefs",

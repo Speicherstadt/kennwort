@@ -5,6 +5,9 @@
  * them: it reaches neither the runtime messaging nor the menu's frame. Every message names the
  * menu's nonce, a random value only the content script and its own menu frame know, so a menu frame
  * the content script did not open (a page can frame the menu page itself) moves and fills nothing.
+ *
+ * A one-time code (#183) is treated like the password and travels in messages of its own: digits
+ * only, never together with a login, so nothing but a code reaches a field for a code.
  */
 
 /** The menu page inside the extension (vite.config.ts builds it, manifest.ts makes it framable) */
@@ -20,7 +23,10 @@ export type MenuRequest =
       addresses: string[];
       username: string;
       password: string;
+      /** The menu stays open after the fill and closes itself, once it has copied the code */
+      keep?: true;
     }
+  | { type: "menu-fill-code"; nonce: string; addresses: string[]; code: string }
   | { type: "menu-size"; nonce: string; height: number }
   | { type: "menu-close"; nonce: string }
   | { type: "menu-unlock" };
@@ -28,7 +34,15 @@ export type MenuRequest =
 /** From the service worker to the content scripts: which frame opened the menu, then that frame */
 export type ContentMessage =
   | { type: "kennwort-owns"; nonce: string }
-  | { type: "kennwort-fill"; nonce: string; host: string; username: string; password: string }
+  | {
+      type: "kennwort-fill";
+      nonce: string;
+      host: string;
+      username: string;
+      password: string;
+      keep?: true;
+    }
+  | { type: "kennwort-fill-code"; nonce: string; host: string; code: string }
   | { type: "kennwort-menu-size"; nonce: string; height: number }
   | { type: "kennwort-menu-close"; nonce: string };
 
@@ -43,14 +57,21 @@ export type FillRefusal =
   | "menu-moved"
   | "no-field";
 
-/** What the menu hears back */
-export type MenuAnswer = { ok: true; host?: string } | { ok: false; error: FillRefusal };
+/** What the menu hears back; `field` says that it sits under a field for a one-time code */
+export type MenuAnswer =
+  | { ok: true; host?: string; field?: "code" }
+  | { ok: false; error: FillRefusal };
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
 const isString = (value: unknown): value is string => typeof value === "string";
 const NONCE = /^[0-9a-f]{32}$/;
 const isNonce = (value: unknown): value is string => isString(value) && NONCE.test(value);
+/** A one-time code as RFC 4226 allows it here: six to eight digits (packages/crypto, otp.ts) */
+const CODE = /^\d{6,8}$/;
+const isCode = (value: unknown): value is string => isString(value) && CODE.test(value);
+const isAddresses = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every(isString);
 
 /** A request of the menu's shape, or undefined: the worker answers nothing else */
 export const menuRequest = (value: unknown): MenuRequest | undefined => {
@@ -68,9 +89,15 @@ export const menuRequest = (value: unknown): MenuRequest | undefined => {
         : undefined;
     case "menu-fill": {
       const { addresses, username, password } = value;
-      if (!Array.isArray(addresses) || !addresses.every(isString)) return undefined;
-      if (!isString(username) || !isString(password)) return undefined;
-      return { type: "menu-fill", nonce, addresses, username, password };
+      if (!isAddresses(addresses) || !isString(username) || !isString(password)) return undefined;
+      const fill = { type: "menu-fill" as const, nonce, addresses, username, password };
+      return value.keep === true ? { ...fill, keep: true } : fill;
+    }
+    case "menu-fill-code": {
+      const { addresses, code } = value;
+      return isAddresses(addresses) && isCode(code)
+        ? { type: "menu-fill-code", nonce, addresses, code }
+        : undefined;
     }
     default:
       return undefined;
@@ -91,10 +118,14 @@ export const contentMessage = (value: unknown): ContentMessage | undefined => {
         : undefined;
     case "kennwort-fill": {
       const { host, username, password } = value;
-      return isString(host) && isString(username) && isString(password)
-        ? { type: value.type, nonce, host, username, password }
-        : undefined;
+      if (!isString(host) || !isString(username) || !isString(password)) return undefined;
+      const fill = { type: value.type, nonce, host, username, password };
+      return value.keep === true ? { ...fill, keep: true } : fill;
     }
+    case "kennwort-fill-code":
+      return isString(value.host) && isCode(value.code)
+        ? { type: value.type, nonce, host: value.host, code: value.code }
+        : undefined;
     default:
       return undefined;
   }

@@ -24,7 +24,7 @@ describe("Team Password Manager CSV (K-502)", () => {
           ["field-1", "Email", "anna@weber-haustechnik.example", "email"],
           ["field-2", "Mandantennummer", "4711", "secret"],
           ["field-3", "Beraternummer", "98765", "secret"],
-          ["field-4", "Expiry date", "2027-12-31", "text"],
+          ["expires", "Expires on", "2027-12-31", "text"],
           ["note", "Notes", "Mandant 4711\nBerater: Steuerbüro Kranz", "note"],
         ],
         tags: ["Buchhaltung", "Steuern"],
@@ -64,7 +64,7 @@ describe("Team Password Manager CSV (K-502)", () => {
           ["username", "Username", "max@weber-haustechnik.example", "text"],
           ["password", "Password", "Rohr🔥Zange-2026", "secret"],
           ["website", "Website", "https://shop.großhandel.example", "url"],
-          ["field-1", "Expiry date", "2027-03-01", "text"],
+          ["expires", "Expires on", "2027-03-01", "text"],
         ],
         folders: ["Büro"],
       },
@@ -85,11 +85,24 @@ describe("Team Password Manager CSV (K-502)", () => {
     ]);
   });
 
-  it("keeps an expiry date it cannot read as written", () => {
+  // #193: the expiry date fills „Läuft ab am“ (the field `expires`), so the reminder works
+  it("takes the expiry date as the entry's expiry and keeps one it cannot read as written", () => {
     expect(parse(row({ 1: "A", 19: " 12-31-2027 " }))).toEqual([
-      { type: "login", title: "A", fields: [["field-1", "Expiry date", "2027-12-31", "text"]] },
+      { type: "login", title: "A", fields: [["expires", "Expires on", "2027-12-31", "text"]] },
     ]);
-    for (const date of ["31.12.2027", "x12-31-2027", "12-31-2027x"])
+    // mm-dd-yyyy, but no day of the calendar: 31 February, month 13
+    expect(parse(row({ 1: "A", 19: " 31.12.2027 " }))).toEqual([
+      { type: "login", title: "A", fields: [["field-1", "Expiry date", "31.12.2027", "text"]] },
+    ]);
+    for (const date of [
+      "31.12.2027",
+      "x12-31-2027",
+      "12-31-2027x",
+      "112-31-2027",
+      "12-31-20271",
+      "02-31-2027",
+      "13-01-2027",
+    ])
       expect(parse(row({ 1: "A", 19: date }))).toEqual([
         { type: "login", title: "A", fields: [["field-1", "Expiry date", date, "text"]] },
       ]);
@@ -121,7 +134,7 @@ describe("Team Password Manager CSV (K-502)", () => {
         title: "A",
         fields: [
           ["field-1", "a", "1", "secret"],
-          ["field-2", "Expiry date", "2027-01-02", "text"],
+          ["expires", "Expires on", "2027-01-02", "text"],
         ],
       },
     ]);

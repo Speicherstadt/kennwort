@@ -1,5 +1,15 @@
 /** The form on the members page that invites someone and shows the link to copy (K-304) */
-import { Button, Icon, Input, m, panelClass, panelTitleClass } from "@kennwort/ui";
+import { cleanMemberName, MEMBER_NAME_LENGTH } from "@kennwort/core";
+import {
+  Button,
+  copyPlain,
+  Icon,
+  Input,
+  m,
+  panelClass,
+  panelTitleClass,
+  verbatim,
+} from "@kennwort/ui";
 import { Copy } from "@kennwort/ui/icons";
 import { createSignal, Show } from "solid-js";
 
@@ -9,13 +19,17 @@ export const InviteForm = (props: { onInvite: (label: string) => Promise<string 
   const [label, setLabel] = createSignal("");
   const [link, setLink] = createSignal<string>();
   const [failed, setFailed] = createSignal(false);
+  const [badName, setBadName] = createSignal(false);
   const [busy, setBusy] = createSignal(false);
   const [copied, setCopied] = createSignal(false);
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
-    if (!label().trim()) return;
+    // The name is signed with the person's keys once they accept (#190): only one that can be
+    const name = cleanMemberName(label());
+    setBadName(name === undefined);
+    if (name === undefined) return;
     setBusy(true);
-    const made = await props.onInvite(label().trim());
+    const made = await props.onInvite(name);
     setBusy(false);
     setFailed(!made);
     setLink(made);
@@ -23,7 +37,7 @@ export const InviteForm = (props: { onInvite: (label: string) => Promise<string 
   };
   const copy = async (text: string) => {
     try {
-      await navigator.clipboard.writeText(text);
+      await copyPlain(text);
       setCopied(true);
     } catch {
       // No clipboard: the link stays in the field to copy by hand
@@ -39,7 +53,7 @@ export const InviteForm = (props: { onInvite: (label: string) => Promise<string 
           <Input
             label={m.members_invite_name()}
             value={label()}
-            maxlength={64}
+            maxlength={MEMBER_NAME_LENGTH}
             required
             onInput={(event) => setLabel(event.currentTarget.value)}
           />
@@ -48,6 +62,11 @@ export const InviteForm = (props: { onInvite: (label: string) => Promise<string 
           {busy() ? m.working() : m.members_invite_submit()}
         </Button>
       </form>
+      <Show when={badName()}>
+        <p role="alert" class={alertClass}>
+          {m.members_name_invalid()}
+        </p>
+      </Show>
       <Show when={failed()}>
         <p role="alert" class={alertClass}>
           {m.members_invite_failed()}
@@ -60,6 +79,7 @@ export const InviteForm = (props: { onInvite: (label: string) => Promise<string 
               label={m.members_invite_link()}
               value={made()}
               readonly
+              {...verbatim}
               hint={m.members_invite_hint()}
               data-testid="invitation-link"
             />

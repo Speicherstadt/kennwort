@@ -26,6 +26,8 @@ export type Route =
   /** The security overview (K-603) */
   | { page: "security" }
   | { page: "renew" }
+  /** Einstellungen → „Passphrase ändern“ (issue #185) */
+  | { page: "passphrase" }
   /** Einstellungen → „Firmen“ (K-605): the companies of the account, joining and switching */
   | { page: "companies" }
   /** Einstellungen → „Datenschutz“ (K-607): what the server keeps, the download, deleting */

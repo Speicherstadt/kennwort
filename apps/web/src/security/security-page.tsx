@@ -1,6 +1,6 @@
 /**
  * „Sicherheit“ (K-603, docs/sicherheitsdesign.md P-23): counts and lists of weak, reused and
- * leaked passwords and of entries marked „Zum Ändern“, with „Jetzt ändern“ per row; the monthly
+ * leaked passwords, of entries marked „Zum Ändern“ and of entries that expire soon (#193), with „Jetzt ändern“ per row; the monthly
  * report for owners and admins; and the switch for the leak check, which is off until this person
  * turns it on. Everything is worked out on the device from the entries it already decrypted.
  */
@@ -18,6 +18,7 @@ import {
 } from "@kennwort/ui";
 import { ArrowLeft } from "@kennwort/ui/icons";
 import { createEffect, createMemo, createSignal, Match, Show, Switch } from "solid-js";
+import { expiryNote } from "../entries/expiry-text.ts";
 import { Link } from "../frame/link.tsx";
 import type { Navigation } from "../navigation.ts";
 import type { LeakState, Leaks } from "./leaks.ts";
@@ -136,6 +137,7 @@ export const SecurityPage = (props: { deps: SecurityDeps }) => {
           reused={overview().reused.length}
           leaked={leaked() ? overview().leaked.length : undefined}
           marked={overview().marked.length}
+          expiring={overview().expiring.length}
         />
         <Show when={props.deps.reportMonth()}>
           {(month) => (
@@ -176,6 +178,14 @@ export const SecurityPage = (props: { deps: SecurityDeps }) => {
             title={m.security_marked()}
             entries={overview().marked}
             note={(entry) => entry.subtitle}
+          />
+          <ReasonList
+            nav={props.deps.nav}
+            id="security-expiring"
+            title={m.security_expiring()}
+            entries={overview().expiring}
+            note={expiryNote}
+            changeNow={false}
           />
         </div>
         <LeakSwitch deps={props.deps} />

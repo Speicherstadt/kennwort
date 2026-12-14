@@ -29,6 +29,11 @@ export const createVaultStore = (
   onLoaded: (loaded: Loaded) => void | Promise<void> = () => {},
 ) => {
   const [shown, setShown] = createSignal<VaultsShown>({ state: "loading" });
+  /**
+   * The names this device read while the account is open: a vault deleted since then still has
+   * one for the notification that tells of it (issue #177)
+   */
+  const names = new Map<string, string>();
   let personalTried = false;
   /** Only the newest load shows: an older answer that arrives later is dropped */
   let generation = 0;
@@ -47,6 +52,7 @@ export const createVaultStore = (
       personalTried = made.ok || made.error !== "uncertified";
       if (made.ok || made.error === "exists") return reload();
     }
+    for (const vault of loaded.value.vaults) if (vault.name) names.set(vault.idText, vault.name);
     setShown({ state: "ready", ...loaded.value });
     await onLoaded(loaded.value);
     return loaded.value;
@@ -73,7 +79,7 @@ export const createVaultStore = (
     await reload();
     return done.ok ? undefined : done.error;
   };
-  return { shown, reload, create, change };
+  return { shown, reload, create, change, nameOf: (id: string) => names.get(id) };
 };
 
 export type VaultStore = ReturnType<typeof createVaultStore>;

@@ -21,6 +21,7 @@ import {
   panelClass,
   panelTitleClass,
   TextArea,
+  verbatim,
 } from "@kennwort/ui";
 import { Link2 } from "@kennwort/ui/icons";
 import { createSignal, For, onSettled, Show } from "solid-js";
@@ -101,6 +102,8 @@ const TextLinkForm = (props: { deps: LinksPageDeps; onMade: () => void }) => {
             required
             maxlength={LINK_VALUE_MAX}
             value={text()}
+            // The secret itself, typed as plain text
+            {...verbatim}
             onInput={(event) => setText(event.currentTarget.value)}
           />
           <Show when={error()}>

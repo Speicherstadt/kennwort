@@ -211,3 +211,110 @@ describe("the fill broker", () => {
     expect(deps.openPopup).toHaveBeenCalled();
   });
 });
+
+// #183: a one-time code is treated like the password: only from the menu, only to the exact host,
+// never into a foreign frame, only to the one checked document
+describe("the fill broker and one-time codes", () => {
+  const code = (addresses = [PORTAL]) => ({
+    type: "menu-fill-code",
+    nonce: NONCE,
+    addresses,
+    code: "287082",
+  });
+
+  it("sends the code to the checked frame's document only, without the login", async () => {
+    const { broker, delivered } = setup(topFrames());
+    expect(await broker(code(), menu)).toEqual({ ok: true });
+    expect(delivered()).toEqual([
+      [
+        3,
+        {
+          type: "kennwort-fill-code",
+          nonce: NONCE,
+          host: "portal.weber-haustechnik.test",
+          code: "287082",
+        },
+        { frameId: 0, documentId: "doc-top", url: PORTAL },
+      ],
+    ]);
+  });
+
+  it.each([
+    ["a look-alike host", "https://portal-weber-haustechnik.test/code"],
+    ["a subdomain", "https://www.portal.weber-haustechnik.test/code"],
+    ["the parent domain", "https://weber-haustechnik.test/code"],
+    ["the host as a label of another", "https://portal.weber-haustechnik.test.evil.test/code"],
+    ["http for an entry stored for https", "http://portal.weber-haustechnik.test/code"],
+  ])("sends no code to %s", async (_name, url) => {
+    const { broker, delivered } = setup(topFrames(url));
+    expect(await broker(code(), menu)).toEqual({ ok: false, error: "no-match" });
+    expect(delivered()).toEqual([]);
+  });
+
+  it("checks the frame's address when the code is filled, not when the menu opened", async () => {
+    const { broker, deps, delivered } = setup(topFrames());
+    expect(await broker({ type: "menu-page", nonce: NONCE }, menu)).toMatchObject({ ok: true });
+    deps.frames.mockResolvedValueOnce(topFrames("https://portal-weber-haustechnik.test/code"));
+    expect(await broker(code(), menu)).toEqual({ ok: false, error: "no-match" });
+    expect(delivered()).toEqual([]);
+  });
+
+  it("sends no code into a foreign frame on a matching page", async () => {
+    const frames: FrameInfo[] = [
+      { frameId: 0, parentFrameId: -1, url: PORTAL },
+      { frameId: 2, parentFrameId: 0, url: "https://sparkasse.test/code" },
+    ];
+    const { broker, delivered } = setup(frames, 2);
+    expect(await broker(code(["https://sparkasse.test"]), menu)).toEqual({
+      ok: false,
+      error: "foreign-frame",
+    });
+    expect(delivered()).toEqual([]);
+  });
+
+  it("sends no code into a matching site framed by a foreign page", async () => {
+    const frames: FrameInfo[] = [
+      { frameId: 0, parentFrameId: -1, url: "https://evil.test/" },
+      { frameId: 2, parentFrameId: 0, url: PORTAL },
+    ];
+    const { broker, delivered } = setup(frames, 2);
+    expect(await broker(code(), menu)).toEqual({ ok: false, error: "foreign-frame" });
+    expect(delivered()).toEqual([]);
+  });
+
+  it.each<[string, Sender]>([
+    ["a content script", { id: ID, url: PORTAL, frameId: 7, tab: { id: 3 } }],
+    ["another extension", { id: "other", url: MENU_URL, frameId: 7, tab: { id: 3 } }],
+    ["the popup", { ...menu, url: `chrome-extension://${ID}/popup.html` }],
+  ])("refuses a code from %s", async (_name, sender) => {
+    const { broker, deps } = setup(topFrames());
+    expect(await broker(code(), sender)).toEqual({ ok: false, error: "not-menu" });
+    expect(deps.send).not.toHaveBeenCalled();
+  });
+
+  it("refuses a code no frame or two frames claim the menu for", async () => {
+    const { broker, delivered } = setup(topFrames(), 9);
+    expect(await broker(code(), menu)).toEqual({ ok: false, error: "unknown-frame" });
+    expect(delivered()).toEqual([]);
+  });
+
+  it("tells the menu when it sits under a field for a one-time code", async () => {
+    const { broker, deps } = setup(topFrames());
+    deps.send.mockImplementation(async (_tab, message) =>
+      message.type === "kennwort-owns" ? { ok: true, field: "code" } : { ok: true },
+    );
+    expect(await broker({ type: "menu-page", nonce: NONCE }, menu)).toEqual({
+      ok: true,
+      host: "portal.weber-haustechnik.test",
+      field: "code",
+    });
+  });
+
+  it("passes on that the menu stays open after a fill, when the menu asks for it", async () => {
+    const { broker, delivered } = setup(topFrames());
+    expect(await broker({ ...fill(), keep: true }, menu)).toEqual({ ok: true });
+    expect(delivered()[0]?.[1]).toMatchObject({ type: "kennwort-fill", keep: true });
+    await broker(fill(), menu);
+    expect(delivered()[1]?.[1]).not.toHaveProperty("keep");
+  });
+});

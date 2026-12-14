@@ -75,7 +75,7 @@ test.describe("entry types", { tag: "@phone" }, () => {
     await card.getByLabel("Art", { exact: true }).selectOption({ label: "Karte" });
     await card.getByLabel("Titel").fill("Firmenkarte");
     await card.getByLabel("Karteninhaber").fill("Weber Haustechnik");
-    await card.getByLabel("Kartennummer").fill("4111 1111 1111 1111");
+    await card.getByLabel("Kartennummer", { exact: true }).fill("4111 1111 1111 1111");
     await card.getByRole("button", { name: "Speichern" }).click();
     await expect(card).toBeHidden();
     await expect(fields(page)).not.toContainText("4111");

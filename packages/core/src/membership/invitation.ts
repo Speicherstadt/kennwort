@@ -6,10 +6,12 @@
  * the server slipped in or swapped for the invitee's is never certified (E-01, E-05, E-10).
  */
 import {
+  assertNotOverwritten,
   INVITE_SECRET_LENGTH,
   type InvitedBundle,
   inviteMac,
   open,
+  overwritten,
   randomBytes,
   seal,
   verifyInviteMac,
@@ -17,6 +19,7 @@ import {
 import { err, ok, type Result } from "../result.ts";
 import { encodeBytes } from "../sync/bytes.ts";
 import { type Certificate, type CompanyRole, certify } from "./certificate.ts";
+import { cleanMemberName } from "./member-name.ts";
 
 const place = (creatorId: Uint8Array, invitationId: Uint8Array) => ({
   purpose: "invite-secret",
@@ -31,6 +34,7 @@ export const newInvitation = (
   creatorId: Uint8Array,
   random: (length: number) => Uint8Array = randomBytes,
 ): NewInvitation => {
+  assertNotOverwritten(accountKey);
   const id = random(16);
   const secret = random(INVITE_SECRET_LENGTH);
   return { id, secret, sealedSecret: seal(accountKey, secret, place(creatorId, id)) };
@@ -56,6 +60,12 @@ export type Certifier = {
   rootSecretKey: Uint8Array | undefined;
   /** Invitations certified before, from the account state: invitation ID to account ID */
   certified: Readonly<Record<string, string>>;
+  /**
+   * The names this account typed for its invitations, from the account state, by invitation ID
+   * (#190): the certificate signs this name, never the label the server lists. An invitation from
+   * before has none; its member is certified without a name and named later (nameMember)
+   */
+  names?: Readonly<Record<string, string>>;
 };
 
 export type CertifyError = "no-root" | "not-mine" | "mac-mismatch" | "used";
@@ -75,10 +85,13 @@ export const certifyInvited = (
   // (with someone who knows the link's secret) gets nothing (review of K-304)
   const before = me.certified[encodeBytes(invitation.id)];
   if (before !== undefined && before !== encodeBytes(bundle.accountId)) return err("used");
+  // Under an overwritten AK (P-03) any secret the server sealed under zeros would open
+  if (overwritten(me.accountKey)) return err("not-mine");
   const secret = open(me.accountKey, invitation.sealedSecret, place(me.accountId, invitation.id));
   if (!secret.ok) return err("not-mine");
   if (!verifyInviteMac(secret.value, invitation.id, bundle, invitation.mac))
     return err("mac-mismatch");
+  const name = cleanMemberName(me.names?.[encodeBytes(invitation.id)] ?? "");
   return ok(
     certify(me.rootSecretKey, {
       ...bundle,
@@ -87,6 +100,7 @@ export const certifyInvited = (
       // owner's own step (K-304 part 3), so a server cannot have an invitee certified as owner
       role: "member" satisfies CompanyRole,
       issuedAt: Math.floor(now() / 1000),
+      ...(name === undefined ? {} : { name }),
     }),
   );
 };

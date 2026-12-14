@@ -38,6 +38,18 @@ const grantedVaults = (deps: Deps, grant: EmergencyGrant, grantor: string) =>
         .map((row) => row.vaultId)
     : grant.items.map((i) => encodeBytes(i.vaultId));
 
+/**
+ * The grant's packages without those of vaults a manager deleted since (issue #177, P-06): a
+ * deletion drops every wrapped key of the vault, and the one wrapped to the grantee is one of them
+ */
+export const withoutDeleted = <P extends { vaults: readonly { vaultId: string }[] }>(
+  scope: CompanyScope,
+  packages: P,
+): P => ({
+  ...packages,
+  vaults: packages.vaults.filter((pkg) => scope.vault(pkg.vaultId)?.deletedAt == null),
+});
+
 export const emergencyVaults = (
   deps: Deps,
   scope: CompanyScope,

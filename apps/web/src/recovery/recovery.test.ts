@@ -15,6 +15,8 @@ import {
 } from "@kennwort/core";
 import {
   depositAccountKey,
+  deviceCode,
+  deviceEntryCode,
   deviceFingerprint,
   digest,
   ed25519KeyPair,
@@ -91,12 +93,23 @@ const device = () => {
   return { keys, link, pairing };
 };
 
+/** Jonas read the entry code off Anna's device and typed it, with his own passphrase */
+const typed = (d: ReturnType<typeof device>) => ({
+  code: deviceEntryCode(d.keys.publicKey, d.link.secret),
+  passphrase: "Jonas Kessel Rohr",
+  secretKey: jonas.secretKey,
+  // Weber Haustechnik is his home: the account on screen is the one he unlocks
+  home: jonasOpened,
+  derive: quick,
+});
+
 /** The server as Jonas's client sees it; each lie replaces one answer */
 const server = (d: ReturnType<typeof device>, lies: Partial<ApproveDeps> = {}) => {
   const answered: Uint8Array[] = [];
   const log: string[] = [];
   const api: ApproveDeps = {
     pairingKey: async () => d.keys.publicKey,
+    keys: async () => storedOf(jonas),
     confirmPairing: async () => {
       log.push("confirm");
       return true;
@@ -126,13 +139,21 @@ describe("the owner approves (approveMember)", () => {
   it("wraps Anna's AK to her new device, which opens it with its QR secret", async () => {
     const d = device();
     const s = server(d);
-    const approved = await approveMember(s.api, jonasOpened, annaView, d.link);
+    const approved = await approveMember(s.api, jonasOpened, annaView, d.link, typed(d));
     expect(approved).toMatchObject({ ok: true, code: expect.stringMatching(/^\d{6}$/) });
+    const pkg = s.answered[0] as Uint8Array;
+    const code = deviceCode(d.keys.publicKey, pkg);
+    expect(approved).toMatchObject({ code });
+    // Before Jonas confirmed, Anna's device hears the code only; the package comes with it
+    expect(
+      await pollRecovery({ pollPairing: async () => ({ state: "answered", code }) }, d.pairing),
+    ).toEqual({ state: "answered", code });
     const polled = await pollRecovery(
-      { pollPairing: async () => ({ state: "package", package: s.answered[0] as Uint8Array }) },
+      { pollPairing: async () => ({ state: "confirmed", package: pkg, token: "t" }) },
       d.pairing,
     );
-    expect(polled.state === "package" && polled.content.accountKey).toEqual(anna.accountKey);
+    expect(polled.state === "confirmed" && polled.content.accountKey).toEqual(anna.accountKey);
+    expect(polled.state === "confirmed" && polled.code).toBe(code);
     expect(await confirmRecovery(s.api, jonasOpened, annaView, d.link)).toBe(true);
     expect(s.log).toEqual(["recovery", "confirm"]);
   });
@@ -140,7 +161,7 @@ describe("the owner approves (approveMember)", () => {
   it("refuses a device key the server swapped in", async () => {
     const d = device();
     const s = server(d, { pairingKey: async () => xwingKeyPair().publicKey });
-    expect(await approveMember(s.api, jonasOpened, annaView, d.link)).toEqual({
+    expect(await approveMember(s.api, jonasOpened, annaView, d.link, typed(d))).toEqual({
       ok: false,
       error: "other-key",
     });
@@ -152,7 +173,7 @@ describe("the owner approves (approveMember)", () => {
     const s = server(d, {
       recoveryGrant: async () => grantRecoveryKey(servers.secretKey, jonasCert),
     });
-    expect(await approveMember(s.api, jonasOpened, annaView, d.link)).toEqual({
+    expect(await approveMember(s.api, jonasOpened, annaView, d.link, typed(d))).toEqual({
       ok: false,
       error: "no-key",
     });
@@ -166,7 +187,7 @@ describe("the owner approves (approveMember)", () => {
     const old = depositAccountKey(earlier, anna.accountKey, place, anna.keyBlock.ed.secretKey);
     for (const deposit of [forged, old]) {
       const s = server(d, { memberRecovery: async () => ({ ...bundle, deposit }) });
-      expect(await approveMember(s.api, jonasOpened, annaView, d.link)).toEqual({
+      expect(await approveMember(s.api, jonasOpened, annaView, d.link, typed(d))).toEqual({
         ok: false,
         error: "refused",
       });
@@ -177,20 +198,91 @@ describe("the owner approves (approveMember)", () => {
   it("refuses a member without a certificate, without a deposit, or a pairing gone", async () => {
     const d = device();
     const waiting: MemberView = { ...annaView, status: "waiting" };
-    expect(await approveMember(server(d).api, jonasOpened, waiting, d.link)).toEqual({
+    expect(await approveMember(server(d).api, jonasOpened, waiting, d.link, typed(d))).toEqual({
       ok: false,
       error: "refused",
     });
     const none = server(d, { memberRecovery: async () => undefined });
-    expect(await approveMember(none.api, jonasOpened, annaView, d.link)).toEqual({
+    expect(await approveMember(none.api, jonasOpened, annaView, d.link, typed(d))).toEqual({
       ok: false,
       error: "no-deposit",
     });
     const gone = server(d, { pairingKey: async () => undefined });
-    expect(await approveMember(gone.api, jonasOpened, annaView, d.link)).toEqual({
+    expect(await approveMember(gone.api, jonasOpened, annaView, d.link, typed(d))).toEqual({
       ok: false,
       error: "gone",
     });
+  });
+
+  // Issue 175: an attacker announces a pairing and sends its link to the owner, who chooses Anna
+  // and clicks Connect. Without the code off the device and the owner's own passphrase the
+  // recovery key is not even asked for and no AK is wrapped, however the link got into the page.
+  it("wraps nothing for a link someone sent without code and passphrase", async () => {
+    const eve = device();
+    const s = server(eve, {
+      recoveryGrant: async () => {
+        throw new Error("the recovery key was asked for");
+      },
+    });
+    const mine = { secretKey: jonas.secretKey, home: jonasOpened };
+    const approve = (code: string, passphrase: string, more: Partial<typeof mine> = mine) =>
+      approveMember(s.api, jonasOpened, annaView, eve.link, {
+        code,
+        passphrase,
+        derive: quick,
+        secretKey: more.secretKey,
+        home: more.home,
+      });
+    expect(await approve("", "")).toEqual({ ok: false, error: "wrong-code" });
+    const code = deviceEntryCode(eve.keys.publicKey, eve.link.secret);
+    // The attacker sent the code along: Jonas's passphrase is still missing
+    for (const passphrase of ["", "Anna Heizung Bad"])
+      expect(await approve(code, passphrase)).toEqual({ ok: false, error: "wrong-passphrase" });
+    // Without this device's Secret Key or the home account the passphrase cannot be checked:
+    // nothing either
+    for (const missing of [{ home: jonasOpened }, { secretKey: jonas.secretKey }, {}])
+      expect(await approve(code, "Jonas Kessel Rohr", missing)).toEqual({
+        ok: false,
+        error: "unexpected",
+      });
+    expect(s.answered).toEqual([]);
+    expect(s.log).toEqual([]);
+  });
+
+  // K-605 (P-27): Jonas owns this company from a further account of his. Its passphrase is one the
+  // device made up and he never saw; what he types is the passphrase of his home account, checked
+  // with this device's Secret Key against the home's sealed AK.
+  it("takes the passphrase of the home account when the company is a further one", async () => {
+    const home = account("Heizung Wasser Licht Kupfer");
+    const d = device();
+    const s = server(d, {
+      keys: async (token) => (token === "token-home" ? storedOf(home) : storedOf(jonas)),
+    });
+    const consent = (passphrase: string) => ({
+      code: deviceEntryCode(d.keys.publicKey, d.link.secret),
+      passphrase,
+      secretKey: home.secretKey,
+      derive: quick,
+      home: { accountKey: home.accountKey, token: "token-home" },
+    });
+    const approve = (passphrase: string) =>
+      approveMember(s.api, jonasOpened, annaView, d.link, consent(passphrase));
+    // Neither the further account's own passphrase nor a wrong one is the person's consent
+    for (const wrong of ["Jonas Kessel Rohr", "Falsche Worte hier drin"])
+      expect(await approve(wrong)).toEqual({ ok: false, error: "wrong-passphrase" });
+    expect(s.answered).toEqual([]);
+    expect(await approve("Heizung Wasser Licht Kupfer")).toMatchObject({ ok: true });
+    expect(s.answered).toHaveLength(1);
+  });
+
+  it("answers nothing when the owner's own keys cannot be loaded", async () => {
+    const d = device();
+    const unreachable = server(d, { keys: async () => undefined });
+    expect(await approveMember(unreachable.api, jonasOpened, annaView, d.link, typed(d))).toEqual({
+      ok: false,
+      error: "unexpected",
+    });
+    expect(unreachable.answered).toEqual([]);
   });
 
   it("does not confirm when the audit log refuses the signed event", async () => {
@@ -216,12 +308,10 @@ describe("Anna's new device (pollRecovery, finishRecovery)", () => {
       accountId: anna.accountId,
       stateHash: new Uint8Array(32),
     });
-    for (const state of ["package", "confirmed"] as const) {
-      const answer = { state, package: forged, token: "t" };
-      expect(await pollRecovery({ pollPairing: async () => answer }, d.pairing)).toEqual({
-        state: "failed",
-      });
-    }
+    const answer = { state: "confirmed" as const, package: forged, token: "t" };
+    expect(await pollRecovery({ pollPairing: async () => answer }, d.pairing)).toEqual({
+      state: "failed",
+    });
     expect(await pollRecovery({ pollPairing: async () => undefined }, d.pairing)).toEqual({
       state: "failed",
     });

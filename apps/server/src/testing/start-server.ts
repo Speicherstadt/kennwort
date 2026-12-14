@@ -5,7 +5,13 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-export const startServer = async (command: string[], port: number, timeoutMs = 10_000) => {
+export const startServer = async (
+  command: string[],
+  port: number,
+  timeoutMs = 10_000,
+  /** Further settings of the process, or ones that differ from the test's own environment */
+  env: Record<string, string> = {},
+) => {
   const dir = mkdtempSync(join(tmpdir(), "kennwort-server-"));
   const database = join(dir, "data", "kennwort.db");
   const child = spawn(command[0] ?? "bun", command.slice(1), {
@@ -15,6 +21,7 @@ export const startServer = async (command: string[], port: number, timeoutMs = 1
       KENNWORT_PORT: String(port),
       KENNWORT_DATABASE: database,
       KENNWORT_AUTH_SECRET: "smoke-test-secret-of-at-least-32-chars",
+      ...env,
     },
     stdio: ["ignore", "pipe", "pipe"],
   });

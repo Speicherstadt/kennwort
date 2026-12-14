@@ -4,6 +4,7 @@
  */
 import type { AccountState, Unlocked } from "@kennwort/core";
 import { encodeBytes, followRoot, mergeStates } from "@kennwort/core";
+import { keptWith } from "./kept-state.ts";
 import { type KeptState, type SaveError, type StateDeps, saveState } from "./state-sync.ts";
 
 /**
@@ -13,9 +14,17 @@ import { type KeptState, type SaveError, type StateDeps, saveState } from "./sta
  */
 export type Opened = Unlocked & { accountId: Uint8Array; token: string; loginKey?: Uint8Array };
 
-/** Where the account state is kept as written: the web app's offline copy; the extension has none */
+/**
+ * Where the account state is kept as written: the web app's offline copy, the extension's disk, the
+ * CLI's state file. It keeps what `merged` makes of the state it holds (kept-state.ts, keptWith),
+ * so a write never takes back what another page or command kept meanwhile; undefined is nothing to
+ * keep.
+ */
 export type StateKeeper = {
-  keepState: (accountIdText: string, kept: KeptState) => Promise<unknown>;
+  keepState: (
+    accountIdText: string,
+    merged: (known: KeptState | undefined) => KeptState | undefined,
+  ) => Promise<unknown>;
 };
 
 /** Changes the account state, merged with the server's, and writes it back (state-sync.ts) */
@@ -58,6 +67,8 @@ export const stateUpdater =
           keyBlock: followRoot(latest.keyBlock, merged.value),
         });
     }
-    await keeper?.keepState(encodeBytes(current.accountId), saved.kept);
+    await keeper?.keepState(encodeBytes(current.accountId), (known) =>
+      keptWith(current, known, saved.kept),
+    );
     return { ok: true as const, value: saved.value };
   };

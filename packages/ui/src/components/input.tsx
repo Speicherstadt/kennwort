@@ -9,6 +9,13 @@ import { Icon } from "./icon.tsx";
 const fieldClass =
   "h-11 w-full rounded-lg border border-border bg-background px-2.5 text-base placeholder:text-muted-foreground disabled:opacity-50 md:h-8 md:text-[13px]";
 
+/**
+ * For a field that holds a key, a code or a link as it is: no spell check (some browsers ask a
+ * service on the net), no capital first letter, no autocorrect. Strings, because Solid 2 leaves an
+ * attribute out for `false`. Spread it on the field: `<Input {...verbatim} … />`
+ */
+export const verbatim = { spellcheck: "false", autocapitalize: "off", autocorrect: "off" } as const;
+
 export type InputProps = JSX.InputHTMLAttributes<HTMLInputElement> & {
   label: string;
   hint?: string | undefined;

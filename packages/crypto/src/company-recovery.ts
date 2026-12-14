@@ -15,7 +15,7 @@
  *                     enc("kennwort/deposit/v1", company, account, fp(recovery key), commitment, package))
  */
 
-import { type KeyBlock, openKeyBlock } from "./account.ts";
+import { assertNotOverwritten, type KeyBlock, openKeyBlock } from "./account.ts";
 import { constantTimeEqual, keyCommitment } from "./commitment.ts";
 import { encode } from "./encoding.ts";
 import { bundleFingerprint, recoveryFingerprint } from "./fingerprint.ts";
@@ -58,6 +58,7 @@ export const depositAccountKey = (
   )
     throw new RangeError("recovery key does not match the policy's fingerprint");
   if (accountKey.length !== 32) throw new RangeError("account key must be 32 bytes");
+  assertNotOverwritten(accountKey);
   const commitment = depositCommitment(accountKey, place.accountId);
   const pkg = wrap(companyRecovery, accountKey, wrapPlace(place.accountId));
   const message = depositMessage(place, companyRecovery.fingerprint, commitment, pkg);

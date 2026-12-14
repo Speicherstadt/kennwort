@@ -104,3 +104,13 @@ describe("QrStep", () => {
     expect(status(root)).toBe("Noch kein QR-Code gelesen.");
   });
 });
+
+// The pasted links carry the TOTP keys: no spell check (some browsers ask a service on the net),
+// no capital first letter, no autocorrect. Solid 2 leaves the attribute out for `false`
+it("keeps the pasted export links from the browser's spell check", () => {
+  const { root } = show();
+  const area = root.querySelector("textarea");
+  expect(area?.getAttribute("spellcheck")).toBe("false");
+  expect(area?.getAttribute("autocapitalize")).toBe("off");
+  expect(area?.getAttribute("autocorrect")).toBe("off");
+});

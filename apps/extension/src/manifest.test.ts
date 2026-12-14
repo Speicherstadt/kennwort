@@ -28,6 +28,18 @@ const messages = (locale: string): Record<string, { message: string }> =>
   JSON.parse(readFileSync(join(locales, locale, "messages.json"), "utf8"));
 
 describe.each(BROWSERS)("the manifest for %s", (browser) => {
+  // #183: one shortcut, and it only opens the popup: nothing is filled in on a key press alone
+  it("opens the popup on a keyboard shortcut and has no other command", () => {
+    expect(built(browser).commands).toEqual({
+      _execute_action: {
+        suggested_key: { default: "Ctrl+Shift+Y", linux: "Ctrl+Shift+U" },
+        description: "__MSG_extension_action__",
+      },
+    });
+    expect(messages("de").extension_action?.message).toBe("Kennwort öffnen");
+    expect(messages("en").extension_action?.message).toBe("Open Kennwort");
+  });
+
   it("asks for the session area, the lock alarm, the active tab and the frame tree, no hosts", () => {
     expect(built(browser).permissions).toEqual(["storage", "alarms", "activeTab", "webNavigation"]);
     expect(built(browser)).not.toHaveProperty("host_permissions");

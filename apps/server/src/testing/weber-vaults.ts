@@ -71,7 +71,12 @@ export const weber = async (more: Parameters<typeof ownerWithKeys>[4] = {}) => {
     .run();
   return { o, jonas, annaId, annaToken, annaCert, annaEd };
 };
-export type Listed = { id: string; name: string | null; nameEpoch: number | null };
+export type Listed = {
+  id: string;
+  name: string | null;
+  nameEpoch: number | null;
+  deleted?: true;
+};
 export type Weber = Awaited<ReturnType<typeof weber>>;
 
 export const post = (w: Weber, vaultId: string, body: unknown, token = w.o.token) =>

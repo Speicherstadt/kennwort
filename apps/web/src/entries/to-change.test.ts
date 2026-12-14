@@ -1,7 +1,14 @@
 import { type ShownEntry, shown } from "@kennwort/client/entries/entries.ts";
 import type { EntryContent } from "@kennwort/core";
 import { describe, expect, it } from "vitest";
-import { checkedPasswords, markToChange, toChange } from "./to-change.ts";
+import {
+  checkedPasswords,
+  expiresSoon,
+  expiresUrgently,
+  markToChange,
+  sharingPassword,
+  toChange,
+} from "./to-change.ts";
 
 // K-306 part 5: weak and reused passwords, found in memory on the device
 const entry = (id: string, type: EntryContent["type"], fields: EntryContent["fields"]) =>
@@ -67,5 +74,73 @@ describe("Zum Ändern", () => {
     expect(toChange({ ...base, marks: [] })).toBe(false);
     const mark = { account: "bWF4", at: 1_800_000_000, fields: ["Passwort"] };
     expect(toChange({ ...base, marks: [mark] })).toBe(true);
+  });
+
+  // Issue 199: the note names the other entries, so someone can go and change them
+  it("finds the other entries a password stands in, by title, never the entry itself", () => {
+    const strong = "Heizung-Wasser-Licht-42";
+    const bank = entry("bank", "login", [secret("password", strong)]);
+    const all = [
+      entry("wifi", "wifi", [secret("password", strong)]),
+      bank,
+      entry("ssh", "ssh-key", [secret("passphrase", strong)]),
+      entry("own", "login", [secret("c-x", strong)]),
+      entry("mail", "login", [secret("password", "sommer2019")]),
+    ];
+    expect(sharingPassword(bank, all).map((e) => e.id)).toEqual(["ssh", "wifi"]);
+    expect(sharingPassword(all[4] as ShownEntry, all)).toEqual([]);
+  });
+});
+
+// #193: an entry with „Läuft ab am“ comes under „Zum Ändern“ 30 days before; the device counts
+// from the day it is given (the clock is set, not read)
+describe("Zum Ändern: expiring entries", () => {
+  const expiring = (id: string, day: string) =>
+    entry(id, "note", [{ id: "expires", name: "Läuft ab am", value: day, kind: "text" }]);
+  const entries = [
+    expiring("zertifikat", "2027-01-10"),
+    expiring("lizenz", "2027-01-11"),
+    expiring("domain", "2026-12-18"),
+    expiring("heute", "2026-12-11"),
+    expiring("vorbei", "2026-12-01"),
+    expiring("unlesbar", "Ende Januar"),
+    entry("ohne", "login", []),
+  ];
+  const daysOn = (today: string) =>
+    Object.fromEntries(markToChange(entries, today).map((e) => [e.id, [e.expiresIn, toChange(e)]]));
+
+  it("counts the days to the expiry and lists the entry from 30 days before, also once expired", () => {
+    expect(daysOn("2026-12-11")).toEqual({
+      zertifikat: [30, true],
+      lizenz: [31, false],
+      domain: [7, true],
+      heute: [0, true],
+      vorbei: [-10, true],
+      unlesbar: [undefined, false],
+      ohne: [undefined, false],
+    });
+  });
+
+  it("lists an entry the day the clock reaches 30 days before, not the day before", () => {
+    expect(daysOn("2026-12-11").lizenz).toEqual([31, false]);
+    expect(daysOn("2026-12-12").lizenz).toEqual([30, true]);
+    expect(daysOn("2026-11-01").domain).toEqual([47, false]);
+  });
+
+  it("tells soon from urgent: 30 days before, and 7 days before", () => {
+    const [soon, week, eight] = markToChange(
+      [expiring("a", "2027-01-10"), expiring("b", "2026-12-18"), expiring("c", "2026-12-19")],
+      "2026-12-11",
+    );
+    expect([soon, week, eight].map((e) => e && expiresSoon(e))).toEqual([true, true, true]);
+    expect([soon, week, eight].map((e) => e && expiresUrgently(e))).toEqual([false, true, false]);
+    expect(expiresSoon(entry("x", "login", []))).toBe(false);
+    expect(expiresUrgently(entry("x", "login", []))).toBe(false);
+  });
+
+  it("keeps the expiry day on the entry and out of the list's subtitle", () => {
+    const [shownEntry] = markToChange([expiring("zertifikat", "2027-01-10")], "2026-12-11");
+    expect(shownEntry?.expires).toBe("2027-01-10");
+    expect(shownEntry?.subtitle).toBe("");
   });
 });

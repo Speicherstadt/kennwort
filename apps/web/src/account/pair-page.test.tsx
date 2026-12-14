@@ -1,4 +1,5 @@
 import type { PollAnswer } from "@kennwort/client/session/pairing-api.ts";
+import { deviceCode, deviceEntryCode } from "@kennwort/crypto";
 import { setLocale } from "@kennwort/ui";
 import { render } from "@solidjs/web";
 import { flush } from "solid-js";
@@ -25,9 +26,11 @@ const unlockedOwner = async () => {
   return { api, opened, secretKey: made.value.secretKey };
 };
 
+type Answer = { pkg: Uint8Array; code: string };
+
 /** A server that answers "waiting" until the owner answered, then follows `script`, then 404 */
 const pagedServer = async (
-  script: (answer: () => Promise<Uint8Array>) => Promise<(PollAnswer | undefined)[]>,
+  script: (answer: () => Promise<Answer>) => Promise<(PollAnswer | undefined)[]>,
 ) => {
   const { api, opened, secretKey } = await unlockedOwner();
   let publicKey: Uint8Array | undefined;
@@ -58,9 +61,12 @@ const pagedServer = async (
     /** Once the page announced, the owner answers from the link the page shows */
     ready: async (link: NewDevicePairing["link"]) => {
       const answer = async () => {
-        const result = await answerPairing(stand, opened, secretKey, link);
+        if (!publicKey) throw new Error("not announced");
+        // The owner typed the entry code the page shows, and the passphrase
+        const consent = { code: deviceEntryCode(publicKey, link.secret), passphrase: PASSPHRASE };
+        const result = await answerPairing(stand, opened, secretKey, link, consent, derive);
         if (!result.ok || !made) throw new Error("answer");
-        return made;
+        return { pkg: made, code: deviceCode(publicKey, made) };
       };
       answers = await script(answer);
     },
@@ -105,12 +111,15 @@ const shownLink = async (root: ParentNode) => {
 describe("the new device's pairing page", () => {
   it("still joins when the other device confirms before this one agrees", async () => {
     const paged = await pagedServer(async (answer) => {
-      const pkg = await answer();
+      const { pkg } = await answer();
       // The confirmation comes before the user here agrees; the server then forgets the pairing
       return [{ state: "confirmed", package: pkg, token: "signed-in-0" }];
     });
     const { root, nav, session } = mount(paged.server);
-    await paged.ready(await shownLink(root));
+    const link = await shownLink(root);
+    // Beside the QR code: the entry code over this device's key and the link's secret
+    expect(root.querySelector("[data-testid=entry-code]")?.textContent).toMatch(/^\d{3} \d{3}$/);
+    await paged.ready(link);
     await until(() => !!root.querySelector("[data-testid=pairing-code]"));
     // A few more polls run out (404) while the user compares the codes
     await new Promise((r) => setTimeout(r, 80));
@@ -127,8 +136,8 @@ describe("the new device's pairing page", () => {
       const first = await answer();
       const second = await answer();
       return [
-        ...Array.from({ length: 5 }, () => ({ state: "package", package: first }) as const),
-        { state: "confirmed", package: second, token: "signed-in-0" },
+        ...Array.from({ length: 5 }, () => ({ state: "answered", code: first.code }) as const),
+        { state: "confirmed", package: second.pkg, token: "signed-in-0" },
       ];
     });
     const { root, nav, session } = mount(paged.server);
@@ -138,6 +147,28 @@ describe("the new device's pairing page", () => {
     await until(
       () => !!alert(root) || (nav.replace as ReturnType<typeof vi.fn>).mock.calls.length > 0,
     );
+    await new Promise((r) => setTimeout(r, 50));
+    flush();
+    expect(alert(root)).toBe("Das Verbinden hat nicht geklappt. Starte es neu.");
+    expect(session.adopt).not.toHaveBeenCalled();
+    expect(nav.replace).not.toHaveBeenCalled();
+  });
+
+  // Issue 175: before the confirmation the code is only the server's word
+  it("does not join when the server named another code than the package gives", async () => {
+    const paged = await pagedServer(async (answer) => {
+      const { pkg, code } = await answer();
+      const lie = code === "000000" ? "000001" : "000000";
+      return [
+        ...Array.from({ length: 5 }, () => ({ state: "answered", code: lie }) as const),
+        { state: "confirmed", package: pkg, token: "signed-in-0" },
+      ];
+    });
+    const { root, nav, session } = mount(paged.server);
+    await paged.ready(await shownLink(root));
+    await until(() => !!root.querySelector("[data-testid=pairing-code]"));
+    button(root, "Code stimmt").click();
+    await until(() => !!alert(root));
     await new Promise((r) => setTimeout(r, 50));
     flush();
     expect(alert(root)).toBe("Das Verbinden hat nicht geklappt. Starte es neu.");

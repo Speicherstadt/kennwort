@@ -14,7 +14,7 @@ import {
 } from "@kennwort/core";
 import { anna, bank, contextFor, id, jonas, withField } from "@kennwort/core/testing";
 import { sql } from "drizzle-orm";
-import { syncSetup } from "../testing/sync-setup.ts";
+import { syncSetup, vaultId } from "../testing/sync-setup.ts";
 
 const setup = syncSetup();
 const server = Bun.serve({ port: 0, fetch: setup.app.fetch });
@@ -90,6 +90,42 @@ describe("live sync between two clients", () => {
     expect(contents(phone)).toEqual([changed]);
   });
 
+  it("names the vault on the account's own stream of each member, and of nobody else", async () => {
+    /** The account's stream (P-24), read as text; `next` is what arrives within a moment */
+    const account = async (token: string) => {
+      const response = await fetch(`http://localhost:${server.port}/api/notifications/events`, {
+        headers: { authorization: `Bearer ${token}` },
+        signal: stop.signal,
+      });
+      const reader = response.body?.pipeThrough(new TextDecoderStream()).getReader();
+      expect((await reader?.read())?.value).toContain("event: ready");
+      const next = () =>
+        Promise.race([
+          reader?.read().then((chunk) => chunk.value ?? ""),
+          new Promise<string>((resolve) => setTimeout(() => resolve(""), 200)),
+        ]);
+      return { next };
+    };
+    const [annaHears, maxHears, sandraHears] = await Promise.all(
+      ["t-anna", "t-max", "t-sandra"].map(account),
+    );
+    const laptop = await pull(
+      emptyDevice(),
+      httpServer(connect("t-anna"), ring.vaultId),
+      contextFor(anna),
+    );
+    await sync(
+      edit(laptop.device, id(0xe1), withField(bank, "password", "Drittes-2028!")),
+      httpServer(connect("t-anna"), ring.vaultId),
+      contextFor(anna),
+    );
+    const named = `event: vault\ndata: ${vaultId}\n\n`;
+    // Anna's other devices hear it too; Max reads the vault; Sandra is no member of it
+    expect(await annaHears?.next()).toBe(named);
+    expect(await maxHears?.next()).toBe(named);
+    expect(await sandraHears?.next()).toBe("");
+  });
+
   it("keeps nothing readable: no title, user name, password, URL or tag, and no vault key", () => {
     const tables = setup.db.all<{ name: string }>(
       sql`select name from sqlite_master where type = 'table'`,
@@ -108,6 +144,7 @@ describe("live sync between two clients", () => {
       "weber-haustechnik",
       "Weber-2026!",
       "Neu-2027!",
+      "Drittes-2028!",
       "sparkasse.test",
       "Bank",
     ];

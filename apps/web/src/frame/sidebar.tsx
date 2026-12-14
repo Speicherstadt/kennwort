@@ -136,7 +136,12 @@ export const Sidebar = (props: {
         filter={{ kind: "to-change" }}
         icon={TriangleExclamationPoint}
         label={m.nav_to_change()}
-        trailing={<Badge variant="outline">{toChangeCount(props.entries ?? demoEntries)}</Badge>}
+        trailing={
+          // No „0“: a count is there only when there is something to count (issue 199)
+          <Show when={toChangeCount(props.entries ?? demoEntries)}>
+            {(count) => <Badge variant="outline">{count()}</Badge>}
+          </Show>
+        }
       />
       <Show when={props.entries?.some((entry) => entry.sharedBy !== undefined)}>
         <Item

@@ -9,6 +9,7 @@ import { type Opened, stateUpdater } from "@kennwort/client/session/open-account
 import {
   LOCK_AFTER_MS,
   type Outcome,
+  playedBack,
   type SessionError,
   signInAndUnlock as signInAndUnlockOnline,
 } from "@kennwort/client/session/unlock.ts";
@@ -37,6 +38,7 @@ import {
 } from "./offline-unlock.ts";
 import { createPasskeyUnlock, type PasskeyPlatform } from "./passkey.ts";
 import { recoverAccount } from "./recover.ts";
+import { followingPassphrase, stateChanges } from "./state-changes.ts";
 
 export { signInError } from "@kennwort/client/session/unlock.ts";
 // Shared with the extension (packages/client); named here as well for the app's own modules
@@ -68,7 +70,8 @@ type Unlock = { opened: Opened; stored?: Stored };
 
 /**
  * Signs in with the sign-in key (P-02), loads the ciphertexts and opens them (P-03), with the state
- * this device kept merged in. A server that does not answer at all leaves the offline copy.
+ * this device kept merged in. A server that does not answer at all leaves the offline copy. A box
+ * of AK that the merged state saw replaced by a new passphrase is played back: locked (issue #185).
  */
 const signInAndUnlock = async (
   deps: SessionDeps,
@@ -87,6 +90,10 @@ const signInAndUnlock = async (
   if (!online.ok) return online;
   const { opened, stored } = online.value;
   const value = await withKeptState(copy, accountId, opened);
+  if (playedBack(value.state, stored)) {
+    opened.accountKey.fill(0);
+    return { ok: false, error: "rolled-back" };
+  }
   return { ok: true, value: { opened: { ...opened, ...value }, stored } };
 };
 
@@ -226,7 +233,12 @@ const unlockWith =
 const accountsInMemory = (deps: SessionDeps) => {
   let reset = () => {};
   const lock = createLock(deps, () => reset());
-  const updateState = stateUpdater(lock.opened, lock.setOpened, deps.copy);
+  const updateState = followingPassphrase(
+    deps.api,
+    deps.copy,
+    lock.opened,
+    stateUpdater(lock.opened, lock.setOpened, deps.copy),
+  );
   const companies = createCompanies(deps, lock, updateState);
   reset = companies.reset;
   return { ...lock, updateState, companies };
@@ -337,8 +349,7 @@ export const createSession = (deps: SessionDeps) => {
      * merges its account state in. True once the account has a token; false while it has none.
      */
     reconnect: () => reconnect(deps, opened, setOpened),
-    /** Changes the account state and writes it back merged with the server's (state-sync.ts) */
-    updateState,
+    ...stateChanges(deps.copy, opened, setOpened, updateState),
     /** Several companies in one account (K-605): the home's, the further ones and the switch */
     companies,
     /**

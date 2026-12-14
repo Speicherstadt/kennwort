@@ -8,6 +8,7 @@ import { browserDiskState } from "../disk-state.ts";
 import { browserTabs, currentPageUrl } from "../page/current-page.ts";
 import { browserSessionArea } from "../session-keys.ts";
 import { Popup } from "./popup.tsx";
+import { browserShortcut } from "./settings-panel.tsx";
 
 // German or English by the browser's language only: the extension's Paraglide runtime keeps no
 // chosen language (build/paraglide.ts), unlike the web app's, which remembers one.
@@ -17,11 +18,21 @@ import { Popup } from "./popup.tsx";
 const root = document.getElementById("root");
 if (root) {
   document.documentElement.lang = getLocale();
+  const area = browserSessionArea();
   const account = createPopupAccount({
-    area: browserSessionArea(),
+    area,
     disk: browserDiskState(),
     alarms: browserAlarms(),
     apiFor: serverApiFor((input, init) => fetch(input, init), navigator.userAgent),
   });
-  render(() => <Popup account={account} pageUrl={() => currentPageUrl(browserTabs())} />, root);
+  render(
+    () => (
+      <Popup
+        account={account}
+        pageUrl={() => currentPageUrl(browserTabs())}
+        settings={{ area, shortcut: browserShortcut }}
+      />
+    ),
+    root,
+  );
 }

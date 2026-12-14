@@ -15,14 +15,20 @@ import { bytes } from "../sync/bytes.ts";
 export const SERVER_ACTIONS = [
   "invitation-created",
   "invitation-accepted",
+  // An owner or admin took an open invitation back (P-08): its link no longer works
+  "invitation-revoked",
   "member-certified",
   "role-changed",
+  // An owner or admin signed a member's name into its certificate (#190, F-06 v2)
+  "member-renamed",
   "member-left",
   "policy-changed",
   // A new company root (K-307 part f, P-07): the change is signed by both roots, not by the server
   "root-changed",
   "signed-in",
   "vault-created",
+  // A manager's signed log entry deleted the vault (issue #177); the subject is the vault's ID
+  "vault-deleted",
   // Emergency access (K-307 part d, P-14): the server records each step it takes
   "emergency-granted",
   "emergency-revoked",
@@ -36,6 +42,10 @@ export const SERVER_ACTIONS = [
   // OpenID Connect (K-604, P-25): someone of the identity provider enrolled or linked an account
   "oidc-enrolled",
   "oidc-linked",
+  // A new passphrase (issue #185, P-03): recorded in the transaction that swaps the box of AK
+  "passphrase-changed",
+  // A series of failed sign-ins locked the account (P-02); the subject is the way that was tried
+  "sign-in-locked",
 ] as const;
 export const CLIENT_ACTIONS = [
   "export",

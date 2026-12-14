@@ -8,41 +8,19 @@
  * A fill starts only with a click or Enter on an entry: the browser must deliver the event
  * (`isTrusted`), and the menu must have been visible, uncovered and opaque for a while
  * (visibility.ts). Then the service worker checks the frame and its address again and hands the
- * login to the content script of that frame alone (fill/broker.ts).
+ * login to the content script of that frame alone (fill/broker.ts). The list itself, with the
+ * one-time codes (#183), is menu-entries.tsx.
  */
 
-import { urlValues } from "@kennwort/client/autofill/matches.ts";
-import type { ShownEntry } from "@kennwort/client/entries/entries.ts";
 import { Button, Icon, m } from "@kennwort/ui";
 import { Lock } from "@kennwort/ui/icons";
-import { createMemo, createSignal, For, Match, onSettled, Show, Switch } from "solid-js";
-import { createEntryLoad } from "../account/load-entries.ts";
+import { createSignal, Match, onSettled, Show, Switch } from "solid-js";
 import type { PopupAccount } from "../account/popup-account.ts";
-import { refreshAlertList } from "../alert/alert-refresh.ts";
-import type { MenuAnswer, MenuRequest } from "../fill/messages.ts";
-import { forPage } from "../popup/view.ts";
-import {
-  ARM_AFTER_MS,
-  CONFIRM_MS,
-  createVisibilityGuard,
-  type VisibilityGuard,
-  watchVisibility,
-} from "./visibility.ts";
+import type { MenuAnswer } from "../fill/messages.ts";
+import { Entries, type MenuBridge, type MenuNote } from "./menu-entries.tsx";
+import { ARM_AFTER_MS, createVisibilityGuard, watchVisibility } from "./visibility.ts";
 
-/** What the menu needs from the browser; tests pass fakes */
-export type MenuBridge = {
-  nonce: string;
-  /** A message to the service worker; undefined when nothing answered */
-  request: (request: MenuRequest) => Promise<MenuAnswer | undefined>;
-  now: () => number;
-  /** Whether the browser reports visibility (IntersectionObserver v2) */
-  verifiable: boolean;
-  /** Whether the browser delivered the event (not made up by a script) */
-  trusted?: (event: Event) => boolean;
-  /** Waits; tests pass one that does not */
-  wait?: (ms: number) => Promise<void>;
-  Observer?: Parameters<typeof watchVisibility>[3];
-};
+export type { MenuBridge } from "./menu-entries.tsx";
 
 const entryButtons = (root: HTMLElement | undefined) =>
   Array.from(root?.querySelectorAll<HTMLButtonElement>("button[data-entry]") ?? []);
@@ -59,89 +37,10 @@ const onKeys =
     buttons[(next + buttons.length) % buttons.length]?.focus();
   };
 
-const Entries = (props: {
-  account: PopupAccount;
-  host: string;
-  bridge: MenuBridge;
-  guard: VisibilityGuard;
-  onNote: (note: string | undefined) => void;
-}) => {
-  const { load, entries, start } = createEntryLoad(props.account, {
-    policy: false,
-    onEntries: refreshAlertList,
-  });
-  const matches = createMemo(() => forPage(entries(), props.host));
-  onSettled(() => void start());
-
-  const fill = async (entry: ShownEntry, event: MouseEvent) => {
-    const trusted = props.bridge.trusted ?? ((e: Event) => e.isTrusted);
-    const wait = props.bridge.wait ?? ((ms: number) => new Promise((done) => setTimeout(done, ms)));
-    if (!trusted(event) || !props.guard.armed(props.bridge.now()))
-      return props.onNote(m.inline_menu_hidden());
-    // Still visible once the browser had time to report a cover laid over it just before the click
-    await wait(CONFIRM_MS);
-    if (!props.guard.armed(props.bridge.now())) return props.onNote(m.inline_menu_hidden());
-    props.onNote(undefined);
-    const answer = await props.bridge.request({
-      type: "menu-fill",
-      nonce: props.bridge.nonce,
-      addresses: urlValues(entry),
-      username: entry.username,
-      password: entry.password,
-    });
-    if (answer?.ok) return;
-    props.onNote(
-      answer?.error === "menu-hidden" ? m.inline_menu_hidden() : m.inline_menu_not_filled(),
-    );
-  };
-
-  return (
-    <Switch>
-      <Match when={load() === "loading"}>
-        <p role="status" class="px-3 py-2 text-xs text-muted-foreground">
-          {m.popup_loading()}
-        </p>
-      </Match>
-      <Match when={load() === "failed" || load() === "untrusted"}>
-        <p role="alert" class="px-3 py-2 text-xs text-danger">
-          {load() === "untrusted" ? m.popup_untrusted() : m.popup_load_failed()}
-        </p>
-      </Match>
-      <Match when={load() === "ready"}>
-        <Show
-          when={matches().length > 0}
-          fallback={<p class="px-3 py-2 text-xs text-muted-foreground">{m.popup_no_matches()}</p>}
-        >
-          <ul class="grid gap-0.5 p-1">
-            <For each={matches()}>
-              {(entry) => (
-                <li>
-                  <button
-                    type="button"
-                    data-entry
-                    aria-label={m.inline_menu_fill({ title: entry.title })}
-                    class="group grid w-full rounded-md px-2 py-1.5 text-left hover:bg-accent focus-visible:bg-accent focus-visible:outline-2 focus-visible:outline-transparent"
-                    onClick={(event) => void fill(entry, event)}
-                  >
-                    <span class="truncate text-[13px] font-medium">{entry.title}</span>
-                    <span class="truncate text-xs text-muted-foreground group-hover:text-foreground group-focus-visible:text-foreground">
-                      {entry.username}
-                    </span>
-                  </button>
-                </li>
-              )}
-            </For>
-          </ul>
-        </Show>
-      </Match>
-    </Switch>
-  );
-};
-
 export const InlineMenu = (props: { account: PopupAccount; bridge: MenuBridge }) => {
   const [page, setPage] = createSignal<MenuAnswer>();
   const [armed, setArmed] = createSignal(false);
-  const [note, setNote] = createSignal<string>();
+  const [note, setNote] = createSignal<MenuNote>();
   const guard = createVisibilityGuard();
   let root: HTMLElement | undefined;
   const close = () => void props.bridge.request({ type: "menu-close", nonce: props.bridge.nonce });
@@ -191,6 +90,11 @@ export const InlineMenu = (props: { account: PopupAccount; bridge: MenuBridge })
     const answer = page();
     return answer?.ok ? answer.host : undefined;
   };
+  /** Under a field for a one-time code the menu offers codes, under any other the logins */
+  const field = () => {
+    const answer = page();
+    return answer?.ok && answer.field === "code" ? "code" : "login";
+  };
 
   return (
     <main
@@ -215,9 +119,12 @@ export const InlineMenu = (props: { account: PopupAccount; bridge: MenuBridge })
         <p class="px-3 pt-2 text-xs text-warning">{m.inline_menu_unverified()}</p>
       </Show>
       <Show when={note()}>
-        {(text) => (
-          <p role="alert" class="px-3 pt-2 text-xs text-danger">
-            {text()}
+        {(said) => (
+          <p
+            role={said().tone}
+            class={["px-3 pt-2 text-xs", said().tone === "alert" ? "text-danger" : "text-success"]}
+          >
+            {said().text}
           </p>
         )}
       </Show>
@@ -249,6 +156,7 @@ export const InlineMenu = (props: { account: PopupAccount; bridge: MenuBridge })
             <Entries
               account={props.account}
               host={exact()}
+              field={field()}
               bridge={props.bridge}
               guard={guard}
               onNote={setNote}

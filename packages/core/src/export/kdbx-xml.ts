@@ -2,7 +2,7 @@
  * The XML inside a KDBX 4 export (K-504), as KeePassXC writes it: `KeePassFile` with `Meta` and
  * `Root`, a root group "Kennwort" with one group per vault, entries with `String` pairs (Title,
  * UserName, Password, URL, Notes, `otp` for the one-time code, `KP2A_URL_n` for more links, one
- * pair per extra field) and the earlier passwords under `History`. Sources: keepassxreboot/
+ * pair per extra field), the expiry day in `Times` and the earlier passwords under `History`. Sources: keepassxreboot/
  * keepassxc, src/format/KdbxXmlWriter.cpp (writeEntry, writeString, writeDateTime,
  * stripInvalidXml10Chars) and src/core/EntryAttributes.cpp; the import's keepass-xml.ts reads it.
  *
@@ -10,6 +10,7 @@
  * written as Base64. The document comes out as parts, plain text and values still to protect, so
  * the caller can draw the stream once it knows how long all of them are.
  */
+import { utcSecondsOf } from "../expiry.ts";
 import type { FlatEntry, FlatField } from "./flat.ts";
 
 /** Text as it is, or a value the inner stream still has to hide */
@@ -92,11 +93,17 @@ const ownKeys = (fields: FlatField[]): string[] => {
   });
 };
 
-const times = (unixSeconds: number) =>
+/** The entry's expiry (#193) as KeePass keeps it: the start of the day in UTC, and that it counts */
+const expiry = (day: string | undefined) =>
+  day === undefined
+    ? ""
+    : `${element("ExpiryTime", kdbxTime(utcSecondsOf(day)))}${element("Expires", "True")}`;
+
+const times = (unixSeconds: number, expires?: string) =>
   `<Times>${element("CreationTime", kdbxTime(unixSeconds))}${element(
     "LastModificationTime",
     kdbxTime(unixSeconds),
-  )}</Times>`;
+  )}${expiry(expires)}</Times>`;
 
 const strings = (entry: FlatEntry): XmlPart[] => {
   const [url = "", ...more] = entry.urls;
@@ -132,7 +139,7 @@ const historyOf = (entry: FlatEntry, uuid: string): XmlPart[] =>
 const entryOf = (entry: FlatEntry, random: Random, now: number): XmlPart[] => {
   const uuid = toBase64(random(16));
   return [
-    `<Entry>${element("UUID", uuid)}${times(now)}${element("Tags", entry.tags.join(";"))}`,
+    `<Entry>${element("UUID", uuid)}${times(now, entry.expires?.value)}${element("Tags", entry.tags.join(";"))}`,
     ...strings(entry),
     ...historyOf(entry, uuid),
     "</Entry>",

@@ -25,6 +25,7 @@ import {
   companies,
   deviceSessions,
   invitations,
+  knownDevices,
   loginFailures,
   loginKeys,
   notifications,
@@ -243,6 +244,9 @@ describe("deleting one's own account (K-607, P-28)", () => {
         lastSeenAt: 1,
       })
       .run();
+    db.insert(knownDevices)
+      .values({ accountId: annaId(w), deviceId: "laptop", firstSeenAt: 1 })
+      .run();
     db.insert(pushSubscriptions)
       .values({
         endpoint: "https://push.example/anna",
@@ -275,6 +279,7 @@ describe("deleting one's own account (K-607, P-28)", () => {
     expect((await w.o.setup.request("/api/vaults", { token: w.annaToken })).status).toBe(401);
     for (const table of [
       deviceSessions,
+      knownDevices,
       pushSubscriptions,
       notifications,
       oidcIdentities,

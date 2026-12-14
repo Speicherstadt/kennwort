@@ -2,10 +2,10 @@
  * The vaults and entry records of one company (K-204). Like the company scope, every query filters
  * by the session's company: a vault of another company does not exist for these functions.
  */
-import { EntryRecord, encodeBytes } from "@kennwort/core";
-import { and, asc, count, eq, inArray, max, sql } from "drizzle-orm";
+import { EntryRecord, encodeBytes, isTombstone } from "@kennwort/core";
+import { and, asc, count, eq, inArray, lt, max, sql } from "drizzle-orm";
 import type { Db } from "../db/database.ts";
-import { entryRecords, vaults } from "../db/schema.ts";
+import { entryRecords, entryShares, vaults } from "../db/schema.ts";
 import type { Limits } from "../limits/limits.ts";
 
 type Row = typeof entryRecords.$inferSelect;
@@ -39,19 +39,19 @@ const toRecord = (row: Row): EntryRecord =>
 
 export type Appended =
   | { stored: true; bytes: number }
-  | { stored: false; current: EntryRecord | undefined; epoch?: true }
+  | { stored: false; current: EntryRecord | undefined; epoch?: true; deleted?: true }
   | { stored: false; limit: "versions" | "storage" };
 
 /** What a record takes of its company's storage (#181): its ciphertexts and the signature */
 const bytesOf = (record: EntryRecord) =>
   record.entryKey.length + record.content.length + record.lastSeen.length + record.signature.length;
 
+const recordBytesSql = sql<number>`coalesce(sum(length(${entryRecords.entryKey}) + length(${entryRecords.content}) + length(${entryRecords.lastSeen}) + length(${entryRecords.signature})), 0)`;
+
 /** The bytes of all entry records of a company, as bytesOf counts each; a scan, so asked rarely */
 export const storedBytes = (db: Db, companyId: string) =>
   db
-    .select({
-      bytes: sql<number>`coalesce(sum(length(${entryRecords.entryKey}) + length(${entryRecords.content}) + length(${entryRecords.lastSeen}) + length(${entryRecords.signature})), 0)`,
-    })
+    .select({ bytes: recordBytesSql })
     .from(entryRecords)
     .where(
       inArray(
@@ -150,9 +150,10 @@ export const syncScope = (db: Db, companyId: string) => {
         : undefined,
     /**
      * Stores a record only as the next version of its entry (P-21) and only in the vault's current
-     * epoch (P-11); else names the current one. `room` is what the limits leave (#181): the most
-     * versions of an entry, and the bytes the company may still store. The rewrite after a key
-     * change is taken beyond both, up to `rewriteBytes`
+     * epoch (P-11); else names the current one. A tombstone ends the entry (P-09): the versions
+     * before it and the entry's shares are dropped, and only another tombstone follows one. `room`
+     * is what the limits leave (#181): the most versions of an entry, and the bytes the company
+     * may still store. The rewrite after a key change is taken beyond both, up to `rewriteBytes`
      */
     append: (
       record: EntryRecord,
@@ -161,22 +162,46 @@ export const syncScope = (db: Db, companyId: string) => {
       room: { versions: number; bytes: number; rewriteBytes: number },
     ): Appended | undefined => {
       const vaultId = encodeBytes(record.vaultId);
-      if (!vault(vaultId)) return undefined;
+      // A deleted vault keeps no ciphertext, whenever the upload began (issue #177): the route
+      // checked the writer's role before it read the body
+      const row = vault(vaultId);
+      if (!row || row.deletedAt != null) return undefined;
       return db.transaction((tx): Appended => {
-        const current = latestOf(vaultId, encodeBytes(record.entryId));
+        const entryId = encodeBytes(record.entryId);
+        const current = latestOf(vaultId, entryId);
         if (record.epoch !== epoch) return { stored: false, current, epoch: true as const };
         if ((current?.version ?? 0) + 1 !== record.version) return { stored: false, current };
+        const gone = isTombstone(record);
+        if (current && isTombstone(current) && !gone)
+          return { stored: false, current, deleted: true as const };
         // An entry's first version in a newer epoch is its rewrite after a key change (P-11):
         // the limits do not keep it out, or the entry stays readable with a key someone who left
         // holds. Once per entry and epoch; a manager starts as many epochs as they like, so the
-        // bytes have a ceiling of their own, and with them the versions
+        // bytes have a ceiling of their own, and with them the versions. Deleting a living entry
+        // drops its earlier versions and frees space, so limits never block permanent deletion.
         const rewrite = current !== undefined && current.epoch < record.epoch;
+        const deleting = gone && current !== undefined && !isTombstone(current);
         const bytes = bytesOf(record);
-        if (!rewrite && record.version > room.versions) return { stored: false, limit: "versions" };
-        if (bytes > (rewrite ? room.rewriteBytes : room.bytes))
+        if (!rewrite && !deleting && record.version > room.versions)
+          return { stored: false, limit: "versions" };
+        if (!deleting && bytes > (rewrite ? room.rewriteBytes : room.bytes))
           return { stored: false, limit: "storage" };
+        const earlier = and(
+          eq(entryRecords.vaultId, vaultId),
+          eq(entryRecords.entryId, entryId),
+          lt(entryRecords.version, record.version),
+        );
+        const dropped = gone
+          ? (tx.select({ bytes: recordBytesSql }).from(entryRecords).where(earlier).get()?.bytes ??
+            0)
+          : 0;
         tx.insert(entryRecords).values(toRow(record, storedAt)).run();
-        return { stored: true, bytes };
+        if (!gone) return { stored: true, bytes };
+        tx.delete(entryRecords).where(earlier).run();
+        tx.delete(entryShares)
+          .where(and(eq(entryShares.vaultId, vaultId), eq(entryShares.entryId, entryId)))
+          .run();
+        return { stored: true, bytes: bytes - dropped };
       });
     },
   };

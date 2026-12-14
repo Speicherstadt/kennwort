@@ -1,7 +1,10 @@
 /** Who hears of an event (K-602): read from what the server stores anyway, by account ID */
+
+import type { NotificationKind } from "@kennwort/core";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import type { Db } from "../db/database.ts";
-import { accounts } from "../db/schema.ts";
+import { accounts, companies } from "../db/schema.ts";
+import type { Notify } from "./notify.ts";
 
 type Role = "owner" | "admin" | "member";
 
@@ -23,3 +26,22 @@ export const companyAccounts = (
     )
     .all()
     .map((row) => row.id);
+
+/**
+ * What concerns whoever runs the server (a new release, a backup in trouble): one notification of
+ * the kind to the owners and admins of every company on it, never to members. Gives how many
+ * accounts that were: none on a server where no company is set up yet.
+ */
+export const notifyOperators = (db: Db, notify: Notify, kind: NotificationKind) => {
+  const events = db
+    .select({ id: companies.id })
+    .from(companies)
+    .all()
+    .map(({ id }) => ({
+      companyId: id,
+      recipients: companyAccounts(db, id, ["owner", "admin"]),
+      kind,
+    }));
+  for (const event of events) notify(event);
+  return events.reduce((told, event) => told + event.recipients.length, 0);
+};

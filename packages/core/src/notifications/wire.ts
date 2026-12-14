@@ -12,6 +12,9 @@ import { bytes } from "../sync/bytes.ts";
 export const NOTIFICATION_KINDS = Object.freeze([
   "access-requested",
   "vault-added",
+  // To the vault's other members (issue #177): a manager renamed or deleted it
+  "vault-renamed",
+  "vault-deleted",
   "share-received",
   "invitation-accepted",
   "member-renewed",
@@ -26,6 +29,11 @@ export const NOTIFICATION_KINDS = Object.freeze([
   "member-enrolled",
   // To owners and admins: a newer release of Kennwort is out (K-703)
   "update-available",
+  // To owners and admins: the server's own backup failed, or the last one is too old (#188)
+  "backup-failed",
+  "backup-old",
+  // To the person: a device their account has not seen signed in (issue #196)
+  "new-device",
 ] as const);
 export const NotificationKind = z.enum(NOTIFICATION_KINDS);
 export type NotificationKind = z.infer<typeof NotificationKind>;
@@ -44,6 +52,11 @@ export const Notification = z.object({
   actor: IdText.nullable(),
   createdAt: z.number().int().nonnegative(),
   read: z.boolean(),
+  /**
+   * The server refuses this session marking it read or deleting it: a notice of a new device,
+   * on a device the account did not know before it (issue #196). Absent from older servers.
+   */
+  held: z.boolean().optional(),
 });
 export type Notification = z.infer<typeof Notification>;
 

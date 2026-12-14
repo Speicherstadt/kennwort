@@ -39,6 +39,7 @@ const parent: Partial<Record<Route["page"], Route["page"]>> = {
   companies: "settings",
   privacy: "settings",
   renew: "settings",
+  passphrase: "settings",
 };
 
 export const isSection = (route: Route, page: string) =>

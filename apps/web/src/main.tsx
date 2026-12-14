@@ -4,7 +4,7 @@ import "@kennwort/ui/styles.css";
 import { callerOf, createApi } from "@kennwort/client/session/api.ts";
 import { deviceIdentity } from "@kennwort/client/session/device-identity.ts";
 import { linkCalls } from "@kennwort/client/session/links-api.ts";
-import { getLocale } from "@kennwort/ui";
+import { getLocale, resumeClearing } from "@kennwort/ui";
 import { render } from "@solidjs/web";
 import { createSignal } from "solid-js";
 import { App, type AutofillHost } from "./app.tsx";
@@ -23,6 +23,8 @@ const root = document.getElementById("root");
 if (root) {
   document.documentElement.lang = getLocale();
   applyTheme(readTheme(globalThis.localStorage), document.documentElement, globalThis.localStorage);
+  // A secret copied before the page was loaded anew is still cleared from the clipboard (K-803)
+  resumeClearing(globalThis.sessionStorage);
   // Created once, outside JSX: a prop expression is a getter and would run on every read
   const nav = createNavigation();
   // Before anything renders: a link's secret leaves the address at once (P-04, P-12)

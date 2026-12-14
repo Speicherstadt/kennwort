@@ -102,7 +102,7 @@ describe("invite", () => {
     const c = await jonasCompany();
     const sent: { label: string; id: Uint8Array }[] = [];
     const { api } = server(c, []);
-    const link = await invite(
+    const invited = await invite(
       {
         ...api,
         invite: async (_t, invitation, label) => {
@@ -110,12 +110,14 @@ describe("invite", () => {
           return { token: "ein mal", expiresAt: 1 };
         },
       },
-      c.opened,
+      c.session,
       "Anna",
       "https://kennwort.weber-haustechnik.test",
     );
     expect(sent.map((s) => s.label)).toEqual(["Anna"]);
-    const url = new URL(link ?? "");
+    // The ID comes with the link, for the open invitation it belongs to
+    expect(invited?.id).toEqual(sent[0]?.id);
+    const url = new URL(invited?.link ?? "");
     expect(url.origin).toBe("https://kennwort.weber-haustechnik.test");
     expect(url.pathname).toBe(`/invite/${encodeBytes(sent[0]?.id ?? new Uint8Array())}`);
     const read = readInvitation(url.hash);
@@ -123,7 +125,7 @@ describe("invite", () => {
     expect(read?.secret).toHaveLength(32);
     expect(read?.rootFingerprint).toEqual(rootFingerprint(c.rootPublicKey));
     expect(
-      await invite({ ...api, invite: async () => undefined }, c.opened, "Anna", "x"),
+      await invite({ ...api, invite: async () => undefined }, c.session, "Anna", "x"),
     ).toBeUndefined();
   });
 

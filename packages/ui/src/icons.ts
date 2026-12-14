@@ -20,6 +20,7 @@ export {
   CreditCard,
   Download,
   Ellipsis,
+  ExternalLink,
   Eye,
   EyeOff,
   FingerprintPattern,

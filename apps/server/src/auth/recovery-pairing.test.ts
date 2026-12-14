@@ -13,7 +13,7 @@ import {
   StoredWire,
   toWire,
 } from "@kennwort/core";
-import { xwingKeyPair } from "@kennwort/crypto";
+import { deviceCode, xwingKeyPair } from "@kennwort/crypto";
 import { quick } from "../testing/owner-with-keys.ts";
 import {
   annaDeposits,
@@ -77,7 +77,11 @@ describe("recovering a member through a new device (P-13)", () => {
     const { w, device, pkg, answer } = await ready();
     expect(pkg).toHaveLength(RECOVERY_PACKAGE_LENGTH);
     expect((await answer({ package: encodeBytes(pkg), accountId: w.annaIdText })).status).toBe(200);
-    expect((await device.poll()).state).toBe("package");
+    // Answered, not confirmed: the code to compare and no package
+    expect(await device.poll()).toEqual({
+      state: "answered",
+      code: deviceCode(device.keys.publicKey, pkg),
+    });
     // Anna herself cannot confirm what Jonas answered
     const confirm = (token: string) =>
       w.o.setup.request(`/api/pairings/${device.id}/confirm`, { body: {}, token });
@@ -100,7 +104,7 @@ describe("recovering a member through a new device (P-13)", () => {
     const confirm = () =>
       w.o.setup.request(`/api/pairings/${device.id}/confirm`, { body: {}, token: w.o.token });
     expect((await confirm()).status).toBe(409);
-    expect((await device.poll()).state).toBe("package");
+    expect((await device.poll()).state).toBe("answered");
     // an event for another pairing does not count
     expect((await signRecovery(w, "another-pairing")).status).toBe(201);
     expect((await confirm()).status).toBe(409);
@@ -138,7 +142,7 @@ describe("recovering a member through a new device (P-13)", () => {
       token: w.o.token,
     });
     expect(confirm.status).toBe(403);
-    expect((await device.poll()).state).toBe("package");
+    expect((await device.poll()).state).toBe("answered");
   });
 
   it("lets only an owner answer for a member with a deposit, with a recovery package", async () => {

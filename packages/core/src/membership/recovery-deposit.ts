@@ -95,20 +95,25 @@ export const approveRecovery = (input: ApproveInput): Result<Uint8Array, Approve
     rootFingerprint: input.rootFingerprint,
   });
   if (!accountKey.ok) return accountKey;
-  const state = openState(
-    accountKey.value,
-    certificate.accountId,
-    bundle.stateCounter,
-    bundle.state,
-  );
-  if (!state.ok) return err("damaged-state");
-  return ok(
-    sealRecoveryPackage(input.device.publicKey, input.device.pairingSecret, {
-      accountKey: accountKey.value,
-      accountId: certificate.accountId,
-      stateHash: stateHash(bundle.state),
-    }),
-  );
+  // The employee's AK is only passed on: the owner's device keeps no copy, made or not
+  try {
+    const state = openState(
+      accountKey.value,
+      certificate.accountId,
+      bundle.stateCounter,
+      bundle.state,
+    );
+    if (!state.ok) return err("damaged-state");
+    return ok(
+      sealRecoveryPackage(input.device.publicKey, input.device.pairingSecret, {
+        accountKey: accountKey.value,
+        accountId: certificate.accountId,
+        stateHash: stateHash(bundle.state),
+      }),
+    );
+  } finally {
+    accountKey.value.fill(0);
+  }
 };
 
 export type RecoveredError = "root-mismatch" | "uncertified";

@@ -11,6 +11,7 @@ import { onCleanup } from "solid-js";
 export const queryKeys = {
   devices: ["devices"],
   emergency: ["emergency"],
+  invitations: ["invitations"],
   members: ["members"],
   notifications: ["notifications"],
   notificationPrefs: ["notification-prefs"],

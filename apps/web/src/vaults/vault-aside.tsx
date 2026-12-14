@@ -15,6 +15,7 @@ import {
   Plus,
   Settings,
   ShieldCheck,
+  Trash2,
   Vault as VaultIcon,
 } from "@kennwort/ui/icons";
 import { createSignal, For, Show } from "solid-js";
@@ -52,6 +53,10 @@ const historyIcon = (kind: HistoryKind): { icon: IconNode; tone: string } => {
       return { icon: KeyRound, tone: "bg-accent text-muted-foreground" };
     case "create":
       return { icon: VaultIcon, tone: "bg-accent text-muted-foreground" };
+    case "rename":
+      return { icon: Pencil, tone: "bg-accent text-muted-foreground" };
+    case "delete":
+      return { icon: Trash2, tone: "bg-danger-surface text-danger" };
   }
 };
 

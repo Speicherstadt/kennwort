@@ -4,7 +4,7 @@
  * their shares and fetches the newest record of exactly the shared entries, nothing else of the
  * vault. Signature, binding and the entry key are the recipient's client to check (openShared).
  */
-import { encodeBytes, recordToWire, Share, shareToWire } from "@kennwort/core";
+import { encodeBytes, isTombstone, recordToWire, Share, shareToWire } from "@kennwort/core";
 import type { Context } from "hono";
 import { Hono } from "hono";
 import type { Db } from "../db/database.ts";
@@ -28,7 +28,9 @@ const refusal = (c: Env, share: Share, vaultId: string, entryId: string) => {
   const recipient = encodeBytes(share.recipient);
   if (recipient === c.var.session.accountId || !c.var.scope.account(recipient))
     return [{ error: "invalid" }, 400] as const;
-  if (!c.var.scope.versions(vaultId, entryId)?.length) return [notFound, 404] as const;
+  const newest = c.var.scope.versions(vaultId, entryId)?.at(-1);
+  // Nothing to share: no such entry, or one deleted for good (P-09)
+  if (!newest || isTombstone(newest)) return [notFound, 404] as const;
   return undefined;
 };
 

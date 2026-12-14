@@ -90,6 +90,7 @@ const fakeDeps = (over: Partial<VaultActionsDeps> = {}): VaultActionsDeps => ({
   flashKeys: vi.fn(),
   showToast: vi.fn(),
   closeDialogs: vi.fn(),
+  change: vi.fn(async () => undefined),
   ...over,
 });
 

@@ -6,6 +6,7 @@ import {
   InvitedWire,
   MembersWire,
   type NewInvitation,
+  OpenInvitationsWire,
   RootGrantWire,
   type RootRotation,
   rootRotationToWire,
@@ -16,7 +17,31 @@ import type { Call } from "./api.ts";
 
 export type StateWrite = { ok: true } | { ok: false; stale: boolean };
 
+/** Invitations an owner or admin makes, lists and takes back (P-08) */
+const invitationCalls = (call: Call) => ({
+  invite: async (token: string, invitation: NewInvitation, label: string) => {
+    const body = {
+      id: encodeBytes(invitation.id),
+      sealedSecret: encodeBytes(invitation.sealedSecret),
+      label,
+    };
+    const answer = await call("POST", "/api/invitations", body, token);
+    const parsed = InvitedWire.safeParse(answer.json);
+    return answer.status === 201 && parsed.success ? parsed.data : undefined;
+  },
+  /** The company's open invitations, for owners and admins; undefined when the server refuses */
+  openInvitations: async (token: string) => {
+    const answer = await call("GET", "/api/invitations", undefined, token);
+    const parsed = OpenInvitationsWire.safeParse(answer.json);
+    return answer.status === 200 && parsed.success ? parsed.data.invitations : undefined;
+  },
+  /** Takes an open invitation back: the server deletes it, so its link is worth nothing (P-08) */
+  revokeInvitation: async (token: string, id: Uint8Array) =>
+    (await call("DELETE", `/api/invitations/${encodeBytes(id)}`, undefined, token)).status === 200,
+});
+
 export const memberCalls = (call: Call) => ({
+  ...invitationCalls(call),
   company: async (token: string) => {
     const parsed = CompanyWire.safeParse(
       (await call("GET", "/api/company", undefined, token)).json,
@@ -28,21 +53,21 @@ export const memberCalls = (call: Call) => ({
     const parsed = MembersWire.safeParse(answer.json);
     return answer.status === 200 && parsed.success ? parsed.data.members : undefined;
   },
-  invite: async (token: string, invitation: NewInvitation, label: string) => {
-    const body = {
-      id: encodeBytes(invitation.id),
-      sealedSecret: encodeBytes(invitation.sealedSecret),
-      label,
-    };
-    const answer = await call("POST", "/api/invitations", body, token);
-    const parsed = InvitedWire.safeParse(answer.json);
-    return answer.status === 201 && parsed.success ? parsed.data : undefined;
-  },
   certify: async (token: string, certificate: Certificate) =>
     (
       await call(
         "PUT",
         `/api/members/${encodeBytes(certificate.accountId)}/certificate`,
+        toWire(certificate),
+        token,
+      )
+    ).status === 200,
+  /** A member's name signed into its certificate by an owner or admin (#190, F-06 v2) */
+  nameMember: async (token: string, certificate: Certificate) =>
+    (
+      await call(
+        "PUT",
+        `/api/members/${encodeBytes(certificate.accountId)}/name`,
         toWire(certificate),
         token,
       )

@@ -37,6 +37,8 @@ export const vaultServer = (
           id: Buffer.from(id, "base64url") as Uint8Array,
           name: v.name,
           nameEpoch: v.nameEpoch,
+          // as the real server: a deleted vault is listed as such, with only its log left
+          ...(v.entries.at(-1)?.action === "delete" ? { deleted: true as const } : {}),
         })),
     vaultLog: async (_t, id) => of(id)?.entries,
     vaultKeys: async (_t, id) => {
@@ -56,12 +58,22 @@ export const vaultServer = (
       });
       return "ok";
     },
-    appendLog: async (_t, entry, wrappedKey, wrappedKeys) => {
+    appendLog: async (_t, entry, wrappedKey, wrappedKeys, name) => {
       const vault = of(entry.vaultId);
       if (!vault) return "refused";
       // the next link only, as the real server takes it
       if (entry.seq !== vault.entries.length) return "stale";
       vault.entries.push(entry);
+      // as the real server: a rename brings the sealed name, a deletion drops name and keys
+      if (name) {
+        vault.name = name;
+        vault.nameEpoch = entry.epoch;
+      }
+      if (entry.action === "delete") {
+        vault.name = null;
+        vault.nameEpoch = null;
+        vault.keys.clear();
+      }
       if (wrappedKey) keep(vault, entry.accountId, entry.epoch, wrappedKey);
       for (const key of wrappedKeys ?? []) keep(vault, key.accountId, entry.epoch, key.wrapped);
       // as the real server: someone removed keeps none of the vault's keys (P-11)
@@ -87,14 +99,6 @@ export const vaultServer = (
     },
     dropRequest: async (_t, id, accountId) =>
       of(id)?.requests.delete(encodeBytes(accountId)) ?? false,
-    renameVault: async (_t, id, epoch, sealed) => {
-      const vault = of(id);
-      if (vault) {
-        vault.name = sealed;
-        vault.nameEpoch = epoch;
-      }
-      return vault !== undefined;
-    },
   };
   return { api, vaults };
 };
@@ -114,7 +118,10 @@ export const jonasWithVaults = async (
 export const certifiedAnna = (c: Awaited<ReturnType<typeof jonasCompany>>): Row =>
   certifiedRow(c, annaRow(c).row);
 
-/** A row of the members list whose keys Jonas confirmed with the company root */
+/**
+ * A row of the members list whose keys Jonas confirmed with the company root, under the name he
+ * invited them with: signed into the certificate (F-06 v2, #190)
+ */
 export const certifiedRow = (c: Awaited<ReturnType<typeof jonasCompany>>, row: Row): Row => {
   const root = c.opened.state.rootSecretKey;
   if (!root || !row.xwingPublicKey || !row.edPublicKey) throw new Error("no root key or keys");
@@ -125,6 +132,7 @@ export const certifiedRow = (c: Awaited<ReturnType<typeof jonasCompany>>, row: R
     companyId: c.certificate.companyId,
     role: "member",
     issuedAt: 1,
+    ...(row.name ? { name: row.name } : {}),
   });
   return { ...row, certificate, invitation: null };
 };

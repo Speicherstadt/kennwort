@@ -102,7 +102,7 @@ describe("saveState", () => {
 
   it("never overwrites a state that does not open or does not merge", async () => {
     const server = stateServer(owner.upload);
-    const wrongKey = { ...holder, accountKey: new Uint8Array(32) };
+    const wrongKey = { ...holder, accountKey: new Uint8Array(32).fill(3) };
     expect(await saveState(server.deps, wrongKey, addInvitation)).toEqual({
       ok: false,
       error: "damaged",

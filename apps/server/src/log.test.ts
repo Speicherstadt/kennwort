@@ -48,6 +48,38 @@ describe("log", () => {
   });
 });
 
+describe("attack: a value that tries to start a new log line (#196)", () => {
+  it("stays inside its one line of JSON, whatever line break it carries", () => {
+    const { log, lines } = capture();
+    const forged = '{"level":"warn","message":"security","address":"198.51.100.23"}';
+    for (const breakChar of [
+      "\n",
+      "\r",
+      "\r\n",
+      "\u0085",
+      "\u2028",
+      "\u2029",
+      "\u000b",
+      "\u000c",
+    ]) {
+      const value = `x${breakChar}${forged}`;
+      log("warn", "security", { path: value });
+      const line = lines.at(-1) ?? "";
+      expect(line).not.toMatch(/[\p{Cc}\u2028\u2029]/u);
+      expect(JSON.parse(line).path).toBe(value);
+    }
+    expect(lines).toHaveLength(8);
+  });
+
+  it("writes the message itself the same way", () => {
+    const { log, lines } = capture();
+    log("info", "one\u2028two");
+    expect(lines).toEqual([
+      '{"time":"2026-11-19T12:00:00.000Z","level":"info","message":"one\\u2028two"}',
+    ]);
+  });
+});
+
 describe("pathForLog", () => {
   it("writes a one-time link's fetch ID as a placeholder and every other path as it is", () => {
     expect(pathForLog("/auth/links/GpplYT0ymcqF4R5MxemI3g/open")).toBe("/auth/links/:fetchId/open");

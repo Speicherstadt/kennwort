@@ -3,7 +3,7 @@
  * what the list and the detail need: the type's fields with their labels, and a login's username,
  * password and website by their fixed IDs (entry-types.ts), whatever names another device stored.
  */
-import type { EntryContent, VaultRole } from "@kennwort/core";
+import { type EntryContent, EXPIRES_FIELD, expiryOf, type VaultRole } from "@kennwort/core";
 import { type EntryType, labelOf } from "./entry-types.ts";
 
 /** A field as the detail shows it: its label in the app's language, its value and kind */
@@ -42,6 +42,10 @@ export type ShownEntry = {
   /** „Zum Ändern“ (to-change.ts): a weak password, and how many entries share it (0: none) */
   weak: boolean;
   reused: number;
+  /** The day the entry expires (#193, „Läuft ab am“) as YYYY-MM-DD, if it names one */
+  expires?: string | undefined;
+  /** Days until then, 0 on the day and negative after it; counted by „Zum Ändern“ (to-change.ts) */
+  expiresIn?: number | undefined;
   /** „Zum Ändern“ after someone left who could read the entry's secrets; the demo has none */
   marks?: ShownMark[];
   changedAt: number;
@@ -105,9 +109,13 @@ const marksOf = (content: EntryContent): ShownMark[] =>
       .map((f) => labelOf(content, f)),
   }));
 
+/** The expiry day says nothing about what the entry is, so it is no subtitle */
 export const subtitleOf = (fields: readonly ShownField[]) =>
   fields.find(
-    (f) => f.value !== "" && (f.kind === "text" || f.kind === "url" || f.kind === "email"),
+    (f) =>
+      f.value !== "" &&
+      f.id !== EXPIRES_FIELD &&
+      (f.kind === "text" || f.kind === "url" || f.kind === "email"),
   )?.value ?? "";
 
 /** An entry from a vault as list and detail show it */
@@ -124,6 +132,7 @@ export const shown = (entry: StoredEntry): ShownEntry => ({
   weak: false,
   reused: 0,
   marks: marksOf(entry.content),
+  expires: expiryOf(entry.content.fields),
   changedAt: 0,
   changedBy: "",
   access: [],

@@ -13,18 +13,19 @@ import { accountRoutes } from "./account/routes.ts";
 import { auditRoutes } from "./audit/routes.ts";
 import { type Auth, CLIENT_HEADER } from "./auth/better-auth.ts";
 import type { ClientAddress, ClientEnv } from "./auth/client-address.ts";
-import { deviceRoutes, touchDevice } from "./auth/devices.ts";
+import { deviceRoutes, noteEndpointSession, touchDevice } from "./auth/devices.ts";
 import { extensionCors } from "./auth/extension-cors.ts";
-import { acceptInvitationRoute, createInvitationRoute } from "./auth/invitations.ts";
+import { acceptInvitationRoute, invitationApiRoutes } from "./auth/invitations.ts";
 import { loginKeyRoutes } from "./auth/login-key.ts";
 import { pairingApiRoutes, pairingPublicRoutes } from "./auth/pairings.ts";
+import { createSecurityEvents, type SecurityEvents } from "./auth/security-events.ts";
 import { setupRoute } from "./auth/setup.ts";
 import type { Db } from "./db/database.ts";
 import { accounts } from "./db/schema.ts";
 import { DEFAULT_LIMITS, type Limits, limitBody, usageMeter } from "./limits/limits.ts";
 import { linkApiRoutes, linkPublicRoutes } from "./links/routes.ts";
 import { type Log, pathForLog } from "./log.ts";
-import { createNotifier, type NotificationHub } from "./notifications/notify.ts";
+import { type AccountEvent, createNotifier, type NotificationHub } from "./notifications/notify.ts";
 import { createPusher, type PushDeps } from "./notifications/push.ts";
 import { notificationRoutes } from "./notifications/routes.ts";
 import { oidcApiRoutes } from "./oidc/api-routes.ts";
@@ -79,6 +80,8 @@ export type Deps = {
   pwned?: PwnedDeps | undefined;
   /** What a company and an account may store (#181, KENNWORT_LIMIT_*) */
   limits?: Limits;
+  /** The security log names client addresses (KENNWORT_LOG_ADDRESSES); on unless turned off */
+  logAddresses?: boolean;
   /** The operator's status (#197); without a token the route does not exist */
   operator?: OperatorDeps | undefined;
 };
@@ -104,11 +107,29 @@ const mountSignIn = (
     log,
     notify,
     signIn,
-  }: { db: Db; log: Log; notify: ReturnType<typeof createNotifier>; signIn: SignIn },
+    security,
+  }: {
+    db: Db;
+    log: Log;
+    notify: ReturnType<typeof createNotifier>;
+    signIn: SignIn;
+    security: SecurityEvents;
+  },
 ) => {
-  const deps = { db, ...signIn, notify };
+  const deps = { db, ...signIn, notify, security };
+  // A reached limit on any sign-in route, Better Auth's own included, is a line in the security
+  // log (issue #196); here, so a route added later cannot forget it
+  app.use("/auth/*", async (c, next) => {
+    await next();
+    if (c.res.status === 429)
+      security.rateLimited(c.req.path, signIn.address(c.req.raw, c.env as ClientEnv));
+  });
+  // A passkey sign-in is Better Auth's own route: its new session tells of a new device as well
+  signIn.auth.onEndpointSession((accountId, headers, sessionId) =>
+    noteEndpointSession(deps, accountId, headers, sessionId),
+  );
   // Invitations, pairing, one-time links, deleting the account and its data export (K-607)
-  for (const routes of [createInvitationRoute, pairingApiRoutes, linkApiRoutes, deletionRoutes])
+  for (const routes of [invitationApiRoutes, pairingApiRoutes, linkApiRoutes, deletionRoutes])
     api.route("/", routes(deps));
   // Public: sign-in key, accepting an invitation, and Better Auth (passkeys, sessions) for the rest
   app.route("/auth/login-key", loginKeyRoutes(deps));
@@ -121,6 +142,10 @@ const mountSignIn = (
     const oidc = { ...deps, ...signIn.oidc, log };
     app.route("/auth", oidcPublicRoutes(oidc));
     api.route("/", oidcApiRoutes(oidc));
+  } else {
+    // The app asks on every load whether there is a provider: without one that is an answer, not
+    // a 404 in the browser's console (issue 199)
+    app.get("/auth/oidc", (c) => c.body(null, 204));
   }
   app.on(["GET", "POST"], "/auth/*", (c) => {
     // Better Auth's rate limit reads the client address from this header only; any value a
@@ -139,7 +164,7 @@ export const createApp = ({
   authenticate,
   signIn,
   hub = createHub(),
-  notificationHub = createHub<null>(),
+  notificationHub = createHub<AccountEvent>(),
   push,
   now = Date.now,
   keepAliveMs,
@@ -147,6 +172,7 @@ export const createApp = ({
   secure = false,
   pwned,
   limits = DEFAULT_LIMITS,
+  logAddresses = true,
   operator,
 }: Deps) => {
   const app = new Hono();
@@ -224,7 +250,15 @@ export const createApp = ({
   const usage = usageMeter((companyId) => storedBytes(db, companyId), now);
   api.route(
     "/",
-    syncRoutes({ db, hub, now, limits, usage, ...(keepAliveMs ? { keepAliveMs } : {}) }),
+    syncRoutes({
+      db,
+      hub,
+      accounts: notificationHub,
+      now,
+      limits,
+      usage,
+      ...(keepAliveMs ? { keepAliveMs } : {}),
+    }),
   );
   api.route(
     "/",
@@ -236,7 +270,10 @@ export const createApp = ({
       ...(keepAliveMs ? { keepAliveMs } : {}),
     }),
   );
-  if (signIn) mountSignIn(app, api, { db, log, notify, signIn });
+  if (signIn) {
+    const security = createSecurityEvents({ db, log, logAddresses });
+    mountSignIn(app, api, { db, log, notify, signIn, security });
+  }
   app.route("/api", api);
   if (webRoot) app.on(["GET", "HEAD"], "*", webFiles(webRoot, secure));
 

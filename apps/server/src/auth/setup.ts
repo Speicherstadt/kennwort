@@ -58,7 +58,8 @@ export const setupRoute = ({ db, auth, now, setupCode, allow, address }: SetupDe
       db.delete(companies).where(eq(companies.id, companyId)).run();
       return c.json({ error: "account-exists" }, 409);
     }
-    const session = await startSession(db, auth, owner.id, c.req.raw);
+    // The owner's first device: remembered, nobody to tell (issue #196)
+    const session = await startSession({ db, auth, now }, owner.id, c.req.raw, true);
     return session
       ? c.json({ accountId: owner.id, companyId, token: session.token }, 201)
       : c.json({ error: "internal" }, 500);
