@@ -67,12 +67,20 @@ export const emptyStore = (): DemoStore => ({
   requests: new Map(),
 });
 
-/** The accounts the log names as members now: added or created, and not removed since */
+/**
+ * The accounts the log names as members now: added or created, and not removed since; nobody in a
+ * vault a manager deleted
+ */
 export const membersOfLog = (log: readonly WireLogEntry[]) => {
   const members = new Set<string>();
   for (const entry of log) {
+    if (entry.action === "delete") return new Set<string>();
     if (entry.action === "create" || entry.action === "add") members.add(entry.accountId);
     if (entry.action === "remove") members.delete(entry.accountId);
   }
   return members;
 };
+
+/** Who was a member when the vault was deleted: they still read its log, the proof of it */
+export const membersAtDeletion = (log: readonly WireLogEntry[]) =>
+  log.at(-1)?.action === "delete" ? membersOfLog(log.slice(0, -1)) : new Set<string>();

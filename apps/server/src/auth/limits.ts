@@ -110,13 +110,13 @@ export const failedSignIn = (
   origin: string,
   now: number,
 ) => {
-  if (!recordFailure(db, accountId, origin, now)) return;
+  if (!recordFailure(db, accountId, origin, now)) return false;
   const account = db
     .select({ companyId: accounts.companyId })
     .from(accounts)
     .where(eq(accounts.id, accountId))
     .get();
-  if (!account) return;
+  if (!account) return true;
   const unread = db
     .select({ id: notifications.id })
     .from(notifications)
@@ -131,4 +131,5 @@ export const failedSignIn = (
     .get();
   if (!unread)
     notify({ companyId: account.companyId, recipients: [accountId], kind: "sign-in-failed" });
+  return true;
 };

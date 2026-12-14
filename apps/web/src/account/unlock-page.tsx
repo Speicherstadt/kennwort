@@ -3,7 +3,7 @@
  * the account ID and the Secret Key, then remembers both. The welcome page is for a new device.
  */
 import { parseSecretKey } from "@kennwort/crypto";
-import { Button, Input, m } from "@kennwort/ui";
+import { Button, Input, m, verbatim } from "@kennwort/ui";
 import { createSignal, Show } from "solid-js";
 import type { Navigation } from "../navigation.ts";
 import { OidcSignIn } from "../oidc/sign-in-button.tsx";
@@ -78,16 +78,14 @@ export const UnlockPage = (props: {
             label={m.unlock_account()}
             value={accountId()}
             autocomplete="username"
-            spellcheck={false}
-            autocapitalize="off"
+            {...verbatim}
             onInput={(event) => setAccountId(event.currentTarget.value)}
           />
           <Input
             label={m.unlock_secret_key()}
             value={secretKey()}
             autocomplete="off"
-            spellcheck={false}
-            autocapitalize="off"
+            {...verbatim}
             onInput={(event) => setSecretKey(event.currentTarget.value)}
           />
         </Show>

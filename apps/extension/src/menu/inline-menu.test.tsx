@@ -1,11 +1,7 @@
 import type { StoredEntry } from "@kennwort/client/entries/entries.ts";
-import { type Locale, setLocale } from "@kennwort/ui";
-import { render } from "@solidjs/web";
-import { createSignal, flush } from "solid-js";
+import { createSignal } from "solid-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Phase, PopupAccount } from "../account/popup-account.ts";
-import type { MenuAnswer, MenuRequest } from "../fill/messages.ts";
-import { InlineMenu, type MenuBridge } from "./inline-menu.tsx";
+import { cleanUp, fills, HOST, login, NONCE, settle, showMenu as show } from "./menu.test-kit.tsx";
 
 // K-403: the inline menu lists the entries for its frame's exact host and asks the service worker
 // to fill only on a click the browser delivered while the menu was visible. Loading is the web
@@ -24,107 +20,16 @@ vi.mock("@kennwort/client/entries/entry-store.ts", () => ({
   },
 }));
 
-const NONCE = "ab".repeat(16);
-const HOST = "portal.weber-haustechnik.test";
-const login = (title: string, website: string, password: string): StoredEntry => ({
-  idText: title,
-  vaultIdText: "v",
-  role: "edit",
-  version: 1,
-  content: {
-    type: "login",
-    title,
-    fields: [
-      { id: "username", name: "", value: "jonas.weber", kind: "text" },
-      { id: "password", name: "", value: password, kind: "secret" },
-      { id: "website", name: "", value: website, kind: "url" },
-    ],
-    tags: [],
-    favorite: false,
-    history: [],
-  },
-});
-
-const fakeAccount = (phase: Phase) =>
-  ({
-    phase: () => phase,
-    restore: vi.fn(async () => {}),
-    api: () => ({ syncFetch: fetch }),
-  }) as unknown as PopupAccount;
-
-/** An observer that reports the menu visible (or not) at once */
-const observerReporting = (isVisible: boolean) =>
-  class {
-    constructor(
-      private report: (
-        r: { isVisible: boolean; intersectionRatio: number; time: number }[],
-      ) => void,
-    ) {}
-    observe() {
-      this.report([{ isVisible, intersectionRatio: 1, time: 0 }]);
-    }
-    disconnect() {}
-  };
-
-let dispose = () => {};
 beforeEach(() => {
   loaded.entries = [
     login("Großhandel Portal", `https://${HOST}/login`, "Kupfer-Rohr-17!"),
     login("Sparkasse", "https://sparkasse.test", "Rohr-Ventil-2026!"),
   ];
 });
-afterEach(() => {
-  dispose();
-  document.body.innerHTML = "";
-  setLocale("de", { reload: false });
-});
-
-const settle = async () => {
-  for (let i = 0; i < 10; i++) await new Promise((resolve) => setTimeout(resolve, 0));
-  flush();
-};
-
-const show = async (
-  options: {
-    phase?: Phase;
-    page?: MenuAnswer;
-    visible?: boolean;
-    clock?: number;
-    trusted?: boolean;
-    verifiable?: boolean;
-    locale?: Locale;
-  } = {},
-) => {
-  setLocale(options.locale ?? "de", { reload: false });
-  const requests: MenuRequest[] = [];
-  const answers: Record<string, MenuAnswer> = {
-    "menu-page": options.page ?? { ok: true, host: HOST },
-    "menu-fill": { ok: true },
-  };
-  const bridge: MenuBridge = {
-    nonce: NONCE,
-    request: async (request) => {
-      requests.push(request);
-      return answers[request.type] ?? { ok: true };
-    },
-    // Far past the arming time unless a test says otherwise
-    now: () => options.clock ?? 60_000,
-    verifiable: options.verifiable ?? true,
-    trusted: () => options.trusted ?? true,
-    wait: async () => {},
-    Observer: observerReporting(options.visible ?? true),
-  };
-  const account = fakeAccount(options.phase ?? "open");
-  const root = document.createElement("div");
-  document.body.append(root);
-  dispose = render(() => <InlineMenu account={account} bridge={bridge} />, root);
-  await settle();
-  return { requests, account, answers };
-};
+afterEach(cleanUp);
 
 const entryButton = (title: string) =>
   document.querySelector<HTMLButtonElement>(`button[aria-label="${title} ausfüllen"]`);
-const fills = (requests: MenuRequest[]) => requests.filter((r) => r.type === "menu-fill");
 
 describe("the inline menu", () => {
   it("lists only the entries for its frame's exact host, under the host", async () => {

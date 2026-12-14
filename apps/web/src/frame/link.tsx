@@ -8,6 +8,8 @@ export type LinkProps = {
   current?: boolean;
   class?: string;
   label?: string;
+  /** The id of the text that describes the link, such as a row's help */
+  describedBy?: string;
   children: JSX.Element;
 };
 
@@ -16,6 +18,7 @@ export const Link = (props: LinkProps) => (
     href={props.href}
     class={props.class}
     aria-label={props.label}
+    aria-describedby={props.describedBy}
     aria-current={props.current ? "page" : undefined}
     onClick={(event) => {
       if (!isPlainClick(event)) return;

@@ -66,7 +66,8 @@ test.describe("sharing a single entry", { tag: "@phone" }, () => {
     await expect(heading(anna, "Mit mir geteilt")).toBeVisible();
     await anna.getByRole("option", { name: /Sparkasse/ }).click();
     await expect(heading(anna, "Sparkasse")).toBeVisible();
-    await expect(anna.getByText(/Geteilt von/)).toBeVisible();
+    // In the entry's head; a phone's list says it in the row too, which is hidden behind the entry
+    await expect(anna.getByText(/Geteilt von/).filter({ visible: true })).toBeVisible();
     await anna.getByRole("button", { name: "Passwort aufdecken" }).click();
     await expect(anna.getByText("Rohr-Ventil-2026!")).toBeVisible();
     await expect(anna.getByRole("button", { name: "Bearbeiten" })).toBeDisabled();

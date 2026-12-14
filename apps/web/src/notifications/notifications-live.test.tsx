@@ -22,6 +22,21 @@ const readyThenEnd = () =>
   });
 
 describe("NotificationsLive", () => {
+  it("passes each event of the stream on, for the vaults' news (issue #177)", async () => {
+    vi.useFakeTimers();
+    const send = vi.fn(async () => readyThenEnd()) as unknown as typeof fetch;
+    const onNews = vi.fn();
+    const root = document.createElement("div");
+    dispose = render(
+      () => withQueries(() => <NotificationsLive deps={deps} send={send} onNews={onNews} />),
+      root,
+    );
+    await vi.advanceTimersByTimeAsync(1_000);
+    // One stream so far: its "ready" and one "notification"
+    expect(vi.mocked(send).mock.calls).toHaveLength(1);
+    expect(onNews.mock.calls).toEqual([["ready"], ["notification"]]);
+  });
+
   it("backs off from a server that ends every stream right after ready", async () => {
     vi.useFakeTimers();
     const send = vi.fn(async () => readyThenEnd()) as unknown as typeof fetch;
@@ -53,5 +68,29 @@ describe("NotificationsLive", () => {
     // 2 + 4 + 8 + 16 s of failures, then the long stream, then 2 s again
     await vi.advanceTimersByTimeAsync(30_000 + 60_000 + 2_100);
     expect(opened).toBe(6);
+  });
+
+  it("hands a vault's change to the entries, and every vault after a stream that came back", async () => {
+    vi.useFakeTimers();
+    const vault = "sLCwsLCwsLCwsLCwsLCwsA";
+    const send = vi.fn(
+      async () =>
+        new Response(`event: ready\ndata:\n\nevent: vault\ndata: ${vault}\n\n`, {
+          headers: { "content-type": "text/event-stream" },
+        }),
+    ) as unknown as typeof fetch;
+    const changed: (string | undefined)[] = [];
+    const root = document.createElement("div");
+    dispose = render(
+      () =>
+        withQueries(() => (
+          <NotificationsLive deps={deps} send={send} onVault={(id) => changed.push(id)} />
+        )),
+      root,
+    );
+    // The first stream: the load just pulled every vault; the second: anything may have changed
+    await vi.advanceTimersByTimeAsync(2_500);
+    expect(vi.mocked(send).mock.calls.length).toBe(2);
+    expect(changed).toEqual([vault, undefined, vault]);
   });
 });

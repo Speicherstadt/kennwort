@@ -2,7 +2,8 @@
  * Writes notifications (K-602, P-24) from events the server handles anyway: one row per
  * recipient, IDs only, then a tickle on the account's live channel and, where the account wants
  * this kind as push, an empty push to its devices. Recipients outside the event's company, who
- * left, or who caused the event themselves get nothing. Each account keeps its newest rows only.
+ * left, or who caused the event themselves get nothing. Each account keeps its newest rows only;
+ * notices of a new device within their hold are counted apart (held.ts).
  */
 import {
   defaultNotificationPrefs,
@@ -11,10 +12,11 @@ import {
   NotificationPrefs,
   wantsPush,
 } from "@kennwort/core";
-import { and, desc, eq, inArray, isNull, lt } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, lt, not, type SQL } from "drizzle-orm";
 import type { Db } from "../db/database.ts";
 import { accounts, notificationPrefs, notifications } from "../db/schema.ts";
 import type { createHub } from "../sync/hub.ts";
+import { oldestHeld, withinHold } from "./held.ts";
 
 /** Enough for months of a busy team; older ones go when a new one comes */
 export const MAX_NOTIFICATIONS = 200;
@@ -25,10 +27,16 @@ export type NotifyEvent = {
   kind: NotificationKind;
   subject?: string | null;
   actor?: string | null;
+  /** When it happened, where the caller wrote the same time elsewhere; the notifier's clock otherwise */
+  at?: number;
 };
 export type Notify = (event: NotifyEvent) => void;
-/** The live channel per account: an event says only that there is something new */
-export type NotificationHub = ReturnType<typeof createHub<null>>;
+/**
+ * What an account's live channel says: something is new among its notifications (null), nothing
+ * more; or a vault it is a member of has a new version of an entry (P-21), so its devices pull it
+ */
+export type AccountEvent = null | { vault: string };
+export type NotificationHub = ReturnType<typeof createHub<AccountEvent>>;
 
 export const prefsOf = (db: Db, accountId: string): NotificationPrefs => {
   const row = db
@@ -58,25 +66,41 @@ const currentRecipients = (db: Db, event: NotifyEvent) => {
     .map((row) => row.id);
 };
 
-/** Drops all but the newest MAX_NOTIFICATIONS rows of the account */
-const prune = (db: Db, accountId: string) => {
-  const oldestKept = db
-    .select({ createdAt: notifications.createdAt })
-    .from(notifications)
-    .where(eq(notifications.accountId, accountId))
-    .orderBy(desc(notifications.createdAt))
-    .limit(1)
-    .offset(MAX_NOTIFICATIONS - 1)
-    .get();
-  if (oldestKept)
-    db.delete(notifications)
-      .where(
-        and(
-          eq(notifications.accountId, accountId),
-          lt(notifications.createdAt, oldestKept.createdAt),
-        ),
-      )
-      .run();
+/**
+ * Drops all but the newest MAX_NOTIFICATIONS rows of the account. Notices of a new device within
+ * their hold are counted apart, with the same bound: no number of other notices pushes one out
+ * (the device it warns of can make those itself, review of #196). Of the held ones the oldest
+ * always stays, with the newest up to the bound: who may take a held notice away hangs on the
+ * oldest (held.ts), and sign-ins alone must neither drop it nor fill the table.
+ */
+const prune = (db: Db, accountId: string, at: number) => {
+  const held = withinHold(at) as SQL;
+  const oldest = oldestHeld(db, accountId, at);
+  const groups = [
+    { rows: held, keep: MAX_NOTIFICATIONS - 1, after: oldest },
+    { rows: not(held), keep: MAX_NOTIFICATIONS, after: undefined },
+  ];
+  for (const { rows, keep, after } of groups) {
+    const inGroup = and(eq(notifications.accountId, accountId), rows);
+    const oldestKept = db
+      .select({ createdAt: notifications.createdAt })
+      .from(notifications)
+      .where(inGroup)
+      .orderBy(desc(notifications.createdAt))
+      .limit(1)
+      .offset(keep - 1)
+      .get();
+    if (oldestKept)
+      db.delete(notifications)
+        .where(
+          and(
+            inGroup,
+            lt(notifications.createdAt, oldestKept.createdAt),
+            after === undefined ? undefined : gt(notifications.createdAt, after),
+          ),
+        )
+        .run();
+  }
 };
 
 export type NotifierDeps = {
@@ -92,7 +116,7 @@ export const createNotifier = (deps: NotifierDeps): Notify => {
   const random = deps.random ?? ((length) => crypto.getRandomValues(new Uint8Array(length)));
   return (event) => {
     const recipients = currentRecipients(deps.db, event);
-    const at = deps.now();
+    const at = event.at ?? deps.now();
     for (const accountId of recipients) {
       deps.db
         .insert(notifications)
@@ -106,7 +130,7 @@ export const createNotifier = (deps: NotifierDeps): Notify => {
           createdAt: at,
         })
         .run();
-      prune(deps.db, accountId);
+      prune(deps.db, accountId, at);
       deps.hub.publish(accountId, null);
       if (deps.push && wantsPush(prefsOf(deps.db, accountId), event.kind))
         void deps.push(accountId).catch(() => undefined);

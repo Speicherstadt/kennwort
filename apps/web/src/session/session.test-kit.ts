@@ -1,14 +1,19 @@
 /** What the session tests share: a server in memory, storage in memory, a light Argon2id */
 
-import type { AccountApi as Api } from "@kennwort/client/session/api.ts";
+import type { AccountApi, Api as FullApi } from "@kennwort/client/session/api.ts";
 import {
   type AccountUpload,
   encodeBytes,
   loginKeyPair,
+  PASSPHRASE_CHANGE_PURPOSE,
+  passphraseChangeFields,
   recoveryLoginKeyPair,
   type Stored,
 } from "@kennwort/core";
-import { ed25519KeyPair, passphraseKeysWith } from "@kennwort/crypto";
+import { ed25519KeyPair, passphraseKeysWith, verify } from "@kennwort/crypto";
+
+/** The session's calls and the change of the passphrase (issue #185) */
+type Api = AccountApi & Pick<FullApi, "changePassphrase">;
 
 export const derive = (p: string, salt: Uint8Array, key: Uint8Array, account: Uint8Array) =>
   passphraseKeysWith({ m: 8, t: 1, p: 1 }, p, salt, key, account);
@@ -68,6 +73,23 @@ export const fakeApi = (overrides: Partial<Api> = {}) => {
       if (!id || !upload) return false;
       accounts.set(id, { ...upload, ...update });
       return true;
+    },
+    // As apps/server: only with the proof of the current sign-in key, only on the next counter
+    changePassphrase: async (token, upload) => {
+      const [id, held] = [...accounts.entries()].find((_, i) => token === `signed-in-${i}`) ?? [];
+      const { proof, ...values } = upload;
+      if (!id || !held) return "refused";
+      const fields = passphraseChangeFields(id, values);
+      if (!verify(held.loginPublicKey, proof, PASSPHRASE_CHANGE_PURPOSE, ...fields))
+        return "refused";
+      if (upload.stateCounter !== held.stateCounter + 1) return "stale";
+      const { unlockPassphrase, ...rest } = values;
+      accounts.set(id, {
+        ...held,
+        ...rest,
+        unlock: { ...held.unlock, passphrase: unlockPassphrase },
+      });
+      return "ok";
     },
     ...overrides,
   };

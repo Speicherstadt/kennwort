@@ -34,12 +34,30 @@ export const writableVaults = (vaults: VaultStore) => {
     : [];
 };
 
+/** What lies in the trash of the vaults this account may write in, and its writes (issue 176) */
+const trashOf = (store: ReturnType<typeof createEntryStore>) => ({
+  trashed: () =>
+    store
+      .trashed()
+      .filter((entry) => entry.role !== "read" && !entry.rotationDue)
+      .map((entry) => ({
+        id: entry.idText,
+        title: entry.content.title,
+        vault: entry.vaultIdText,
+        trashedAt: entry.content.trashedAt ?? 0,
+      })),
+  trashEntry: store.trashEntry,
+  trashEntries: store.trashEntries,
+  restoreEntry: store.restoreEntry,
+  purgeEntry: store.purgeEntry,
+});
+
 export const createEntries = (serverFor: ServerFor, session: Session, copy?: EntryCopy) => {
   const store = createEntryStore(serverFor, session, copy);
   const [editing, setEditing] = createSignal<Editing>();
   const entries = () => store.entries().map(shown);
   const storedOf = (id: string) => store.entries().find((e) => e.idText === id);
-  const editor = (props: { nav: Navigation; vaults: VaultStore }) => {
+  const editor = (props: { nav: Navigation; vaults: VaultStore; offline?: boolean }) => {
     const close = (savedId?: string) => {
       setEditing(undefined);
       if (savedId) props.nav.go(`/entries/${savedId}`);
@@ -65,6 +83,7 @@ export const createEntries = (serverFor: ServerFor, session: Session, copy?: Ent
           return (
             <EntryEditor
               guard={props.nav.setGuard}
+              offline={props.offline}
               title={what.kind === "new" ? m.entry_new_title() : m.entry_change_title()}
               initial={what.initial}
               vaults={what.kind === "new" ? writableVaults(props.vaults) : undefined}
@@ -72,7 +91,8 @@ export const createEntries = (serverFor: ServerFor, session: Session, copy?: Ent
                 const before = stored();
                 const content = contentOf(input, before?.content, Math.floor(Date.now() / 1000));
                 const vault = vaultIdText ?? before?.vaultIdText ?? "";
-                return store.save(vault, content, before?.idText);
+                // Now or not at all: the form keeps what was typed, nothing waits on the device
+                return store.saveNow(vault, content, before?.idText);
               }}
               onClose={close}
             />
@@ -93,6 +113,13 @@ export const createEntries = (serverFor: ServerFor, session: Session, copy?: Ent
     resave: store.resave,
     restore: store.restore,
     restorable: store.restorable,
+    trash: trashOf(store),
+    /** Entries sealed anew in another vault, with a tombstone where they came from */
+    moveEntries: store.moveEntries,
+    /** Deletes for good what lay in the trash for longer than it keeps entries */
+    purgeExpired: store.purgeExpired,
+    /** A vault pulled anew when the live channel names it (P-21) */
+    pullVault: store.pullVault,
     /** The vaults and entries as this device knows them, for the exit report */
     seen: store.seen,
     /** Every entry with its decrypted content, for the export (K-504) */

@@ -50,17 +50,22 @@ describe("the download of what the server keeps (K-607)", () => {
     expect(answer.status).toBe(200);
     expect(answer.headers.get("cache-control")).toBe("no-store");
     const data = (await answer.json()) as Record<string, unknown> & {
-      devices: { name: string }[];
+      devices: { name: string; deviceId?: string; deviceIdSha256?: string }[];
       notifications: { items: { id: string }[]; pushSubscriptions: unknown[] };
     };
     expect(data).toMatchObject({
       format: "kennwort-privacy-export",
-      version: 1,
+      version: 2,
       account: { id: anna, companyId: company, role: "member" },
       keys: { certificate: expect.any(Object) },
       entries: { export: "/export" },
     });
     expect(data.devices.map((d) => d.name)).toEqual(["Firefox auf dem Laptop"]);
+    // The device's ID only as its SHA-256 (printf '%s' laptop | sha256sum): whoever signs in
+    // under a known device's ID counts as that device (review of #196)
+    expect(data.devices.map((d) => [d.deviceId, d.deviceIdSha256])).toEqual([
+      [undefined, "5eec0dc419aa8337bf725f026fda9c78c1cb1c642eeaff9d6e1112f37783e942"],
+    ]);
     expect(data.notifications.items.map((n) => n.id)).toEqual(["for-anna"]);
     expect(data.notifications.pushSubscriptions).toHaveLength(1);
     const text = JSON.stringify(data);

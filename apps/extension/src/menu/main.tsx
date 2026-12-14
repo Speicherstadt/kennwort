@@ -4,8 +4,11 @@ import { render } from "@solidjs/web";
 import { browserAlarms } from "../account/auto-lock.ts";
 import { createPopupAccount } from "../account/popup-account.ts";
 import { serverApiFor } from "../account/server-api.ts";
+import { browserDiskState } from "../disk-state.ts";
 import type { MenuAnswer, MenuRequest } from "../fill/messages.ts";
 import { browserSessionArea, KEYS_ITEM } from "../session-keys.ts";
+import { readSettings } from "../settings.ts";
+import { copyFromFrame } from "./clipboard.ts";
 import { InlineMenu } from "./inline-menu.tsx";
 import { tracksVisibility } from "./visibility.ts";
 
@@ -20,6 +23,7 @@ if (root && runtime) {
   const area = browserSessionArea();
   const account = createPopupAccount({
     area,
+    disk: browserDiskState(),
     alarms: browserAlarms(),
     apiFor: serverApiFor((input, init) => fetch(input, init), navigator.userAgent),
     movesLock: false,
@@ -34,6 +38,8 @@ if (root && runtime) {
           request,
           now: () => performance.now(),
           verifiable: tracksVisibility(),
+          copy: (text) => copyFromFrame(text),
+          copyAfterFill: async () => (await readSettings(area)).copyCodeAfterFill,
         }}
       />
     ),

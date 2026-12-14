@@ -6,7 +6,14 @@
  */
 import { bytes, encodeBytes } from "@kennwort/core";
 import { randomBytes, verify } from "@kennwort/crypto";
-import { type DemoAccount, type DemoStore, membersOfLog, type WireLogEntry } from "./demo-store.ts";
+import {
+  type DemoAccount,
+  type DemoStore,
+  type DemoVault,
+  membersAtDeletion,
+  membersOfLog,
+  type WireLogEntry,
+} from "./demo-store.ts";
 import { teamRoutes } from "./demo-team-routes.ts";
 
 export type Answer = { status: number; json: unknown };
@@ -172,13 +179,24 @@ const newVault: Handler = ({ store, body }) => {
 const listVaults: Handler = ({ store, caller }) =>
   answer(200, {
     vaults: [...store.vaults.values()]
-      .filter((vault) => caller && membersOfLog(vault.log).has(caller))
-      .map((vault) => ({ id: vault.id, name: vault.name, nameEpoch: vault.nameEpoch })),
+      .filter((vault) => caller && readsLog(vault, caller))
+      .map((vault) => ({
+        id: vault.id,
+        name: vault.name,
+        nameEpoch: vault.nameEpoch,
+        ...(vault.log.at(-1)?.action === "delete" ? { deleted: true } : {}),
+      })),
   });
 
+/** A member, or one when the vault was deleted: only its log is left then (log-routes.ts) */
+const readsLog = (vault: DemoVault, caller: string) =>
+  membersOfLog(vault.log).has(caller) || membersAtDeletion(vault.log).has(caller);
+
 const vaultLog: Handler = ({ store, caller, params }) => {
-  const vault = vaultFor(store, caller, params[0]);
-  return vault ? answer(200, { entries: vault.log }) : answer(404, { error: "not-found" });
+  const vault = params[0] ? store.vaults.get(params[0]) : undefined;
+  return vault && caller && readsLog(vault, caller)
+    ? answer(200, { entries: vault.log })
+    : answer(404, { error: "not-found" });
 };
 
 const vaultKeys: Handler = ({ store, caller, params }) => {
@@ -208,15 +226,18 @@ const appendLog: Handler = ({ store, caller, params, body }) => {
     keepKey(vault, entry.accountId).set(entry.epoch, body.wrappedKey);
   const rotated = body.wrappedKeys as { accountId: string; wrapped: string }[] | undefined;
   for (const key of rotated ?? []) keepKey(vault, key.accountId).set(entry.epoch, key.wrapped);
+  // A rename brings the sealed name; a deletion leaves only the log (log-routes.ts)
+  if (entry.action === "rename" && typeof body.name === "string") {
+    vault.name = body.name;
+    vault.nameEpoch = entry.epoch;
+  }
+  if (entry.action === "delete") {
+    vault.name = null;
+    vault.nameEpoch = null;
+    vault.keys.clear();
+    vault.records.clear();
+  }
   return answer(201);
-};
-
-const renameVault: Handler = ({ store, caller, params, body }) => {
-  const vault = vaultFor(store, caller, params[0]);
-  if (!vault) return answer(404, { error: "not-found" });
-  vault.name = text(body.name);
-  vault.nameEpoch = Number(body.epoch ?? 0);
-  return answer(200);
 };
 
 const pullRecords: Handler = ({ store, caller, params }) => {
@@ -251,7 +272,6 @@ const routes: Route[] = [
   { method: "GET", pattern: new RegExp(`^/api/vaults/${ID}/log$`), handler: vaultLog },
   { method: "POST", pattern: new RegExp(`^/api/vaults/${ID}/log$`), handler: appendLog },
   { method: "GET", pattern: new RegExp(`^/api/vaults/${ID}/keys$`), handler: vaultKeys },
-  { method: "PUT", pattern: new RegExp(`^/api/vaults/${ID}/name$`), handler: renameVault },
   { method: "GET", pattern: new RegExp(`^/api/vaults/${ID}/records$`), handler: pullRecords },
   { method: "PUT", pattern: new RegExp(`^/api/vaults/${ID}/records$`), handler: pushRecord },
   ...teamRoutes,

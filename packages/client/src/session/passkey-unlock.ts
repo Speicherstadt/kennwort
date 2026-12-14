@@ -18,7 +18,7 @@ import {
   sealPasskeyUnlock,
   unlockWithPasskey,
 } from "@kennwort/core";
-import { constantTimeEqual } from "@kennwort/crypto";
+import { constantTimeEqual, overwritten } from "@kennwort/crypto";
 import type { Call } from "./api.ts";
 import { deviceCalls } from "./devices-api.ts";
 import type { OpenAccount } from "./open-account.ts";
@@ -57,6 +57,8 @@ export type PasskeyError =
   | "wrong-passkey"
   | "passkey-removed"
   | "unreachable"
+  /** Locked while the authenticator or the server was asked: nothing is sealed (P-03) */
+  | "locked"
   | "unexpected";
 type Outcome<T> = { ok: true; value: T } | { ok: false; error: PasskeyError };
 
@@ -132,6 +134,12 @@ export const setUpPasskeyUnlock = async (
   if (verified.status !== 200) {
     prf.fill(0);
     return failed(verified.status);
+  }
+  // Locked meanwhile: AK is zeros now (P-03), and the passkey just registered goes again
+  if (overwritten(opened.accountKey)) {
+    prf.fill(0);
+    await removeOnServer(deps, credentialId, token);
+    return fail("locked");
   }
   const sealed = sealPasskeyUnlock(prf, salt, rawId, opened.accountKey, opened.accountId);
   prf.fill(0);

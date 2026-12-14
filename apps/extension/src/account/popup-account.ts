@@ -5,7 +5,8 @@
  * chrome.storage.session, never on the disk: AK and the session token (cleared on lock) and the
  * device (server, account ID, Secret Key; kept until the browser closes). Each time the popup
  * opens, AK opens the key block and the account state anew from the server's ciphertexts, with the
- * account state this device kept merged in (unlocked-store.ts).
+ * account state this device kept merged in (unlocked-store.ts); that one is a ciphertext and the
+ * only thing on the disk (disk-state.ts).
  */
 import type { Api } from "@kennwort/client/session/api.ts";
 import { type Opened, stateUpdater } from "@kennwort/client/session/open-account.ts";
@@ -14,6 +15,7 @@ import { type SessionError, signInAndUnlock } from "@kennwort/client/session/unl
 import { bytes, type Derive } from "@kennwort/core";
 import { parseSecretKey, randomBytes } from "@kennwort/crypto";
 import { createSignal } from "solid-js";
+import type { DiskArea } from "../disk-state.ts";
 import type { SessionArea } from "../session-keys.ts";
 import type { AlarmsApi } from "./auto-lock.ts";
 import { createLockTimer, MINUTE } from "./lock-timer.ts";
@@ -26,6 +28,8 @@ export type Phase = "starting" | "connect" | "locked" | "open";
 
 export type PopupAccountDeps = {
   area: SessionArea | undefined;
+  /** Where the sealed account state stays over a restart of the browser (disk-state.ts) */
+  disk: DiskArea | undefined;
   alarms: AlarmsApi | undefined;
   /** The server's API for this device (server-api.ts: fetch against the device's server only) */
   apiFor: (device: DeviceRecord) => Api;
@@ -75,7 +79,7 @@ const deviceOf = (
 export const createPopupAccount = (deps: PopupAccountDeps) => {
   const now = deps.now ?? Date.now;
   const movesLock = deps.movesLock ?? true;
-  const store = createUnlockedStore(deps.area, deps.alarms);
+  const store = createUnlockedStore(deps.area, deps.alarms, deps.disk);
   const [phase, setPhase] = createSignal<Phase>("starting");
   const [device, setDeviceSignal] = createSignal<DeviceRecord>();
   const [opened, setOpenedSignal] = createSignal<Opened>();
@@ -129,10 +133,10 @@ export const createPopupAccount = (deps: PopupAccountDeps) => {
     if (!result.ok) return result;
     const { opened: value, stored } = result.value;
     const kept = await store.keep(record, value, stored, now());
-    if (!kept) {
+    if (!kept || kept === "rolled-back") {
       value.accountKey.fill(0);
       await Promise.all([store.clearKeys(), timer.stop()]);
-      return { ok: false, error: "storage-failed" };
+      return { ok: false, error: kept ?? "storage-failed" };
     }
     setDevice(record);
     open(kept);
@@ -166,7 +170,7 @@ export const createPopupAccount = (deps: PopupAccountDeps) => {
       currentDevice
         ? unlockDevice(currentDevice, passphrase)
         : { ok: false, error: "invalid-account" },
-    /** Another account: locked, and the device forgotten */
+    /** Another account: locked, and the device and the account state it kept forgotten */
     forget: async () => {
       setDevice(undefined);
       await lock();
@@ -177,7 +181,7 @@ export const createPopupAccount = (deps: PopupAccountDeps) => {
     lockMinutes: timer.minutes,
     // What it writes is kept for the next popup, which merges it into what the server serves
     updateState: stateUpdater(() => current, setOpened, {
-      keepState: (_accountId, kept) => store.keepState(kept),
+      keepState: (_accountId, merged) => store.keepState(merged),
     }),
   };
 };

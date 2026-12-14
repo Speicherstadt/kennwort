@@ -1,5 +1,12 @@
-import { encodeBytes, type Release, signStatement } from "@kennwort/core";
-import { jonas, sandra, vaultId } from "@kennwort/core/testing";
+import {
+  deleteVault,
+  encodeBytes,
+  type Release,
+  renameVault,
+  sealVaultName,
+  signStatement,
+} from "@kennwort/core";
+import { jonas, log, sandra, vaultId } from "@kennwort/core/testing";
 import { sealKeyBlock, wrapEmergencyVaultKey } from "@kennwort/crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -103,6 +110,59 @@ describe("opening what was released (P-14)", () => {
     });
     const opened = await openReleased(r.s.api, r.session.opened(), r.checked);
     expect(opened.ok && opened.value[0]).toMatchObject({ entries: [], error: "not-committed" });
+  });
+
+  it("names a vault only as its log binds it: an earlier name played back keeps it closed", async () => {
+    const r = await released();
+    const approval = signStatement("emergency-approval", jonas.ed.secretKey, r.made.grant, NOW);
+    r.s.served.release = r.release({ approval });
+    const [served] = (await r.s.api.emergencyVaults("t", jonas.id)) ?? [];
+    if (!served) throw new Error("no vault");
+    const renamed = renameVault(
+      { accountId: jonas.id, edSecretKey: jonas.ed.secretKey },
+      log,
+      ring,
+      "Werkstatt",
+      log.time,
+    );
+    const withLog = { ...served, log: [...served.log, renamed.entry], nameEpoch: 0 };
+    const serving = (name: Uint8Array) => ({
+      ...r.s.api,
+      emergencyVaults: async () => [{ ...withLog, name }],
+    });
+    const honest = await openReleased(serving(renamed.name), r.session.opened(), r.checked);
+    expect(honest.ok && honest.value.map((v) => [v.name, v.entries.length, v.error])).toEqual([
+      ["Werkstatt", 1, undefined],
+    ]);
+    const replayed = serving(sealVaultName(ring, "Büro"));
+    const lied = await openReleased(replayed, r.session.opened(), r.checked);
+    expect(lied.ok && lied.value.map((v) => [v.name, v.entries.length, v.error])).toEqual([
+      [undefined, 0, "name-rollback"],
+    ]);
+  });
+
+  it("opens no vault a manager deleted, though the server still serves its records", async () => {
+    // Review of #177: a deletion ends the log, and no client opens the vault any more (P-06);
+    // the grantee's client reads no more of it than the grantor's own would
+    const r = await released();
+    const approval = signStatement("emergency-approval", jonas.ed.secretKey, r.made.grant, NOW);
+    r.s.served.release = r.release({ approval });
+    const [served] = (await r.s.api.emergencyVaults("t", jonas.id)) ?? [];
+    if (!served) throw new Error("no vault");
+    const gone = deleteVault(
+      { accountId: jonas.id, edSecretKey: jonas.ed.secretKey },
+      log,
+      vaultId,
+      log.time,
+    );
+    const api = {
+      ...r.s.api,
+      emergencyVaults: async () => [{ ...served, log: [...served.log, gone] }],
+    };
+    const opened = await openReleased(api, r.session.opened(), r.checked);
+    expect(opened.ok && opened.value.map((v) => [v.name, v.entries.length, v.error])).toEqual([
+      [undefined, 0, "deleted"],
+    ]);
   });
 
   it("opens the grantor's vaults with full access through the certified key block", async () => {

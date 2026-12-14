@@ -47,6 +47,20 @@ describe("solid2Findings (docs/solid-2.0/MIGRATION.md)", () => {
       "8: /*@once*/ is gone",
     ]);
     expect(rules('<button onClick={go} class={["a", { b: on() }]} />')).toEqual([]);
+  });
+
+  // Solid 2 leaves an attribute out for `false`; for an enumerated one that means the browser's
+  // default, so `spellcheck={false}` turned the spell check on (PR #229)
+  it("finds an enumerated attribute set to {false}", () => {
+    expect(rules("<input spellcheck={false} />\n<textarea autocorrect={ false } />")).toEqual([
+      "1: enumerated attribute set to {false}",
+      "2: enumerated attribute set to {false}",
+    ]);
+    expect(rules("<div draggable={false} translate={false} contenteditable={false} />")).toEqual([
+      "1: enumerated attribute set to {false}",
+    ]);
+    expect(rules('<input spellcheck="false" autocorrect="off" disabled={false} />')).toEqual([]);
+    expect(rules('<input spellcheck={on() ? "false" : undefined} />')).toEqual([]);
     expect(rules("<Menu onselect={pick} />")).toEqual([]);
   });
 

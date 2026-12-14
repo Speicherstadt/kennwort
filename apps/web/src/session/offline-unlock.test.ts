@@ -1,9 +1,11 @@
 import type { AccountApi as Api } from "@kennwort/client/session/api.ts";
-import { encodeBytes, openState, type Stored } from "@kennwort/core";
+import type { Opened } from "@kennwort/client/session/open-account.ts";
+import { emptyState, encodeBytes, openState, type Stored, sealState } from "@kennwort/core";
 import { flush } from "solid-js";
 import { describe, expect, it, vi } from "vitest";
 import { memoryKeyValue } from "../offline/key-value.ts";
 import { createLocalCopy } from "../offline/local-copy.ts";
+import { keepAccount } from "./offline-unlock.ts";
 import { derive, fakeApi, memory, PASSPHRASE } from "./session.test-kit.ts";
 import { createSession } from "./session.ts";
 import { stateServer } from "./state-server.test-kit.ts";
@@ -262,5 +264,54 @@ describe("the highest account state this device saw", () => {
     expect(await session.unlock(PASSPHRASE)).toEqual({ ok: true, value: true });
     flush();
     expect(session.opened()?.state.logs.buero).toEqual(mine);
+  });
+});
+
+// Locking overwrites AK with zeros (P-03) while the copy may still be writing: nothing is sealed
+// under the overwritten key, and what the device kept stays
+describe("the account kept while it locks", () => {
+  const accountKey = new Uint8Array(32).fill(5);
+  const accountId = new Uint8Array(16).fill(7);
+  const id = encodeBytes(accountId);
+  const base = emptyState(new Uint8Array(32).fill(1));
+  const stored: Stored = {
+    accountId,
+    accountSalt: new Uint8Array(16).fill(2),
+    keyBlock: new Uint8Array([3]),
+    state: sealState(accountKey, accountId, 0, base),
+    stateCounter: 0,
+    unlock: { passphrase: new Uint8Array([4]), recovery: new Uint8Array([6]) },
+  };
+  const overwritten = new Uint8Array(32);
+  /** Keeps the account, locked while its ciphertexts are written */
+  const keptWhileLocking = async (copy: ReturnType<typeof createLocalCopy>) => {
+    const key = accountKey.slice();
+    const locking = {
+      ...copy,
+      keepKeys: async (account: string, keys: Stored) => {
+        await copy.keepKeys(account, keys);
+        key.fill(0);
+      },
+    };
+    await keepAccount(locking, stored, { accountKey: key, accountId, state: base } as Opened);
+    return copy.state(id);
+  };
+
+  it("leaves the kept state as it is", async () => {
+    const copy = createLocalCopy(memoryKeyValue());
+    await copy.useAccount(id);
+    const seen = sealState(accountKey, accountId, 4, { ...base, policy: 9 });
+    await copy.keepState(id, () => ({ counter: 4, sealed: seen }));
+    const kept = await keptWhileLocking(copy);
+    if (!kept) throw new Error("nothing kept");
+    expect(openState(overwritten, accountId, kept.counter, kept.sealed).ok).toBe(false);
+    const state = openState(accountKey, accountId, kept.counter, kept.sealed);
+    expect(state.ok && state.value.policy).toBe(9);
+  });
+
+  it("keeps no state when there was none", async () => {
+    const copy = createLocalCopy(memoryKeyValue());
+    await copy.useAccount(id);
+    expect(await keptWhileLocking(copy)).toBeUndefined();
   });
 });

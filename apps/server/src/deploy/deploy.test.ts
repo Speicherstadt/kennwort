@@ -25,6 +25,12 @@ const settings = () => [
   ),
 ];
 
+/**
+ * The release the examples install (#187): a fixed version, never `latest`, so an update happens
+ * when the operator raises it, after a backup (docs/updates.md)
+ */
+const pinned = () => /^# KENNWORT_VERSION=(\S+)$/m.exec(read("docker/kennwort.env.example"))?.[1];
+
 /** The name/value pairs of a Caddy `header` block, names in lower case; `-Name` deletes */
 const headerBlock = (caddyfile: string) => {
   const block = /^\t\theader \{\n([\s\S]*?)\n\t\t\}/m.exec(caddyfile)?.[1] ?? "";
@@ -45,6 +51,11 @@ describe("Caddyfile (Caddy in front of the server)", () => {
     expect(caddyfile).toContain("reverse_proxy kennwort:8100");
     expect(caddyfile).not.toMatch(/\bheader\b/);
     expect(caddyfile.trim().split("\n")[0]).toBe("{$KENNWORT_DOMAIN} {");
+  });
+
+  it("passes nothing under /operator on: the status is asked on the server itself (#197)", () => {
+    expect(caddyfile).toContain("@operator path /operator /operator/*");
+    expect(caddyfile).toContain("respond @operator 404");
   });
 });
 
@@ -78,7 +89,8 @@ describe("Caddyfile.static (Caddy serves the web build)", () => {
   });
 
   it("passes the server's own paths on, which keep the sandbox policy the server sets", () => {
-    expect(caddyfile).toContain("@server path /api /api/* /auth /auth/* /health");
+    // /operator is not among them (#197)
+    expect(caddyfile).toContain("@server path /api /api/* /auth /auth/* /health\n");
     expect(caddyfile).toMatch(/handle @server \{\n\t\treverse_proxy kennwort:8100\n\t\}/);
   });
 
@@ -96,14 +108,25 @@ describe("compose.yaml", () => {
   const server = compose.services.kennwort ?? {};
 
   it("runs the image read-only, without capabilities, with the database in a volume", () => {
-    // Compose fills in the version from .env, latest without one
-    expect(server.image).toBe(`ghcr.io/speicherstadt/kennwort:${"$"}{KENNWORT_VERSION:-latest}`);
+    // Compose takes the version from .env and a fixed one without, never `latest` (#187)
+    expect(pinned()).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(server.image).toBe(
+      `ghcr.io/speicherstadt/kennwort:${"$"}{KENNWORT_VERSION:-${pinned()}}`,
+    );
     expect(server.read_only).toBe(true);
     expect(server.cap_drop).toEqual(["ALL"]);
     expect(server.security_opt).toEqual(["no-new-privileges:true"]);
     expect(server.volumes).toEqual(["kennwort-data:/data"]);
     expect(server.ports).toBeUndefined();
     expect(Object.keys(compose.volumes)).toContain("kennwort-data");
+  });
+
+  it("limits the logs of both containers, which Docker otherwise keeps without end (#197)", () => {
+    for (const service of Object.values(compose.services))
+      expect(service.logging).toEqual({
+        driver: "json-file",
+        options: { "max-size": "10m", "max-file": "5" },
+      });
   });
 
   it("sets only settings config.ts knows", () => {
@@ -124,7 +147,7 @@ describe("Dockerfile", () => {
 
   it("builds with the Bun version of package.json", () => {
     const pkg = JSON.parse(read("package.json")) as { packageManager: string };
-    expect(dockerfile).toContain(`ARG BUN_VERSION=${pkg.packageManager.replace("bun@", "")}`);
+    expect(dockerfile).toContain(`FROM oven/bun:${pkg.packageManager.replace("bun@", "")}@sha256:`);
   });
 
   it("runs as an unprivileged user without a shell, with a healthcheck on /health", () => {
@@ -166,7 +189,9 @@ describe("Quadlet units", () => {
   const server = units["kennwort.container"]?.Container ?? {};
 
   it("run the same image as Compose, read-only, without capabilities, with the healthcheck", () => {
-    expect(server.Image).toEqual(["ghcr.io/speicherstadt/kennwort:latest"]);
+    expect(server.Image).toEqual([`ghcr.io/speicherstadt/kennwort:${pinned()}`]);
+    // A fixed tag never changes: nothing for `podman auto-update` to pull unasked
+    expect(server.AutoUpdate).toBeUndefined();
     expect(server.ReadOnly).toEqual(["true"]);
     expect(server.DropCapability).toEqual(["all"]);
     expect(server.NoNewPrivileges).toEqual(["true"]);
@@ -198,5 +223,47 @@ describe("Quadlet units", () => {
     expect(names).toContain("KENNWORT_AUTH_SECRET");
     for (const name of names.filter((n) => n !== "KENNWORT_DOMAIN"))
       expect(settings()).toContain(name);
+  });
+});
+
+describe("the version the examples install (#187)", () => {
+  const numbers = (version: string) => version.split("-")[0]?.split(".").map(Number) ?? [];
+
+  it("is a release that exists: not ahead of this repository's version", () => {
+    const [major = 0, minor = 0, patch = 0] = numbers(pinned() ?? "");
+    const pkg = JSON.parse(read("package.json")) as { version: string };
+    const [M = 0, m = 0, p = 0] = numbers(pkg.version);
+    expect(major * 1e6 + minor * 1e3 + patch).toBeLessThanOrEqual(M * 1e6 + m * 1e3 + p);
+  });
+
+  it("is named nowhere as `latest`, in no example and in no command of the docs", () => {
+    const files = [
+      "docker/compose.yaml",
+      "docker/quadlet/kennwort.container",
+      "docker/kennwort.env.example",
+      "docs/installation.md",
+      "docs/backup.md",
+    ];
+    for (const file of files) expect(read(file)).not.toMatch(/kennwort:latest|:-latest/);
+    // The number lives in the three examples a test keeps alike; the docs take placeholders
+    for (const file of files.filter((name) => name.startsWith("docs/")))
+      expect(read(file)).not.toContain(`kennwort:${pinned()}`);
+    // docs/updates.md explains the tag in its table; its commands do not use it
+    const commands = [...read("docs/updates.md").matchAll(/```sh\n([\s\S]*?)```/g)].map(
+      (m) => m[1],
+    );
+    expect(commands.length).toBeGreaterThan(0);
+    for (const command of commands) expect(command).not.toContain("latest");
+  });
+
+  it("is raised by hand after a release, and the docs and the bump workflow say so", () => {
+    const release = read("docs/updates.md").split("## Wie ein Release entsteht")[1] ?? "";
+    for (const file of [
+      "docker/compose.yaml",
+      "docker/quadlet/kennwort.container",
+      "docker/kennwort.env.example",
+    ])
+      expect(release).toContain(file);
+    expect(read(".github/workflows/bump.yml")).not.toContain("nothing else needs raising");
   });
 });

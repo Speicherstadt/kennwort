@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "09db3147-15a9-41b8-a7c3-9494e3980762",
+  "id": "03638d2e-756e-4835-9fe0-b600b10e0338",
   "prevId": "312ff0c3-2341-4f0d-b1ba-219cf9226493",
   "tables": {
     "accounts": {
@@ -1098,14 +1098,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "origin": {
-          "name": "origin",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "''"
-        },
         "at": {
           "name": "at",
           "type": "integer",
@@ -1115,14 +1107,9 @@
         }
       },
       "indexes": {
-        "login_failures_origin": {
-          "name": "login_failures_origin",
-          "columns": ["account_id", "origin", "at"],
-          "isUnique": false
-        },
-        "login_failures_at": {
-          "name": "login_failures_at",
-          "columns": ["at"],
+        "login_failures_account": {
+          "name": "login_failures_account",
+          "columns": ["account_id", "at"],
           "isUnique": false
         }
       },
@@ -2518,6 +2505,13 @@
         },
         "name_epoch": {
           "name": "name_epoch",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "deleted_at": {
+          "name": "deleted_at",
           "type": "integer",
           "primaryKey": false,
           "notNull": false,

@@ -18,9 +18,13 @@ Wer einen Kennwort-Server betreibt, setzt in seinen Einstellungen einen Einricht
 (`KENNWORT_SETUP_CODE`, mindestens 16 Zeichen). Mit ihm legt der erste Inhaber eine Firma an:
 
 1. **Firma anlegen** wählen, den Einrichtungs-Code eingeben.
-2. Eine Passphrase wählen: mindestens vier Wörter oder 16 Zeichen. Niemand kann sie zurücksetzen,
-   auch der Betreiber nicht.
+2. Eine Passphrase wählen ([Regel](#passphrase-andern)). Niemand kann sie zurücksetzen, auch der
+   Betreiber nicht.
 3. Das Recovery-Kit sichern (unten) und bestätigen.
+
+Danach zeigt die leere Liste dem Inhaber drei **erste Schritte**: den ersten Eintrag anlegen, aus
+einem anderen Passwortmanager [importieren](import-export.md) und das
+[Team einladen](#mitglieder-einladen). Sie verschwinden mit dem ersten Eintrag.
 
 Ein IT-Dienstleister legt mit demselben Code weitere Firmen auf seinem Server an. Eine bestehende
 Firma öffnet der Code nicht: In eine Firma kommt man nur mit einer Einladung.
@@ -38,17 +42,28 @@ Als Inhaber oder Admin lädst du hier ein:
 2. Kopiere den **Einladungslink** und schick ihn auf einem Weg, dem du vertraust. Er gilt sieben Tage
    und nur einmal.
 3. Hat die Person ihr Konto angelegt, erscheint sie in der Liste mit **Bestätigen**. Dein Gerät prüft
-   dabei, dass ihre Schlüssel zu deiner Einladung gehören; nur dann bestätigt es sie.
+   dabei, dass ihre Schlüssel zu deiner Einladung gehören; nur dann bestätigt es sie. Mit der
+   Bestätigung signiert es auch den Namen aus Schritt 1 mit ihren Schlüsseln; bis dahin steht
+   **Name unbestätigt** dabei ([Namen bestätigen und ändern](team.md#mitglieder)).
 
 Bestätigen kann, wer die Einladung erstellt hat. Eine Einladung macht immer einen Mitarbeiter und
-gilt für genau ein Konto, auch wenn der Server später ein zweites dafür zeigt.
+gilt für genau ein Konto, auch wenn der Server später ein zweites dafür zeigt. Einen Code vergleichst
+du dabei nicht: Der Link trägt ein Geheimnis, mit dem dein Gerät die Schlüssel der Person prüft.
+
+Solange niemand sie angenommen hat, steht die Einladung unter **Offene Einladungen**, mit Name, Tag
+und Ablauf, für alle Inhaber und Admins. Deine eigenen Einladungen stehen mit dem Namen, den du
+eingetippt hast; bei denen anderer nennt ihn nur der Server, darum steht **Name unbestätigt** dabei. **Zurücknehmen** macht den Link sofort ungültig, auch wenn
+ihn schon jemand hat. **Link kopieren** gibt es nur auf dem Gerät, das eingeladen hat, und nur bis es
+sperrt oder die Seite neu lädt: Der Server kennt den Link nicht. Fehlt er, nimm die Einladung zurück
+und lade neu ein.
 
 ## Rollen
 
 Es gibt drei Rollen: **Inhaber**, **Admin** und **Mitarbeiter**. Inhaber und Admins laden ein und
 bestätigen; nur Inhaber vergeben Rollen. Als Inhaber wählst du in der Mitgliederliste bei einem
 bestätigten Mitglied eine andere Rolle; deine eigene änderst du nicht, so bleibt die Firma immer mit
-einem Inhaber. Wer Inhaber oder Admin wird, bekommt den Firmenschlüssel verschlüsselt auf sein
+einem Inhaber. Bevor jemand **Inhaber** wird, fragt Kennwort nach: Ein Inhaber darf alles, auch dich
+entfernen. Wer Inhaber oder Admin wird, bekommt den Firmenschlüssel verschlüsselt auf sein
 Konto; sein Gerät nimmt ihn beim nächsten Öffnen der Mitglieder an, wenn er zur Firma passt.
 
 !!! note "Admin wieder zum Mitarbeiter machen"
@@ -116,6 +131,12 @@ und ein Geheimnis, mit dem dein Gerät deine Schlüssel an diese Einladung binde
 Gerät des Einladenden diese Bindung geprüft hat, bestätigt es deine Schlüssel für die Firma; einem
 Schlüssel, den der Server unterschiebt, fehlt sie.
 
+Bis dahin steht über deiner Liste, wer dich noch bestätigen muss: mit Namen, wenn die
+Mitgliederliste für die Person einen hat (mit „Name unbestätigt“, solange nur der Server ihn
+nennt), sonst „Wer dich eingeladen hat“. Solange kannst du keine
+Einträge anlegen, auch keine eigenen: Dein persönlicher Tresor entsteht erst mit der Bestätigung.
+Der Hinweis verschwindet von selbst, sobald du bestätigt bist; neu laden musst du nichts.
+
 ## Das Recovery-Kit
 
 Nach dem Anlegen zeigt Kennwort einmal drei Angaben:
@@ -165,13 +186,24 @@ werden alle Passkeys entfernt; richte sie danach neu ein.
 ## Neues Gerät verbinden
 
 Ohne Konto-ID und Secret Key abzutippen: Wähle auf dem neuen Gerät **Mit einem anderen Gerät
-verbinden**. Es zeigt einen QR-Code und darunter denselben Link.
+verbinden**. Es zeigt einen QR-Code, darunter denselben Link und einen sechsstelligen
+**Gerätecode**.
 
-1. Scanne den Code mit der Kamera eines Geräts, auf dem Kennwort entsperrt ist; der Link öffnet dort
-   **Gerät hinzufügen**. Oder öffne dort **Einstellungen → Gerät hinzufügen** und füge den Link ein.
-2. Beide Geräte zeigen einen sechsstelligen Code. Nur wenn er gleich ist: auf dem neuen Gerät
-   **Code stimmt**, auf dem entsperrten **Code stimmt – Gerät hinzufügen**.
-3. Das neue Gerät ist entsperrt und kennt dein Konto; später entsperrt es mit deiner Passphrase.
+1. Scanne den QR-Code mit der Kamera eines Geräts, auf dem Kennwort entsperrt ist; der Link öffnet
+   dort **Gerät hinzufügen**. Oder öffne dort **Einstellungen → Gerät hinzufügen** und füge den Link
+   ein.
+2. Tippe dort den Gerätecode ein, den das neue Gerät zeigt, und deine Passphrase. Dann
+   **Verbinden**.
+3. Beide Geräte zeigen jetzt einen zweiten sechsstelligen Code. Nur wenn er gleich ist: auf dem
+   neuen Gerät **Code stimmt**, auf dem entsperrten **Code stimmt – Gerät hinzufügen**.
+4. Das neue Gerät ist entsperrt und kennt dein Konto; später entsperrt es mit deiner Passphrase.
+
+!!! warning "Nur ein Gerät, das vor dir liegt"
+    Das neue Gerät bekommt dein ganzes Konto mit allen Tresoren. Verbinde nur ein Gerät, das du
+    selbst in der Hand hast. Schickt dir jemand einen Link zum Verbinden oder einen Gerätecode,
+    etwa per E-Mail oder Chat, brich ab: Kein Kollege und kein Support braucht das. Deshalb reicht
+    ein Klick nicht, und deshalb fragt Kennwort nach Gerätecode und Passphrase, bevor es etwas
+    sendet.
 
 Der Link enthält ein Geheimnis, das der Server nie sieht; ohne es kann er dem neuen Gerät kein
 falsches Konto unterschieben. Eine Verbindung gilt zehn Minuten.
@@ -181,11 +213,58 @@ falsches Konto unterschieben. Eine Verbindung gilt zehn Minuten.
 Unter **Einstellungen → Angemeldete Geräte** stehen alle Geräte, auf denen du angemeldet bist, mit
 Browser, System und wann sie zuletzt aktiv waren; dein aktuelles ist als **Dieses Gerät** markiert.
 
+- Meldet sich ein Gerät an, das dein Konto noch nicht kannte, bekommst du eine
+  [Mitteilung](mitteilungen.md), einmal je Gerät. Kennst du es nicht, melde es hier ab und
+  [erneuere deine Schlüssel](#schlussel-erneuern): Wer sich anmelden konnte, kennt deine Passphrase
+  und deinen Secret Key oder dein Recovery-Kit. Ein Gerät, das du von einem anderen aus abmeldest,
+  gilt danach wieder als unbekannt: Meldet es sich noch einmal an, erfährst du es wieder. Verlass
+  dich darauf nicht allein; ganz aus sperrt ein fremdes Gerät erst die Erneuerung der Schlüssel.
+  Die Mitteilung kann sieben Tage lang nur ein Gerät als gelesen markieren oder löschen, das dein
+  Konto schon vorher kannte, nicht das neue selbst.
 - **Abmelden** beendet die Sitzung eines anderen Geräts, etwa eines verlorenen Telefons. Es bekommt
   danach nichts mehr vom Server, bis es sich neu anmeldet – und dafür braucht es deine Passphrase.
 - **Dieses Gerät abmelden** sperrt Kennwort und lässt das Gerät Konto-ID und Secret Key vergessen.
   Danach zeigt es wieder die Begrüßung; zum Entsperren brauchst du das Recovery-Kit oder ein anderes
   Gerät.
+
+## Passphrase ändern
+
+Hat dir jemand beim Tippen zugesehen, oder willst du eine neue: **Einstellungen → Konto →
+Passphrase ändern**. Gib die aktuelle Passphrase ein und die neue zweimal. Das geht nur mit
+Verbindung zum Server und in deiner eigenen Firma: Ist eine weitere Firma deines Kontos offen,
+wechsle zuerst zurück. Bricht die Verbindung ab, bevor der Server geantwortet hat, sagt Kennwort,
+dass offen ist, welche Passphrase gilt: Probier beim nächsten Entsperren zuerst die neue.
+
+Für jede neue Passphrase, auch beim Anlegen des Kontos und nach „Passphrase vergessen“, gilt:
+
+- mindestens vier verschiedene Wörter mit je mindestens drei Zeichen oder mindestens 16 Zeichen;
+  „a b c d“ reicht nicht,
+- kein häufiges Passwort, auch nicht wiederholt, aneinandergehängt oder mit Ziffern verlängert
+  („passwort passwort …“, „correct horse battery staple“),
+- keine Wiederholung eines Stücks, auch nicht aus Zeichen wie „!!!!…“, und keine Reihe von der
+  Tastatur, aus dem Alphabet oder aus Ziffern („qwertzuiopasdfgh“, „1234567890123456“).
+
+Die Prüfung läuft auf deinem Gerät; die Passphrase geht nirgendwohin.
+
+Was bleibt und was sich ändert:
+
+- **Secret Key, Recovery-Kit und Passkeys bleiben**, wie sie sind. Du brauchst kein neues Kit.
+- **Die alte Passphrase meldet sich nicht mehr an.** Deine anderen Geräte bleiben verbunden und
+  fragen beim nächsten Entsperren nach der neuen Passphrase.
+- Die Änderung steht mit deinem Konto und der Zeit im Audit-Log der Firma.
+
+!!! warning "Was die neue Passphrase nicht kann"
+    Ein anderes Gerät, das seit der Änderung keine Verbindung hatte, öffnet seine
+    [Offline-Kopie](#ohne-verbindung) noch mit der alten Passphrase, bis es wieder mit Verbindung
+    entsperrt. Wer die alte Passphrase kennt und ein solches Gerät in die Hand bekommt, liest den
+    Stand von damals. Abmelden unter **Angemeldete Geräte** beendet nur die Sitzung des Geräts,
+    seine Kopie bleibt: Hast du das Gerät nicht mehr und kennt jemand die alte Passphrase,
+    [erneuere die Schlüssel](#schlussel-erneuern).
+
+Liefert der Server später wieder den abgelösten Stand aus, damit die alte Passphrase noch einmal
+öffnet, merkt das jedes Gerät, das von der Änderung schon weiß, und bleibt gesperrt: Die Meldung
+sagt, dass die Passphrase abgelöst wurde. Entsperre mit der neuen und sag dem Betreiber Bescheid. Wie das geschützt ist, steht im
+[Sicherheitsdesign](sicherheitsdesign.md#p-03-entsperren).
 
 ## Passphrase vergessen
 
@@ -257,12 +336,14 @@ der Server liefere einen anderen Schlüssel, wurde nichts hinterlegt: Sag einem 
 **Wiederherstellen.**
 
 1. Wähle auf einem neuen Gerät **Alles verloren? Über die Firma wiederherstellen**. Es zeigt einen
-   QR-Code und darunter einen Link.
-2. Ein Inhaber scannt den Code mit seinem entsperrten Gerät oder fügt den Link unter
-   **Einstellungen → Gerät hinzufügen** ein, wählt unter **Gerät für** „*Name* wiederherstellen“ und
-   tippt **Verbinden**.
-3. Beide Geräte zeigen einen sechsstelligen Code. Vergleicht ihn – am besten nebeneinander oder am
-   Telefon. Nur wenn er gleich ist: auf deinem Gerät **Code stimmt**, beim Inhaber
+   QR-Code, darunter einen Link und einen sechsstelligen **Gerätecode**.
+2. Ein Inhaber scannt den QR-Code mit seinem entsperrten Gerät oder fügt den Link unter
+   **Einstellungen → Gerät hinzufügen** ein, wählt unter **Gerät für** „*Name* wiederherstellen“,
+   tippt den Gerätecode von deinem Gerät und seine eigene Passphrase ein und wählt
+   **Verbinden**. Das Gerät bekommt dein ganzes Konto: Der Inhaber macht
+   das nur, wenn du ihm Gerät oder Code selbst zeigst, nie auf eine Nachricht hin.
+3. Beide Geräte zeigen jetzt einen zweiten sechsstelligen Code. Vergleicht ihn – am besten
+   nebeneinander oder am Telefon. Nur wenn er gleich ist: auf deinem Gerät **Code stimmt**, beim Inhaber
    **Code stimmt – Zugang wiederherstellen**.
 4. Wähle eine neue Passphrase. Du bekommst einen neuen Secret Key und ein neues Recovery-Kit;
    speichere es wie beim Anlegen.
@@ -316,8 +397,9 @@ im Audit-Log.
 
 ## Automatisch sperren
 
-Kennwort sperrt sich nach zehn Minuten ohne Tastendruck oder Klick, und sofort mit **Sperren** in der
-Seitenleiste oder in den Einstellungen. Die Zeit legt ein Inhaber für die ganze Firma fest, unter
+Kennwort sperrt sich nach zehn Minuten ohne Tastendruck oder Klick, und sofort mit **Sperren**: am
+Desktop unten in der linken Leiste (oder Strg+L), am Handy mit dem Schloss oben rechts auf jeder
+Seite. Die Zeit legt ein Inhaber für die ganze Firma fest, unter
 **Team → Mitglieder → Firmen-Richtlinien**, zwischen einer und sechzig Minuten; sie gilt
 auf allen Geräten aller Mitglieder. Die Richtlinie ist mit dem Firmenschlüssel unterschrieben, der
 Server kann sie nicht ändern. Beim Sperren löscht Kennwort die Schlüssel aus dem Speicher;
@@ -344,9 +426,11 @@ aktiv. Ist eine geprüfte neue Version bereit, zeigt Kennwort **Neue Version ber
 Kennwort hält auf jedem Gerät, auf dem du entsperrt hast, eine verschlüsselte Kopie deines Kontos
 und deiner Tresore. Ist der Server nicht erreichbar – im Keller ohne Netz, im Flugzeug, bei einer
 Störung –, entsperrst du trotzdem mit deiner Passphrase und liest deine Einträge. Kennwort zeigt
-dann unten **Offline – nur lesen** mit der Zeit des letzten Abgleichs. Anlegen, Bearbeiten,
+dann unten **Offline – nur lesen** mit der Zeit des letzten Abgleichs. Anlegen, Bearbeiten, Löschen,
 Favoriten und Teilen gehen erst wieder mit Verbindung; sobald der Server antwortet, gleicht
-Kennwort von selbst ab und der Hinweis verschwindet.
+Kennwort von selbst ab und der Hinweis verschwindet. Der Hinweis kommt, sobald der Server nicht
+antwortet; meldet dein Browser, dass die Verbindung weg ist, fragt Kennwort gleich nach. Ein Formular, das gerade offen ist, behält
+deine Eingaben und speichert erst wieder mit Verbindung.
 
 - Die Kopie enthält nur Verschlüsseltes, nie deine Passphrase oder einen Eintrag im Klartext.
   Wer dein Gerät hat, braucht weiter die Passphrase.

@@ -5,6 +5,7 @@ import { browserAlarms } from "../account/auto-lock.ts";
 import { createPopupAccount } from "../account/popup-account.ts";
 import { serverApiFor } from "../account/server-api.ts";
 import { warningOf } from "../alert/messages.ts";
+import { browserDiskState } from "../disk-state.ts";
 import { tracksVisibility } from "../menu/visibility.ts";
 import { ceremonyOf, type PasskeyAnswer } from "../passkey/messages.ts";
 import type { Capture, PromptRequest, SaveAnswer } from "../save/messages.ts";
@@ -47,6 +48,7 @@ const start = async (element: HTMLElement, worker: Runtime) => {
     // Made once per render, outside the JSX: a prop expression runs anew on every read
     const account = createPopupAccount({
       area,
+      disk: browserDiskState(),
       alarms: browserAlarms(),
       apiFor: serverApiFor((input, init) => fetch(input, init), navigator.userAgent),
       movesLock: false,

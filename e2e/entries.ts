@@ -1,7 +1,14 @@
 // Entries for the e2e tests (K-306): written through the app's own editor, like a person does
 import { expect, type Page } from "@playwright/test";
 
-export type Login = { title: string; username?: string; password?: string; website?: string };
+export type Login = {
+  title: string;
+  username?: string;
+  password?: string;
+  website?: string;
+  /** The key for one-time codes: an otpauth link or a bare Base32 key */
+  totp?: string;
+};
 
 let counter = 0;
 /** A title no other test of the worker uses: the worker's account keeps its entries */
@@ -19,6 +26,7 @@ export const addEntry = async (page: Page, login: Login) => {
   await dialog.getByLabel("Benutzername").fill(login.username ?? "");
   await dialog.getByLabel("Passwort", { exact: true }).fill(login.password ?? "");
   await dialog.getByLabel("Website").fill(login.website ?? "");
+  if (login.totp) await dialog.getByLabel("Einmalcode", { exact: true }).fill(login.totp);
   await dialog.getByRole("button", { name: "Speichern" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("heading", { level: 1, name: login.title })).toBeVisible();

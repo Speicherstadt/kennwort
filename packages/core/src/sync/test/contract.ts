@@ -12,6 +12,11 @@ import { openBuero, postLogEntry } from "./buero.ts";
 import { wireContract } from "./contract-wire.ts";
 import { anna, bank, contextFor, id, jonas, max as maxP, withField } from "./fixtures.ts";
 import {
+  deletionEndsTheVault,
+  lifeEntriesOnlyFromManagers,
+  renameWithItsName,
+} from "./life-contract.ts";
+import {
   addAfterAForeignState,
   addAsItShouldBe,
   addFromTheFuture,
@@ -38,6 +43,12 @@ import {
   onlyEditorsShareTheirOwnEntries,
   recipientReadsOnlyThisEntry,
 } from "./share-contract.ts";
+import {
+  onlyEditorsDelete,
+  sessionAloneDeletesNothing,
+  tombstoneEndsAnEntry,
+  tombstoneEndsShares,
+} from "./trash-contract.ts";
 
 export type Target = {
   connect: (token: string) => Connection;
@@ -287,12 +298,25 @@ export const syncContract = (name: string, target: () => Promise<Target>) =>
       rotationSignedAsAnother(await target()));
     it("answers a rotation on an old place as stale", async () =>
       rotationOnAStalePlace(await target()));
+    it("takes a manager's rename only with the sealed name it commits to", async () =>
+      renameWithItsName(await target()));
+    it("takes a rename or a deletion from no editor", async () =>
+      lifeEntriesOnlyFromManagers(await target()));
+    it("closes a vault its manager deleted", async () => deletionEndsTheVault(await target()));
     it("lets the recipient of a share read that one entry and nothing else of the vault", async () =>
       recipientReadsOnlyThisEntry(await target()));
     it("takes a share only from an editor, signed as the session, for a colleague and the entry in the path", async () =>
       onlyEditorsShareTheirOwnEntries(await target()));
     it("neither lists an expired share nor serves its entry", async () =>
       expiredSharesAreGone(await target()));
+    it("takes a tombstone, and a move to or from the trash, only from an editor who signed it", async () =>
+      onlyEditorsDelete(await target()));
+    it("deletes nothing for a tombstone its author did not sign: a session alone is not enough", async () =>
+      sessionAloneDeletesNothing(await target()));
+    it("drops an entry's versions at its tombstone and takes only another tombstone above it", async () =>
+      tombstoneEndsAnEntry(await target()));
+    it("drops the shares of an entry at its tombstone and takes none for it again", async () =>
+      tombstoneEndsShares(await target()));
     wireContract(target);
   });
 

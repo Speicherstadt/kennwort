@@ -3,7 +3,7 @@
  * check the server, sealed under AK with the account ID and a counter (purpose account-state).
  * Every device merges it with its own: the higher state wins, another root key is an attack.
  */
-import { constantTimeEqual, open, seal } from "@kennwort/crypto";
+import { assertNotOverwritten, constantTimeEqual, open, overwritten, seal } from "@kennwort/crypto";
 import { z } from "zod";
 import { type RetiredRoot, successorOf } from "../membership/root-change.ts";
 import { err, ok, type Result } from "../result.ts";
@@ -12,6 +12,7 @@ import { parseJson } from "../sync/record.ts";
 import { EmergencySeen, mergeEmergency } from "./emergency-seen.ts";
 import { LinkedCompanies, linkedToJson, mergeLinked } from "./linked.ts";
 import { mergePasskeys, passkeysToJson, UnlockPasskeys } from "./passkeys.ts";
+import { mergeRetiredUnlock, RetiredUnlock } from "./retired-unlock.ts";
 import { LeakCheckChoice, mergeSecurityPrefs, ReportMonth } from "./security-prefs.ts";
 
 const Remembered = z.object({ seq: z.number().int().nonnegative(), hash: bytes(32) });
@@ -37,6 +38,11 @@ export const AccountState = z.object({
    */
   invitations: z.record(z.string(), z.string()).default({}),
   /**
+   * The name this account typed for each invitation it made, by invitation ID (#190): the
+   * certificate of whoever accepts signs this name, not the label the server keeps
+   */
+  invitationNames: z.record(z.string(), z.string()).default({}),
+  /**
    * The newest certificate seen per account, as its issue time: an older one is a role the server
    * plays back after an owner changed it (review of K-304)
    */
@@ -50,7 +56,8 @@ export const AccountState = z.object({
   policyLock: z.number().int().min(1).max(60).default(10),
   /**
    * The sites the extension never offers to save a login for ("Nie für diese Seite", K-404), by
-   * exact host: kept here so every device of the account knows them and no store on the disk does
+   * exact host: kept here so every device of the account knows them and no store on the disk holds
+   * them in plain text
    */
   neverSave: z.array(z.string()).default([]),
   /**
@@ -83,6 +90,11 @@ export const AccountState = z.object({
    * keeps a tombstone (passkeys.ts)
    */
   passkeys: UnlockPasskeys.default({}),
+  /**
+   * The boxes of AK a new passphrase replaced (issue #185, P-03), by name: a server that serves
+   * one again plays it back (retired-unlock.ts)
+   */
+  retiredUnlock: RetiredUnlock.default([]),
 });
 export type AccountState = z.infer<typeof AccountState>;
 
@@ -119,7 +131,10 @@ export const sealState = (
   accountId: Uint8Array,
   counter: number,
   state: AccountState,
-) => seal(accountKey, new TextEncoder().encode(toJson(state)), place(accountId, counter));
+) => {
+  assertNotOverwritten(accountKey);
+  return seal(accountKey, new TextEncoder().encode(toJson(state)), place(accountId, counter));
+};
 
 export type StateError = "not-authentic" | "malformed";
 
@@ -130,6 +145,8 @@ export const openState = (
   counter: number,
   sealed: Uint8Array,
 ): Result<AccountState, StateError> => {
+  // A state that opens under an overwritten AK is the server's, sealed under zeros (P-03)
+  if (overwritten(accountKey)) return err("not-authentic");
   const opened = open(accountKey, sealed, place(accountId, counter));
   if (!opened.ok) return err("not-authentic");
   const parsed = z
@@ -251,6 +268,7 @@ export const mergeStates = (
       ]),
     ),
     invitations: { ...theirs.invitations, ...mine.invitations },
+    invitationNames: { ...theirs.invitationNames, ...mine.invitationNames },
     certificates: newest(mine.certificates, theirs.certificates),
     ...newerPolicy(mine, theirs),
     neverSave: [...new Set([...mine.neverSave, ...theirs.neverSave])].sort(),
@@ -260,6 +278,7 @@ export const mergeStates = (
     ...mergeSecurityPrefs(mine, theirs),
     linked: mergeLinked(mine.linked, theirs.linked),
     passkeys: mergePasskeys(mine.passkeys, theirs.passkeys),
+    retiredUnlock: mergeRetiredUnlock(mine.retiredUnlock, theirs.retiredUnlock),
   });
 };
 
@@ -278,6 +297,7 @@ export const emptyState = (
   logs: {},
   versions: {},
   invitations: {},
+  invitationNames: {},
   certificates: {},
   policy: 0,
   policyLock: 10,
@@ -286,4 +306,5 @@ export const emptyState = (
   retiredRoots: [],
   linked: {},
   passkeys: {},
+  retiredUnlock: [],
 });

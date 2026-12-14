@@ -18,6 +18,7 @@ export const passkeyErrorText = (error: PasskeyError): string =>
     "wrong-passkey": m.error_passkey_wrong(),
     "passkey-removed": m.error_passkey_removed(),
     unreachable: m.error_unreachable(),
+    locked: m.error_unexpected(),
     unexpected: m.error_unexpected(),
   })[error];
 

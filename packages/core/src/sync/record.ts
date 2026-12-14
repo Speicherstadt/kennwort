@@ -91,6 +91,45 @@ export const sealRecord = (
   return { ...unsigned, signature: sign(author.edSecretKey, "entry", ...signedFields(unsigned)) };
 };
 
+/**
+ * A tombstone (P-09): the entry is deleted for good. It is the entry's next version with neither
+ * key nor content, signed like every version; the signature covers that both are empty, so no
+ * server makes one from a record that has them, and nobody but an editor writes one.
+ */
+export const sealTombstone = (
+  author: Author,
+  ring: VaultKeyring,
+  entryId: Uint8Array,
+  version: number,
+  lastSeen: Uint8Array,
+): EntryRecord => {
+  const unsigned = {
+    vaultId: ring.vaultId,
+    entryId,
+    version,
+    epoch: ring.epoch,
+    entryKey: new Uint8Array(),
+    content: new Uint8Array(),
+    author: author.id,
+    lastSeen,
+  };
+  return { ...unsigned, signature: sign(author.edSecretKey, "entry", ...signedFields(unsigned)) };
+};
+
+/** Whether the record is a tombstone; a ciphertext is never empty (F-01), so no entry looks like one */
+export const isTombstone = (record: Pick<EntryRecord, "entryKey" | "content">) =>
+  record.entryKey.length === 0 && record.content.length === 0;
+
+/** What a tombstone opens as: nothing of the entry is left */
+export const NO_CONTENT: EntryContent = {
+  type: "note",
+  title: "",
+  fields: [],
+  tags: [],
+  favorite: false,
+  history: [],
+};
+
 /** JSON as a value, so content that does not parse is an error value, not a throw */
 export const parseJson = (text: string): Result<unknown, "not-json"> => {
   try {
@@ -111,7 +150,7 @@ export type AcceptError =
   | "unreadable";
 
 /** Whether the record's signature is the author's, by the key of the given certificate */
-export const isSignedBy = (certificate: Certificate, record: EntryRecord) =>
+export const isSignedBy = (certificate: Pick<Certificate, "edPublicKey">, record: EntryRecord) =>
   verify(certificate.edPublicKey, record.signature, "entry", ...signedFields(record));
 
 /** The content opened with its entry key, as an entry */
@@ -128,9 +167,13 @@ export const readContent = (
   return parsed.success ? ok(parsed.data) : err("malformed");
 };
 
-export type Opened = { content: EntryContent; entryKey: Uint8Array };
+/** gone: the record is a tombstone that passed the checks; content and key are then empty */
+export type Opened = { content: EntryContent; entryKey: Uint8Array; gone?: true };
 
-/** Opens a record as openRecord does, and gives its entry key too, to seal the next version with */
+/**
+ * Opens a record as openRecord does, and gives its entry key too, to seal the next version with.
+ * A tombstone passes the same checks of vault, epoch, version, author and signature.
+ */
 export const openRecordWithKey = (
   record: EntryRecord,
   ring: VaultKeyring,
@@ -156,6 +199,8 @@ export const openRecordWithKey = (
   if (!certificates.some((certificate) => isSignedBy(certificate, record)))
     return err("bad-signature");
   if (member?.role !== "edit" && member?.role !== "manage") return err("not-editor");
+  if (isTombstone(record))
+    return ok({ content: NO_CONTENT, entryKey: record.entryKey, gone: true as const });
   const at = { vaultId: record.vaultId, entryId: record.entryId, epoch: record.epoch };
   const entryKey = openEntryKey(ring.vaultKey, record.entryKey, at);
   if (!entryKey.ok) return err("unreadable");
@@ -169,7 +214,9 @@ export const openRecord = (
   log: LogState,
   trust: Trust,
   knownVersion: number,
-): Result<EntryContent, AcceptError> => {
+): Result<EntryContent, AcceptError | "gone"> => {
   const opened = openRecordWithKey(record, ring, log, trust, knownVersion);
-  return opened.ok ? ok(opened.value.content) : opened;
+  if (!opened.ok) return opened;
+  // Deleted for good by someone who may: there is no entry to read
+  return opened.value.gone ? err("gone") : ok(opened.value.content);
 };

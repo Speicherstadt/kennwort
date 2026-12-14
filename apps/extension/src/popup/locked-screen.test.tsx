@@ -101,3 +101,15 @@ it.each(["de", "en"] as const)(
     expect(root.querySelector("[role=alert]")?.textContent).toBe(text.insecureServer);
   },
 );
+
+// Account ID and Secret Key are no words: no spell check (some browsers ask a service on the net),
+// no capital first letter, no autocorrect. Solid 2 leaves the attribute out for `false`
+it("keeps account ID and Secret Key from the browser's spell check", () => {
+  const root = mount("de", () => <ConnectScreen onConnect={async () => ({ ok: true })} />);
+  for (const label of [texts.de.accountId, texts.de.secretKey]) {
+    const input = field(root, label);
+    expect(input.getAttribute("spellcheck")).toBe("false");
+    expect(input.getAttribute("autocapitalize")).toBe("off");
+    expect(input.getAttribute("autocorrect")).toBe("off");
+  }
+});

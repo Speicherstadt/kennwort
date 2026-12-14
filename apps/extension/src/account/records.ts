@@ -1,8 +1,9 @@
 /**
- * What the extension keeps of its account in chrome.storage.session (session-keys.ts), as named
- * bytes: the device (server, account ID, Secret Key, device ID), which stays over a lock as the web
- * app's local storage does, and the unlocked keys (AK, session token), which a lock clears. Both
- * are gone when the browser closes; nothing reaches the disk (docs/sicherheitsdesign.md, P-03).
+ * What the extension keeps of its account, as named bytes. In chrome.storage.session
+ * (session-keys.ts): the device (server, account ID, Secret Key, device ID), which stays over a
+ * lock as the web app's local storage does, and the unlocked keys (AK, session token), which a lock
+ * clears. Both are gone when the browser closes and never reach the disk. On the disk
+ * (disk-state.ts): only the account state sealed under AK (docs/sicherheitsdesign.md, P-03).
  */
 import type { KeptState } from "@kennwort/client/session/state-sync.ts";
 import type { Keys } from "../session-keys.ts";

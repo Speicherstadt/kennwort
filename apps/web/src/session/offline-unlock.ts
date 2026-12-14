@@ -7,7 +7,7 @@
  */
 
 import type { AccountApi } from "@kennwort/client/session/api.ts";
-import { mergedState as merged } from "@kennwort/client/session/kept-state.ts";
+import { keptWith, mergedState as merged } from "@kennwort/client/session/kept-state.ts";
 import {
   type AccountState,
   encodeBytes,
@@ -58,12 +58,11 @@ export const keepAccount = async (
   const opens = openState(opened.accountKey, opened.accountId, stored.stateCounter, stored.state);
   if (!copy || !opens.ok) return;
   const id = encodeBytes(opened.accountId);
-  await copy.keepKeys(id, stored);
   const counter = stored.stateCounter;
-  await copy.keepState(id, {
-    counter,
-    sealed: sealState(opened.accountKey, opened.accountId, counter, opened.state),
-  });
+  // Sealed before the first wait: a lock during one overwrites AK (lock.ts)
+  const sealed = sealState(opened.accountKey, opened.accountId, counter, opened.state);
+  await copy.keepKeys(id, stored);
+  await copy.keepState(id, (known) => keptWith(opened, known, { counter, sealed }));
 };
 
 /** The account's ciphertexts fetched from the server and kept, after an unlock that had none */
@@ -95,7 +94,9 @@ export const unlockFromCopy = async (
   keys.unlock.fill(0);
   if (!unlocked.ok) {
     keys.login.fill(0);
-    return { ok: false, error: unlocked.error === "wrong-key" ? "wrong-passphrase" : "unexpected" };
+    // "rolled-back": the copy's box is one its state saw replaced, and the new one never reached
+    // this device (issue #185). No server lied here: the passphrase typed is the old one
+    return { ok: false, error: unlocked.error === "damaged" ? "unexpected" : "wrong-passphrase" };
   }
   const loginKey = ed25519KeyPair(keys.login).secretKey;
   return { ok: true, value: { ...unlocked.value, accountId, token: "", loginKey } };

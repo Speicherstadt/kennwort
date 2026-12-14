@@ -1,37 +1,37 @@
 /**
  * „Einstellungen“ (DESIGN.md, Einstellungen): groups with a title and a sentence, each a card of
  * rows with the label and its help on the left and the control on the right. From md a sticky
- * list of the groups jumps to each; on a phone the rows lead to their own screens. Locking sits
- * apart in the „Gefahrenzone“.
+ * list of the groups jumps to each; on a phone the rows lead to their own screens. Locking is not
+ * a setting: it sits in the rail and, on a phone, in the header of every page.
  */
-import { Button, cn, getLocale, Icon, type Locale, locales, m, pageClass } from "@kennwort/ui";
+import { Button, getLocale, Icon, type Locale, locales, m, pageClass } from "@kennwort/ui";
 import type { IconNode } from "@kennwort/ui/icons";
 import {
   ArrowLeft,
   Building2,
-  ChevronRight,
   Download,
   Import,
+  KeyRound,
   LifeBuoy,
-  Lock,
   Plus,
   RefreshCw,
   ShieldUser,
 } from "@kennwort/ui/icons";
 import type { JSX } from "@solidjs/web";
-import { createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import type { Navigation } from "../navigation.ts";
 import { applyTheme, readTheme, type Theme } from "../theme.ts";
 import { Link } from "./link.tsx";
+import { LinkRow } from "./link-row.tsx";
 import { SectionTabs } from "./settings-tabs.tsx";
 
 export type SettingsProps = {
-  onLock: () => void;
   onLocale: (locale: Locale) => void;
   onAddDevice: () => void;
   onImport?: (() => void) | undefined;
   onExport?: (() => void) | undefined;
   onEmergency?: (() => void) | undefined;
+  onPassphrase?: (() => void) | undefined;
   onRenew?: (() => void) | undefined;
   onCompanies?: (() => void) | undefined;
   onPrivacy?: (() => void) | undefined;
@@ -44,13 +44,10 @@ type Group = { id: string; title: string; help: string };
 const rowClass = "flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3";
 
 /** A group: title and sentence above a card of rows */
-const SettingsGroup = (props: Group & { danger?: boolean; children: JSX.Element }) => (
+const SettingsGroup = (props: Group & { children: JSX.Element }) => (
   <section id={props.id} aria-labelledby={`${props.id}-title`} class="grid scroll-mt-8 gap-3">
     <div class="grid gap-0.5">
-      <h2
-        id={`${props.id}-title`}
-        class={cn("text-[15px] font-semibold", props.danger && "text-danger")}
-      >
+      <h2 id={`${props.id}-title`} class="text-[15px] font-semibold">
         {props.title}
       </h2>
       <p class="text-[13px] text-muted-foreground">{props.help}</p>
@@ -59,8 +56,7 @@ const SettingsGroup = (props: Group & { danger?: boolean; children: JSX.Element 
   </section>
 );
 
-const cardClass = (danger?: boolean) =>
-  cn("divide-y divide-border rounded-xl border", danger ? "border-danger/40" : "border-border");
+const cardClass = "divide-y divide-border rounded-xl border border-border";
 
 /** A row with label and help on the left, the control on the right */
 const Row = (props: { label: string; help: string; id?: string; children: JSX.Element }) => (
@@ -75,45 +71,19 @@ const Row = (props: { label: string; help: string; id?: string; children: JSX.El
   </div>
 );
 
-/** A row that opens a page of its own; the whole row takes the click */
-const LinkRow = (props: SettingLink & { open: () => void }) => {
-  const id = createUniqueId();
-  return (
-    <div
-      class={cn(
-        rowClass,
-        "group relative flex-nowrap transition-colors first:rounded-t-xl last:rounded-b-xl hover:bg-accent has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-foreground",
-      )}
-    >
-      <span class="grid size-8 shrink-0 place-items-center rounded-lg border border-border">
-        <Icon icon={props.icon} />
-      </span>
-      <span class="grid min-w-0 flex-1 gap-0.5">
-        {/* The label is the button, stretched over the row: its name is the label alone */}
-        <button
-          type="button"
-          aria-describedby={id}
-          class="w-fit text-left font-medium outline-none after:absolute after:inset-0 after:content-['']"
-          onClick={() => props.open()}
-        >
-          {props.label}
-        </button>
-        <span id={id} class="text-xs text-muted-foreground group-hover:text-foreground">
-          {props.help}
-        </span>
-      </span>
-      <Icon icon={ChevronRight} class="text-muted-foreground" />
-    </div>
-  );
-};
-
 /** The links of a group that this app offers; a group without any is left out */
 const LinkGroup = (props: Group & { links: SettingLink[] }) => (
   <Show when={props.links.filter((link) => link.open).length > 0}>
     <SettingsGroup {...props}>
-      <div class={cardClass()}>
+      <div class={cardClass}>
         <For each={props.links}>
-          {(link) => <Show when={link.open}>{(open) => <LinkRow {...link} open={open()} />}</Show>}
+          {(link) => (
+            <Show when={link.open}>
+              {(open) => (
+                <LinkRow {...link} open={open()} class="first:rounded-t-xl last:rounded-b-xl" />
+              )}
+            </Show>
+          )}
         </For>
       </div>
     </SettingsGroup>
@@ -160,7 +130,7 @@ const General = (props: { onLocale: (locale: Locale) => void }) => {
       title={m.settings_group_general()}
       help={m.settings_group_general_help()}
     >
-      <div class={cardClass()}>
+      <div class={cardClass}>
         <Row id="settings-theme" label={m.settings_theme()} help={m.settings_theme_help()}>
           <Options
             labelledBy="settings-theme"
@@ -213,6 +183,12 @@ const groups = (props: SettingsProps) => ({
   ],
   account: [
     {
+      label: m.settings_passphrase(),
+      help: m.settings_passphrase_help(),
+      icon: KeyRound,
+      open: props.onPassphrase,
+    },
+    {
       label: m.settings_emergency(),
       help: m.settings_emergency_help(),
       icon: LifeBuoy,
@@ -235,7 +211,7 @@ const groups = (props: SettingsProps) => ({
 
 export const SettingsPage = (props: SettingsProps) => {
   const links = createMemo(() => groups(props));
-  const shown = createMemo((): (Group & { danger?: boolean })[] => [
+  const shown = createMemo((): Group[] => [
     { id: "settings-general", title: m.settings_group_general(), help: "" },
     ...(links().company.some((l) => l.open)
       ? [{ id: "settings-company", title: m.settings_group_company(), help: "" }]
@@ -247,9 +223,11 @@ export const SettingsPage = (props: SettingsProps) => {
       ? [{ id: "settings-account", title: m.settings_group_account(), help: "" }]
       : []),
     { id: "settings-devices", title: m.settings_group_devices(), help: "" },
-    { id: "settings-danger", title: m.settings_group_danger(), help: "", danger: true },
   ]);
-  const [selected, setSelected] = createSignal("settings-general");
+  // A link may name its group in the fragment: the notice of a new device leads to the devices
+  const [selected, setSelected] = createSignal(
+    globalThis.location.hash.slice(1) || "settings-general",
+  );
   const active = createMemo(() =>
     shown().some((g) => g.id === selected()) ? selected() : "settings-general",
   );
@@ -300,7 +278,7 @@ export const SettingsPage = (props: SettingsProps) => {
               title={m.settings_group_devices()}
               help={m.settings_group_devices_help()}
             >
-              <div class={cardClass()}>
+              <div class={cardClass}>
                 <Row label={m.settings_add_device()} help={m.settings_add_device_help()}>
                   <Button class="h-11 md:h-8" onClick={() => props.onAddDevice()}>
                     <Icon icon={Plus} /> {m.settings_add_device()}
@@ -308,25 +286,6 @@ export const SettingsPage = (props: SettingsProps) => {
                 </Row>
               </div>
               <div class="grid gap-4">{props.devices?.()}</div>
-            </SettingsGroup>
-          </Show>
-          <Show when={active() === "settings-danger"}>
-            <SettingsGroup
-              id="settings-danger"
-              title={m.settings_group_danger()}
-              help={m.settings_group_danger_help()}
-              danger
-            >
-              <div class={cardClass(true)}>
-                <Row label={m.lock()} help={m.settings_lock_help()}>
-                  <Button
-                    class="h-11 border-danger/40 text-danger hover:bg-danger/10 md:h-8"
-                    onClick={() => props.onLock()}
-                  >
-                    <Icon icon={Lock} /> {m.lock()}
-                  </Button>
-                </Row>
-              </div>
             </SettingsGroup>
           </Show>
         </div>

@@ -6,6 +6,7 @@
  * Without AK it is only ciphertext. A file that is missing, damaged or of another account counts as
  * none and is replaced at the next write.
  */
+import type { StateKeeper as WrittenKeeper } from "@kennwort/client/session/open-account.ts";
 import type { KeptState } from "@kennwort/client/session/state-sync.ts";
 import { bytes, encodeBytes } from "@kennwort/core";
 import { readPrivate, writePrivate } from "./private-file.ts";
@@ -41,4 +42,17 @@ export const stateKeeper = (path: string): StateKeeper => ({
       path,
       `${JSON.stringify({ version: VERSION, counter: kept.counter, sealed: encodeBytes(kept.sealed) })}\n`,
     ),
+});
+
+/**
+ * Where a command keeps the state it wrote: merged with the one in the file (packages/client,
+ * keptWith), so it does not take back what another command kept meanwhile. Read and write follow
+ * each other without a pause, but nothing locks the file: of two commands that write in the same
+ * moment, one may replace what the other kept in that moment (docs/sicherheitsdesign.md, P-03).
+ */
+export const keeperFor = (kept: StateKeeper): WrittenKeeper => ({
+  keepState: async (_accountId, merged) => {
+    const state = merged(kept.read());
+    return state !== undefined && kept.keep(state);
+  },
 });

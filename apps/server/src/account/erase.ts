@@ -18,6 +18,7 @@ import {
   entryRecords,
   entryShares,
   invitations,
+  knownDevices,
   loginChallenges,
   loginFailures,
   loginKeys,
@@ -60,7 +61,8 @@ export const eraseVault = (tx: Tx, vaultId: string) => {
  */
 export const eraseAccount = (tx: Tx, accountId: string, keepPublic: boolean) => {
   // Its sessions, passkeys and Better Auth sign-in go with the user (on delete cascade)
-  tx.delete(deviceSessions).where(eq(deviceSessions.accountId, accountId)).run();
+  for (const table of [deviceSessions, knownDevices])
+    tx.delete(table).where(eq(table.accountId, accountId)).run();
   tx.delete(authUser).where(eq(authUser.id, accountId)).run();
   for (const table of [loginKeys, loginChallenges, loginFailures, pairings])
     tx.delete(table).where(eq(table.accountId, accountId)).run();

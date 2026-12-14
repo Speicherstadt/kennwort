@@ -3,6 +3,7 @@
 import { describe, expect, it } from "bun:test";
 import {
   AuditExport,
+  deleteVault,
   EmergencyListWire,
   EmergencyVaultsWire,
   encodeBytes,
@@ -299,6 +300,34 @@ describe("revoking and what the grantee reads (P-14)", () => {
     expect(posted.status).toBe(201);
     await e.annaRequests(grant);
     e.w.o.setup.clock.advance(7 * DAY * 1000);
+    const shown = await e.request(`/api/emergency/${e.jonasIdText}/vaults`, {
+      token: e.w.annaToken,
+    });
+    expect(EmergencyVaultsWire.parse(await shown.json()).vaults).toEqual([]);
+  });
+
+  it("lets out no key of a vault a manager deleted since the grant (issue #177)", async () => {
+    // Review of #177: a deletion drops every wrapped key of the vault; the one wrapped to the
+    // grantee in the grant's package is one of them (P-06)
+    const e = await weberWithBuero();
+    const { grant } = await e.grant();
+    const trust = {
+      rootPublicKey: e.w.o.company.rootPublicKey,
+      certificates: new Map([[idKey(e.jonas.id), e.w.o.company.certificate]]),
+      now: e.seconds(),
+    };
+    const state = verifyLog(e.buero.ring.vaultId, [e.buero.genesis], trust);
+    if (!state.ok) throw new Error(state.error);
+    const signer = { accountId: e.jonas.id, edSecretKey: e.jonas.edSecretKey };
+    const gone = deleteVault(signer, state.value, e.buero.ring.vaultId, e.seconds());
+    const posted = await e.request(`/api/vaults/${e.vaultId}/log`, {
+      body: { entry: toWire(gone) },
+    });
+    expect(posted.status).toBe(201);
+    await e.annaRequests(grant);
+    e.w.o.setup.clock.advance(7 * DAY * 1000);
+    const released = ReleaseWire.parse(await (await e.release()).json());
+    expect(released.packages.vaults.map((p) => encodeBytes(p.vaultId))).toEqual([]);
     const shown = await e.request(`/api/emergency/${e.jonasIdText}/vaults`, {
       token: e.w.annaToken,
     });

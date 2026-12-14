@@ -134,6 +134,7 @@ export const PrivacyPage = (props: PrivacyPageProps) => {
               m.privacy_stored_devices(),
               m.privacy_stored_notifications(),
               m.privacy_stored_audit(),
+              m.privacy_stored_log(),
             ]}
           />
           <h3 class="mt-2 text-[13px] font-semibold">{m.privacy_never_title()}</h3>

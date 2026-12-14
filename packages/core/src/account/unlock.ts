@@ -1,11 +1,14 @@
 /**
  * Unlocking (P-03): the passphrase with the Secret Key or the Recovery Key opens AK, AK opens the
  * key block and the account state. The AAD names account and way, so a ciphertext of another
- * account or way does not open.
+ * account or way does not open. A box of AK that the account state saw replaced by a new
+ * passphrase (issue #185) is one the server plays back: it opens nothing. A copy of AK opened from
+ * a box is handed out or overwritten, never left behind on a way that fails.
  */
 import { type KeyBlock, openAccountKey, openKeyBlock, passphraseKeys } from "@kennwort/crypto";
 import { followRoot } from "../membership/root-change.ts";
 import { err, ok, type Result } from "../result.ts";
+import { isRetiredBox } from "./retired-unlock.ts";
 import { type AccountState, openState } from "./state.ts";
 
 export type Stored = {
@@ -23,9 +26,12 @@ export type Stored = {
 };
 
 export type Unlocked = { accountKey: Uint8Array; keyBlock: KeyBlock; state: AccountState };
-export type UnlockError = "wrong-key" | "damaged";
+export type UnlockError = "wrong-key" | "damaged" | "rolled-back";
 
-/** AK already in hand (a new device got it in its package, P-04): open key block and state */
+/**
+ * AK already in hand (a new device got it in its package, P-04): open key block and state. AK stays
+ * the caller's, whatever the outcome.
+ */
 export const unlockWithAccountKey = (
   accountKey: Uint8Array,
   stored: Stored,
@@ -38,6 +44,16 @@ export const unlockWithAccountKey = (
   return ok({ accountKey, keyBlock: followRoot(keyBlock.value, state.value), state: state.value });
 };
 
+/** AK opened from a box of the server: key block and state, else that copy is overwritten */
+export const unlockOpened = (
+  accountKey: Uint8Array,
+  stored: Stored,
+): Result<Unlocked, UnlockError> => {
+  const unlocked = unlockWithAccountKey(accountKey, stored);
+  if (!unlocked.ok) accountKey.fill(0);
+  return unlocked;
+};
+
 export const unlockWithPassphrase = (
   stored: Stored,
   passphrase: string,
@@ -48,7 +64,13 @@ export const unlockWithPassphrase = (
   const accountKey = openAccountKey(unlock, stored.unlock.passphrase, stored.accountId, {
     kind: "passphrase",
   });
-  return accountKey.ok ? unlockWithAccountKey(accountKey.value, stored) : err("wrong-key");
+  if (!accountKey.ok) return err("wrong-key");
+  const unlocked = unlockOpened(accountKey.value, stored);
+  if (!unlocked.ok || !isRetiredBox(unlocked.value.state, stored.unlock.passphrase))
+    return unlocked;
+  // Nothing of a played-back box stays in memory
+  accountKey.value.fill(0);
+  return err("rolled-back");
 };
 
 export const unlockWithRecoveryKey = (
@@ -58,5 +80,5 @@ export const unlockWithRecoveryKey = (
   const accountKey = openAccountKey(recoveryKey, stored.unlock.recovery, stored.accountId, {
     kind: "recovery",
   });
-  return accountKey.ok ? unlockWithAccountKey(accountKey.value, stored) : err("wrong-key");
+  return accountKey.ok ? unlockOpened(accountKey.value, stored) : err("wrong-key");
 };

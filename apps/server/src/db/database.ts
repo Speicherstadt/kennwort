@@ -17,11 +17,15 @@ export const openDatabase = (path: string) => {
 
 export type Db = ReturnType<typeof openDatabase>;
 
+/** The hash drizzle-orm writes into __drizzle_migrations for a migration */
+export const migrationHash = (migration: EmbeddedMigration) =>
+  createHash("sha256").update(migration.sql).digest("hex");
+
 const toMeta = (migration: EmbeddedMigration) => ({
   sql: migration.sql.split("--> statement-breakpoint"),
   bps: migration.breakpoints,
   folderMillis: migration.when,
-  hash: createHash("sha256").update(migration.sql).digest("hex"),
+  hash: migrationHash(migration),
 });
 
 // drizzle-orm's migrator does the same with migrations read from a folder; dialect and session

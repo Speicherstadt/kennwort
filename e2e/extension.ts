@@ -16,9 +16,13 @@ export const launchExtension = async (
   colorScheme: "light" | "dark",
   build: "chrome" | "e2e" = "chrome",
   deviceScaleFactor = 1,
+  /** The profile of an earlier launch, for a restart of the browser; `close` removes it */
+  profile?: string,
+  /** An X display to show a real window on (":99"), for input the browser itself handles */
+  display?: string,
 ) => {
   const extension = join(dist, build);
-  const userDataDir = mkdtempSync(join(tmpdir(), "kennwort-extension-"));
+  const userDataDir = profile ?? mkdtempSync(join(tmpdir(), "kennwort-extension-"));
   const executablePath = process.env.CHROMIUM_PATH;
   const context = await chromium.launchPersistentContext(userDataDir, {
     // The bundled headless shell cannot load extensions; the full Chromium can, headless too
@@ -27,13 +31,26 @@ export const launchExtension = async (
     colorScheme,
     viewport: { width: 360, height: 600 },
     deviceScaleFactor,
+    ...(display ? { headless: false, env: { ...process.env, DISPLAY: display } } : {}),
     args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
   });
   return {
     context,
+    userDataDir,
+    /** Closes the browser and keeps its profile, as closing a real browser does */
+    quit: () => context.close(),
     close: () =>
       context.close().finally(() => rmSync(userDataDir, { recursive: true, force: true })),
   };
+};
+
+/**
+ * What the extension keeps on the disk (chrome.storage.local): the account state sealed under AK
+ * with its counter, and nothing else (#189, apps/extension/src/disk-state.ts)
+ */
+export const expectOnlySealedStateOnDisk = (local: object) => {
+  expect(Object.keys(local)).toEqual(["kennwort-state"]);
+  expect(Object.keys(Object.values(local)[0] as object).sort()).toEqual(["counter", "sealed"]);
 };
 
 /** The extension's service worker, where the test reads the browser's storage areas */

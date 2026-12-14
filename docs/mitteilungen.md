@@ -21,23 +21,29 @@ offen ist.
 Unter **Mitteilungen** steht jede mit Datum. Ein Tipp auf den Text führt dorthin, wo du etwas tun
 kannst – zur Mitgliederliste, zu den Tresoren, zum Notfallzugriff – und zählt die Mitteilung als
 gelesen. **Gelesen** und **Alle gelesen** tun das, ohne die Seite zu wechseln; der Papierkorb
-löscht eine Mitteilung. Kennwort hebt für jedes Konto die neuesten 200 auf.
+löscht eine Mitteilung. Kennwort hebt für jedes Konto die neuesten 200 auf. Die Mitteilung über ein
+neues Gerät bleibt auf diesem Gerät sieben Tage lang stehen, wie sie ist: Als gelesen markieren
+oder löschen kann sie bis dahin nur ein Gerät, das dein Konto schon vorher kannte
+([Konto](konto.md#gerate)), und neuere Mitteilungen verdrängen sie in dieser Zeit nicht.
 
 | Mitteilung | Bekommst du, wenn … |
 | --- | --- |
 | „Anna bittet um Zugriff auf Büro.“ | du einen Tresor verwaltest und jemand Zugriff anfragt |
 | „Jonas hat dich in Büro aufgenommen.“ | ein Verwalter dich in einen Tresor aufnimmt |
+| „Jonas hat einen Tresor umbenannt: Werkstatt.“ / „Jonas hat den Tresor Büro gelöscht.“ | ein Verwalter einen Tresor umbenennt oder löscht, in dem du Mitglied bist |
 | „Jonas hat einen Eintrag mit dir geteilt.“ | dir jemand einen einzelnen Eintrag teilt |
-| „Anna hat deine Einladung angenommen.“ | jemand deine Einladung annimmt – vergleiche den Code und bestätige die Person |
+| „Anna hat deine Einladung angenommen.“ | jemand deine Einladung annimmt – bestätige die Person unter **Team → Mitglieder**; die Schlüssel prüft dein Gerät dabei selbst |
 | „Anna hat neue Schlüssel.“ | du Inhaber oder Admin bist und jemand neue Schlüssel erstellt hat |
 | „Jonas hat den Firmenschlüssel gewechselt.“ | der Inhaber den Firmenschlüssel wechselt – bestätige den Wechsel |
 | „Anna bittet um Notfallzugriff.“ | jemand, dem du Notfallzugriff gegeben hast, ihn anfragt – widersprich in der Wartezeit, wenn du das nicht willst |
 | „Jonas hat auf deine Bitte um Notfallzugriff geantwortet.“ / „… hat dir Notfallzugriff gegeben.“ | du Vertrauensperson bist |
 | „Jonas hat dein Konto auf einem neuen Gerät wiederhergestellt.“ | ein Inhaber dein Konto über die Firmen-Recovery wiederherstellt |
 | „Einer deiner Einmal-Links wurde abgerufen.“ | jemand einen deiner Einmal-Links öffnet |
+| „Ein neues Gerät hat sich bei deinem Konto angemeldet. …“ | sich ein Gerät anmeldet, das dein Konto noch nicht kannte – warst das nicht du, melde es in der [Geräteliste](konto.md#gerate) ab und [erneuere deine Schlüssel](konto.md#schlussel-erneuern) |
 | „Mehrere Anmeldungen an deinem Konto … sind fehlgeschlagen.“ | sich jemand fünfmal in 15 Minuten vergeblich mit Passphrase oder Recovery Key an deinem Konto anmelden wollte – warst du das nicht, sieh unter **Einstellungen** nach, ob du alle Geräte kennst; dein Konto bleibt für dich offen |
 | „Sandra hat sich über den Anmeldedienst angemeldet und wartet auf den Code-Vergleich.“ | du Inhaber oder Admin bist und jemand über den [Anmeldedienst](anmeldedienst.md) beigetreten ist |
 | „Eine neuere Version von Kennwort ist erschienen. …“ | du Inhaber oder Admin bist und ein neues Release erschienen ist; einmal je Release, abschaltbar für den ganzen Server ([Updates](updates.md)) |
+| „Das automatische Backup eures Servers ist gescheitert. …“ / „Das letzte Backup eures Servers ist zu alt. …“ | du Inhaber oder Admin bist und der Server sein Backup nicht schreiben konnte oder das letzte älter als die Frist ist; einmal je Störung ([Backups](backup.md#die-mitteilung)) |
 
 Die Namen setzt deine App selbst ein, aus dem, was sie geprüft hat; der Server schickt nur IDs.
 Kennt sie jemanden noch nicht, steht dort „Jemand“.

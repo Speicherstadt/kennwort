@@ -14,6 +14,7 @@
  * code (review of K-303; F-02 says nothing about who wrapped).
  */
 import {
+  assertNotOverwritten,
   constantTimeEqual,
   decode,
   deviceFingerprint,
@@ -88,13 +89,15 @@ export const sealDevicePackage = (
   oneTimePublicKey: Uint8Array,
   pairingSecret: Uint8Array,
   content: DevicePackage,
-) =>
-  sealParts("device", oneTimePublicKey, pairingSecret, [
+) => {
+  assertNotOverwritten(content.accountKey);
+  return sealParts("device", oneTimePublicKey, pairingSecret, [
     content.accountKey,
     content.accountId,
     content.secretKey,
     content.stateHash,
   ]);
+};
 
 export const openDevicePackage = (
   oneTimeSecretKey: Uint8Array,
@@ -119,12 +122,14 @@ export const sealRecoveryPackage = (
   oneTimePublicKey: Uint8Array,
   pairingSecret: Uint8Array,
   content: RecoveryPackage,
-) =>
-  sealParts("recovery-device", oneTimePublicKey, pairingSecret, [
+) => {
+  assertNotOverwritten(content.accountKey);
+  return sealParts("recovery-device", oneTimePublicKey, pairingSecret, [
     content.accountKey,
     content.accountId,
     content.stateHash,
   ]);
+};
 
 export const openRecoveryPackage = (
   keys: { secretKey: Uint8Array; publicKey: Uint8Array },

@@ -18,7 +18,13 @@ import {
   rootOf,
   rotateRoot,
 } from "@kennwort/core";
-import { comparisonCode, type RootChange, rootFingerprint, sealKeyBlock } from "@kennwort/crypto";
+import {
+  comparisonCode,
+  overwritten,
+  type RootChange,
+  rootFingerprint,
+  sealKeyBlock,
+} from "@kennwort/crypto";
 import type { MembersApi } from "../session/members-api.ts";
 import type { OpenAccount, Opened } from "../session/open-account.ts";
 import type { StateDeps } from "../session/state-sync.ts";
@@ -44,8 +50,12 @@ export const loadRoot = async (
   return company && rootOf(opened.state, company, seconds());
 };
 
-/** The key block under AK, naming the root the account state pinned, written back (P-07) */
-const keepKeyBlock = (api: Pick<RootDeps, "writeKeyBlock">, opened: Opened) => {
+/**
+ * The key block under AK, naming the root the account state pinned, written back (P-07); nothing
+ * once locking overwrote AK (P-03)
+ */
+const keepKeyBlock = async (api: Pick<RootDeps, "writeKeyBlock">, opened: Opened) => {
+  if (overwritten(opened.accountKey)) return false;
   const block = followRoot(opened.keyBlock, opened.state);
   const sealed = sealKeyBlock(opened.accountKey, opened.accountId, block);
   const proof = proveKeyBlock(block.ed.secretKey, encodeBytes(opened.accountId), sealed);

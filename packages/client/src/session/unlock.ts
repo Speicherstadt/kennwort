@@ -3,7 +3,13 @@
  * extension: sign in with the sign-in key, load the ciphertexts, open them. What is open stays in
  * memory (the web app) or in chrome.storage.session (the extension), never on the disk.
  */
-import { type Derive, type Stored, unlockWithPassphrase } from "@kennwort/core";
+import {
+  type AccountState,
+  type Derive,
+  isRetiredBox,
+  type Stored,
+  unlockWithPassphrase,
+} from "@kennwort/core";
 import type { AccountApi } from "./api.ts";
 import type { Opened } from "./open-account.ts";
 
@@ -16,6 +22,8 @@ export type SessionError =
   | "too-many-requests"
   | "wrong-passphrase"
   | "wrong-recovery-key"
+  /** The server served a box of AK that a new passphrase replaced (issue #185) */
+  | "rolled-back"
   | "unreachable"
   | "unexpected";
 export type Outcome<T> = { ok: true; value: T } | { ok: false; error: SessionError };
@@ -26,6 +34,21 @@ export const signInError = (error: string): SessionError =>
     : error === "too-many-requests" || error === "locked"
       ? "too-many-requests"
       : "unexpected";
+
+/**
+ * True when the box of AK an unlock came from is one this state saw replaced by a new passphrase
+ * (issue #185): the server played an old answer back. Every client asks again once it has merged
+ * the state it kept into the served one, which a server that plays the old state back too cannot
+ * reach (E-07, E-13).
+ */
+export const playedBack = (state: AccountState, stored: Stored) =>
+  isRetiredBox(state, stored.unlock.passphrase);
+
+const UNLOCK_ERRORS = {
+  "wrong-key": "wrong-passphrase",
+  "rolled-back": "rolled-back",
+  damaged: "unexpected",
+} as const;
 
 /** What an unlock with the server gives: the open account and the ciphertexts it was opened from */
 export type Unlock = { opened: Opened; stored: Stored };
@@ -51,8 +74,7 @@ export const signInAndUnlock = async (
   const stored = await api.keys(signedIn.token);
   if (!stored) return { ok: false, error: "unexpected" };
   const unlocked = unlockWithPassphrase(stored, passphrase, secretKey, derive);
-  if (!unlocked.ok)
-    return { ok: false, error: unlocked.error === "wrong-key" ? "wrong-passphrase" : "unexpected" };
+  if (!unlocked.ok) return { ok: false, error: UNLOCK_ERRORS[unlocked.error] };
   return {
     ok: true,
     value: { opened: { ...unlocked.value, accountId, token: signedIn.token }, stored },

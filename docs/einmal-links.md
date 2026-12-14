@@ -55,7 +55,9 @@ Link noch öffnen lässt, oder dass er jetzt verbraucht ist. Ist er abgelaufen, 
 schon so oft geöffnet wie erlaubt, sagt die Seite das, und die Person bittet dich um einen neuen.
 
 Den Schlüssel liest die Seite aus dem Teil des Links hinter dem `#` und nimmt ihn sofort aus der
-Adresszeile und dem Verlauf des Browsers. Die Seite sendet keine Statistiken und keinen Referrer.
+Adresszeile und dem Verlauf des Browsers. Wer die Seite nach dem Abruf neu lädt, sieht den Inhalt
+deshalb nicht noch einmal; die Seite sagt dann, dass der Link hier schon geöffnet wurde und der
+Abruf gezählt hat. Dafür merkt sich der Tab nur die Kennung des Links, nie den Schlüssel. Die Seite sendet keine Statistiken und keinen Referrer.
 
 ## Deine Links
 

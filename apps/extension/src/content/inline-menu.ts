@@ -12,9 +12,12 @@
  * Events the page makes up itself (`isTrusted` false) open nothing. A script's `field.focus()`
  * still counts as trusted and can open the menu; it cannot fill: that takes a real click or Enter
  * in the menu once it has been visible for 500 ms (review of K-403).
+ *
+ * A one-time code (#183) is treated like the password and passes the same checks; it is written
+ * only into a field the page marked for a code, on which this script opened the menu.
  */
 import { type ContentMessage, contentMessage, newNonce } from "../fill/messages.ts";
-import { fillLogin } from "./fill-in.ts";
+import { fillCode, fillLogin } from "./fill-in.ts";
 import { type Login, loginOf } from "./login-fields.ts";
 import type { MenuFrame } from "./menu-frame.ts";
 
@@ -31,7 +34,7 @@ export type InlineMenuDeps = {
 
 /** What a fill answers the worker */
 export type FillAnswer =
-  | { ok: true }
+  | { ok: true; field?: "code" }
   | { ok: false; error: "menu-hidden" | "menu-moved" | "no-field" };
 
 type Sender = { id?: string; tab?: unknown };
@@ -52,12 +55,19 @@ export const createInlineMenu = (deps: InlineMenuDeps) => {
     field?.focus();
   };
 
-  const fill = (message: Extract<ContentMessage, { type: "kennwort-fill" }>): FillAnswer => {
+  const fill = (
+    message: Extract<ContentMessage, { type: "kennwort-fill" | "kennwort-fill-code" }>,
+  ): FillAnswer => {
     if (!opened) return { ok: false, error: "menu-hidden" };
     if (message.host !== deps.host().replace(/\.$/, "")) return { ok: false, error: "menu-moved" };
     if (!deps.frame.isClear()) return { ok: false, error: "menu-hidden" };
-    const filled = fillLogin(opened.login, message);
-    closeAndReturn();
+    const filled =
+      message.type === "kennwort-fill"
+        ? fillLogin(opened.login, message)
+        : fillCode(opened.login, message.code);
+    // A menu that still copies the code closes itself (kennwort-menu-close); every other one now
+    const keep = filled && message.type === "kennwort-fill" && message.keep === true;
+    if (!keep) closeAndReturn();
     return filled ? { ok: true } : { ok: false, error: "no-field" };
   };
 
@@ -96,7 +106,7 @@ export const createInlineMenu = (deps: InlineMenuDeps) => {
       switch (message.type) {
         // The worker asks which frame opened this menu; only this one knows the nonce
         case "kennwort-owns":
-          return { ok: true };
+          return opened.login.code ? { ok: true, field: "code" } : { ok: true };
         case "kennwort-menu-size":
           deps.frame.resize(message.height);
           return undefined;
@@ -104,6 +114,7 @@ export const createInlineMenu = (deps: InlineMenuDeps) => {
           closeAndReturn();
           return undefined;
         case "kennwort-fill":
+        case "kennwort-fill-code":
           return fill(message);
       }
     },

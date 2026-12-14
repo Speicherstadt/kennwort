@@ -15,11 +15,11 @@ import {
 } from "@kennwort/ui/icons";
 import type { JSX } from "@solidjs/web";
 import { For, Show } from "solid-js";
-import { company, entries as demoEntries, vaults } from "../demo.ts";
+import { company, entries as demoEntries } from "../demo.ts";
 import { toChangeCount } from "../filter.ts";
 import type { Navigation } from "../navigation.ts";
 import type { ListFilter } from "../routes.ts";
-import { membersOf, type ShownVault } from "./entry-list.tsx";
+import { listedVaults, type ShownVault } from "./entry-list.tsx";
 import { Link } from "./link.tsx";
 
 const sameFilter = (a: ListFilter, b: ListFilter) =>
@@ -90,24 +90,6 @@ const Heading = (props: { children: JSX.Element }) => (
   </h2>
 );
 
-/** A loaded vault as the sidebar names it; `log` counts its people where the app loaded it */
-type SidebarVault = { id: string; name: string; members: number };
-
-/**
- * The vaults the app loaded, or the demo's while there are none (K-305 replaces them): the
- * personal vault (only this account in it) first, then the shared ones
- */
-const sidebarVaults = (loaded: ShownVault[] | undefined): SidebarVault[] => {
-  const all = loaded
-    ? loaded.map((v) => ({
-        id: v.idText,
-        name: v.name ?? m.vaults_unnamed(),
-        members: membersOf(v),
-      }))
-    : vaults.map((v) => ({ ...v, members: (v as { members?: number }).members ?? 1 }));
-  return [...all.filter((v) => v.members <= 1), ...all.filter((v) => v.members > 1)];
-};
-
 /** A shared vault's people: a small Users icon and their number, named for screen readers */
 const MemberCount = (props: { count: number }) => (
   <span
@@ -154,7 +136,12 @@ export const Sidebar = (props: {
         filter={{ kind: "to-change" }}
         icon={TriangleExclamationPoint}
         label={m.nav_to_change()}
-        trailing={<Badge variant="outline">{toChangeCount(props.entries ?? demoEntries)}</Badge>}
+        trailing={
+          // No „0“: a count is there only when there is something to count (issue 199)
+          <Show when={toChangeCount(props.entries ?? demoEntries)}>
+            {(count) => <Badge variant="outline">{count()}</Badge>}
+          </Show>
+        }
       />
       <Show when={props.entries?.some((entry) => entry.sharedBy !== undefined)}>
         <Item
@@ -180,7 +167,7 @@ export const Sidebar = (props: {
         </Link>
       </Show>
       <Heading>{m.nav_vaults()}</Heading>
-      <For each={sidebarVaults(props.vaults)}>
+      <For each={listedVaults(props.vaults)}>
         {(vault) => (
           <Item
             nav={props.nav}

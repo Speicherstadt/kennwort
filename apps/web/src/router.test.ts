@@ -25,6 +25,7 @@ describe("routes", () => {
       ["/vaults", { page: "vaults" }],
       ["/import", { page: "import" }],
       ["/renew", { page: "renew" }],
+      ["/passphrase", { page: "passphrase" }],
       ["/setup", { page: "setup" }],
       ["/unlock", { page: "unlock" }],
       ["/recover", { page: "recover" }],

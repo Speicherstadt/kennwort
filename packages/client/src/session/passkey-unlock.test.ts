@@ -288,6 +288,32 @@ describe("setting up a passkey to unlock (K-707)", () => {
     });
   });
 
+  it("seals nothing and takes the passkey back when the account locks during the ceremony", async () => {
+    const s = server();
+    let current: Opened | undefined = s.opened();
+    const held = current;
+    const opened = () => current;
+    const updateState = stateUpdater(opened, (value) => {
+      current = value;
+    });
+    const webAuthn = authenticator();
+    const locking: WebAuthn = {
+      ...webAuthn,
+      create: async (options) => {
+        held.accountKey.fill(0);
+        current = undefined;
+        return webAuthn.create(options);
+      },
+    };
+    const result = await setUpPasskeyUnlock(deps(s, locking), { opened, updateState });
+    expect(result).toEqual({ ok: false, error: "locked" });
+    expect(s.sent.filter((c) => c.method === "PUT")).toEqual([]);
+    expect(s.sent.at(-1)).toMatchObject({
+      method: "DELETE",
+      path: `/api/account/unlock-passkeys/${credentialId}`,
+    });
+  });
+
   it("takes the passkey back when the state cannot be written", async () => {
     const s = server({ failState: true });
     const { result } = await setUp(s);

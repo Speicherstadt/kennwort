@@ -3,8 +3,9 @@
  * Playwright's Firefox and WebKit, which cannot load extensions (K-407). Injected with
  * addInitScript before the popup's own code; serialised, so it closes over nothing.
  *
- * It is a stand-in for the browser, not for Kennwort: the session area is a Map in the page's
- * memory, with setAccessLevel only where the browser has it (Chrome, Safari 17.1+; not Firefox),
+ * It is a stand-in for the browser, not for Kennwort: the session area and the local area (the
+ * disk, where only the sealed account state goes, #189) are Maps in the page's memory, with
+ * setAccessLevel only where the browser has it (Chrome, Safari 17.1+; not Firefox),
  * the lock alarm only records when it would ring, and the windows API is missing in the Firefox
  * build as on Firefox for Android. What the test checks (the unlock against the real server,
  * what lands in the session area, the lock) is the popup's own code, as built for that browser.
@@ -21,44 +22,51 @@ export type ApiOptions = {
 /** What the test reads back through `globalThis.kennwortTest` */
 export type ApiRecord = {
   session: Record<string, unknown>;
+  /** What the popup put on the disk (chrome.storage.local) */
+  local: Record<string, unknown>;
   accessLevel: string | undefined;
+  localAccessLevel: string | undefined;
   alarms: Record<string, number>;
 };
 
 export const installBrowserApi = (options: ApiOptions) => {
   const session = new Map<string, unknown>();
+  const local = new Map<string, unknown>();
   const alarms = new Map<string, number>();
-  const record: { accessLevel: string | undefined } = { accessLevel: undefined };
-  const listeners: ((changes: Record<string, unknown>) => void)[] = [];
+  type Levels = { accessLevel: string | undefined; localAccessLevel: string | undefined };
+  const record: Levels = { accessLevel: undefined, localAccessLevel: undefined };
   const copy = (value: unknown) => JSON.parse(JSON.stringify(value)) as unknown;
-  const changed = (keys: string[]) => {
-    const changes = Object.fromEntries(keys.map((key) => [key, { newValue: session.get(key) }]));
-    for (const listener of listeners) listener(changes);
-  };
-  const area = {
-    get: async (key: string | null) =>
-      Object.fromEntries(
-        [...session].filter(([name]) => key === null || name === key).map(([n, v]) => [n, copy(v)]),
-      ),
-    set: async (items: Record<string, unknown>) => {
-      for (const [name, value] of Object.entries(items)) session.set(name, copy(value));
-      changed(Object.keys(items));
-    },
-    remove: async (key: string) => {
-      session.delete(key);
-      changed([key]);
-    },
-    onChanged: {
-      addListener: (listener: (changes: Record<string, unknown>) => void) =>
-        listeners.push(listener),
-    },
-    ...(options.accessLevel
-      ? {
-          setAccessLevel: async ({ accessLevel }: { accessLevel: string }) => {
-            record.accessLevel = accessLevel;
-          },
-        }
-      : {}),
+  const areaOver = (items: Map<string, unknown>, level: keyof Levels) => {
+    const listeners: ((changes: Record<string, unknown>) => void)[] = [];
+    const changed = (keys: string[]) => {
+      const changes = Object.fromEntries(keys.map((key) => [key, { newValue: items.get(key) }]));
+      for (const listener of listeners) listener(changes);
+    };
+    return {
+      get: async (key: string | null) =>
+        Object.fromEntries(
+          [...items].filter(([name]) => key === null || name === key).map(([n, v]) => [n, copy(v)]),
+        ),
+      set: async (values: Record<string, unknown>) => {
+        for (const [name, value] of Object.entries(values)) items.set(name, copy(value));
+        changed(Object.keys(values));
+      },
+      remove: async (key: string) => {
+        items.delete(key);
+        changed([key]);
+      },
+      onChanged: {
+        addListener: (listener: (changes: Record<string, unknown>) => void) =>
+          listeners.push(listener),
+      },
+      ...(options.accessLevel
+        ? {
+            setAccessLevel: async ({ accessLevel }: { accessLevel: string }) => {
+              record[level] = accessLevel;
+            },
+          }
+        : {}),
+    };
   };
   const tab = { id: 1, url: options.pageUrl };
   const chrome = {
@@ -68,7 +76,10 @@ export const installBrowserApi = (options: ApiOptions) => {
       sendMessage: async () => undefined,
       onMessage: { addListener: () => {} },
     },
-    storage: { session: area },
+    storage: {
+      session: areaOver(session, "accessLevel"),
+      local: areaOver(local, "localAccessLevel"),
+    },
     alarms: {
       create: async (name: string, info: { when: number }) => {
         alarms.set(name, info.when);
@@ -83,7 +94,9 @@ export const installBrowserApi = (options: ApiOptions) => {
   const test = {
     read: (): ApiRecord => ({
       session: Object.fromEntries(session),
+      local: Object.fromEntries(local),
       accessLevel: record.accessLevel,
+      localAccessLevel: record.localAccessLevel,
       alarms: Object.fromEntries(alarms),
     }),
   };

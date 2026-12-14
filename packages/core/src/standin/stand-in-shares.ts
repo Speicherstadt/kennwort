@@ -6,7 +6,7 @@
  */
 import { z } from "zod";
 import { encodeBytes } from "../sync/bytes.ts";
-import { type EntryRecord, parseJson, recordToWire } from "../sync/record.ts";
+import { type EntryRecord, isTombstone, parseJson, recordToWire } from "../sync/record.ts";
 import { Share, shareToWire } from "../sync/share.ts";
 import { json, notFound } from "./answers.ts";
 
@@ -50,7 +50,9 @@ export const standInShares = ({ sessions, now, newest }: Deps) => {
     if (encodeBytes(share.sharer) !== session.accountId) return json({ error: "forbidden" }, 403);
     const recipient = encodeBytes(share.recipient);
     if (!isColleague(session, recipient)) return json({ error: "invalid" }, 400);
-    if (!newest(vaultId, entryId)) return notFound();
+    const record = newest(vaultId, entryId);
+    // Nothing to share: no such entry, or one deleted for good
+    if (!record || isTombstone(record)) return notFound();
     shares.set(keyOf(vaultId, entryId, recipient), share);
     return json({ stored: true });
   };
@@ -99,5 +101,11 @@ export const standInShares = ({ sessions, now, newest }: Deps) => {
     return json(recordToWire(newest(vaultId, entryId) as EntryRecord));
   };
 
-  return { inVault, shared };
+  /** Drops every share of an entry: it was deleted for good (P-09) */
+  const drop = (vaultId: string, entryId: string) => {
+    for (const key of [...shares.keys()])
+      if (key.startsWith(keyOf(vaultId, entryId, ""))) shares.delete(key);
+  };
+
+  return { inVault, shared, drop };
 };

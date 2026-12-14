@@ -2,21 +2,40 @@
  * The sync API under /api (K-204, docs/sicherheitsdesign.md P-21): vaults, entry records with all
  * their versions, and a live stream (SSE) that names each new version. The server checks what it
  * can without keys: the company, that the session is a current member of the vault by its stored
- * log (to read) and an editor or manager (to write), the next version number and that the session
- * signed as itself; signatures, roles and contents are still the client's to check (P-09).
+ * log (to read) and an editor or manager (to write), the next version number, that the session
+ * signed as itself, that nothing but a tombstone follows a tombstone and that a tombstone, which
+ * makes the server delete, carries its author's signature; other signatures, roles and contents
+ * are still the client's to check (P-09).
  */
-import { bytes, EntryRecord, encodeBytes, recordToWire } from "@kennwort/core";
+import {
+  bytes,
+  EntryRecord,
+  encodeBytes,
+  isSignedBy,
+  isTombstone,
+  recordToWire,
+} from "@kennwort/core";
+import { eq } from "drizzle-orm";
 import type { Context } from "hono";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { streamSSE } from "hono/streaming";
 import { z } from "zod";
 import type { Db } from "../db/database.ts";
+import { accountKeys } from "../db/schema.ts";
+import type { NotificationHub } from "../notifications/notify.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
 import type { Hub, LiveChange } from "./hub.ts";
 import { currentEpoch, currentMembers } from "./vault-chain.ts";
 
-export type SyncDeps = { db: Db; hub: Hub; now: () => number; keepAliveMs?: number };
+export type SyncDeps = {
+  db: Db;
+  hub: Hub;
+  /** The accounts' own live channels (P-24): each member's hears which vault changed */
+  accounts?: NotificationHub;
+  now: () => number;
+  keepAliveMs?: number;
+};
 
 const VaultRequest = z.object({ id: bytes(16) });
 /** One record holds one entry; 1 MiB leaves room for attachments' keys, not for files */
@@ -42,7 +61,24 @@ const audienceOf = (db: Db, c: Context<TenantEnv>, vaultId: string, now: number)
     ),
   );
 
-export const syncRoutes = ({ db, hub, now, keepAliveMs = 20_000 }: SyncDeps) =>
+/**
+ * Whether the record carries its author's signature, by the key the server holds for the account.
+ * Asked of a tombstone only, which makes the server delete: a session alone, a stolen token
+ * without the account's keys, then deletes nothing (P-09). A renewal of the keys ends the
+ * account's other sessions (P-12), so whoever writes now signs with the key held now
+ */
+const signedByAuthor = (db: Db, record: EntryRecord) => {
+  const keys = db
+    .select({ edPublicKey: accountKeys.edPublicKey })
+    .from(accountKeys)
+    .where(eq(accountKeys.accountId, encodeBytes(record.author)))
+    .get();
+  return (
+    keys !== undefined && isSignedBy({ edPublicKey: new Uint8Array(keys.edPublicKey) }, record)
+  );
+};
+
+export const syncRoutes = ({ db, hub, accounts, now, keepAliveMs = 20_000 }: SyncDeps) =>
   new Hono<TenantEnv>()
     .post("/vaults", async (c) => {
       const parsed = VaultRequest.safeParse(await c.req.json().catch(() => undefined));
@@ -88,20 +124,27 @@ export const syncRoutes = ({ db, hub, now, keepAliveMs = 20_000 }: SyncDeps) =>
         // Signed as someone else: the client would refuse it anyway, the server does not store it
         if (encodeBytes(parsed.data.author) !== c.var.session.accountId)
           return c.json({ error: "forbidden" }, 403);
+        if (isTombstone(parsed.data) && !signedByAuthor(db, parsed.data))
+          return c.json({ error: "forbidden" }, 403);
         const appended = c.var.scope.append(parsed.data, now(), currentEpoch(db, vaultId));
         if (!appended) return c.json(notFound, 404);
         if (!appended.stored) {
           const current = appended.current ? recordToWire(appended.current) : null;
           // A record in another epoch than the log's: an older key may be with someone who left
-          return appended.epoch
-            ? c.json({ error: "epoch", current }, 409)
+          if (appended.epoch) return c.json({ error: "epoch", current }, 409);
+          // An entry above a tombstone: what was deleted for good does not come back (P-09)
+          return appended.deleted
+            ? c.json({ error: "deleted", current }, 409)
             : c.json({ current }, 409);
         }
+        const audience = audienceOf(db, c, vaultId, now());
         hub.publish(vaultId, {
           entryId: encodeBytes(parsed.data.entryId),
           version: parsed.data.version,
-          audience: audienceOf(db, c, vaultId, now()),
+          audience,
         });
+        // One stream per account serves every vault: an app with many vaults needs no more (P-21)
+        for (const accountId of audience) accounts?.publish(accountId, { vault: vaultId });
         return c.json({ stored: true });
       },
     )

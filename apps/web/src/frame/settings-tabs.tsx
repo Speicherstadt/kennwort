@@ -2,7 +2,7 @@
 import { cn, m } from "@kennwort/ui";
 import { For } from "solid-js";
 
-export type SettingsTabGroup = { id: string; title: string; danger?: boolean };
+export type SettingsTabGroup = { id: string; title: string };
 
 export const SectionTabs = (props: {
   groups: SettingsTabGroup[];
@@ -51,12 +51,8 @@ export const SectionTabs = (props: {
               class={cn(
                 "min-h-11 shrink-0 rounded-lg px-3 py-2 text-left text-[13px] whitespace-nowrap transition-colors md:min-h-0 md:w-full md:py-1.5",
                 selected()
-                  ? group.danger
-                    ? "bg-danger/10 font-medium text-danger"
-                    : "bg-accent font-medium text-foreground"
-                  : group.danger
-                    ? "text-danger hover:bg-danger/10"
-                    : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+                  ? "bg-accent font-medium text-foreground"
+                  : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
               )}
               onClick={() => props.onSelect(group.id)}
               onKeyDown={(event) => onKeyDown(event, index())}

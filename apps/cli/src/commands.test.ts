@@ -141,6 +141,23 @@ describe("kennwort login", () => {
     expect(everything(h)).not.toContain("falsch-falsch");
   });
 
+  it("says when the server took a passphrase that a new one replaced (issue #185)", async () => {
+    const h = harness(
+      [
+        typed(SERVER),
+        typed(encodeBytes(device.accountId)),
+        typed(formatSecretKey(device.secretKey)),
+        typed(PASSPHRASE),
+      ],
+      { open: async () => ({ ok: false, error: "rolled-back" }) },
+    );
+    expect(await run(command("login"), h.deps)).toBe(1);
+    expect(readDevice(h.deps.devicePath)).toEqual({ ok: true, value: undefined });
+    expect(h.err).toEqual([
+      "Diese Passphrase wurde durch eine neue abgelöst, der Server hat sie trotzdem angenommen. Nichts wurde geöffnet; nimm die neue Passphrase und sag dem Betreiber des Servers Bescheid.",
+    ]);
+  });
+
   it("refuses plain HTTP to another machine before asking for any secret", async () => {
     const h = harness([typed("http://kennwort.weber-haustechnik.test")]);
     expect(await run(command("login"), h.deps)).toBe(1);

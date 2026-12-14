@@ -42,6 +42,8 @@ export const EntryContent = z.object({
   history: z.array(HistoryItem),
   /** Secrets someone who left could read, to be changed (P-11); absent when there are none */
   toChange: z.array(ChangeMark).optional(),
+  /** In the trash since then (Unix seconds); absent for an entry that is not (P-09) */
+  trashedAt: z.number().int().nonnegative().optional(),
 });
 
 export type Field = z.infer<typeof Field>;
@@ -103,6 +105,8 @@ const keepLost = (id: string, field: Field, gone: Field, now: number) => {
   };
 };
 
+const inTrash = (trashedAt: number | undefined) => (trashedAt === undefined ? {} : { trashedAt });
+
 export const mergeContent = (
   base: EntryContent,
   mine: EntryContent,
@@ -130,6 +134,7 @@ export const mergeContent = (
     tags: mergeTags(base.tags, mine.tags, theirs.tags),
     favorite: mergeScalar(base.favorite, mine.favorite, theirs.favorite),
     history: mergeHistory([theirs.history, mine.history, lost]),
+    ...inTrash(mergeScalar(base.trashedAt, mine.trashedAt, theirs.trashedAt)),
   };
   return withMarks(merged, mergeMarks(base, mine, theirs, fields));
 };

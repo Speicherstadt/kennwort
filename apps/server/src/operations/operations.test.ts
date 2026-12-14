@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   statSync,
   symlinkSync,
@@ -16,6 +17,7 @@ import { migrations } from "../db/migrations.gen.ts";
 import { companies } from "../db/schema.ts";
 import { backupDatabase, isIntact } from "./backup.ts";
 import { parseCommand, runCommand } from "./command.ts";
+import { lastBackupAt, recordBackup } from "./last-backup.ts";
 import { restoreDatabase } from "./restore.ts";
 
 const scratch = () => mkdtempSync(join(tmpdir(), "kennwort-ops-"));
@@ -184,29 +186,39 @@ describe("restoreDatabase", () => {
 });
 
 describe("parseCommand", () => {
-  it("serves without arguments and knows health, backup and restore", () => {
+  it("serves without arguments and knows health, status, backup and restore", () => {
     expect(parseCommand([])).toEqual({ kind: "serve" });
     expect(parseCommand(["health"])).toEqual({ kind: "health" });
+    expect(parseCommand(["status"])).toEqual({ kind: "status" });
     expect(parseCommand(["backup", "/data/b.db"])).toEqual({ kind: "backup", file: "/data/b.db" });
     expect(parseCommand(["restore", "b.db"])).toEqual({ kind: "restore", file: "b.db" });
+    expect(parseCommand(["verify", "b.db"])).toEqual({ kind: "verify", file: "b.db" });
   });
 
   it("shows the usage for anything else", () => {
-    for (const args of [["backup"], ["restore", "a", "b"], ["health", "x"], ["serve"]])
+    for (const args of [
+      ["backup"],
+      ["restore", "a", "b"],
+      ["health", "x"],
+      ["status", "x"],
+      ["serve"],
+    ])
       expect(parseCommand(args)).toEqual({ kind: "usage" });
   });
 });
 
 describe("runCommand", () => {
   const lines: string[] = [];
+  const printed: string[] = [];
   const deps = (
     env: Record<string, string>,
-    fetch: (url: string) => Promise<Response> = async () => new Response("{}"),
+    fetch: (url: string, init?: RequestInit) => Promise<Response> = async () => new Response("{}"),
   ) => ({
     env,
     log: (_level: string, message: string) => void lines.push(message),
+    print: (text: string) => void printed.push(text),
     fetch,
-    now: () => 1,
+    now: () => 1_800_000_000_000,
   });
 
   it("starts the server for serve", async () => {
@@ -225,6 +237,165 @@ describe("runCommand", () => {
     expect(await runCommand({ kind: "health" }, deps({}, down))).toBe(1);
     const refused = async () => Promise.reject(new Error("refused"));
     expect(await runCommand({ kind: "health" }, deps({}, refused))).toBe(1);
+  });
+
+  it("asks the operator's status on this machine with the token and prints it (#197)", async () => {
+    const token = "operator-token-of-weber-haustechnik-2026";
+    const asked: { url: string; authorization: string | null; redirect: unknown }[] = [];
+    const server = async (url: string, init?: RequestInit) => {
+      const authorization = new Headers(init?.headers).get("authorization");
+      asked.push({ url, authorization, redirect: init?.redirect });
+      return authorization === `Bearer ${token}`
+        ? Response.json({ version: "1.2.3", companies: 2 })
+        : Response.json({ error: "unauthenticated" }, { status: 401 });
+    };
+    const env = { KENNWORT_PORT: "8123", KENNWORT_OPERATOR_TOKEN: token };
+    printed.length = 0;
+    expect(await runCommand({ kind: "status" }, deps(env, server))).toBe(0);
+    expect(asked).toEqual([
+      // Straight to this machine, following nothing: the token goes nowhere else
+      {
+        url: "http://127.0.0.1:8123/operator/status",
+        authorization: `Bearer ${token}`,
+        redirect: "error",
+      },
+    ]);
+    expect(printed.map((text) => JSON.parse(text))).toEqual([{ version: "1.2.3", companies: 2 }]);
+
+    printed.length = 0;
+    lines.length = 0;
+    const wrong = { ...env, KENNWORT_OPERATOR_TOKEN: "another-token-of-at-least-32-characters" };
+    expect(await runCommand({ kind: "status" }, deps(wrong, server))).toBe(1);
+    // Without a token nothing is asked at all
+    asked.length = 0;
+    expect(await runCommand({ kind: "status" }, deps({}, server))).toBe(1);
+    expect(asked).toEqual([]);
+    const refused = async () => Promise.reject(new Error("refused"));
+    expect(await runCommand({ kind: "status" }, deps(env, refused))).toBe(1);
+    expect(printed).toEqual([]);
+    expect(lines.join("\n")).not.toContain("token-of");
+  });
+
+  it("sends the token through no proxy: with one set for this machine it asks nothing (#197)", async () => {
+    const token = "operator-token-of-weber-haustechnik-2026";
+    const asked: string[] = [];
+    const server = async (url: string) => {
+      asked.push(url);
+      return Response.json({ version: "1.2.3" });
+    };
+    const env = { KENNWORT_OPERATOR_TOKEN: token };
+    // Bun's fetch sends even a request to 127.0.0.1 to the proxy of the environment
+    const proxies = ["HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy"];
+    for (const name of proxies) {
+      const through = { ...env, [name]: "http://proxy.example:3128" };
+      expect(await runCommand({ kind: "status" }, deps(through, server)), name).toBe(1);
+      for (const exempt of ["localhost", "example.de,10.0.0.0/8", ""])
+        expect(
+          await runCommand({ kind: "status" }, deps({ ...through, NO_PROXY: exempt }, server)),
+        ).toBe(1);
+    }
+    expect(asked).toEqual([]);
+    // Exempt by NO_PROXY, the request stays on this machine
+    for (const name of ["NO_PROXY", "no_proxy"])
+      for (const exempt of ["127.0.0.1", "localhost, 127.0.0.1 ,example.de", "*"]) {
+        const direct = { ...env, HTTP_PROXY: "http://proxy.example:3128", [name]: exempt };
+        expect(await runCommand({ kind: "status" }, deps(direct, server))).toBe(0);
+      }
+    expect(asked).toHaveLength(6);
+  });
+
+  it("sends the token through no proxy when NO_PROXY and no_proxy disagree (#197)", async () => {
+    const asked: string[] = [];
+    const server = async (url: string) => {
+      asked.push(url);
+      return Response.json({ version: "1.2.3" });
+    };
+    const proxied = {
+      KENNWORT_OPERATOR_TOKEN: "operator-token-of-weber-haustechnik-2026",
+      HTTP_PROXY: "http://proxy.example:3128",
+    };
+    // Bun's fetch reads no_proxy and, only without it, NO_PROXY: with both set, one exempting
+    // 127.0.0.1 is not enough, the request with the token would go to the proxy
+    for (const [upper, lower] of [
+      ["127.0.0.1", "example.de"],
+      ["example.de", "127.0.0.1"],
+      ["*", "localhost"],
+      ["127.0.0.1", ""],
+    ])
+      expect(
+        await runCommand(
+          { kind: "status" },
+          deps({ ...proxied, NO_PROXY: upper as string, no_proxy: lower as string }, server),
+        ),
+        JSON.stringify({ upper, lower }),
+      ).toBe(1);
+    expect(asked).toEqual([]);
+    const both = { ...proxied, NO_PROXY: "127.0.0.1", no_proxy: "localhost,127.0.0.1" };
+    expect(await runCommand({ kind: "status" }, deps(both, server))).toBe(0);
+    expect(asked).toHaveLength(1);
+  });
+
+  it("notes the time of a backup in the database it copied, not in the copy (#197)", async () => {
+    const dir = scratch();
+    const { path, db } = liveDatabase(dir);
+    try {
+      const file = join(dir, "b.db");
+      expect(lastBackupAt(db)).toBeUndefined();
+      expect(await runCommand({ kind: "backup", file }, deps({ KENNWORT_DATABASE: path }))).toBe(0);
+      expect(lastBackupAt(db)).toBe(1_800_000_000_000);
+      const copy = openDatabase(file);
+      expect(lastBackupAt(copy)).toBeUndefined();
+      copy.$client.close();
+      // A backup that failed is not noted
+      expect(await runCommand({ kind: "backup", file }, deps({ KENNWORT_DATABASE: path }))).toBe(1);
+      expect(recordBackup(join(dir, "none", "kennwort.db"), 5)).toBe(false);
+    } finally {
+      db.$client.close();
+    }
+  });
+
+  it("verifies a backup: whole ones pass, a damaged one is named, nothing is changed (#188)", async () => {
+    const dir = scratch();
+    const { path, stop } = liveDatabase(dir);
+    stop();
+    const file = join(dir, "b.db");
+    expect(await runCommand({ kind: "backup", file }, deps({ KENNWORT_DATABASE: path }))).toBe(0);
+    const reasons: (string | undefined)[] = [];
+    const verify = async (target: string) => {
+      const logged: { message: string; fields: Record<string, unknown> | undefined }[] = [];
+      const code = await runCommand(
+        { kind: "verify", file: target },
+        // Without any setting: verify needs neither the database nor a secret
+        { ...deps({}), log: (_level, message, fields) => void logged.push({ message, fields }) },
+      );
+      reasons.push(logged[0]?.fields?.reason as string | undefined);
+      return { code, message: logged[0]?.message };
+    };
+    const before = readFileSync(file);
+    expect(await verify(file)).toEqual({ code: 0, message: "backup intact" });
+    expect(readFileSync(file).equals(before)).toBe(true);
+    expect(readdirSync(dir).sort()).toEqual(["b.db", "data"]);
+
+    // Damaged in the middle, as a bad disk or a broken transfer leaves it
+    const damaged = join(dir, "damaged.db");
+    const bytes = Buffer.from(before);
+    bytes.fill(0xff, 4096 + 100, 4096 * 3);
+    writeFileSync(damaged, bytes);
+    expect(await verify(damaged)).toEqual({ code: 1, message: "backup not usable" });
+    const cut = join(dir, "cut.db");
+    writeFileSync(cut, before.subarray(0, before.length - 4096 * 2));
+    expect(await verify(cut)).toEqual({ code: 1, message: "backup not usable" });
+    const other = join(dir, "other.db");
+    new Database(other, { create: true }).exec("CREATE TABLE notes (text)");
+    expect(await verify(other)).toEqual({ code: 1, message: "backup not usable" });
+    expect(await verify(join(dir, "none.db"))).toEqual({ code: 1, message: "backup not usable" });
+    expect(reasons).toEqual([
+      undefined,
+      "damaged-backup",
+      "damaged-backup",
+      "not-kennwort",
+      "no-backup",
+    ]);
   });
 
   it("backs up and restores the configured database, without the auth secret", async () => {

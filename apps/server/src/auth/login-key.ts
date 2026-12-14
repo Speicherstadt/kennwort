@@ -10,7 +10,7 @@ import { createHmac } from "node:crypto";
 import { bytes, encodeBytes } from "@kennwort/core";
 import { verify } from "@kennwort/crypto";
 import { and, eq, gt } from "drizzle-orm";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { z } from "zod";
 import type { Db } from "../db/database.ts";
 import { loginChallenges, loginKeys } from "../db/schema.ts";
@@ -27,6 +27,7 @@ import {
   knownDeviceOrigin,
   sessionOrigin,
 } from "./limits.ts";
+import { noSecurityEvents, type SecurityEvents } from "./security-events.ts";
 
 const CHALLENGE_MS = 2 * 60 * 1000;
 const Way = z.enum(["passphrase", "recovery"]);
@@ -42,6 +43,18 @@ export const LOGIN_PURPOSE: Record<Way, string> = {
 };
 const VerifyRequest = z.object({ challengeId: z.string().min(1).max(64), signature: bytes(65) });
 
+/**
+ * The body of a request that says it is JSON. A page of another site can make a person's browser
+ * post text or a form here, but JSON only after a preflight, which this server grants to the
+ * extension's origin alone (extension-cors.ts; Fetch, "CORS-safelisted request-header"). So no
+ * stranger's page can answer a challenge from the person's address and have the failure logged
+ * against it, where fail2ban counts it (review of #196).
+ */
+const jsonBody = (c: Context): Promise<unknown> =>
+  /^application\/json\s*(;|$)/i.test(c.req.header("content-type") ?? "")
+    ? c.req.json().catch(() => undefined)
+    : Promise.resolve(undefined);
+
 export type LoginKeyDeps = {
   db: Db;
   /** The server secret, for decoy salts of accounts that do not exist */
@@ -54,6 +67,8 @@ export type LoginKeyDeps = {
   /** Tells a request that carries a session of the account (#180) */
   authenticate: Authenticate;
   notify: Notify;
+  /** Failures and locks, for the operator's log and the audit log (issue #196) */
+  security?: SecurityEvents | undefined;
 };
 
 /**
@@ -76,7 +91,7 @@ const originOf = async (
 };
 
 export const loginKeyRoutes = (deps: LoginKeyDeps) => {
-  const { db, secret, auth, now, random, allow, address } = deps;
+  const { db, secret, now, random, allow, address, security = noSecurityEvents } = deps;
   const decoySalt = (accountId: string) =>
     encodeBytes(
       createHmac("sha256", secret).update(`decoy-salt:${accountId}`).digest().subarray(0, 16),
@@ -85,7 +100,7 @@ export const loginKeyRoutes = (deps: LoginKeyDeps) => {
     .post("/challenge", async (c) => {
       if (!allow(`challenge:${addressKey(address(c.req.raw, c.env as ClientEnv))}`))
         return c.json({ error: "too-many-requests" }, 429);
-      const parsed = ChallengeRequest.safeParse(await c.req.json().catch(() => undefined));
+      const parsed = ChallengeRequest.safeParse(await jsonBody(c));
       if (!parsed.success) return c.json({ error: "invalid" }, 400);
       const key = db
         .select()
@@ -111,7 +126,7 @@ export const loginKeyRoutes = (deps: LoginKeyDeps) => {
     .post("/verify", async (c) => {
       if (!allow(`verify:${addressKey(address(c.req.raw, c.env as ClientEnv))}`))
         return c.json({ error: "too-many-requests" }, 429);
-      const parsed = VerifyRequest.safeParse(await c.req.json().catch(() => undefined));
+      const parsed = VerifyRequest.safeParse(await jsonBody(c));
       if (!parsed.success) return c.json({ error: "invalid" }, 400);
       const at = now();
       const challenge = db
@@ -126,7 +141,11 @@ export const loginKeyRoutes = (deps: LoginKeyDeps) => {
         return c.json({ error: "unknown-challenge" }, 401);
       const { accountId } = challenge;
       const origin = await originOf(deps, accountId, c.req.raw, c.env as ClientEnv);
-      if (isLocked(db, accountId, origin, at)) return c.json({ error: "locked" }, 423);
+      const attempt = { accountId, address: address(c.req.raw, c.env as ClientEnv) };
+      if (isLocked(db, accountId, origin, at)) {
+        security.signInWhileLocked(attempt);
+        return c.json({ error: "locked" }, 423);
+      }
       const key = db.select().from(loginKeys).where(eq(loginKeys.accountId, accountId)).get();
       const publicKey = challenge.way === "recovery" ? key?.recoveryPublicKey : key?.publicKey;
       const signed =
@@ -140,11 +159,12 @@ export const loginKeyRoutes = (deps: LoginKeyDeps) => {
           bytes(32).parse(challenge.challenge),
         );
       if (!signed) {
-        failedSignIn(deps, accountId, origin, at);
+        const locked = failedSignIn(deps, accountId, origin, at);
+        security.signInFailed({ ...attempt, way: challenge.way, at, locked });
         return c.json({ error: "denied" }, 401);
       }
       clearFailures(db, accountId, origin);
-      const session = await startSession(db, auth, accountId, c.req.raw);
+      const session = await startSession(deps, accountId, c.req.raw);
       return session ? c.json({ token: session.token }) : c.json({ error: "internal" }, 500);
     });
 };

@@ -9,7 +9,9 @@ After=network-online.target
 
 [Container]
 ContainerName=kennwort
-Image=ghcr.io/speicherstadt/kennwort:latest
+# A fixed release, never `latest`: an update happens when this version is raised, after a backup
+# (docs/updates.md)
+Image=ghcr.io/speicherstadt/kennwort:0.1.3
 EnvironmentFile=/etc/kennwort/kennwort.env
 Network=kennwort.network
 Volume=kennwort-data.volume:/data
@@ -23,8 +25,6 @@ HealthInterval=30s
 HealthTimeout=5s
 HealthRetries=3
 HealthStartPeriod=15s
-# `podman auto-update` pulls a newer :latest and restarts; see docs/updates.md before turning it on
-AutoUpdate=registry
 
 [Service]
 Restart=always

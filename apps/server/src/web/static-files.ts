@@ -25,7 +25,9 @@ const TYPES: Record<string, string> = {
 
 /** The server's own paths answer for themselves, unknown ones too, as JSON */
 const isServerPath = (path: string) =>
-  ["/api", "/auth", "/health"].some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
+  ["/api", "/auth", "/health", "/operator"].some(
+    (prefix) => path === prefix || path.startsWith(`${prefix}/`),
+  );
 
 /** Vite names these after their content, so they never change under their name */
 const IMMUTABLE = "public, max-age=31536000, immutable";

@@ -3,9 +3,11 @@
  * state from the server, merge it with this device's, apply the change and write it under the next
  * counter. Another device that wrote first makes the server answer stale: then once more from the
  * top. A state that does not open or does not merge is an attack, never overwritten. The change sees
- * the merged state and may refuse it (undefined): then nothing is written.
+ * the merged state and may refuse it (undefined): then nothing is written. Locking overwrites AK
+ * (P-03) while the server may still be answering: once it is, nothing is opened or written.
  */
 import { type AccountState, mergeStates, openState, type Stored, sealState } from "@kennwort/core";
+import { overwritten } from "@kennwort/crypto";
 import type { StateWrite } from "./members-api.ts";
 
 /**
@@ -26,7 +28,7 @@ export type StateHolder = {
   state: AccountState;
 };
 
-export type SaveError = "unreachable" | "damaged" | "conflict" | "refused";
+export type SaveError = "unreachable" | "damaged" | "conflict" | "refused" | "locked";
 
 const ATTEMPTS = 3;
 
@@ -39,6 +41,7 @@ export const saveState = async (
 > => {
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
     const stored = await api.keys(holder.token);
+    if (overwritten(holder.accountKey)) return { ok: false, error: "locked" };
     if (!stored) return { ok: false, error: "unreachable" };
     const served = openState(
       holder.accountKey,

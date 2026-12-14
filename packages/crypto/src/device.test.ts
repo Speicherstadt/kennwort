@@ -1,6 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { deviceCode, deviceFingerprint } from "./device.ts";
+import { deviceCode, deviceEntryCode, deviceFingerprint } from "./device.ts";
 import { bundleFingerprint, recoveryFingerprint } from "./fingerprint.ts";
 import { hex } from "./test-helpers.ts";
 
@@ -37,5 +37,29 @@ describe("deviceCode", () => {
     const base = deviceCode(pk, new Uint8Array([1, 2, 3]));
     expect(deviceCode(pk, new Uint8Array([1, 2, 4]))).not.toBe(base);
     expect(deviceCode(new Uint8Array(1216).fill(8), new Uint8Array([1, 2, 3]))).not.toBe(base);
+  });
+});
+
+describe("deviceEntryCode", () => {
+  const secret = (byte: number) => new Uint8Array(32).fill(byte);
+
+  it("matches the vectors, leading zeros included", () => {
+    expect(deviceEntryCode(pk, secret(0))).toBe("426159");
+    expect(deviceEntryCode(pk, secret(1))).toBe("008972");
+    expect(deviceEntryCode(pk, secret(6))).toBe("085162");
+  });
+
+  it("is six digits, changes with the key or the secret, and is not the comparison code", () => {
+    fc.assert(
+      fc.property(fc.uint8Array({ maxLength: 64 }), fc.uint8Array({ maxLength: 64 }), (key, r) => {
+        expect(deviceEntryCode(key, r)).toMatch(/^\d{6}$/);
+      }),
+      { numRuns: 200 },
+    );
+    const base = deviceEntryCode(pk, secret(0));
+    expect(deviceEntryCode(pk, secret(2))).not.toBe(base);
+    expect(deviceEntryCode(new Uint8Array(1216).fill(8), secret(0))).not.toBe(base);
+    // Its own label: the same bytes as a package give another code
+    expect(deviceCode(pk, secret(0))).not.toBe(base);
   });
 });

@@ -1,17 +1,22 @@
 /**
  * The app frame (DESIGN.md, Aufbau): rail and, from lg, the sidebar on the desktop; list and
- * detail side by side from md; on a phone one screen at a time with the tab bar at the bottom
+ * detail side by side from md; on a phone one screen at a time, under a header with the bell and
+ * the lock and above the tab bar
  */
 
 import type { ShownEntry } from "@kennwort/client/entries/entries.ts";
-import { createToasts, type Locale, m, Toaster, type Toasts } from "@kennwort/ui";
+import { createToasts, Icon, type Locale, m, Toaster, type Toasts } from "@kennwort/ui";
+import { Lock } from "@kennwort/ui/icons";
 import type { JSX } from "@solidjs/web";
 import { Match, Show, Switch } from "solid-js";
+import type { Waiting } from "../members/own-status.ts";
 import type { Navigation } from "../navigation.ts";
 import type { FrameNotifications } from "../notifications/notifications-wiring.tsx";
+import type { ListFilter } from "../routes.ts";
 import { EntryDetail } from "./entry-detail.tsx";
 import type { Saved } from "./entry-detail-parts.tsx";
 import { EntryList, type ShownVault } from "./entry-list.tsx";
+import type { Bulk } from "./entry-select.tsx";
 import { GeneratorPage, NotFoundPage } from "./pages.tsx";
 import { Rail } from "./rail.tsx";
 import { SettingsChild, SettingsPage, type SettingsProps } from "./settings-page.tsx";
@@ -40,10 +45,15 @@ type FrameProps = {
   emergencyPage?: ((toasts: Toasts) => JSX.Element) | undefined;
   /** Konto → Schlüssel erneuern (K-307 part e); the app passes it with session, API and vaults */
   renewPage?: (() => JSX.Element) | undefined;
+  /** Konto → Passphrase ändern (issue #185); the app passes it with session and API */
+  passphrasePage?: (() => JSX.Element) | undefined;
   /** The entries from the vaults (K-306) and what list and detail do with them */
   entries?: (() => ShownEntry[] | undefined) | undefined;
   vaultName?: ((id: string) => string) | undefined;
   onNewEntry?: (() => void) | undefined;
+  /** The first start (#179): an owner's first steps, and whom a new member waits for */
+  firstSteps?: boolean | undefined;
+  waiting?: Waiting | undefined;
   onEditEntry?: ((entry: ShownEntry) => void) | undefined;
   /** The inline editor (entries-wiring.tsx): while it is open it takes the entry pane */
   editing?: (() => boolean) | undefined;
@@ -64,26 +74,49 @@ type FrameProps = {
   /** „Sicherheit“ (K-603): weak, reused and leaked passwords and the monthly report */
   securityPage?: (() => JSX.Element) | undefined;
   onFavoriteEntry?: ((entry: ShownEntry) => Promise<Saved>) | undefined;
+  /** Deleting an entry and the trash of a list (issue 176, entry-trash.tsx) */
+  onDeleteEntry?: ((entry: ShownEntry) => void) | undefined;
+  /** Moving an entry to another vault, and what the list does with several entries at once */
+  onMoveEntry?: ((entry: ShownEntry) => void) | undefined;
+  bulk?: Bulk | undefined;
+  trash?: { count: (filter: ListFilter) => number; open: (filter: ListFilter) => void } | undefined;
   /** A vault link this account cannot open: what shows instead of its entries (K-305) */
   noAccess?: ((vaultId: string) => JSX.Element | undefined) | undefined;
   /** The bell and the page of the notifications (K-602) */
   notifications?: FrameNotifications | undefined;
+  /** What the app has to say on every page (offline): on a phone a band above the tab bar */
+  notice?: (() => JSX.Element) | undefined;
 };
 
 /** What the settings link to: only the pages the app hands to the frame */
 // The devices go apart from these: the spread is read anew on every change, which would build
 // their sections anew and lose what they show (a passkey just set up)
 const settingsLinks = (props: FrameProps): Omit<SettingsProps, "devices"> => ({
-  onLock: props.onLock,
   onLocale: props.onLocale,
   onAddDevice: props.onAddDevice,
   onImport: props.importPage ? () => props.nav.go("/import") : undefined,
   onExport: props.exportPage && props.canExport ? () => props.nav.go("/export") : undefined,
   onEmergency: props.emergencyPage ? () => props.nav.go("/emergency") : undefined,
+  onPassphrase: props.passphrasePage ? () => props.nav.go("/passphrase") : undefined,
   onRenew: props.renewPage ? () => props.nav.go("/renew") : undefined,
   onCompanies: props.companiesPage ? () => props.nav.go("/companies") : undefined,
   onPrivacy: props.privacyPage ? () => props.nav.go("/privacy") : undefined,
 });
+
+/** The phone's header, on every page: the bell and the lock, which the desktop has in the rail */
+const PhoneHeader = (props: { bell: JSX.Element; onLock: () => void }) => (
+  <header class="flex h-12 shrink-0 items-center justify-end gap-1 border-b border-border bg-muted px-2 md:hidden">
+    {props.bell}
+    <button
+      type="button"
+      aria-label={m.lock()}
+      class="grid size-11 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-accent"
+      onClick={() => props.onLock()}
+    >
+      <Icon icon={Lock} size={20} />
+    </button>
+  </header>
+);
 
 export const Frame = (props: FrameProps) => {
   const toasts = createToasts();
@@ -108,13 +141,7 @@ export const Frame = (props: FrameProps) => {
           {m.ui_skip_to_content()}
         </a>
       </nav>
-      <Show when={props.notifications}>
-        {(notifications) => (
-          <header class="flex h-12 shrink-0 items-center justify-end border-b border-border bg-muted px-2 md:hidden">
-            {notifications().bell("header")}
-          </header>
-        )}
-      </Show>
+      <PhoneHeader bell={props.notifications?.bell("header")} onLock={props.onLock} />
       <Rail
         nav={props.nav}
         onLock={props.onLock}
@@ -135,23 +162,27 @@ export const Frame = (props: FrameProps) => {
               })()}
               fallback={
                 <>
-                  <Sidebar
-                    nav={props.nav}
-                    vaults={props.vaults?.()}
-                    entries={props.entries?.()}
-                    security={Boolean(props.securityPage)}
-                    companies={props.companies}
-                  />
+                  {sidebar()}
                   <main id="main-content" tabindex={-1} class="flex min-h-0 flex-1">
                     <EntryList
                       entries={props.entries?.()}
                       onNew={props.onNewEntry}
+                      firstSteps={props.firstSteps}
+                      waiting={props.waiting}
                       nav={props.nav}
                       filter={entries().filter}
                       selected={entries().entry}
                       covered={props.editing?.() === true}
                       vaults={props.vaults?.()}
+                      vaultName={props.vaultName}
                       security={Boolean(props.securityPage)}
+                      bulk={props.bulk}
+                      trash={
+                        props.trash && {
+                          count: props.trash.count(entries().filter),
+                          onOpen: () => props.trash?.open(entries().filter),
+                        }
+                      }
                     />
                     <EntryDetail
                       entries={props.entries?.()}
@@ -161,6 +192,8 @@ export const Frame = (props: FrameProps) => {
                       onLink={props.onLinkEntry}
                       onLabel={props.onLabelEntry}
                       onFavorite={props.onFavoriteEntry}
+                      onDelete={props.onDeleteEntry}
+                      onMove={props.onMoveEntry}
                       nav={props.nav}
                       filter={entries().filter}
                       selected={entries().entry}
@@ -248,12 +281,16 @@ export const Frame = (props: FrameProps) => {
         <Match when={route().page === "renew" && props.renewPage}>
           <SettingsChild nav={props.nav}>{props.renewPage?.()}</SettingsChild>
         </Match>
+        <Match when={route().page === "passphrase" && props.passphrasePage}>
+          <SettingsChild nav={props.nav}>{props.passphrasePage?.()}</SettingsChild>
+        </Match>
         <Match when={route().page === "not-found"}>
           <main id="main-content" tabindex={-1} class="flex min-h-0 flex-1">
             <NotFoundPage nav={props.nav} />
           </main>
         </Match>
       </Switch>
+      {props.notice?.()}
       <TabBar nav={props.nav} />
       <Toaster toasts={toasts} />
     </div>

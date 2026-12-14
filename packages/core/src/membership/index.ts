@@ -14,6 +14,7 @@ export {
   type Certificate,
   type CompanyRole,
   certificateFingerprint,
+  certificateMessage,
   certify,
   isCertified,
 } from "./certificate.ts";
@@ -80,11 +81,18 @@ export {
   entryBytes,
   entryHash,
   GENESIS_HASH,
+  isLifeAction,
   type LogEntry,
   type LogFields,
   signEntry,
   type VaultRole,
 } from "./log-entry.ts";
+export {
+  cleanMemberName,
+  isMemberName,
+  MEMBER_NAME_LENGTH,
+  sameMemberName,
+} from "./member-name.ts";
 export {
   CompanyWire,
   certifyEnrolled,
@@ -97,6 +105,7 @@ export {
   type RenewedBundle,
   trustedRoot,
 } from "./members.ts";
+export { isNameTaken, nameMember } from "./naming.ts";
 export {
   checkPolicy,
   isSignedPolicy,
@@ -178,6 +187,14 @@ export {
   rotateVaultKey,
   type WrappedKey,
 } from "./rotation.ts";
+export {
+  boundName,
+  deleteVault,
+  type NameBinding,
+  nameCommitment,
+  renameVault,
+  type ServedName,
+} from "./vault-life.ts";
 export { NAME_LENGTH, openVaultName, sealVaultName } from "./vault-name.ts";
 export {
   type Access,

@@ -106,3 +106,46 @@ describe("reportOf", () => {
     ]);
   });
 });
+
+// #193: „Läuft bald ab“ – entries within 30 days of their expiry, the nearest first
+describe("overviewOf: expiring entries", () => {
+  const expiring = (id: string, day: string, extra: Partial<ShownEntry> = {}) => ({
+    ...shown({
+      idText: id,
+      vaultIdText: "buero",
+      role: "edit",
+      version: 1,
+      content: {
+        type: "note",
+        title: id,
+        fields: [{ id: "expires", name: "", value: day, kind: "text" }],
+        tags: [],
+        favorite: false,
+        history: [],
+      },
+    }),
+    ...extra,
+  });
+  const marked = markToChange(
+    [
+      expiring("Zertifikat", "2027-01-10"),
+      expiring("Domain", "2026-12-18"),
+      expiring("Alt", "2026-12-01"),
+      expiring("Lizenz", "2027-01-11"),
+      expiring("Avira", "2026-12-18"),
+      expiring("Geteilt", "2026-12-12", { sharedBy: "Anna" }),
+      login("Router", "technik", shared),
+    ],
+    "2026-12-11",
+  );
+
+  it("lists them by days left, then by title, without later and shared ones", () => {
+    expect(ids(overviewOf(marked, new Map()).expiring)).toEqual([
+      "Alt",
+      "Avira",
+      "Domain",
+      "Zertifikat",
+    ]);
+    expect(overviewOf(entries, new Map()).expiring).toEqual([]);
+  });
+});

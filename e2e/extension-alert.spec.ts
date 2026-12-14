@@ -1,7 +1,12 @@
 import { type BrowserContext, expect, type Frame, type Page, test } from "@playwright/test";
 import { newDevice, PASSPHRASE, setUpCompany } from "./account.ts";
 import { addEntry } from "./entries.ts";
-import { extensionWorker, launchExtension, openPopup } from "./extension.ts";
+import {
+  expectOnlySealedStateOnDisk,
+  extensionWorker,
+  launchExtension,
+  openPopup,
+} from "./extension.ts";
 
 // K-405: the phishing warning, in a real Chromium with the extension loaded, against test pages
 // under .test. Jonas has the portal's login in Kennwort and unlocks the extension; typing its
@@ -307,9 +312,11 @@ test.describe
       await expect.poll(() => tab.frames().some(isPrompt), { timeout: 10_000 }).toBe(false);
     });
 
-    test("keeps nothing on the disk and no password or host in plain text in the session area", async () => {
+    test("keeps only the sealed account state on the disk and no password or host in plain text in the session area", async () => {
       const areas = await session(context);
-      expect(areas.local).toEqual({});
+      expectOnlySealedStateOnDisk(areas.local);
+      for (const plain of ["Kupfer-Rohr", "weber-haustechnik", "portal"])
+        expect(JSON.stringify(areas.local)).not.toContain(plain);
       expect(areas.alert?.records).toHaveLength(1);
       for (const plain of ["Kupfer-Rohr", "weber-haustechnik", "portal"])
         expect(areas.all).not.toContain(plain);

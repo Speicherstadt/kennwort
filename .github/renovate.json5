@@ -2,6 +2,11 @@
 // (renovate/default.json5): minor and patch updates once a month in one pull request that merges
 // itself when CI is green, majors on request in the "Dependency Dashboard" issue.
 // The cryptography (@noble/*) and Bun get pull requests of their own that never merge themselves.
+// So does everything in .github/workflows: actions and reusable workflows are pinned by commit with
+// the tag or branch behind it (`@<sha> # v1.2.3`, scripts/pins.ts), Renovate raises commit and
+// comment together, and a person reads what will run with the repository's token before it merges.
+// Images are pinned by digest (Dockerfile, compose.yaml, Quadlet) and come with the monthly updates;
+// the BuildKit image of docker/setup-buildx-action stands in the workflows and waits with them.
 // Check with `bunx --package renovate renovate-config-validator .github/renovate.json5`.
 {
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
@@ -14,6 +19,35 @@
       matchStrings: ['"packageManager": "bun@(?<currentValue>\\d+\\.\\d+\\.\\d+)"'],
       depNameTemplate: "bun",
       datasourceTemplate: "npm",
+    },
+    // The next two follow Renovate's datasource git-refs (readme: a regex manager that matches
+    // currentDigest and names the tag or branch as currentValue gets the newest commit of that ref)
+    {
+      // The shared checks ci.yml installs straight from GitHub, at the commit of the tag v1
+      customType: "regex",
+      managerFilePatterns: ["/^\\.github/workflows/[^/]+\\.ya?ml$/"],
+      matchStrings: ['github:firsttris/workflows#(?<currentDigest>[0-9a-f]{40})" # (?<currentValue>v1)'],
+      depNameTemplate: "firsttris/workflows",
+      packageNameTemplate: "https://github.com/firsttris/workflows",
+      datasourceTemplate: "git-refs",
+    },
+    {
+      // The input werkbank-ref of the Werkbank's workflows: the tools they check out, at the same
+      // commit of main as the `uses:` beside it (which the github-actions manager raises)
+      customType: "regex",
+      managerFilePatterns: ["/^\\.github/workflows/[^/]+\\.ya?ml$/"],
+      matchStrings: ["werkbank-ref: (?<currentDigest>[0-9a-f]{40}) # (?<currentValue>main)"],
+      depNameTemplate: "Speicherstadt/werkbank",
+      packageNameTemplate: "https://github.com/Speicherstadt/werkbank",
+      datasourceTemplate: "git-refs",
+    },
+    {
+      // The BuildKit image docker/setup-buildx-action starts as a privileged container
+      // (driver-opts), by digest; the digest follows the tag buildx-stable-1
+      customType: "regex",
+      managerFilePatterns: ["/^\\.github/workflows/[^/]+\\.ya?ml$/"],
+      matchStrings: ["image=(?<depName>moby/buildkit):(?<currentValue>[a-z0-9.-]+)@(?<currentDigest>sha256:[0-9a-f]{64})"],
+      datasourceTemplate: "docker",
     },
   ],
   packageRules: [
@@ -32,6 +66,25 @@
       schedule: ["at any time"],
       automerge: false,
       dependencyDashboardApproval: false,
+    },
+    {
+      // The shared settings switch these off, for callers that follow the moving tag v1. Here the
+      // workflows are pinned by commit, so Renovate has to raise the commit when v1 moves
+      matchPackageNames: ["firsttris/workflows", "firsttris/workflows/**"],
+      enabled: true,
+    },
+    {
+      // Nothing in a workflow merges itself: it runs with the repository's token and secrets
+      matchFileNames: [".github/workflows/**"],
+      automerge: false,
+    },
+    {
+      // One pull request for them, apart from the packages, so that it can wait for a person and
+      // the Werkbank's `uses:` and werkbank-ref move together
+      matchFileNames: [".github/workflows/**"],
+      matchUpdateTypes: ["minor", "patch", "pin", "digest"],
+      groupName: "workflows",
+      groupSlug: "workflows",
     },
   ],
 }

@@ -17,6 +17,11 @@ export const vaults = sqliteTable(
     /** The name sealed with the vault key of nameEpoch (P-05); only members read it */
     name: blob("name", { mode: "buffer" }),
     nameEpoch: integer("name_epoch"),
+    /**
+     * When a manager's signed entry deleted the vault (issue #177): its ciphertexts are gone, the
+     * log stays as the proof its former members check
+     */
+    deletedAt: integer("deleted_at"),
   },
   (table) => [index("vaults_company").on(table.companyId)],
 );

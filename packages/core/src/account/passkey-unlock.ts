@@ -10,7 +10,7 @@ import {
 } from "@kennwort/crypto";
 import { err, type Result } from "../result.ts";
 import { activeSalt } from "./passkeys.ts";
-import { type Stored, type UnlockError, type Unlocked, unlockWithAccountKey } from "./unlock.ts";
+import { type Stored, type UnlockError, type Unlocked, unlockOpened } from "./unlock.ts";
 
 /** The unlock key of a passkey, used once and overwritten */
 export const withUnlockKey = <T>(
@@ -44,6 +44,7 @@ export type PasskeyUnlockError = UnlockError | "not-set-up" | "unknown-way";
 /**
  * Opens AK with the PRF output, then key block and state. The state must name this passkey with
  * this salt: one the server added or kept after its removal does not unlock (E-01, E-03).
+ * AK is handed out or overwritten.
  */
 export const unlockWithPasskey = (
   stored: Stored,
@@ -57,8 +58,11 @@ export const unlockWithPasskey = (
     openAccountKey(key, way.sealed, stored.accountId, { kind: "passkey", credentialId }),
   );
   if (!accountKey.ok) return err("wrong-key");
-  const unlocked = unlockWithAccountKey(accountKey.value, stored);
+  const unlocked = unlockOpened(accountKey.value, stored);
   if (!unlocked.ok) return unlocked;
   const known = activeSalt(unlocked.value.state.passkeys, credentialId);
-  return known && constantTimeEqual(known, salt) ? unlocked : err("unknown-way");
+  if (known && constantTimeEqual(known, salt)) return unlocked;
+  // A way the state does not know opens nothing, and nothing of it stays in memory
+  accountKey.value.fill(0);
+  return err("unknown-way");
 };

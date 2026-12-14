@@ -7,12 +7,16 @@ import {
   emptyDevice,
   encodeBytes,
   httpServer,
+  idKey,
   pull,
+  purge,
   type Refused,
   sync,
+  trash,
 } from "@kennwort/core";
 import { lyingFetch, type Rewrite } from "@kennwort/core/adversary";
 import { anna, bank, contextFor, id, jonas, withField } from "@kennwort/core/testing";
+import { entryRecords } from "../db/schema.ts";
 import { syncSetup, vaultId } from "../testing/sync-setup.ts";
 
 const setup = syncSetup();
@@ -87,5 +91,70 @@ describe("attacks over HTTP", async () => {
       contextFor(anna),
     );
     expect(errors(refused)).toEqual(["missing"]);
+  });
+
+  // P-09: Jonas deletes the second entry for good; Anna's laptop still knows it from before
+  const e2 = id(0xe2);
+  const isE2 = (record: Wire) => record.entryId === encodeBytes(e2);
+  const annaPulls = (from: typeof honestLaptop, rewrite?: Rewrite) =>
+    pull(from, httpServer(connect("t-anna", rewrite), ring.vaultId), contextFor(anna));
+  const deleteE2 = async () => {
+    const jonasServer = httpServer(connect("t-jonas"), ring.vaultId);
+    const before = (await (
+      await fetch(`${base}/api/vaults/${vaultId}/records`, {
+        headers: { authorization: "Bearer t-jonas" },
+      })
+    ).json()) as Wire[];
+    let phone = (await pull(emptyDevice(), jonasServer, contextFor(jonas))).device;
+    phone = (await sync(trash(phone, e2, 1_800_000_150), jonasServer, contextFor(jonas))).device;
+    await sync(purge(phone, e2), jonasServer, contextFor(jonas));
+    return before.find(isE2) as Wire;
+  };
+
+  it("E-15, E-13: a withheld tombstone, a deleted entry played back and a made-up tombstone are refused", async () => {
+    const old = await deleteE2();
+    // The server stops serving the entry without showing the tombstone
+    const hidden = await annaPulls(
+      honestLaptop,
+      onRecords((records) => records.filter((r) => !isE2(r))),
+    );
+    expect(errors(hidden.refused)).toContain("missing");
+    expect(hidden.device.known.get(idKey(e2))?.gone).toBeUndefined();
+    // It empties the record it holds, to pass it off as a tombstone
+    const forged = await annaPulls(
+      honestLaptop,
+      onRecords((records) =>
+        records.map((r) => (isE2(r) ? { ...old, version: 2, entryKey: "", content: "" } : r)),
+      ),
+    );
+    expect(errors(forged.refused)).toContain("bad-signature");
+    expect(forged.device.known.get(idKey(e2))?.content).toEqual(
+      withField(bank, "password", "Zweites-2026!"),
+    );
+    // Honestly served, the tombstone is taken; after that the old entry is a rollback
+    const seen = await annaPulls(honestLaptop);
+    expect(seen.device.known.get(idKey(e2))).toMatchObject({ version: 3, gone: true });
+    const replayed = await annaPulls(
+      seen.device,
+      onRecords((records) => records.map((r) => (isE2(r) ? old : r))),
+    );
+    expect(errors(replayed.refused)).toContain("rollback");
+    expect(replayed.device.known.get(idKey(e2))?.gone).toBe(true);
+    const dropped = await annaPulls(
+      seen.device,
+      onRecords((records) => records.filter((r) => !isE2(r))),
+    );
+    expect(errors(dropped.refused)).toContain("missing");
+  });
+
+  it("P-09: after a tombstone the database holds no ciphertext of the entry", () => {
+    const rows = setup.db
+      .select()
+      .from(entryRecords)
+      .all()
+      .filter((row) => row.entryId === encodeBytes(e2));
+    expect(rows.map((row) => [row.version, row.entryKey.length, row.content.length])).toEqual([
+      [3, 0, 0],
+    ]);
   });
 });

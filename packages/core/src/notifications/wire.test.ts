@@ -23,10 +23,12 @@ const row = (over: Record<string, unknown> = {}) => ({
 });
 
 describe("kinds", () => {
-  it("are the fifteen kinds, frozen, with the K-604 one, K-703's and then the failed sign-ins (#180) last", () => {
+  it("are the twenty kinds, frozen, with the K-604 one, K-703's, the backups' two, the new device and failed sign-ins (#180) last", () => {
     expect(NOTIFICATION_KINDS).toEqual([
       "access-requested",
       "vault-added",
+      "vault-renamed",
+      "vault-deleted",
       "share-received",
       "invitation-accepted",
       "member-renewed",
@@ -39,6 +41,9 @@ describe("kinds", () => {
       "security-report",
       "member-enrolled",
       "update-available",
+      "backup-failed",
+      "backup-old",
+      "new-device",
       "sign-in-failed",
     ]);
     expect(Object.isFrozen(NOTIFICATION_KINDS)).toBe(true);
@@ -71,6 +76,12 @@ describe("Notification", () => {
 
   it("takes an ID of exactly 64 characters", () => {
     expect(Notification.safeParse(row({ actor: "a".repeat(64) })).success).toBe(true);
+  });
+
+  it("takes the server's word that this session cannot mark it read or delete it (#196)", () => {
+    expect(Notification.parse(row({ held: true })).held).toBe(true);
+    expect(Notification.parse(row()).held).toBeUndefined();
+    expect(Notification.safeParse(row({ held: "yes" })).success).toBe(false);
   });
 
   it("drops what it does not know, such as a title the server should never send", () => {

@@ -29,6 +29,8 @@ export const signInSetup = async (
     apiClock?: boolean;
     /** Where the server's log lines go; none are kept by default */
     log?: Log;
+    /** Whether the security log names client addresses (KENNWORT_LOG_ADDRESSES) */
+    logAddresses?: boolean;
     /** Web Push with a fake push service (K-602) */
     push?: PushDeps;
     /** Sign-in with OpenID Connect against a provider such as testing/fake-idp.ts (K-604) */
@@ -40,7 +42,13 @@ export const signInSetup = async (
   let time = 1_800_000_000_000;
   const clock = { now: () => time, advance: (ms: number) => (time += ms) };
   const origin = "http://localhost:28100";
-  const auth = createAuth(db, { secret: SECRET, baseURL: origin, rpID: "localhost", origin });
+  const auth = createAuth(db, {
+    secret: SECRET,
+    baseURL: origin,
+    rpID: "localhost",
+    origin,
+    log: options.log,
+  });
   const signIn = {
     auth,
     secret: SECRET,
@@ -58,6 +66,7 @@ export const signInSetup = async (
     authenticate: authenticateWith(auth),
     signIn,
     push: options.push,
+    ...(options.logAddresses === undefined ? {} : { logAddresses: options.logAddresses }),
     ...(options.apiClock ? { now: clock.now } : {}),
   });
   // A fresh server for the first owner's setup has no company yet

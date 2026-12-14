@@ -15,7 +15,12 @@ import {
 } from "@simplewebauthn/server";
 import { newDevice, PASSPHRASE, setUpCompany } from "./account.ts";
 import { addEntry } from "./entries.ts";
-import { extensionWorker, launchExtension, openPopup } from "./extension.ts";
+import {
+  expectOnlySealedStateOnDisk,
+  extensionWorker,
+  launchExtension,
+  openPopup,
+} from "./extension.ts";
 
 // K-406: Kennwort as a passkey provider, in a real Chromium with the extension loaded, against a
 // test relying party under .test that checks every registration and sign-in with SimpleWebAuthn's
@@ -340,7 +345,7 @@ test.describe
           local: await chrome.storage.local.get(null),
         };
       });
-      expect(areas.local).toEqual({});
+      expectOnlySealedStateOnDisk(areas.local);
       expect(areas.session).not.toContain("private-key");
       expect(areas.session).not.toContain(RP_ID);
     });
