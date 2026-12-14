@@ -158,6 +158,28 @@ const mountSignIn = (
   });
 };
 
+const sessionMiddleware = (
+  db: Db,
+  authenticate: Authenticate,
+  now: () => number,
+  origin?: string,
+): MiddlewareHandler<TenantEnv> => {
+  const checkOrigin = origin ? createOriginCheck({ allowed: [origin] }) : undefined;
+  return async (c, next) => {
+    // State-changing requests carrying a Cookie header must come from Kennwort's own origin (CSRF)
+    if (checkOrigin && c.req.raw.headers.has("cookie") && !checkOrigin(c.req.raw).ok)
+      return c.json({ error: "forbidden" }, 403);
+    const session = await authenticate(c.req.raw);
+    // Someone who left the company (K-307) gets in nowhere, with any session they still hold
+    if (!session || hasLeft(db, session.accountId))
+      return c.json({ error: "unauthenticated" }, 401);
+    c.set("session", session);
+    touchDevice(db, session.sessionId, now());
+    c.set("scope", companyScope(db, session.companyId));
+    await next();
+  };
+};
+
 export const createApp = ({
   db,
   log,
@@ -218,20 +240,7 @@ export const createApp = ({
 
   // Everything under /api needs a session; routes see only the session's company
   const api = new Hono<TenantEnv>();
-  const checkOrigin = signIn?.origin ? createOriginCheck({ allowed: [signIn.origin] }) : undefined;
-  const requireSession: MiddlewareHandler<TenantEnv> = async (c, next) => {
-    // State-changing requests carrying a Cookie header must come from Kennwort's own origin (CSRF)
-    if (checkOrigin && c.req.raw.headers.has("cookie") && !checkOrigin(c.req.raw).ok)
-      return c.json({ error: "forbidden" }, 403);
-    const session = await authenticate(c.req.raw);
-    // Someone who left the company (K-307) gets in nowhere, with any session they still hold
-    if (!session || hasLeft(db, session.accountId))
-      return c.json({ error: "unauthenticated" }, 401);
-    c.set("session", session);
-    touchDevice(db, session.sessionId, now());
-    c.set("scope", companyScope(db, session.companyId));
-    await next();
-  };
+  const requireSession = sessionMiddleware(db, authenticate, now, signIn?.origin);
   api.use(requireSession);
   api.route("/", companyRoutes());
   api.route("/", auditRoutes({ db, now }));

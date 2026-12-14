@@ -91,6 +91,61 @@ const vaultCreation = (db: Db, companyId: string) => {
   };
 };
 
+const recordAppender = (
+  db: Db,
+  vault: (vaultId: string) => typeof vaults.$inferSelect | undefined,
+  latestOf: (vaultId: string, entryId: string) => EntryRecord | undefined,
+) => {
+  return (
+    record: EntryRecord,
+    storedAt: number,
+    epoch: number,
+    room: { versions: number; bytes: number; rewriteBytes: number },
+  ): Appended | undefined => {
+    const vaultId = encodeBytes(record.vaultId);
+    // A deleted vault keeps no ciphertext, whenever the upload began (issue #177): the route
+    // checked the writer's role before it read the body
+    const row = vault(vaultId);
+    if (!row || row.deletedAt != null) return undefined;
+    return db.transaction((tx): Appended => {
+      const entryId = encodeBytes(record.entryId);
+      const current = latestOf(vaultId, entryId);
+      if (record.epoch !== epoch) return { stored: false, current, epoch: true as const };
+      if ((current?.version ?? 0) + 1 !== record.version) return { stored: false, current };
+      const gone = isTombstone(record);
+      if (current && isTombstone(current) && !gone)
+        return { stored: false, current, deleted: true as const };
+      // An entry's first version in a newer epoch is its rewrite after a key change (P-11):
+      // the limits do not keep it out, or the entry stays readable with a key someone who left
+      // holds. Once per entry and epoch; a manager starts as many epochs as they like, so the
+      // bytes have a ceiling of their own, and with them the versions. Deleting a living entry
+      // drops its earlier versions and frees space, so limits never block permanent deletion.
+      const rewrite = current !== undefined && current.epoch < record.epoch;
+      const deleting = gone && current !== undefined && !isTombstone(current);
+      const bytes = bytesOf(record);
+      if (!rewrite && !deleting && record.version > room.versions)
+        return { stored: false, limit: "versions" };
+      if (!deleting && bytes > (rewrite ? room.rewriteBytes : room.bytes))
+        return { stored: false, limit: "storage" };
+      const earlier = and(
+        eq(entryRecords.vaultId, vaultId),
+        eq(entryRecords.entryId, entryId),
+        lt(entryRecords.version, record.version),
+      );
+      const dropped = gone
+        ? (tx.select({ bytes: recordBytesSql }).from(entryRecords).where(earlier).get()?.bytes ?? 0)
+        : 0;
+      tx.insert(entryRecords).values(toRow(record, storedAt)).run();
+      if (!gone) return { stored: true, bytes };
+      tx.delete(entryRecords).where(earlier).run();
+      tx.delete(entryShares)
+        .where(and(eq(entryShares.vaultId, vaultId), eq(entryShares.entryId, entryId)))
+        .run();
+      return { stored: true, bytes: bytes - dropped };
+    });
+  };
+};
+
 export const syncScope = (db: Db, companyId: string) => {
   const vault = (vaultId: string) =>
     db
@@ -155,55 +210,7 @@ export const syncScope = (db: Db, companyId: string) => {
      * is what the limits leave (#181): the most versions of an entry, and the bytes the company
      * may still store. The rewrite after a key change is taken beyond both, up to `rewriteBytes`
      */
-    append: (
-      record: EntryRecord,
-      storedAt: number,
-      epoch: number,
-      room: { versions: number; bytes: number; rewriteBytes: number },
-    ): Appended | undefined => {
-      const vaultId = encodeBytes(record.vaultId);
-      // A deleted vault keeps no ciphertext, whenever the upload began (issue #177): the route
-      // checked the writer's role before it read the body
-      const row = vault(vaultId);
-      if (!row || row.deletedAt != null) return undefined;
-      return db.transaction((tx): Appended => {
-        const entryId = encodeBytes(record.entryId);
-        const current = latestOf(vaultId, entryId);
-        if (record.epoch !== epoch) return { stored: false, current, epoch: true as const };
-        if ((current?.version ?? 0) + 1 !== record.version) return { stored: false, current };
-        const gone = isTombstone(record);
-        if (current && isTombstone(current) && !gone)
-          return { stored: false, current, deleted: true as const };
-        // An entry's first version in a newer epoch is its rewrite after a key change (P-11):
-        // the limits do not keep it out, or the entry stays readable with a key someone who left
-        // holds. Once per entry and epoch; a manager starts as many epochs as they like, so the
-        // bytes have a ceiling of their own, and with them the versions. Deleting a living entry
-        // drops its earlier versions and frees space, so limits never block permanent deletion.
-        const rewrite = current !== undefined && current.epoch < record.epoch;
-        const deleting = gone && current !== undefined && !isTombstone(current);
-        const bytes = bytesOf(record);
-        if (!rewrite && !deleting && record.version > room.versions)
-          return { stored: false, limit: "versions" };
-        if (!deleting && bytes > (rewrite ? room.rewriteBytes : room.bytes))
-          return { stored: false, limit: "storage" };
-        const earlier = and(
-          eq(entryRecords.vaultId, vaultId),
-          eq(entryRecords.entryId, entryId),
-          lt(entryRecords.version, record.version),
-        );
-        const dropped = gone
-          ? (tx.select({ bytes: recordBytesSql }).from(entryRecords).where(earlier).get()?.bytes ??
-            0)
-          : 0;
-        tx.insert(entryRecords).values(toRow(record, storedAt)).run();
-        if (!gone) return { stored: true, bytes };
-        tx.delete(entryRecords).where(earlier).run();
-        tx.delete(entryShares)
-          .where(and(eq(entryShares.vaultId, vaultId), eq(entryShares.entryId, entryId)))
-          .run();
-        return { stored: true, bytes: bytes - dropped };
-      });
-    },
+    append: recordAppender(db, vault, latestOf),
   };
 };
 
