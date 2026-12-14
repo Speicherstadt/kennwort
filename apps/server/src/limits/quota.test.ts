@@ -5,7 +5,7 @@ import { encodeBytes, recordToWire, sealRecord, sealTombstone } from "@kennwort/
 import { anna, bank, contextFor, id, jonas, withField } from "@kennwort/core/testing";
 import { entryRecords } from "../db/schema.ts";
 import { syncSetup, vaultId } from "../testing/sync-setup.ts";
-import { AUDIT_EVENTS_PER_DAY, USAGE_MAX_AGE_MS } from "./limits.ts";
+import { AUDIT_EVENTS_PER_DAY, USAGE_MAX_AGE_MS, usageMeter } from "./limits.ts";
 
 const records = `/api/vaults/${vaultId}/records`;
 const vault = (n: number) => encodeBytes(id(n));
@@ -190,6 +190,23 @@ describe("storage per company (#181)", () => {
     );
     expect(await put(setup, "t-jonas", normal)).toEqual([200, { stored: true }]);
     expect((await put(setup, "t-jonas", recordBy(jonas, 0xe3, 1)))[0]).toBe(200);
+  });
+
+  it("usageMeter.add does not double-count or go negative when the cache expires between read and add", () => {
+    let time = 0;
+    let stored = 1000;
+    const meter = usageMeter(() => stored, () => time);
+    expect(meter.bytes("c1")).toBe(1000);
+    // Write happens right as the 10-minute cache expires: DB already holds the new total
+    time = USAGE_MAX_AGE_MS;
+    stored = 1500;
+    meter.add("c1", 500);
+    expect(meter.bytes("c1")).toBe(1500);
+    // Same for a tombstone deletion: must not subtract dropped bytes a second time into negative
+    time = 2 * USAGE_MAX_AGE_MS;
+    stored = 100;
+    meter.add("c1", -1400);
+    expect(meter.bytes("c1")).toBe(100);
   });
 });
 
