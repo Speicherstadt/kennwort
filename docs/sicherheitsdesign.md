@@ -2067,7 +2067,7 @@ left. The server stand-in answers the same (contract `sync/test/rotation-contrac
 Implemented in `packages/core/src/membership/rotation.ts` (`rotateVaultKey`, `removeAndRotate`,
 `openRings`, `dueExits`), `membership/exit-report.ts` (`exitReport`, `pastExposures`),
 `sync/change-marks.ts`, `sync/device.ts` (`rotateEntries`, older keys for reading,
-`exposures`, `newer-epoch`, `older-epoch`, `stale-key`, `rotation-due`), with mutation tests at 100%, in
+`exposures`, `newer-epoch`, `older-epoch`, `stale-key`, `rotation-due`), with mutation tests with a threshold of 100%, in
 `apps/server/src/sync/log-routes.ts`, `sync/scope.ts` and `apps/server/src/account/members.ts`
 (migration `0019_members_left`), in `packages/client/src/vaults/vaults.ts` (keys of all
 epochs via `openRings`), `packages/client/src/entries/entry-rotation.ts` and, in the web app, under
@@ -3489,7 +3489,7 @@ The accounts do not compare their heads with each other. The page says this unde
 prove”.
 
 Implemented in `packages/core/src/audit/` (chain, signature, check in one piece and in pages, files;
-mutation tests at 100%), `apps/web/src/audit/` (the page) and `apps/server/src/audit/` (table `audit_events`, routes).
+mutation tests with a threshold of 100%), `apps/web/src/audit/` (the page) and `apps/server/src/audit/` (table `audit_events`, routes).
 
 **Defends against:** E-23.
 
@@ -3761,7 +3761,7 @@ Residual risk:
 
 Implemented in `packages/crypto/src/pwned.ts` (SHA-1, prefix and suffix; test vectors from FIPS 180-4
 and `node:crypto`), `packages/core/src/leaks/` (reading the range, check with memory, mutation tests
-at 100%), `packages/core/src/account/security-prefs.ts` (choice and month in the account state),
+with a threshold of 100%), `packages/core/src/account/security-prefs.ts` (choice and month in the account state),
 `apps/server/src/pwned/` (forwarding, limit, memory) and `apps/web/src/security/` (page,
 lists, report, “Change now” through `packages/client/src/entries/change-password.ts`).
 
@@ -4068,7 +4068,7 @@ Residual risks:
   comes after. The customer changes passwords that they do not want to share.
 
 Implemented in `packages/core/src/account/linked.ts` (credentials, merging, tombstones; like
-`packages/crypto` with mutation tests at 100%), `apps/web/src/session/companies.ts` and
+`packages/crypto` with mutation tests with a threshold of 100%), `apps/web/src/session/companies.ts` and
 `lock.ts` (joining, creating, switching, locking), `apps/web/src/companies/`,
 `apps/web/src/handover/` and `apps/web/src/labels/`; tested in
 `packages/core/src/adversary/handover.test.ts`, `apps/server/src/tenancy/linked-accounts.test.ts`,
@@ -4143,7 +4143,7 @@ Residual risks:
 - If, after a further account has been deleted, the deletion of the home account fails, the further company
   is already gone; the home account stays and can be deleted again.
 
-Implemented in `packages/core/src/membership/account-deletion.ts` (mutation tests at 100%),
+Implemented in `packages/core/src/membership/account-deletion.ts` (mutation tests with a threshold of 100%),
 `packages/core/src/auth/sign-in.ts` (`answerDeletionChallenge`), `apps/server/src/account/deletion.ts`,
 `erase.ts` and `privacy-export.ts`, `packages/client/src/account/deletion.ts` and
 `apps/web/src/privacy/`; tested in `packages/core/src/adversary/account-deletion.test.ts`,
