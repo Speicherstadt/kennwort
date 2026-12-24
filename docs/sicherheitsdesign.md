@@ -314,7 +314,7 @@ name           = NFC, whitespace collapsed to single spaces and removed at the e
 ```
 
 v2 signs the member's name together with their bundle: the server cannot give the name to any other
-key ([P-07](#p-07-firmen-wurzelschlussel-und-zertifikate), “Names of the members”). A
+key ([P-07](#p-07-firmen-wurzelschlussel-und-zertifikate), “Member names”). A
 certificate with a name is v2, one without is v1; v1 stays readable and confirms account, keys and
 role, but no name. The two never sign the same bytes: v1 four fields, v2 one that
 starts with its own label; a signature of one version never counts for the other.
@@ -393,8 +393,8 @@ statement = F-03(who, purpose, enc("kennwort/emergency-statement/v1", company ID
 Every statement names the grant it is about, with its time and its digest; on the wire
 it carries both along. This way no statement can be replayed against another grant of the same
 pair: a request and an earlier grant to view open no later full access,
-and a request that was objected to counts for no new grant. The digest starts with the
-grant's identifier and so never equals a fingerprint (F-04).
+and a request that was objected to counts for no new grant. The digest's input starts
+with the grant's own label, so the digest never equals a fingerprint (F-04).
 
 The signature covers the commitments, not the packages: this way the grantee checks the grant before the
 server hands out the packages, and afterwards each package against its commitment. Grantor and grantee are in the
@@ -755,7 +755,7 @@ log and audit entry) and `packages/core/src/auth/sign-in.ts` (the device's side)
 
 | Way | Key under which AK is stored |
 | --- | --- |
-| Passkey | `kdf(prf, credSalt, "kennwort/unlock-passkey/v1", credential-ID)`; `prf` is the output of the WebAuthn PRF extension for the random `credSalt` (32 bytes) of this passkey |
+| Passkey | `kdf(prf, credSalt, "kennwort/unlock-passkey/v1", credential ID)`; `prf` is the output of the WebAuthn PRF extension for the random `credSalt` (32 bytes) of this passkey |
 | Passphrase | `unlock` from F-05 |
 | Recovery kit | the Recovery Key ([P-12](#p-12-recovery-kit)) |
 | Company recovery | F-02 to the company recovery key ([P-13](#p-13-firmen-recovery)) |
@@ -1282,7 +1282,7 @@ At every retrieval, the client checks the whole chain from its genesis and compa
 - every signature valid, the signer a manager at that point in time, their key and that of the
   member certified by the company (unsigned, foreign: E-06, E-07). The check uses the
   certificate of exactly the bundle that the log names for the signer at this position; for
-  `create` and for one's own `rekey`, the bundle of the entry. A certificate
+  `create` and for a member's own `rekey`, the bundle of the entry. A certificate
   of a bundle that the account has replaced ([P-12](#p-12-recovery-kit)) counts only for entries
   whose signed time is before the issue of the next certificate (plus the five minutes of
   clock skew); this way old logs keep verifying, but the old key appends nothing more.
@@ -1521,7 +1521,7 @@ fingerprint is in the account state, the old key with its successor and the time
 in `retiredRoots`, and in the key block under AK, which the client rewrites
 (`PUT /api/account/key-block`, only in the size of a key block and only with a signature of the
 account's own Ed25519 key over account and key block, purpose `key-block`: the key block holds
-the private keys, and a session alone may no more replace it than the unlock methods). Every device of the account follows
+the private keys, and a session alone may no more replace it than the ways to unlock). Every device of the account follows
 when merging the account state; a key block that still names the old one follows the
 confirmed chain when unlocking (`followRoot`). The account state forgets the old private
 key; an owner or admin fetches the new one as with a role
@@ -1583,7 +1583,7 @@ root key themselves.
    ([P-13](#p-13-firmen-recovery)). A substituted root key together with a policy
    with its own recovery key fails here (E-01, E-10).
 3. The invited person's client creates the account ([P-01](#p-01-konto-anlegen)) and sends its
-   bundle with `HMAC-SHA-512(kdf(s, empty, "kennwort/invite/v1", invitation-ID), bundle)`.
+   bundle with `HMAC-SHA-512(kdf(s, empty, "kennwort/invite/v1", invitation ID), bundle)`.
 4. The manager's client checks the MAC and only then certifies the bundle
    ([P-07](#p-07-firmen-wurzelschlussel-und-zertifikate)).
 
@@ -1668,8 +1668,8 @@ root key), `packages/core/src/membership/policy.ts` (company policy),
 ### P-09 Saving and reading entries { #p-09-eintrage-speichern-und-lesen }
 
 ```text
-entry     = { vault-ID, entry-ID, version, epoch, ek: F-01(VKₑ, EK), content: F-01(EK, json), author, signature }
-signature = F-03(author, "entry", vault-ID, entry-ID, version, epoch, SHA-512/256(enc(ek, content)), last-seen)
+entry     = { vault ID, entry ID, version, epoch, ek: F-01(VKₑ, EK), content: F-01(EK, json), author, signature }
+signature = F-03(author, "entry", vault ID, entry ID, version, epoch, SHA-512/256(enc(ek, content)), last-seen)
 ```
 
 - **All fields in one ciphertext**: title, URLs, username, password, TOTP, notes, custom
@@ -1778,10 +1778,10 @@ checked log of the vault; unlocked contents are only in memory.
 ### P-10 Sharing a single entry { #p-10-einzelnen-eintrag-teilen }
 
 ```text
-share      = { vault-ID, entry-ID, recipient, role, valid-until, commitment, ek: F-02(recipient, EK), sharer, time, signature }
-commitment = commitment(EK, "share", vault-ID, entry-ID)
-ek         = F-02(recipient's certified bundle, EK, purpose = "share", context = vault-ID, entry-ID, recipient-ID)
-signature  = F-03(sharer, "share", vault-ID, entry-ID, recipient, role, valid-until, commitment, ek, sharer, time)
+share      = { vault ID, entry ID, recipient, role, valid-until, commitment, ek: F-02(recipient, EK), sharer, time, signature }
+commitment = commitment(EK, "share", vault ID, entry ID)
+ek         = F-02(recipient's certified bundle, EK, purpose = "share", context = vault ID, entry ID, recipient ID)
+signature  = F-03(sharer, "share", vault ID, entry ID, recipient, role, valid-until, commitment, ek, sharer, time)
 ```
 
 The sharer wraps EK to the recipient's certified bundle (F-02, purpose `share`, context
@@ -1818,7 +1818,7 @@ read the entry, their client checks (`openShared` in `packages/core/src/sync/sha
 1. The share is addressed to them and, by their clock, has not expired.
 2. The sharer has a certificate signed by the company root key, and its
    key signed the share (E-05).
-3. The unwrapped EK matches the commitment `commitment(EK, "share", vault-ID, entry-ID)` in the
+3. The unwrapped EK matches the commitment `commitment(EK, "share", vault ID, entry ID)` in the
    signed share; so the server cannot substitute a key of its own (E-16).
 4. The record belongs to exactly this vault and entry (E-12), and a certified author
    signed it.
@@ -1960,8 +1960,8 @@ mark on sync; now the version of the newer epoch stays, the sync reports the att
 writes nothing on top of it. What a member changed offline before learning of the change waits
 in the queue as content, not as ciphertext: it is sealed only on sync, under
 the key of the epoch that the checked log then names, merged with the
-re-encrypted version and marked. An already sealed record is never taken over
-re-encrypted. An older version of the same epoch stays readable as long as no newer epoch of the
+re-encrypted version and marked. An already sealed record is never re-encrypted
+and carried over. An older version of the same epoch stays readable as long as no newer epoch of the
 entry is known: this is how the client reads an entry that the server hid from the rotating
 device. If an answer brings several versions of an entry, the client weighs them in the
 order of their versions, so that the server's order does not get around the rule. The rule
@@ -2005,7 +2005,7 @@ left. The server stand-in answers the same (contract `sync/test/rotation-contrac
 4. **Remove from the company** calls `DELETE /api/members/:id`; after that the client reloads the
    vaults. After every load of the vaults a manager's client catches up on what its vaults owe
    (`dueExits` with the accounts that have left according to the member list): a removal with
-   a change, a change after a removal that the server kept without it, and entries
+   a key change, a key change after a removal that the server kept without one, and entries
    of an earlier epoch, for example because the rewriting failed or the server had hidden them from the
    rotating device. Each vault gets its turn once per state of the log, and
    only one exit at a time, so that a reload in the middle of the exit does not write the same entries
@@ -2017,7 +2017,7 @@ left. The server stand-in answers the same (contract `sync/test/rotation-contrac
    no matter whether a key change has seen it. An entry that the server hid from the
    rotating device thus gets its mark as soon as someone writes it (test
    against the lying server in `packages/core/src/adversary/exit.test.ts`).
-6. **As long as a change is due** (`rotationDue`), no client writes: the sync aborts
+6. **As long as a key change is due** (`rotationDue`), no client writes: the sync aborts
    (`rotation-due`), the web app does not even take a change into the queue, offers
    neither creating nor editing and shows the notice that a key change is due in the
    vault. Reading remains possible, also from the offline copy.
@@ -2086,7 +2086,7 @@ Passphrase forgotten: the device signs in with the Recovery Key ([P-02](#p-02-an
 the ciphertexts and opens AK with the Recovery Key. Then the user chooses a new passphrase,
 and the device generates a new account salt and a new Recovery Key, rewraps AK under both
 and replaces in one step (`PUT /api/account/unlock`) both ciphertexts, the salt and both
-login keys. The server accepts this only with a signature of the previous recovery sign-in
+login keys. The server accepts this only with a signature of the previous recovery login
 key over account and all new values (purpose `unlock-renewal`) and only with ciphertexts in
 the size of a wrapped AK: a session alone, such as a stolen token, replaces nothing.
 
@@ -2250,8 +2250,8 @@ policy, checks it under the pinned root key and against the highest version seen
 (`depositFor` in `packages/core/src/membership/recovery-deposit.ts`). If the server delivers a
 different key or none, no deposit is created, and the page “Members” says so.
 The client checks the deposit the server holds (`GET /api/account/recovery-deposit`)
-itself: signed by it, for the fingerprint in force, with the commitment to its AK. An older one
-for an earlier key, one the server made up, or none it replaces
+itself: signed by it, for the fingerprint in force, with the commitment to its AK. It replaces an older one
+for an earlier key, one the server made up, or a missing one
 (`PUT /api/account/recovery-deposit`; the server checks the signature with the account's Ed25519
 key and the fingerprint of the key it holds). The extension does not deposit; the
 web app does that at the next unlock. If an account renews its keys (P-12), the server deletes
@@ -2295,7 +2295,7 @@ hash of the account state match what the server delivers, AK opens key block and
 account state, and the company's root key has the fingerprint from the key block and has
 certified exactly its keys for this account (`checkRecovered`). After that the
 employee chooses a new passphrase; the device generates a new Secret Key and a new Recovery
-Key and replaces the unlock methods as in P-12 (`PUT /api/account/unlock`), proven with the
+Key and replaces the ways to unlock as in P-12 (`PUT /api/account/unlock`), proven with the
 account's Ed25519 key from the key block (purpose `unlock-renewal-account`), since neither
 passphrase nor Recovery Key is there. The new recovery kit is shown. AK stays the same; the
 owner knew it anyway (that is the point of the deposit).
@@ -2335,15 +2335,15 @@ Further residual risks (review of K-307 part c):
   change of the root key this applies only under the new one; a policy of the old one, which
   an owner or admin who has left still has, is accepted by no client that has confirmed the change.
 - **Renewal can be repeated:** a renewal signed with the account's own Ed25519 key
-  is not bound to the current state of the unlock methods; whoever has a session and
+  is not bound to the current state of the ways to unlock; whoever has a session and
   the recorded request can repeat it.
 
 **Defends against:** E-01, E-02, E-10.
 
 ### P-14 Emergency access { #p-14-notfallzugriff }
 
-A trusted person gets to the grantor's entries after a waiting period if something
-happens to the grantor. The models are “Emergency Access” by Bitwarden (a trusted person, a waiting period in
+A trusted person gets to the grantor's entries after a waiting time if something
+happens to the grantor. The models are “Emergency Access” by Bitwarden (a trusted person, a waiting time in
 which the grantor can object, “View” or “Takeover”) and the Emergency Kit by 1Password; the
 wrapping is F-02 (X-Wing as KEM as in the base mode of RFC 9180, bound to the recipient).
 Unlike with Bitwarden, the server cannot substitute a key of its own: every key
@@ -2351,7 +2351,7 @@ must match a commitment that the grantor has signed (F-09), for vault keys addit
 the one in the vault's log.
 
 **Granting.** Under **Settings → Emergency access** the grantor chooses a person whose bundle the
-pinned root key has certified (E-05), a scope and a waiting period of one to 30
+pinned root key has certified (E-05), a scope and a waiting time of one to 30
 days:
 
 - **View**: selected vaults. Their client wraps the current VKₑ of each vault to the
@@ -2361,7 +2361,7 @@ days:
   grantor is a member, the personal one too.
 
 They sign the grant (F-09) over company, both accounts, the fingerprint of the person's bundle,
-scope, waiting period, time and the commitments of the keys. `PUT /api/emergency/:person` accepts it only
+scope, waiting time, time and the commitments of the keys. `PUT /api/emergency/:person` accepts it only
 from the grantor, for another member of the same company, with a valid signature of their
 Ed25519 key, for the bundle the server holds for the person, with a package for exactly
 every named vault of which the grantor is currently a member, and only with a newer time than
@@ -2370,21 +2370,21 @@ the grant it already holds (there is one per pair). The server stores the packag
 
 **Requesting, objecting, releasing early.** The person asks with a request that they sign with
 their own time (purpose `emergency-request`); the server accepts it only if the time
-differs from its own by at most five minutes, and starts the waiting period. It shows the request to the
+differs from its own by at most five minutes, and starts the waiting time. It shows the request to the
 grantor: on the page and as a notice above every page of the app as long as it is running (loaded on
-opening, with the page and every five minutes). Until the end of the waiting period the grantor can
+opening, with the page and every five minutes). Until the end of the waiting time the grantor can
 **object** (purpose `emergency-objection`) or **release now** (purpose
 `emergency-approval`), both signed and bound to the time of the request. Every statement names
 exactly the grant it is about (F-09); the server accepts only statements that name the stored
 grant. An objection blocks this request forever; a new request starts a new
-waiting period. If the grantor saves a new grant (new terms or a renewal),
+waiting time. If the grantor saves a new grant (new terms or a renewal),
 a running request ends together with objection and early release: they name the old grant and
 do not count for the new one, not even if submitted again; the person requests anew.
 **Revoking** deletes the grant; the signed revocation (purpose `emergency-revocation`, bound to the
 time of the grant) stays visible to the person.
 
 **Handing out.** `GET /api/emergency/:grantor/release` hands out the packages only when a request
-is running, it was not objected to and the waiting period is over by the server's clock or the
+is running, it was not objected to and the waiting time is over by the server's clock or the
 grantor has released early; for full access, the grantor's sealed key block as well.
 `GET /api/emergency/:grantor/vaults` then returns the named vaults (for full access all of them, with
 the grantor's wrapped keys), both only as long as the grantor is a member of them, with log, name
@@ -2397,7 +2397,7 @@ seen, and not exactly this one after a revocation. What they have seen they reme
 account state (`emergency`: for each grantor the time of the newest grant, whether it is revoked,
 and the newest request that was objected to). They use the packages handed out only
 (`checkRelease`) if the request is their own and names exactly the checked grant, it was, according to
-what they have seen, not objected to, and the waiting period is over by their own clock
+what they have seen, not objected to, and the waiting time is over by their own clock
 or there is a signed release by the grantor for exactly this request and this grant. Then they check every log with `verifyLog`
 and accept a vault key only if it matches the commitment of the grant and the log has signed the same
 commitment for the epoch (`openEmergencyVault`; so the grantor passes on only keys
@@ -2417,7 +2417,7 @@ old AK, the signature the old key. The grantor gives the access anew.
 
 **Audit log** (P-20): the server writes `emergency-granted`, `emergency-revoked`,
 `emergency-requested`, `emergency-objected` and `emergency-released` (on early release with the
-grantor as the actor, otherwise on the first fetch after the waiting period); the person signs
+grantor as the actor, otherwise on the first fetch after the waiting time); the person signs
 `emergency-access` themselves.
 
 Implemented in `packages/crypto/src/emergency.ts` (F-09), `packages/core/src/membership/emergency.ts`,
@@ -2427,10 +2427,10 @@ Implemented in `packages/crypto/src/emergency.ts` (F-09), `packages/core/src/mem
 
 Residual risks:
 
-- **The server enforces the waiting period.** A malicious server can shorten it or conceal an
+- **The server enforces the waiting time.** A malicious server can shorten it or conceal an
   objection that the person has not seen yet, but only in favor of the person
-  whom the grantor chose themselves: E-04 is thus limited to the waiting period, never to a foreign
-  person. An honest client of the person counts the waiting period by its own clock from the time
+  whom the grantor chose themselves: E-04 is thus limited to the waiting time, never to a
+  stranger. An honest client of the person counts the waiting time by its own clock from the time
   it signed itself; a person who works with the server gets around that.
 - **A revocation the person has never seen** the server can conceal, and keep handing out the old
   grant. Whoever wants to be safe changes the keys of the
@@ -2560,7 +2560,7 @@ Residual risk:
   installs a different version without asking. A service worker cannot prevent its own
   replacement; so a server that delivers a `sw.js` of its own gets around the check. The
   check protects against altered files of the app, not against a server that deliberately replaces the
-  service worker. The extension, which checks the web app, should help against that (above).
+  service worker. The extension, which checks the web app, is meant to help against that (above).
 - Documents that a foreign page embeds: an `<object>` or `<embed>` pointing to an address of the
   server is a request of the foreign page, which Kennwort's service worker never sees. An
   HTML document with which the server answers it would run under the app's origin; only
@@ -2796,7 +2796,7 @@ checks under “Dependencies” above and an audit help against that.
   [P-16](#p-16-ausgelieferter-code)) and may not write to it without a user gesture. It therefore
   clears without comparing: after 30 seconds if a gesture is still valid, otherwise with the next
   click or key press in Kennwort, unless something else has been copied from Kennwort in the same window
-  since. This also hits someone else's copy made in the meantime; without a return to Kennwort
+  since. This also hits something copied elsewhere in the meantime; without a return to Kennwort
   the copy stays there. Only the time is remembered (`sessionStorage`, in the extension
   only in memory), never the value ([Phone and app](handy.md#zwischenablage-und-bildschirmschutz)).
 
@@ -3135,15 +3135,15 @@ A member sends an entry or free text to someone without an account (K-601):
    the fetch ID for the address. Of the fetch ID it stores only SHA-256, so neither the
    database nor the timing of the lookup reveals an address; in its place the request log writes
    `/auth/links/:fetchId`. The client assembles the address
-   `/s/<fetch-ID>#<secret>` and shows it once. A link from an entry works only
+   `/s/<fetch ID>#<secret>` and shows it once. A link from an entry works only
    for entries of a vault in which the account may edit or manage, as for sharing
    ([P-10](#p-10-einzelnen-eintrag-teilen)).
-2. **Open.** The page `/s/<fetch-ID>` of the web app needs no account. The app takes the
+2. **Open.** The page `/s/<fetch ID>` of the web app needs no account. The app takes the
    fragment out of address, history and router before the first render (`takeStartFragment`, as for the
    kit, the pairing and the invitation) and loads nothing else. After a fetch that the server
    counted, the tab remembers the fetch ID in `sessionStorage` (never the secret), so that
    the page can say after a reload that the link has already been opened here. Only a click on **Show**
-   calls `POST /auth/links/<fetch-ID>/open`. Two steps on purpose: Link previews in
+   calls `POST /auth/links/<fetch ID>/open`. Two steps on purpose: Link previews in
    chats and mail programs and scanners that load every address fetch only the static page,
    and even one that renders it with JavaScript does not click; the fetch is a POST that no
    prefetch and no cache sends on its own. The fetch runs under `/auth` like the polling
@@ -3190,10 +3190,10 @@ The import reads the file only in the client and encrypts every entry according 
 Only owners and admins of the company may export (K-504), one vault or all that their device
 opens. The sequence:
 
-1. The client checks its own role by the certificate that the remembered root key confirms;
+1. The client checks its own role by the certificate that the pinned root key confirms;
    whoever is not an owner or admin is not offered an export.
 2. It signs the audit event `export` ([P-20](#p-20-audit-log)) with the subject
-   `format/scope/export-ID`, for example `kdbx/vault:<vault-ID>/<16 random bytes>` or
+   `format/scope/export ID`, for example `kdbx/vault:<vault ID>/<16 random bytes>` or
    `kennwort-json/all/…`, and sends it with `POST /api/audit`. The server accepts it only from
    owners and admins, only with a subject of this form and only for a vault of their own
    company (`apps/server/src/audit/export-access.ts`).
@@ -3273,9 +3273,9 @@ Ed25519 key (actions: `export`, `recovery`, `key-rotation`, `emergency-access`, 
 K-307 part e `account-rekey` and `audit-export`); after a renewal of the keys (P-12) `verifyAudit` checks an
 action against every key that the account had; `subject` is an ID that it chooses once, the same action with the same ID
 twice counts as replayed. For an export, `subject` also names format and scope
-(`format/scope/export-ID`, P-19, `packages/core/src/audit/export-subject.ts`), so the signature
-covers who exported what and when. The export of the audit log itself is `audit-export` with
-`format/rows/export-ID` (`packages/core/src/audit/audit-export-subject.ts`); like `export`, the server accepts it
+(`format/scope/export ID`, P-19, `packages/core/src/audit/export-subject.ts`), so the signature
+covers who exported what; the time comes from the server. The export of the audit log itself is `audit-export` with
+`format/rows/export ID` (`packages/core/src/audit/audit-export-subject.ts`); like `export`, the server accepts it
 only from owners and admins.
 
 Text is in every line well-formed and already in NFC, otherwise the line counts as faulty: This way
@@ -3354,12 +3354,12 @@ alarm if
 - before it there is a line of the account with the current key; or
 - the account's nearest checked lines before and after it carry the same key.
 
-Otherwise it is **not checkable**: The line carries a badge, the check states the number and does not turn
+Otherwise it **cannot be checked**: The line carries a badge, the check states the number and does not turn
 green, the JSON lists the numbers under `unchecked` and says `whole: false`. If older or newer
 pages are added, the device decides anew.
 
 *Limit:* Whoever recomputes the chain can put a forged action in a place before the current
-certificate or withhold the certificate. Then it stands there as “not checkable”, never as
+certificate or withhold the certificate. Then it stands there as “Signature cannot be checked”, never as
 checked; if the account had already seen the log, the head stands out as well.
 
 Before the file of an export, the
@@ -3514,7 +3514,7 @@ Sequence:
    From the same derivation it keeps the login key ([P-02](#p-02-anmelden)) in memory, never
    the passphrase; when locking, it overwrites it like AK. Until then there is no token.
 3. **Reading without the server**: The app loads the vaults from `read:<path>` and checks them exactly like the
-   server's answers (`verifyLog` against the account state, binding of the vault key,
+   server's answers (`verifyLog` against the account state, commitment to the vault key,
    certificates against the pinned root key). It fetches the entries from `records:<vault>`
    and checks every record according to P-09. To the client, the copy is only one more server that it
    does not trust.
@@ -3810,7 +3810,7 @@ only with a person who does not yet belong to another account.
 link, and therefore with a code comparison:
 
 1. An owner or admin allows it for their company (`PUT /api/oidc/enrolment`) and passes on the link
-   to join (`/auth/oidc/start?company=<company-ID>`; if only one company on the
+   to join (`/auth/oidc/start?company=<company ID>`; if only one company on the
    server allows enrollment, it also works without). Without permission, an unknown person gets nothing.
 2. For an unknown person, the ticket names the company's public root key. The device
    remembers it on first contact (TOFU), chooses account ID, Secret Key and passphrase itself and
@@ -3885,7 +3885,7 @@ is named after its policy (F-07 v2). When a company is created, the name entered
 and the device also signs the person's own name into the certificate, as for the first company.
 
 ```text
-linked[account-ID] = { name, at, credentials?: { secretKey (16 bytes), passphrase (32 bytes base64url) } }
+linked[account ID] = { name, at, credentials?: { secretKey (16 bytes), passphrase (32 bytes base64url) } }
 ```
 
 - **Joining** with an invitation link ([P-08](#p-08-einladung)) or **creating** with the
@@ -3925,7 +3925,7 @@ new vault would not bring anyway:
    ([P-05](#p-05-tresor-anlegen-und-mitglieder-aufnehmen), genesis from the tradesperson's account), writes
    every entry anew by the normal path ([P-09](#p-09-eintrage-speichern-und-lesen): new
    entry keys, AAD with the new vault, signed) and adds the person who is the customer as a
-   manager – only if the remembered root key of this company confirms them.
+   manager – only if the pinned root key of this company confirms them.
 3. After that the tradesperson, as long as they are still a manager, signs `role` with “edit” for
    themselves, so that they can keep maintaining the entries during maintenance work. If the customer later
    downgrades them to “read”, the customer's client rewrites the tradesperson's entries (P-09).
@@ -3939,7 +3939,7 @@ own company stays unchanged; a vault is deleted only when the last person in it 
 account ([P-28](#p-28-konto-loschen-und-daten-herunterladen)).
 
 **QR labels.** A label for the device or installation of an entry carries in the QR code only
-its address in the app, `https://<server>/vaults/<vault-ID>/<entry-ID>` ([P-26](#p-26-deep-links)),
+its address in the app, `https://<server>/vaults/<vault ID>/<entry ID>` ([P-26](#p-26-deep-links)),
 never a password, a username or a title; the person chooses the caption next to it.
 Whoever photographs the label knows two IDs; the entry is opened only after unlocking and
 only for an account that may read it. The device generates the code (`uqr`), and it is printed through the
@@ -3950,11 +3950,11 @@ Residual risks:
 - The server can link a person's accounts by device ID, address and time and so learns
   that the same person is in both companies, but nothing from their data.
 - Whoever unlocks the home account opens all companies; a lost home account without a recovery kit
-  takes the accesses with it (the company recovery of the other companies remains).
+  takes the credentials with it (the company recovery of the other companies remains).
 - What the tradesperson knew before the handover, they still know; the key change protects only what
   comes after. The customer changes passwords that they do not want to share.
 
-Implemented in `packages/core/src/account/linked.ts` (accesses, merging, tombstones; like
+Implemented in `packages/core/src/account/linked.ts` (credentials, merging, tombstones; like
 `packages/crypto` with mutation tests at 100%), `apps/web/src/session/companies.ts` and
 `lock.ts` (joining, creating, switching, locking), `apps/web/src/companies/`,
 `apps/web/src/handover/` and `apps/web/src/labels/`; tested in
@@ -4001,7 +4001,7 @@ deletion goes through the same signed membership changes as someone leaving.
    signed would verify any more. The audit log gets `member-left` with the person as actor and
    as the one concerned.
 5. **Several companies** (P-27): Deletion works only from the home account. The device signs in with the
-   stored accesses to every further account, checks all of them, then deletes every further account
+   stored credentials for every further account, checks all of them, then deletes every further account
    with its own passphrase and the home account last, so that no account is ever left over whose
    access only the deleted home account knew. After that the device forgets the account together with the offline copy.
 6. **Downloading data**: `GET /api/account/export` delivers as JSON (`kennwort-privacy-export`,

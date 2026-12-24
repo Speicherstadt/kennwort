@@ -423,8 +423,8 @@ If you change the grant (or your device renews it after a key change), a
 pending request ends; the person then requests again.
 
 **Whoever has emergency access** sees it under **For you** and chooses **Request access** in an emergency.
-After the waiting time, or as soon as the giver releases it, **Open** opens the vaults for reading. Before that, your
-device checks that the giver signed exactly this, that your request was not
+After the waiting time, or as soon as the grantor releases it, **Open** opens the vaults for reading. Before that, your
+device checks that the grantor signed exactly this, that your request was not
 objected to and that every key matches the log of its vault; every opening is recorded
 in the company's [audit log](verwaltung.md#protokoll).
 

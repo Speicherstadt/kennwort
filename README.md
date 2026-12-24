@@ -36,7 +36,7 @@ Open source, with no cost per user, with post-quantum protection and secure even
 
 > [!WARNING]
 > **In development: for trying out, not yet externally audited.** The cryptography follows open standards (X-Wing,
-> XChaCha20-Poly1305, Argon2id) and uses only the `@noble` libraries, audited except for the post-quantum one;
+> XChaCha20-Poly1305, Argon2id) and uses only the `@noble` libraries, audited except for Argon2 and the post-quantum one;
 > 27 attacks based on the ETH study run as tests,
 > the crypto building blocks additionally with test vectors and mutation tests
 > ([Cryptography](https://kennwort.app/kryptografie.html), [Security design](https://kennwort.app/sicherheitsdesign.html)).
@@ -129,7 +129,7 @@ checks everything the server sends. The ETH Zurich study of password managers wi
   public keys come only from the company's certificates. The server cannot slip in a person or a key.
 - ⏪ **No rollback**: the device rejects older states of entries, logs and the web app itself.
 - 🧪 **[27 attacks as tests](https://kennwort.app/sicherheitsdesign.html#angriffe-als-tests)**, only
-  `@noble` libraries (audited except for the post-quantum one) and no primitives of our own, independent test vectors, property tests and
+  `@noble` libraries (audited except for Argon2 and the post-quantum one) and no primitives of our own, independent test vectors, property tests and
   [mutation tests at 100%](https://kennwort.app/kryptografie.html#wenige-geprufte-bausteine-und-strenge-tests).
 - 📦 **Signed, reproducible web app**: the service worker accepts an update only with a valid signature and
   matching hashes; anyone can rebuild the build byte for byte.
@@ -224,12 +224,12 @@ is still missing ([Phone and app](https://kennwort.app/handy.html)).
 <details>
 <summary><b>Is it secure?</b></summary>
 
-It is built and tested to be, but there is no external audit yet; it is still to come.
+It is built and tested to be, but there is no external audit yet; one is planned before the public release.
 
 - **Checked by tests:** all 27 attacks of the catalog based on the ETH study against a test server that
   deliberately lies; test vectors, property tests and mutation tests at 100% for the cryptography.
-- **Few dependencies:** a handful of runtime packages in the client, each on a list with a reason, pinned
-  exactly, without install scripts.
+- **Few dependencies:** every runtime package is on a list with a reason, pinned exactly, without
+  install scripts.
 - **Open to all:** anyone can read the code and report vulnerabilities, please confidentially as described in
   [SECURITY.md](SECURITY.md).
 </details>

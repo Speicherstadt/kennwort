@@ -14,7 +14,7 @@ authoritatively; where an identifier such as F-02 or P-06 appears here, you find
 
 !!! warning "Not yet externally audited"
     The releases so far are for trying out, and no independent audit has examined the code. An
-    external audit is still to come. Everything below describes how Kennwort is built
+    external audit is planned before the public release. Everything below describes how Kennwort is built
     and how it checks itself, not the verdict of an auditor.
 
 ## The guiding idea: the server is not trusted { #die-leitidee-der-server-ist-nicht-vertrauenswurdig }
@@ -229,4 +229,4 @@ cryptography.
 - **Outside the model:** Malware on the unlocked device, an attacker holding the
   unlocked device, a compromised browser or a compromised
   operating system ([Threat model](sicherheitsdesign.md#bedrohungsmodell)).
-- **Release key:** Until the release, the builds sign with a test key.
+- **Release key:** Until the real signing keys have been generated, the builds sign with a test key.

@@ -6,7 +6,7 @@
  * machine kept is merged into the served one first and kept again after every change (state-file.ts,
  * E-07, E-13). No key is kept: the server session is signed out and the account key overwritten
  * before the command ends, so no unlocked key outlives the process (docs/plan.md, Decisions:
- * "CLI entsperrt je Befehl").
+ * "CLI unlocks per command").
  */
 import { type ShownEntry, shown } from "@kennwort/client/entries/entries.ts";
 import { createEntryStore, httpServerFor } from "@kennwort/client/entries/entry-store.ts";

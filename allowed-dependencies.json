@@ -18,15 +18,15 @@
       "workspaces": ["apps/web"]
     },
     "@noble/ciphers": {
-      "reason": "XChaCha20-Poly1305, and AES-256, ChaCha20 and Salsa20 to read KeePass databases (KDBX 4, import only): audited, pure TypeScript, no dependencies of its own; the only cipher library packages/crypto may use (docs/plan.md, Kryptografie)",
+      "reason": "XChaCha20-Poly1305, and AES-256, ChaCha20 and Salsa20 to read KeePass databases (KDBX 4, import only): audited, pure TypeScript, no dependencies of its own; the only cipher library packages/crypto may use (docs/plan.md, Cryptography)",
       "workspaces": ["packages/crypto"]
     },
     "@noble/post-quantum": {
-      "reason": "ML-KEM-768 and X-Wing (X25519 + ML-KEM-768, draft-connolly-cfrg-xwing-kem) to wrap keys post-quantum hybrid; audited, pure TypeScript",
+      "reason": "ML-KEM-768 and X-Wing (X25519 + ML-KEM-768, draft-connolly-cfrg-xwing-kem) to wrap keys post-quantum hybrid; not independently audited yet, so only together with X25519; pure TypeScript",
       "workspaces": ["packages/crypto"]
     },
     "@noble/hashes": {
-      "reason": "SHA-2, HMAC, HKDF-SHA-512, Argon2id, and Argon2d to read KeePass databases (KDBX 4); audited, pure TypeScript, a dependency of the other @noble packages anyway",
+      "reason": "SHA-2, HMAC, HKDF-SHA-512, Argon2id, and Argon2d to read KeePass databases (KDBX 4); audited except for Argon2, pure TypeScript, a dependency of the other @noble packages anyway",
       "workspaces": ["packages/crypto"]
     },
     "@noble/curves": {

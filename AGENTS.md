@@ -84,11 +84,11 @@ Agenten (`tdd-review` für Code, `doku-pruefen` für Markdown), im Agenten-Loop 
 ## Arbeitsweise
 
 - Code, Kommentare, Commits, Doku und README auf Englisch; Issues und Pull Requests auf Deutsch;
-  die App auf Deutsch und Englisch über Paraglide (`docs/entwicklung.md`, Sprache).
+  die App auf Deutsch und Englisch über Paraglide (`docs/entwicklung.md`, Language).
 - Funktional, keine Klassen; eine Datei über ~400 Zeilen und eine Funktion über ~80 werden geteilt; Technik und
-  Code-Stil in `docs/entwicklung.md`, Konventionen.
+  Code-Stil in `docs/entwicklung.md`, Conventions.
 - Solid 2.0 ist nicht 1.x: nicht raten, vor jeder Arbeit an Solid-Code `docs/solid-2.0/` (zuerst `MIGRATION.md`)
   und `docs/entwicklung.md`, Solid 2.0, lesen.
-- Details auf die Quellen stützen, nicht auf das Gedächtnis (`docs/entwicklung.md`, Quellen); GitHub-Quellen flach
+- Details auf die Quellen stützen, nicht auf das Gedächtnis (`docs/entwicklung.md`, Sources); GitHub-Quellen flach
   in ein temporäres Verzeichnis klonen und die Quelle nennen, wo sie ein Detail entscheidet.
 - Fremde, nicht committete Änderungen gehören jemand anderem (oft einem anderen Agenten): beim eigenen Umfang bleiben.
