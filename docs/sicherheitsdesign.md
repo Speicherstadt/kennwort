@@ -12,8 +12,9 @@ Dieses Dokument legt fest, wie Kennwort verschlüsselt, signiert und prüft. Es 
 Änderung an einem Format braucht eine neue Formatversion und neue Testvektoren. Das Warum steht im
 [Projektplan](plan.md); hier steht das Wie.
 
-Die Leitidee: **Der Server ist nicht vertrauenswürdig.** Er speichert und verteilt nur Geheimtexte,
-signierte Einträge und öffentliche Schlüssel. Alles, was über Zugriff entscheidet, prüft der Client
+Die Leitidee: **Der Server ist nicht vertrauenswürdig.** Er speichert und verteilt Einträge
+und Tresore nur verschlüsselt und signiert, dazu öffentliche Schlüssel und die signierten, für ihn
+lesbaren Namen von Firma und Mitgliedern ([P-15](#p-15-was-der-server-sieht)). Alles, was über Zugriff entscheidet, prüft der Client
 selbst.
 
 ## Bedrohungsmodell
@@ -3377,13 +3378,15 @@ Server sowieso hat:
 | `account` | Konto-ID, zu der die Kopie gehört | beim Öffnen eines Kontos |
 | `keys` | Konto-Salt, AK verpackt unter Passphrase und Recovery Key, Schlüsselblock, Kontozustand (alles F-01 unter AK bzw. den Entsperr-Schlüsseln) | nach jedem Entsperren mit Server, nach einer neuen Passphrase auf diesem Gerät und sobald ein offenes Gerät von einer auf einem anderen erfährt ([P-03](#p-03-entsperren)); nur, wenn der Kontozustand mit diesem AK aufgeht |
 | `state` | der Kontozustand, wie dieses Gerät ihn zuletzt kannte (F-01 unter AK, Zweck `account-state`, mit Zähler) | nach dem Entsperren und nach jedem Schreiben des Kontozustands |
-| `read:<pfad>` | die Antworten des Servers auf Tresorliste, Log und verpackte Tresor-Schlüssel je Tresor, Firma, Mitglieder (ohne Namen) und Freigaben | bei jeder Antwort 200 auf diese Abrufe |
+| `read:<pfad>` | die Antworten des Servers auf Tresorliste, Log und verpackte Tresor-Schlüssel je Tresor, Firma mit ihrem signierten Namen, Mitglieder (der Name nur im signierten Zertifikat) und Freigaben | bei jeder Antwort 200 auf diese Abrufe |
 | `records:<tresor>` | je Eintrag der Datensatz mit der höchsten Version, die die Prüfung nach P-09 bestanden hat, so verschlüsselt, wie der Server ihn schickt | nach jedem Abruf und Schreiben |
 | `synced` | wann die Tresorliste zuletzt vom Server kam | mit der Tresorliste |
 
 Nie in der Kopie: Passphrase, Secret Key (der liegt wie bisher im `localStorage`, Projektplan,
-Entscheidungen), AK, private Schlüssel, Tresor- oder Eintrags-Schlüssel, Klartext eines Eintrags
-und die Namen der Mitglieder. Ein Playwright-Test durchsucht die Kopie nach Titel, Benutzername,
+Entscheidungen), AK, private Schlüssel, Tresor- oder Eintrags-Schlüssel und Klartext eines Eintrags.
+Lesbar darin sind die signierten Namen von Firma und Mitgliedern: Ohne sie passten die Unterschriften
+von Richtlinie und Zertifikaten nicht mehr. Einen Namen, den der Server unsigniert mitschickt, lässt das
+Gerät weg. Ein Playwright-Test durchsucht die Kopie nach Titel, Benutzername,
 Passwort und Website eines Eintrags, dem Tresor-Namen, Passphrase, Secret Key und Recovery Key.
 
 Ablauf:
@@ -3917,7 +3920,7 @@ Restrisiken:
 - Was die Person vor dem Löschen entschlüsselt hat, kennt sie weiter; die Markierung „Zum Ändern“
   zeigt den anderen, was sie lesen konnte.
 - Konto-ID, öffentliche Schlüssel, Zertifikate und das Audit-Log der Firma bleiben, solange die Firma
-  besteht; sie tragen keinen Namen. In Backups des Servers bleibt alles bis zu deren Löschung.
+  besteht; in den Zertifikaten steht der signierte Name der Person. In Backups des Servers bleibt alles bis zu deren Löschung.
 - Schlägt nach dem Löschen eines weiteren Kontos das des Stammkontos fehl, ist die weitere Firma
   schon weg; das Stammkonto bleibt und lässt sich erneut löschen.
 

@@ -459,7 +459,8 @@ Kennwort von selbst ab und der Hinweis verschwindet. Der Hinweis kommt, sobald d
 antwortet; meldet dein Browser, dass die Verbindung weg ist, fragt Kennwort gleich nach. Ein Formular, das gerade offen ist, behält
 deine Eingaben und speichert erst wieder mit Verbindung.
 
-- Die Kopie enthält nur Verschlüsseltes, nie deine Passphrase oder einen Eintrag im Klartext.
+- Einträge und Tresore liegen in der Kopie nur verschlüsselt, deine Passphrase nie. Lesbar sind die
+  Namen von Firma und Mitgliedern.
   Wer dein Gerät hat, braucht weiter die Passphrase.
 - Sie zeigt den Stand des letzten Abgleichs: Was jemand seitdem geändert hat, siehst du erst wieder
   mit Verbindung.

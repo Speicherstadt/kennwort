@@ -172,7 +172,7 @@ Volume und trägt dieselbe signierte Web-App wie das Release. Mehr: [Installatio
 > [!IMPORTANT]
 > Backups macht der Server selbst, während er läuft (in festen Abständen mit `KENNWORT_BACKUP_DIR` oder mit
 > `kennwort-server backup`); Einträge und Tresore stehen darin nur
-> verschlüsselt, die Schlüssel dazu nie. Ohne Passphrase und Secret Key, das Recovery-Kit oder die Firmen-Recovery kann niemand ein Konto
+> verschlüsselt, die Schlüssel dazu nie im Klartext. Ohne Passphrase und Secret Key, das Recovery-Kit oder die Firmen-Recovery kann niemand ein Konto
 > öffnen, auch der Betreiber nicht. Bewahrt die Recovery-Kits gut auf.
 
 ## FAQ
