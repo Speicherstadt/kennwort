@@ -24,6 +24,7 @@ export const ids = {
   sandra: encodeBytes(sandra.id),
 };
 export const BUERO = idOf(0xb0);
+const OFFICE = "Büro"; // i18n-ignore: a vault name a person chose
 export const TECHNIK = idOf(0xb1);
 const COMPANY = "weber";
 /** Noon in the tests' time zone, one day after the other */
@@ -118,8 +119,8 @@ export const depsOf = (server: ReturnType<typeof serverOf>, over: Partial<AuditP
     companyId: () => COMPANY,
     me: () => ids.jonas,
     people: () => people,
-    vaults: () => [{ id: BUERO, name: "Büro" }],
-    vaultName: (id) => (id === BUERO ? "Büro" : undefined),
+    vaults: () => [{ id: BUERO, name: OFFICE }],
+    vaultName: (id) => (id === BUERO ? OFFICE : undefined),
     page: server.page,
     seen: () => undefined,
     remember: async (stretch, seen) => {
