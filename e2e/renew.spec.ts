@@ -83,12 +83,9 @@ test.describe("renewing the account's keys", { tag: "@phone" }, () => {
     await axe(anna);
     await anna.getByLabel("Passphrase").fill("Vertippt und falsch");
     await anna.getByRole("button", { name: "Schlüssel jetzt erneuern" }).click();
-    await expect(anna.getByRole("alert")).toHaveText(
-      "Die Passphrase stimmt nicht, oder deine Schlüssel wurden auf einem anderen Gerät erneuert.",
-      {
-        timeout: 20_000,
-      },
-    );
+    await expect(anna.getByRole("alert")).toHaveText("Die Passphrase stimmt nicht.", {
+      timeout: 20_000,
+    });
     const renewal = anna.waitForResponse(
       (r) => r.url().endsWith("/api/account/rekey") && r.request().method() === "PUT",
     );
