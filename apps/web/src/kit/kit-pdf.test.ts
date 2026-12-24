@@ -18,7 +18,7 @@ const texts = {
   recoveryKeyFor: "Damit kommst du wieder an dein Konto, wenn du deine Passphrase vergessen hast.",
   created: "Erstellt am",
   qr: "Scanne diesen Code mit einem neuen Gerät: Er füllt Server, Konto-ID und Geräteschlüssel aus. Die Passphrase gibst du selbst ein; der Wiederherstellungsschlüssel steht nicht im Code.",
-  keep: "Bewahre dieses Blatt sicher auf, etwa in einem abgeschlossenen Schrank. Wer es hat, kommt an dein Konto, auch ohne deine Passphrase. Niemand kann Passphrase oder Wiederherstellungsschlüssel für dich zurücksetzen.",
+  keep: "Bewahre dieses Blatt sicher auf, etwa in einem abgeschlossenen Schrank. Wer es hat, kommt an dein Konto, auch ohne deine Passphrase. Der Server kann Passphrase und Wiederherstellungsschlüssel nicht zurücksetzen.",
 };
 const kit = {
   company: "Fliesen Krüger",

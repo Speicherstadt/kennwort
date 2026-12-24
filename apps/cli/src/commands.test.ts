@@ -106,6 +106,19 @@ beforeEach(() => {
   useLocale("de");
 });
 
+describe("a wrong passphrase", () => {
+  // #192: a message names only what was asked for
+  it("on a known device blames the passphrase or renewed keys, no field it did not ask for", async () => {
+    const h = harness([typed("falsch")]);
+    expect(writeDevice(h.deps.devicePath, device)).toBe(true);
+    expect(await run(command("unlock"), h.deps)).toBe(1);
+    expect(h.prompts).toEqual(["Passphrase: "]);
+    expect(h.err).toEqual([
+      "Die Passphrase stimmt nicht, oder deine Schlüssel wurden auf einem anderen Gerät erneuert. Dann melde dich mit „kennwort login“ neu an.",
+    ]);
+  });
+});
+
 describe("kennwort login", () => {
   it("checks the account with the server, then keeps the device for the owner only", async () => {
     const h = harness([

@@ -129,8 +129,8 @@ Datei), `damaged-backup` (beschädigt), `not-kennwort` (keine Datenbank von Kenn
 Geprüft wird der Aufbau der Datei mit SQLites `integrity_check` (Seiten, Indexe, Verweise) und das
 Schema, also ob `restore` sie annähme. Ein einzelnes verfälschtes Byte im Inhalt eines Eintrags
 erkennt das nicht sicher. Gegen Fehler beim Übertragen hilft eine Prüfsumme: `sha256sum` vor und
-nach dem Kopieren vergleichen oder `restic check --read-data`. Verfälschte Daten lehnt
-spätestens das Gerät ab, das ihn entschlüsseln will.
+nach dem Kopieren vergleichen oder `restic check --read-data`. Verfälschte verschlüsselte
+Inhalte lehnt spätestens das Gerät ab, das sie entschlüsseln will.
 
 ## Was ein Backup enthält
 

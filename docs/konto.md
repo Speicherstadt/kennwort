@@ -171,7 +171,8 @@ Nach dem Anlegen zeigt Kennwort einmal den Namen der Firma und drei Angaben:
 | Wiederherstellungsschlüssel (Recovery Key), beginnt mit `R1-` | öffnet dein Konto, wenn du die Passphrase vergisst |
 
 Der Geräteschlüssel gehört zu deinem Konto, nicht zu einem einzelnen Gerät: Alle deine Geräte haben
-denselben. Jedes merkt ihn sich beim ersten Anmelden, deshalb musst du ihn nur auf einem neuen eingeben.
+denselben. Jedes merkt ihn sich beim ersten Anmelden (die Extension nur, bis du den Browser schließt),
+deshalb musst du ihn nur auf einem neuen eingeben.
 
 **Drucken** öffnet den Druckdialog deines Browsers und bringt nur das Blatt aufs Papier, eine Seite A4.
 **Als PDF speichern** legt dasselbe Blatt als Datei ab. Beides trägt den Firmennamen, alle drei Angaben
@@ -202,7 +203,8 @@ dein Konto.
 
 Stimmt etwas nicht, nennt die Meldung nur, was du eingegeben hast. Sagt ein bekanntes Gerät trotz
 richtiger Passphrase, sie stimme nicht, wurden deine Schlüssel wohl auf einem anderen Gerät
-[erneuert](#schlussel-erneuern).
+[erneuert](#schlussel-erneuern). Scanne dann mit diesem Gerät den QR-Code auf dem neuen Notfall-Blatt.
+Ohne Kamera öffne die Adresse deines Servers mit `/pair` dahinter und verbinde es mit einem anderen Gerät.
 
 ### Mit Passkey entsperren
 
@@ -353,7 +355,7 @@ Was sonst passiert:
   neu. Wer mit dem alten Blatt deine alten Schlüssel hat, könnte sonst in deinem Namen welche fälschen.
   Ebenso enden Freigaben und Notfallzugriffe an dich; die anderen geben sie dir neu.
 - Ist die Wiederherstellung durch die Firma an, hinterlegt dein Gerät deinen neuen Zugang gleich wieder.
-- Bist du Inhaber oder Admin, hatte das alte Blatt auch Zugang zum Firmen-Wurzelschlüssel und, als
+- Bist du Inhaber oder Admin, hatte das alte Blatt auch Zugang zum Firmenschlüssel und, als
   Inhaber, zum Schlüssel für die Wiederherstellung durch die Firma. Lege ihn unter **Mitglieder** mit
   **Neuen Schlüssel dafür anlegen** neu an.
 
@@ -390,7 +392,7 @@ der Server liefere einen anderen Schlüssel, wurde nichts hinterlegt: Sag einem 
 4. Wähle eine neue Passphrase. Du bekommst einen neuen Geräteschlüssel und ein neues Notfall-Blatt;
    speichere es wie beim Anlegen.
 
-Dein Gerät prüft, dass es wirklich dein Konto bekommt: vom Wurzelschlüssel der Firma bestätigt und
+Dein Gerät prüft, dass es wirklich dein Konto bekommt: vom Firmenschlüssel bestätigt und
 mit genau dem Stand, den der Inhaber gesehen hat. Einen Zugang, den der Server selbst verpackt,
 lehnt es ab. Jede Wiederherstellung steht signiert im [Protokoll](verwaltung.md#protokoll).
 

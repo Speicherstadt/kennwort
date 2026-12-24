@@ -130,6 +130,15 @@ test.describe("an account", { tag: "@phone" }, () => {
     // The browser puts title and address on paper or in the file name it suggests: no key in either
     const named = (await page.title()) + page.url();
     for (const value of values) expect(named).not.toContain(value);
+
+    // Once the kit is gone, the app itself prints again, and nothing of the kit is left in it
+    await page.emulateMedia({ media: "screen" });
+    await page.getByLabel("Ich habe das Notfall-Blatt sicher aufbewahrt.").check();
+    await page.getByRole("button", { name: "Weiter" }).click();
+    await expect(heading(page, "Alle Einträge")).toBeVisible();
+    await expect(sheet).toHaveCount(0);
+    await page.emulateMedia({ media: "print" });
+    await expect(heading(page, "Alle Einträge")).toBeVisible();
     expect(refused).toEqual([]);
   });
 
