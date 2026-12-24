@@ -125,8 +125,9 @@ const switcher =
       link.secretKey,
       deps.derive,
     );
-    // Locked meanwhile: the account just opened goes nowhere and is wiped
-    if (!opened.ok || lock.home() === undefined) {
+    // Locked meanwhile, even if unlocked anew since (the account key is another copy then): the
+    // account just opened goes nowhere and is wiped
+    if (!opened.ok || lock.home()?.accountKey !== home.accountKey) {
       if (opened.ok) opened.value.opened.accountKey.fill(0);
       return opened.ok ? { ok: false, error: "unexpected" } : opened;
     }

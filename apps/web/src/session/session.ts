@@ -167,6 +167,26 @@ const reconnectWith = async (
 };
 
 /**
+ * The try every half minute (offline/reconnect.ts) and a switch of company share one sign-in: the
+ * server ends the device's earlier session with each new one, so of two at once the account could
+ * keep the dead token. Locked and unlocked anew, the account has a new key and gets its own try.
+ */
+const oneAtATime = (opened: () => Opened | undefined, run: () => Promise<boolean>) => {
+  let running: { key: Uint8Array | undefined; done: Promise<boolean> } | undefined;
+  return () => {
+    const key = opened()?.loginKey;
+    if (running && running.key === key) return running.done;
+    const mine = { key, done: run() };
+    running = mine;
+    const clear = () => {
+      if (running === mine) running = undefined;
+    };
+    mine.done.then(clear, clear);
+    return mine.done;
+  };
+};
+
+/**
  * The account under its renewed keys (P-12), with the same session: the offline copy, whose boxes
  * the old keys open, emptied and written anew, the new Secret Key remembered on the device. The
  * server removed every passkey of the account, this device's too (K-707)
@@ -239,7 +259,7 @@ const accountsInMemory = (deps: SessionDeps) => {
     lock.opened,
     stateUpdater(lock.opened, lock.setOpened, deps.copy),
   );
-  const again = () => reconnectWith(deps, lock.opened, lock.setOpened);
+  const again = oneAtATime(lock.opened, () => reconnectWith(deps, lock.opened, lock.setOpened));
   const companies = createCompanies({ ...deps, reconnect: again }, lock, updateState);
   reset = companies.reset;
   return { ...lock, updateState, companies, reconnect: again };
