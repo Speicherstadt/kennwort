@@ -3380,8 +3380,8 @@ checked; if the account had already seen the log, the head stands out as well.
 
 **Signatures with a replaced key** (`packages/core/src/audit/replaced-key.ts`): Whoever renews their keys
 because the kit is in the wrong hands ([P-12](#p-12-recovery-kit)) wants the old ones to sign nothing
-any more. The page orders an account's keys by their certificates, because each one after a renewal
-is issued later than those before it. A signature with a replaced key is **wrong** if
+any more. The page orders an account's keys by their newest certificates, because each one after a renewal
+is issued later than those before it; the key confirmed now comes last. A signature with a replaced key is **wrong** if
 
 - a line of the account with a later key already stands before it, whatever the times say; or
 - the log has, up to this line, reached the time of the next certificate (plus 5 minutes) and fewer
@@ -3423,8 +3423,12 @@ then delivers a clean log makes it disappear when the page is opened again, when
 because another device has seen more, or when it refuses the pages after the problem during an export.
 Against a shortened or rewritten log that this account has already seen, the remembered head helps.
 
-The page can warn wrongly in two rare cases, both only if the admin's clock was slow by more than 5 minutes
-when confirming. They confirm new keys while the page is loading or open, and the confirmation is still
+Whoever left keeps a replaced company root (P-07) and can date certificates under it back, up to its replacement.
+Today's key still comes last. But between several older keys they can change the order: with the server they then make
+a forgery with the oldest key count as checked before the first line with today's key, or make the page warn wrongly.
+
+The page can also warn wrongly in two rare cases, both only if the admin's clock was slow by more than 5 minutes
+when confirming, or the server's clock was ahead by as much. The admin confirms new keys while the page is loading or open, and the confirmation is still
 missing in the loaded lines: then it helps to open the audit log again. Or someone renewed twice before
 the confirmation, and an action with the middle key stands after the time of the certificate: it looks like a
 signature with a foreign key, and this alarm stays. In both cases, ask the person the line is said to come from.

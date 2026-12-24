@@ -60,15 +60,18 @@ const currentKeyOf = ({ certificate, previous = [], earlier = [] }: MemberView) 
 
 /**
  * The keys of an account in the order they replaced each other: every certificate after a renewal
- * is issued later than the ones before (P-12)
+ * is issued later than the ones before (P-12), so a key's newest one gives its place, and today's key
+ * comes last. Whoever has a replaced root can date a certificate back, and one of today's key would
+ * otherwise make it the older one
  */
 const historyOf = ({ certificate, previous = [], earlier = [] }: MemberView): AuditKey[] => {
-  const all = [...previous, ...earlier, ...(certificate ? [certificate] : [])];
-  const keys = new Map<string, AuditKey>();
-  for (const { edPublicKey, issuedAt } of all.toSorted((a, b) => a.issuedAt - b.issuedAt))
-    if (!keys.has(encodeBytes(edPublicKey)))
-      keys.set(encodeBytes(edPublicKey), { key: edPublicKey, since: issuedAt * 1000 });
-  return [...keys.values()];
+  const all = [...previous, ...earlier].toSorted((a, b) => a.issuedAt - b.issuedAt);
+  const newestFirst = [...(certificate ? [certificate] : []), ...all.toReversed()];
+  const keys = new Map(newestFirst.map((c) => [encodeBytes(c.edPublicKey), c.edPublicKey]));
+  return [...keys.values()].toReversed().map((key) => {
+    const since = newestFirst.filter((c) => sameKey(c.edPublicKey, key)).map((c) => c.issuedAt);
+    return { key, since: Math.min(...since) * 1000 };
+  });
 };
 
 /**

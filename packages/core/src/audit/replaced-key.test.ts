@@ -236,6 +236,34 @@ describe("a replaced key behind a line nobody can check", () => {
   });
 });
 
+describe("lines loaded with other keys known", () => {
+  const waiting = { ...known(k1), currentOf: () => undefined };
+
+  it("honest: a key confirmed before the older page loads raises no alarm", () => {
+    const events = chain([{ by: k1 }, { by: k2 }, { by: k2 }]);
+    const newest = addOlder(emptyStretch, events.slice(2), waiting);
+    expect(newest.unchecked).toEqual([2]);
+    const whole = addOlder(newest, events.slice(0, 2), known(k1, k2));
+    expect([whole.problem, whole.unchecked]).toEqual([undefined, []]);
+  });
+
+  it("names a line once", () => {
+    const events = chain([{}, {}, { by: k2 }]);
+    const newest = addOlder(emptyStretch, events.slice(2), waiting);
+    const renewed = { ...known(k1, k2), currentOf: () => undefined };
+    expect(addOlder(newest, events.slice(1, 2), renewed).unchecked).toEqual([]);
+    expect(addOlder(newest, events.slice(1, 2), waiting).unchecked).toEqual([2]);
+  });
+
+  it("attack: people without her keys for one newer page do not hide a forged line", () => {
+    const events = chain([{ by: k1 }, { by: k2 }, { by: k1 }, {}, {}]);
+    const newest = addOlder(emptyStretch, events.slice(2, 4), waiting);
+    const less = addNewer(newest, events.slice(4), known());
+    expect(less.unchecked).toEqual([2]);
+    expect(addOlder(less, events.slice(0, 2), waiting).problem).toEqual(wrong(1));
+  });
+});
+
 describe("the key of a line", () => {
   const [event] = chain([{ by: k1 }]) as [AuditEvent];
   const asked = (...keys: Uint8Array[]) => ({ publicKeysOf: () => keys });

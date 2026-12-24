@@ -27,17 +27,11 @@ export type AuditStretch = {
    * know, and those of the same account by a replaced key behind them
    */
   unchecked: readonly number[];
-  /** Of the unchecked lines those by a replaced key, if there are any */
-  doubtful?: readonly number[];
   /** The first and last line of what holds: gapless, chained and signed */
   checked?: { from: number; to: number };
   /** The chain's first problem; the head seen before is compared on its own (compareSeen) */
   problem?: AuditFailure;
 };
-
-/** The unchecked lines by a key this client does not know */
-const unknownIn = ({ unchecked, doubtful }: AuditStretch) =>
-  unchecked.filter((seq) => !doubtful?.includes(seq));
 
 export const emptyStretch: AuditStretch = { events: [], unchecked: [] };
 
@@ -52,7 +46,11 @@ const joined = (
   if (stretch.problem || !first) return { ...stretch, events };
   const found = verifyAuditPart(part, check);
   if (found.problem) return { ...stretch, events, problem: found.problem };
-  const unknown = [...new Set([...unknownIn(stretch), ...found.unchecked])];
+  // Of all lines, not only the new ones: the people may be loaded anew since, and a key known now, or
+  // one left out that signed a line here
+  const unknown = events
+    .filter((event) => isClientAction(event.action) && !signerOf(event, check))
+    .map((event) => event.seq);
   const forged = [forgedLine(events, unknown, check), replacedLine(events, unknown, check)].filter(
     (seq) => seq !== undefined,
   );
@@ -65,7 +63,6 @@ const joined = (
   return {
     events,
     unchecked: [...unknown, ...doubtful].toSorted((a, b) => a - b),
-    ...(doubtful.length > 0 ? { doubtful } : {}),
     checked: { from: first.seq, to: first.seq + events.length - 1 },
   };
 };
@@ -97,12 +94,7 @@ export const addNewer = (
   const newest = stretch.events.at(-1);
   if (!newest) return joined(stretch, page, page, check);
   const newer = page.filter((event) => event.seq > newest.seq);
-  // The people may be loaded anew since: a key known now, or one left out that signed a line here
-  const unchecked = stretch.events
-    .filter((event) => isClientAction(event.action) && !signerOf(event, check))
-    .map((event) => event.seq);
-  const { doubtful: _, ...rest } = stretch;
-  return joined({ ...rest, unchecked }, [...stretch.events, ...newer], [newest, ...newer], check);
+  return joined(stretch, [...stretch.events, ...newer], [newest, ...newer], check);
 };
 
 /** Whether every line down to the first event is loaded and holds */

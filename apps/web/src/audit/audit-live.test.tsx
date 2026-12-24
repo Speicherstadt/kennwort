@@ -178,6 +178,24 @@ describe("the old key after a renewal (P-12)", () => {
   });
 });
 
+describe("certificates made with a replaced root, and the old key", () => {
+  const steps = [signed(k2, 4, 2), confirmed(5), signed(k1, 7, 3)];
+  const alarm = async (over: Partial<MemberView>) =>
+    alertText(await show(depsOf(serverOf(steps), { people: () => withAnna(over) }).deps));
+
+  it("attack: one of today's key dated back does not make it the older one", async () => {
+    const earlier = [cert(k2, 1)];
+    const text = await alarm({ certificate: cert(k2, 5), previous: [cert(k1, 2)], earlier });
+    expect(text).toContain("trägt nicht die Unterschrift");
+  });
+
+  it("attack: nor does one of the old key with a late date", async () => {
+    const earlier = [cert(k1, 6)];
+    const text = await alarm({ certificate: cert(k2, 5), previous: [cert(k1, 2)], earlier });
+    expect(text).toContain("trägt nicht die Unterschrift");
+  });
+});
+
 describe("the old key while the page is open", () => {
   it("attack: a forged line that comes with an export is an alarm, and the file says so", async () => {
     const now = withAnna({ certificate: cert(k2, 5), previous: [cert(k1, 1)] });
@@ -208,8 +226,9 @@ describe("the old key while the page is open", () => {
       return sign(subject);
     };
     const root = await show(deps);
-    await click(root, "CSV");
+    await click(root, "JSON");
     await until(() => saved.length === 1);
+    expect(JSON.parse(new TextDecoder().decode(saved[0]?.bytes)).chain.whole).toBe(false);
     expect(rowText(root, 2)).toContain("nicht prüfbar");
     expect(status(root)).not.toContain("Alle 4 Ereignisse geprüft");
   });
