@@ -6,13 +6,7 @@
 import type { AuditApi } from "@kennwort/client/session/audit-api.ts";
 import type { RecoveryApi } from "@kennwort/client/session/recovery-api.ts";
 import type { StateDeps } from "@kennwort/client/session/state-sync.ts";
-import {
-  type AuditSeen,
-  acceptAuditHead,
-  encodeBytes,
-  laterAuditSeen,
-  sameAuditSeen,
-} from "@kennwort/core";
+import { type AuditSeen, acceptAuditHead, encodeBytes, sameAuditSeen } from "@kennwort/core";
 import { randomBytes } from "@kennwort/crypto";
 import { m } from "@kennwort/ui";
 import { download } from "../export/export.ts";
@@ -21,6 +15,7 @@ import type { Session } from "../session/session.ts";
 import type { VaultStore } from "../vaults/vault-store.ts";
 import { peopleOf } from "../vaults/vault-views.ts";
 import { AuditPage, type AuditPageDeps } from "./audit-page.tsx";
+import { headToKeep } from "./audit-remember.ts";
 
 type Wiring = { api: AuditApi & StateDeps & Pick<RecoveryApi, "auditAction">; session: Session };
 
@@ -51,11 +46,15 @@ export const auditDeps = (
     return token ? api.auditPage(token, place) : undefined;
   },
   seen: () => session.opened()?.state.auditSeen,
-  remember: (head) => {
-    void session.updateState(api, (state) => ({
-      ...state,
-      auditSeen: laterAuditSeen(state.auditSeen, head),
-    }));
+  remember: async (stretch, seen) => {
+    const found: { other?: AuditSeen | undefined } = {};
+    // Compared with the state as the server holds it now, merged with this device's, at every try
+    await session.updateState(api, (state) => {
+      const { keep, other } = headToKeep(stretch, seen, state.auditSeen);
+      found.other = other;
+      return keep && { ...state, auditSeen: keep };
+    });
+    return found.other;
   },
   accept: async (seen, head) => {
     const found: { now?: AuditSeen | undefined; changed: boolean } = { changed: false };

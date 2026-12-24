@@ -10,15 +10,17 @@ import {
   type AuditExportFormat,
   type AuditHead,
   type AuditSeen,
+  type AuditStretch,
   auditExportSubject,
   headOf,
   isWhole,
 } from "@kennwort/core";
-import { createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, onCleanup } from "solid-js";
 import type { ExportFile } from "../export/export.ts";
 import { auditFile } from "./audit-download.ts";
 import { type AuditFilter, isFiltered, matching, noFilter } from "./audit-filter.ts";
 import { compared, type Log, loadAnew, loadOlder, unloaded, withNewest } from "./audit-load.ts";
+import { recheck, rememberHeads } from "./audit-remember.ts";
 import { type AuditNames, fileRow } from "./audit-text.ts";
 
 /** Rows shown at first, and more with each „Weitere anzeigen“ */
@@ -30,9 +32,13 @@ export type AuditLogDeps = AuditNames & {
   /** The company as this account's certificate names it, never the server's word */
   companyId: () => string | undefined;
   page: (place: AuditPlace) => Promise<AuditEvent[] | undefined>;
-  /** Where the log stood when this account last checked it, and keeping where it stands now */
+  /** Where the log stood when this account last checked it */
   seen: () => AuditSeen | undefined;
-  remember: (head: AuditSeen) => void;
+  /**
+   * Keeps where this log stands, compared with `seen`. Gives the head the account holds instead if
+   * this log does not continue it
+   */
+  remember: (stretch: AuditStretch, seen: AuditSeen | undefined) => Promise<AuditSeen | undefined>;
   /** Saves the head instead of the one seen, if that is still what the account holds */
   accept: (seen: AuditSeen | undefined, head: AuditHead) => Promise<Accepted>;
   /** From now on: whether the account was locked meanwhile */
@@ -71,30 +77,30 @@ const runExport = async (deps: AuditLogDeps, log: Log, wanted: Export, left: () 
   const { format, events, filter } = wanted;
   const locked = deps.watchLock();
   const failed = (error: ExportError) => ({ state: "failed" as const, error });
-  if (events.length === 0) return { state: failed("empty"), stretch: log.stretch };
+  if (events.length === 0) return { state: failed("empty"), checked: log };
   const subject = auditExportSubject({ format, rows: events.length, id: deps.newId() });
-  if (!(await deps.sign(subject))) return { state: failed("refused"), stretch: log.stretch };
-  const stretch = await withNewest(deps, log.stretch);
-  const logged = stretch.events
+  if (!(await deps.sign(subject))) return { state: failed("refused"), checked: log };
+  const checked = await recheck(deps, log, await withNewest(deps, log.stretch));
+  const logged = checked.stretch.events
     .slice(log.stretch.events.length)
     .some((e) => e.action === "audit-export" && e.subject === subject);
-  if (!logged) return { state: failed("missing"), stretch };
+  if (!logged) return { state: failed("missing"), checked };
   const companyId = deps.companyId();
   // A lock takes everything off the screen; no file comes after it
   if (locked() || left() || companyId === undefined)
-    return { state: { state: "none" as const }, stretch };
+    return { state: { state: "none" as const }, checked };
   const file = auditFile(format, {
     companyId,
     now: deps.now(),
     filter,
     stretch: log.stretch,
-    mismatch: log.mismatch,
+    mismatch: checked.mismatch,
     rows: events.map((event) => fileRow(deps, event, log.stretch)),
   });
   // The download overwrites the bytes, so nothing reads the file after it
   const { name } = file;
   deps.save(file);
-  return { state: { state: "done" as const, count: events.length, name }, stretch };
+  return { state: { state: "done" as const, count: events.length, name }, checked };
 };
 
 type ExportParts = {
@@ -117,7 +123,8 @@ const exportOnceLoaded = (deps: AuditLogDeps, parts: ExportParts) => {
     setExporting({ state: "writing" });
     const done = await runExport(deps, from, wanted, () => page.left);
     if (page.left) return;
-    change(from, compared({ ...from, stretch: done.stretch }));
+    const { stretch, seen } = done.checked;
+    change(from, compared({ ...from, stretch, seen }));
     setExporting(done.state);
   };
   // An export waits until the log is loaded to its first event, or to where the server ends it
@@ -209,14 +216,7 @@ export const createAuditLog = (deps: AuditLogDeps) => {
     },
   );
 
-  createEffect(
-    () => (log().reached && !log().mismatch ? headOf(log().stretch) : undefined),
-    (head) => {
-      if (head && head.length > (deps.seen()?.length ?? 0))
-        deps.remember({ ...head, accepted: untrack(log).seen?.accepted ?? 0 });
-    },
-  );
-
+  rememberHeads(deps, log, setLog);
   const accepting = createAccepting(deps, log, setLog);
   exportOnceLoaded(deps, { log, change, matches, filter, exporting, setExporting });
 

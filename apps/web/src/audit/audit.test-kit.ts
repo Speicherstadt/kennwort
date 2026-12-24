@@ -122,7 +122,12 @@ export const depsOf = (server: ReturnType<typeof serverOf>, over: Partial<AuditP
     vaultName: (id) => (id === BUERO ? "Büro" : undefined),
     page: server.page,
     seen: () => undefined,
-    remember: (head) => remembered.push(head),
+    remember: async (stretch, seen) => {
+      const head = headOf(stretch);
+      if (head && head.length > (deps.seen()?.length ?? 0))
+        remembered.push({ ...head, accepted: seen?.accepted ?? 0 });
+      return undefined;
+    },
     accept: async () => ({ state: "failed" }),
     watchLock: () => () => false,
     sign: async (subject) => {

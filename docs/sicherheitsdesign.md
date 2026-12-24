@@ -3286,8 +3286,17 @@ Seite es trotzdem bis zur Nummer 0 und meldet beides, auch im JSON-Export (`prob
 `seenBefore` für den Vergleich). Ein eingespieltes Backup verdeckt so keine geänderte Zeile. Sehen zwei
 Geräte bei gleicher Länge verschiedene Hashes, merkt sich das Zusammenführen einen Hash aus Nullen, den
 kein Log hat. Auch ein längerer Stand ersetzt ihn nicht: Eine erkannte Gabelung meldet die Seite, bis
-eine Person einen neuen Stand annimmt. Von selbst kommt ein Stand nur in den Kontozustand, wenn die
-Prüfung bis zum vorigen Stand nichts gefunden hat.
+eine Person einen neuen Stand annimmt.
+
+Von selbst kommt ein Stand nur in den Kontozustand, wenn die Prüfung nichts gefunden hat und das Log
+den Stand fortsetzt, den das Konto in diesem Moment hat: Vor jedem Speichern holt das Gerät den
+Kontozustand vom Server und vergleicht das Log mit dem Stand darin (`headToKeep` in
+`apps/web/src/audit/audit-remember.ts`), auch wenn es selbst nichts Neues zu merken hat. Ein anderes Gerät
+kann inzwischen mehr gesehen haben. Setzt das Log dessen Stand nicht fort, ersetzt das Gerät ihn nicht,
+lädt das Log neu bis dorthin und meldet, was dann nicht passt. Dasselbe prüft es vor der Datei eines
+Exports. Nicht abgewehrt: Der Server liefert dem Gerät einen älteren Kontozustand (seine Frische beweist
+nichts, [P-03](#p-03-entsperren)). Dann weiß es vom neueren Stand nichts, und nur ein Gerät, das ihn noch
+selbst gemerkt hat, bemerkt den Widerspruch.
 
 **Neuen Stand annehmen:** Nach einem eingespielten Backup passt das Log nie mehr zum gemerkten Stand. Ob
 es ein Backup war oder ein Angriff, weiß nur, wer den Server betreibt. Ist die Kette selbst bis zur

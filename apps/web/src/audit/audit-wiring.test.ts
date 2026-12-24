@@ -4,10 +4,12 @@ import { describe, expect, it } from "vitest";
 import type { Session } from "../session/session.ts";
 import type { VaultStore } from "../vaults/vault-store.ts";
 import { headAt, serverOf } from "./audit.test-kit.ts";
+import { headToKeep } from "./audit-remember.ts";
 import { auditDeps } from "./audit-wiring.tsx";
 
 const { events } = serverOf([{}, {}, {}, {}]).state;
 const head = (length: number) => headAt(events, length);
+const log = (length: number) => ({ events: events.slice(0, length), unchecked: [] });
 const FORK: AuditSeen = { length: 3, hash: new Uint8Array(32), accepted: 0 };
 
 /** The account as the state on the server stands; saving works like stateUpdater */
@@ -38,7 +40,7 @@ describe("the head in the account state", () => {
     expect(await deps.accept(seen, head(2))).toEqual({ state: "accepted", seen: accepted });
     expect(box.state.auditSeen).toEqual(accepted);
     // A device that still held the old head remembers it once more
-    deps.remember(seen);
+    expect(await deps.remember(log(4), seen)).toEqual(accepted);
     expect(box.state.auditSeen).toEqual(accepted);
   });
 
@@ -61,8 +63,30 @@ describe("the head in the account state", () => {
 
   it("attack: keeps a fork found once, however long the log a device remembers", async () => {
     const { deps, box } = account(FORK);
-    deps.remember({ ...head(4), accepted: 0 });
+    expect(await deps.remember(log(4), undefined)).toEqual(FORK);
     expect(box.state.auditSeen).toEqual(FORK);
+  });
+});
+
+describe("which head the account keeps", () => {
+  const seen = { ...head(2), accepted: 1 };
+  it("is the first one, and then the longer one of the same log and acceptance", () => {
+    expect(headToKeep(log(3), undefined, undefined)).toEqual({ keep: { ...head(3), accepted: 0 } });
+    expect(headToKeep(log(3), seen, seen)).toEqual({ keep: { ...head(3), accepted: 1 } });
+  });
+
+  it("stays when the log has nothing newer, or does not hold", () => {
+    expect(headToKeep(log(2), seen, seen)).toEqual({});
+    const problem = { problem: "changed", seq: 1 } as const;
+    expect(headToKeep({ ...log(3), problem }, seen, seen)).toEqual({});
+  });
+
+  it("is named instead when the log is shorter, not loaded down to it, or was accepted since", () => {
+    const longer = { ...head(4), accepted: 1 };
+    expect(headToKeep(log(3), seen, longer)).toEqual({ other: longer });
+    const top = { events: events.slice(3), unchecked: [] };
+    expect(headToKeep(top, undefined, { ...head(2), accepted: 0 }).other).toBeDefined();
+    expect(headToKeep(log(3), undefined, seen)).toEqual({ other: seen });
   });
 });
 
