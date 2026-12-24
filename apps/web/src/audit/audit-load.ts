@@ -87,7 +87,7 @@ export const besides = (before: AuditSeen | undefined, seen: AuditSeen | undefin
 /** The log with its comparison to the head seen before */
 export const compared = (log: Log): Log => {
   const own = compareSeen(log.stretch, log.before);
-  const seen = own.problem?.problem === "forked" ? log.before : log.seen;
+  const seen = own.problem ? log.before : log.seen;
   const { reached, problem } = compareSeen(log.stretch, seen);
   return { ...log, seen, reached: own.reached && reached, mismatch: problem };
 };
@@ -100,10 +100,13 @@ export const compared = (log: Log): Log => {
  * longer head only, so the log is compared with the one from before it as well
  */
 const newestPage = async (deps: AuditLogDeps, log: Log) => {
+  // A load that failed before may have merged another head already
+  const failedWith = (seen: AuditSeen | undefined) =>
+    sameAuditSeen(log.seen, seen) ? undefined : log.seen;
   const load = async (seen: AuditSeen | undefined) => {
     const page = await deps.page({ before: "end" });
     await deps.open();
-    return { page, seen, before: besides(log.before, seen) };
+    return { page, seen, before: besides(log.before ?? failedWith(seen), seen) };
   };
   const seen = laterAuditSeen(deps.seen(), log.seen);
   const first = await load(seen);
@@ -120,7 +123,7 @@ export const loadOlder = async (deps: AuditLogDeps, log: Log): Promise<Log> => {
     ? { ...log, page: await deps.page({ before: oldest.seq }) }
     : await newestPage(deps, log);
   const check = checkNow(deps);
-  if (!page || !check) return { ...log, failed: true };
+  if (!page || !check) return { ...log, seen, before, failed: true };
   const stretch = addOlder(log.stretch, page, check);
   const nothingNew = stretch.events.length === log.stretch.events.length;
   return compared({

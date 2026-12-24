@@ -128,7 +128,7 @@ export const depsOf = (server: ReturnType<typeof serverOf>, over: Partial<AuditP
         remembered.push({ ...head, accepted: seen?.accepted ?? 0 });
       return undefined;
     },
-    reportFork: async () => undefined,
+    reportMismatch: async () => undefined,
     accept: async () => ({ state: "failed" }),
     watchLock: () => () => false,
     sign: async (subject) => {

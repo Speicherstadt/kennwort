@@ -7,7 +7,6 @@ import {
   type AuditSeen,
   type AuditStretch,
   compareSeen,
-  forkedAuditHead,
   headOf,
   sameAuditSeen,
 } from "@kennwort/core";
@@ -62,7 +61,7 @@ export const rememberHeads = (
   log: () => Log,
   setLog: (next: (now: Log) => Log) => void,
 ) => {
-  const page = { left: false };
+  const page: { left: boolean; told?: AuditSeen } = { left: false };
   onCleanup(() => {
     page.left = true;
   });
@@ -93,26 +92,28 @@ export const rememberHeads = (
     if (kept) void keep(kept);
   });
 
-  /** The head this log contradicts, unless the account knows of the fork already */
-  const forked = createMemo(
+  /** The head this log contradicts, and whether as a fork */
+  const against = createMemo(
     () => {
       const { mismatch, seen } = log();
-      if (mismatch?.problem !== "forked" || !seen) return undefined;
-      return sameAuditSeen(seen, forkedAuditHead(seen)) ? undefined : seen;
+      return mismatch && seen ? { seen, forked: mismatch.problem === "forked" } : undefined;
     },
-    { equals: sameAuditSeen },
+    { equals: (a, b) => a?.forked === b?.forked && sameAuditSeen(a?.seen, b?.seen) },
   );
-  const report = async (seen: AuditSeen) => {
-    const held = await deps.reportFork(seen).catch(() => undefined);
+  const report = async (seen: AuditSeen, forked: boolean) => {
+    const held = await deps.reportMismatch(seen, forked).catch(() => undefined);
     if (!held || page.left) return;
     // A person accepted a log on another device meanwhile: this one may be that
     if (held.accepted !== seen.accepted) return anew(held);
+    if (!forked) return;
+    page.told = held;
     setLog((now) =>
       sameAuditSeen(now.seen, seen) ? compared({ ...now, seen: held, before: undefined }) : now,
     );
   };
-  createEffect(forked, (seen) => {
-    if (seen) void report(seen);
+  // Also for a fork the account knew when the page opened: it may have been accepted since
+  createEffect(against, (it) => {
+    if (it && !sameAuditSeen(it.seen, page.told)) void report(it.seen, it.forked);
   });
 };
 

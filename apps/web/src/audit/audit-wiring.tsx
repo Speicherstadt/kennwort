@@ -77,10 +77,10 @@ export const auditDeps = (
       });
       return found.other;
     },
-    reportFork: async (seen) => {
+    reportMismatch: async (seen, forked) => {
       if (!mine()) return undefined;
       const saved = await session.updateState(api, (state) => {
-        const auditSeen = laterAuditSeen(state.auditSeen, forkedAuditHead(seen));
+        const auditSeen = laterAuditSeen(state.auditSeen, forked ? forkedAuditHead(seen) : seen);
         return auditSeen && { ...state, auditSeen };
       });
       return saved.ok ? saved.value.auditSeen : undefined;

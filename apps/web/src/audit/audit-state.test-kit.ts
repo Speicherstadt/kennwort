@@ -57,10 +57,10 @@ export const wired = (box: { now: Device }) => {
     },
   } as unknown as Session;
   const api = {} as never;
-  const { seen, remember, reportFork, accept } = auditDeps(
+  const { seen, remember, reportMismatch, accept } = auditDeps(
     { api, session },
     {} as VaultStore,
     () => true,
   );
-  return { seen, remember, reportFork, accept };
+  return { seen, remember, reportMismatch, accept };
 };
