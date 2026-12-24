@@ -60,13 +60,20 @@ const currentKeyOf = ({ certificate, previous = [], earlier = [] }: MemberView) 
 
 /**
  * The keys of an account in the order they replaced each other: every certificate after a renewal
- * is issued later than the ones before (P-12), so a key's newest one gives its place, and today's key
- * comes last. Whoever has a replaced root can date a certificate back, and one of today's key would
- * otherwise make it the older one
+ * is issued later than the ones before (P-12), so a key's newest one gives its place. A key
+ * certified under today's root comes last: whoever has a replaced root can date a certificate back
+ * and would otherwise make it the older one. For someone who left it is only the server's word which
+ * key was the last one, so there the dates alone count
  */
-const historyOf = ({ certificate, previous = [], earlier = [] }: MemberView): AuditKey[] => {
-  const all = [...previous, ...earlier].toSorted((a, b) => a.issuedAt - b.issuedAt);
-  const newestFirst = [...(certificate ? [certificate] : []), ...all.toReversed()];
+const historyOf = ({
+  status,
+  certificate,
+  previous = [],
+  earlier = [],
+}: MemberView): AuditKey[] => {
+  const served = certificate ? [certificate] : [];
+  const all = [...previous, ...earlier, ...served].toSorted((a, b) => b.issuedAt - a.issuedAt);
+  const newestFirst = status === "certified" ? [...served, ...all] : all;
   const keys = new Map(newestFirst.map((c) => [encodeBytes(c.edPublicKey), c.edPublicKey]));
   return [...keys.values()].toReversed().map((key) => {
     const since = newestFirst.filter((c) => sameKey(c.edPublicKey, key)).map((c) => c.issuedAt);

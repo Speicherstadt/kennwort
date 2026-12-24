@@ -3381,7 +3381,8 @@ checked; if the account had already seen the log, the head stands out as well.
 **Signatures with a replaced key** (`packages/core/src/audit/replaced-key.ts`): Whoever renews their keys
 because the kit is in the wrong hands ([P-12](#p-12-recovery-kit)) wants the old ones to sign nothing
 any more. The page orders an account's keys by their newest certificates, because each one after a renewal
-is issued later than those before it; the key confirmed now comes last. A signature with a replaced key is **wrong** if
+is issued later than those before it; a key confirmed under the current company root comes last. For someone
+who left only the dates count, because which key was their last one is the server's word. A signature with a replaced key is **wrong** if
 
 - a line of the account with a later key already stands before it, whatever the times say; or
 - the log has, up to this line, reached the time of the next certificate (plus 5 minutes) and fewer
@@ -3424,7 +3425,7 @@ because another device has seen more, or when it refuses the pages after the pro
 Against a shortened or rewritten log that this account has already seen, the remembered head helps.
 
 Whoever left keeps a replaced company root (P-07) and can date certificates under it back, up to its replacement.
-Today's key still comes last. But between several older keys they can change the order: with the server they then make
+A member's key confirmed under the current root still comes last. But between several older keys they can change the order: with the server they then make
 a forgery with the oldest key count as checked before the first line with today's key, or make the page warn wrongly.
 
 The page can also warn wrongly in two rare cases, both only if the admin's clock was slow by more than 5 minutes
