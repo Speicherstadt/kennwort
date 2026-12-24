@@ -41,7 +41,7 @@ things by these names ([Account and unlocking](konto.md#das-recovery-kit)):
 | **Malicious server** (hacked, coerced or run by a malicious operator) | forge, omit or swap any response, replay old responses, show different things to different clients, create accounts and invitations, ignore waiting times and retrieval limits | read ciphertexts or change them unnoticed, forge signatures, give access to clients with valid keys |
 | **Database thief** | read everything the server stores, and guess offline | guess a passphrase without the Secret Key |
 | **Network** | read along where TLS is missing | more than the server (TLS is an addition, not load-bearing) |
-| **Whoever has the locked device or a copy of its browser profile** | read server, account ID and Secret Key there and try passphrases at the server; with the database as well, guess offline | get AK or read an entry without the passphrase ([P-03](#p-03-entsperren)) |
+| **Whoever has the locked device or a copy of its browser profile** | read server, account ID and Secret Key there and try passphrases at the server; with the database, or after planting a server of their own and one attempt to unlock, guess offline | get AK or read an entry without the passphrase ([P-03](#p-03-entsperren)) |
 | **Phishing page** | ask for filling, cover menus | get anything filled in without an exact host match and a click |
 | **Someone else's pairing link** (someone registers a pairing themselves and sends its link or QR code) | open and prefill the “Add device” dialog on the real origin, send the device code along | get AK or Secret Key without the person entering the device code and their passphrase themselves ([P-04](#p-04-neues-gerat)) |
 | **Former member** | keep what they have already decrypted | read new entries and new vault keys |
@@ -870,13 +870,21 @@ What this defends against and what it does not:
 - **Not defended against, someone else has the device:** Whoever can read the browser's profile (a
   stolen device without disk encryption, a copy or backup of the profile, malware running as the user) reads the Secret Key.
   After that only the passphrase protects the account: they can try passphrases at the server, which
-  slows them down per source ([P-02](#p-02-anmelden)); offline, only together with the server's data, nothing slows
-  the guessing but Argon2id. `kennwort-state` does not help them guess, it opens only under AK. This
+  slows them down per source ([P-02](#p-02-anmelden)). Offline, where nothing but Argon2id slows the
+  guessing, they need something to check a guess against: the server's data, or the answer to one
+  unlock (next point). `kennwort-state` does not help them guess, it opens only under AK. This
   is the price of not typing in the Secret Key after every restart, and the same as in the web app
   (`localStorage`) and the CLI (`device.json`). Against it help a strong passphrase, disk encryption, and
   [renewing the keys](#schlussel-erneuern-nach-einem-kit-in-fremden-handen-k-307-teil-e) after a loss.
-  Deleted values can stay in the browser's files until it overwrites them. Whoever can also write to the
-  profile can enter another server there; the popup shows the server's host above the passphrase.
+  Deleted values can stay in the browser's files until it overwrites them.
+- **Not defended against, a planted server:** Whoever knows the Secret Key and can also write to the
+  profile, or gets the person to connect the extension to their address, has the extension sign in at
+  a server of theirs. The person's next attempt to unlock there gives them a signature under a salt and a
+  challenge they chose, and with the Secret Key they can check guesses of the passphrase against it
+  offline, without any data of the real server. The passphrase itself is not sent, and without the Secret Key the
+  signature is of no use. The only sign is the server's host above the passphrase field. The same
+  goes for the server in the CLI's `device.json`. The web app keeps no server address: it signs in only at the origin
+  it was loaded from, so there it takes control over that origin, and whoever has that delivers the app's code as well.
 - **Visible on the disk:** which server and which account the extension belongs to, the counter (how
   often the account has written its account state) and the size of the ciphertext, not its content.
 

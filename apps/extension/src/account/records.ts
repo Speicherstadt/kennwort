@@ -50,6 +50,10 @@ export const deviceFromKeys = (keys: Keys): DeviceRecord | undefined => {
   return { server, accountId, secretKey, deviceId };
 };
 
+/** Whether both are the same account on the same server, whatever its Secret Key is now */
+export const sameAccount = (one: DeviceRecord, other: DeviceRecord | undefined) =>
+  one.server === other?.server && encodeBytes(one.accountId) === encodeBytes(other.accountId);
+
 const asText = (device: DeviceRecord) =>
   Object.values(deviceToKeys(device)).map(encodeBytes).join();
 

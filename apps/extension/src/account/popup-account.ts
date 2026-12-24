@@ -12,12 +12,12 @@ import type { Api } from "@kennwort/client/session/api.ts";
 import { type Opened, stateUpdater } from "@kennwort/client/session/open-account.ts";
 import { type ServerError, serverOrigin } from "@kennwort/client/session/server-url.ts";
 import { type SessionError, signInAndUnlock } from "@kennwort/client/session/unlock.ts";
-import { bytes, type Derive, encodeBytes } from "@kennwort/core";
+import { bytes, type Derive } from "@kennwort/core";
 import { parseSecretKey, randomBytes } from "@kennwort/crypto";
 import { createSignal } from "solid-js";
 import type { AlarmsApi } from "./auto-lock.ts";
 import { createLockTimer, MINUTE } from "./lock-timer.ts";
-import type { DeviceRecord } from "./records.ts";
+import { type DeviceRecord, sameAccount } from "./records.ts";
 import { type Areas, createUnlockedStore, type NotKept } from "./unlocked-store.ts";
 
 export type PopupError = SessionError | ServerError | NotKept | "invalid-account" | "not-forgotten";
@@ -61,17 +61,14 @@ const deviceOf = (
   const accountId = bytes(16).safeParse(input.accountId.trim());
   const secretKey = parseSecretKey(input.secretKey.trim());
   if (!accountId.success || !secretKey.ok) return { ok: false, error: "invalid-account" };
-  const again =
-    known?.server === server.value && encodeBytes(known.accountId) === encodeBytes(accountId.data);
-  return {
-    ok: true,
-    value: {
-      server: server.value,
-      accountId: accountId.data,
-      secretKey: secretKey.value,
-      deviceId: again ? known.deviceId : random(16),
-    },
+  const typed = {
+    server: server.value,
+    accountId: accountId.data,
+    secretKey: secretKey.value,
+    deviceId: random(16),
   };
+  const deviceId = known && sameAccount(typed, known) ? known.deviceId : typed.deviceId;
+  return { ok: true, value: { ...typed, deviceId } };
 };
 
 /**
@@ -188,10 +185,15 @@ export const createPopupAccount = (deps: PopupAccountDeps) => {
       const record = deviceOf(input, shown.now.device, deps.random ?? randomBytes);
       return record.ok ? unlockDevice(record.value, input.passphrase, false) : record;
     },
-    /** The account as it is kept now: another window may have entered a new Secret Key */
+    /**
+     * The account as it is kept now: another window may have entered a new Secret Key. If it
+     * connected another account, the passphrase typed for the one shown here goes nowhere
+     */
     unlock: async (passphrase: string): Promise<PopupOutcome> => {
       const record = await store.readDevice();
-      return record ? unlockDevice(record, passphrase, true) : changed();
+      return record && sameAccount(record, shown.now.device)
+        ? unlockDevice(record, passphrase, true)
+        : changed();
     },
     /** Another account: locked, and the device and the account state it kept forgotten */
     forget: async (): Promise<PopupOutcome> => {
@@ -206,7 +208,8 @@ export const createPopupAccount = (deps: PopupAccountDeps) => {
     lockMinutes: timer.minutes,
     // What it writes is kept for the next popup, which merges it into what the server serves
     updateState: stateUpdater(() => shown.now.opened, shown.setOpened, {
-      keepState: (_accountId, merged) => store.keepState(merged),
+      keepState: async (_accountId, merged) =>
+        shown.now.device && store.keepState(shown.now.device, merged),
     }),
   };
 };

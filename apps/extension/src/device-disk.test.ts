@@ -92,44 +92,67 @@ describe("the browser's database behind it", () => {
     expect(await factory.databases()).toEqual([]);
   });
 
-  it("is none where the browser has no database or forbids asking for it", async () => {
+  it("is none where the browser has no database", async () => {
     vi.stubGlobal("indexedDB", undefined);
     expect(browserDeviceDisk()).toBeUndefined();
   });
 
-  it("keeps nothing and has nothing to remove where the browser refuses the database", async () => {
-    const refusing = (open: () => unknown) => {
-      vi.stubGlobal("indexedDB", { open });
-      return remembered();
-    };
-    const throwing = refusing(() => {
-      throw new DOMException("denied", "SecurityError");
-    });
-    expect((await throwing.read()).ok).toBe(false);
-    expect((await throwing.store(bytes)).ok).toBe(false);
-    expect((await throwing.clear()).ok).toBe(true);
-    // Firefox answers through the request instead (InvalidStateError)
-    const failing = refusing(() => {
-      const request = { error: new DOMException("no", "InvalidStateError"), onerror: () => {} };
-      queueMicrotask(() => request.onerror());
-      return request;
-    });
-    expect((await failing.store(bytes)).ok).toBe(false);
-    expect((await failing.clear()).ok).toBe(true);
-  });
+  // Review of #269: no error of these says that nothing was remembered before, so none counts as deleted
+  it.each(["SecurityError", "InvalidStateError", "UnknownError"])(
+    "keeps nothing on %s, and does not call it deleted",
+    async (name) => {
+      const failing = () => {
+        const request = { error: new DOMException("no", name), onerror: () => {} };
+        queueMicrotask(() => request.onerror());
+        return request;
+      };
+      const throwing = () => {
+        throw new DOMException("denied", name);
+      };
+      for (const answer of [failing, throwing]) {
+        vi.stubGlobal("indexedDB", { open: answer, deleteDatabase: answer });
+        expect((await remembered().read()).ok).toBe(false);
+        expect((await remembered().store(bytes)).ok).toBe(false);
+        expect((await remembered().clear()).ok).toBe(false);
+      }
+    },
+  );
 
-  it("gives up on a database that never answers, and does not call it cleared", async () => {
+  const silent = () => ({});
+  const openWithout = () => {
+    const transaction = () => ({ objectStore: () => ({ get: silent, put: silent }) });
+    const request = { result: { close: () => {}, transaction }, onsuccess: () => {} };
+    queueMicrotask(() => request.onsuccess());
+    return request;
+  };
+  it.each([
+    ["a database that never opens", silent],
+    ["a transaction that never ends", openWithout],
+  ])("gives up on %s, and does not call it deleted", async (_name, open) => {
     vi.useFakeTimers();
     try {
-      vi.stubGlobal("indexedDB", { open: () => ({}) });
-      const reading = remembered().read();
-      const clearing = remembered().clear();
+      vi.stubGlobal("indexedDB", { open, deleteDatabase: silent });
+      const calls = [remembered().read(), remembered().store(bytes), remembered().clear()];
       await vi.advanceTimersByTimeAsync(5_000);
-      expect((await reading).ok).toBe(false);
-      expect((await clearing).ok).toBe(false);
+      expect((await Promise.all(calls)).map(({ ok }) => ok)).toEqual([false, false, false]);
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("gets rid of a database without its store, and remembers again afterwards", async () => {
+    const factory = new IDBFactory();
+    vi.stubGlobal("indexedDB", factory);
+    await new Promise<void>((resolve) => {
+      const request = factory.open(DATABASE, 1);
+      request.onsuccess = () => {
+        request.result.close();
+        resolve();
+      };
+    });
+    expect((await remembered().store(bytes)).ok).toBe(false);
+    expect((await remembered().clear()).ok).toBe(true);
+    expect((await remembered().store(bytes)).ok).toBe(true);
   });
 
   it("uses one database of its own", async () => {

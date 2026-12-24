@@ -18,7 +18,7 @@ import { DEVICE_ITEM, isByteArray } from "./session-keys.ts";
 export const DATABASE = "kennwort-remembered";
 const STORE = "device";
 /** A browser that never answers must not keep the popup empty */
-const OPEN_MS = 3_000;
+const ANSWER_MS = 3_000;
 
 const isId = (value: unknown) => isByteArray(value) && value.length === 16;
 
@@ -55,64 +55,65 @@ export const onlyDeviceItem = (area: DiskArea): DiskArea => ({
   remove: async (key) => (key === DEVICE_ITEM ? area.remove(key) : refuse()),
 });
 
-/** The open database; "refused" where the browser gives none (some private windows) */
-const openDatabase = (factory: IDBFactory) =>
-  new Promise<IDBDatabase | "refused">((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("no answer")), OPEN_MS); // i18n-ignore: never shown
-    const answer = (value: IDBDatabase | "refused") => {
-      clearTimeout(timer);
-      resolve(value);
-    };
-    try {
-      const request = factory.open(DATABASE, 1);
-      request.onupgradeneeded = () => request.result.createObjectStore(STORE);
-      request.onsuccess = () => answer(request.result);
-      request.onerror = () => answer("refused");
-    } catch {
-      answer("refused");
-    }
-  });
-
-/** One request in a transaction of its own; done only once the browser has written it */
-const transact = async <T>(
-  db: IDBDatabase,
-  mode: IDBTransactionMode,
-  make: (store: IDBObjectStore) => IDBRequest<T>,
-) => {
+/** What the browser answers, or an error where it does not */
+const answered = async <T>(run: () => Promise<T>) => {
+  const silence = Promise.withResolvers<never>();
+  const timer = setTimeout(() => silence.reject(new Error("no answer")), ANSWER_MS); // i18n-ignore: never shown
   try {
-    return await new Promise<T>((resolve, reject) => {
-      const transaction = db.transaction(STORE, mode, { durability: "strict" });
-      const request = make(transaction.objectStore(STORE));
-      transaction.oncomplete = () => resolve(request.result);
-      transaction.onabort = () => reject(transaction.error);
-    });
+    return await Promise.race([run(), silence.promise]);
   } finally {
-    db.close();
+    clearTimeout(timer);
   }
 };
 
-const databaseArea = (factory: IDBFactory): DiskArea => {
-  const opened = async () => {
-    const db = await openDatabase(factory);
-    if (db === "refused") throw new Error("no database"); // i18n-ignore: never shown
-    return db;
-  };
-  return {
-    get: async (key) => {
-      const value: unknown = await transact(await opened(), "readonly", (store) => store.get(key));
-      return value === undefined ? {} : { [key]: value };
-    },
-    set: async (items) => {
-      const db = await opened();
-      await transact(db, "readwrite", (store) => store.put(items[DEVICE_ITEM], DEVICE_ITEM));
-    },
-    // Where the browser refuses the database, nothing was remembered and nothing can be read
-    remove: async (key) => {
-      const db = await openDatabase(factory);
-      if (db !== "refused") await transact(db, "readwrite", (store) => store.delete(key));
-    },
-  };
+const done = <T>(request: IDBRequest<T>) =>
+  new Promise<T>((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+
+const openDatabase = (factory: IDBFactory) => {
+  const request = factory.open(DATABASE, 1);
+  request.onupgradeneeded = () => request.result.createObjectStore(STORE);
+  return done(request);
 };
+
+/** One request in a transaction of its own; done only once the browser has written it */
+const transact = <T>(
+  factory: IDBFactory,
+  mode: IDBTransactionMode,
+  make: (store: IDBObjectStore) => IDBRequest<T>,
+) =>
+  answered(async () => {
+    const db = await openDatabase(factory);
+    try {
+      return await new Promise<T>((resolve, reject) => {
+        const transaction = db.transaction(STORE, mode, { durability: "strict" });
+        const request = make(transaction.objectStore(STORE));
+        transaction.oncomplete = () => resolve(request.result);
+        transaction.onabort = () => reject(transaction.error);
+      });
+    } finally {
+      db.close();
+    }
+  });
+
+const databaseArea = (factory: IDBFactory): DiskArea => ({
+  get: async (key) => {
+    const value: unknown = await transact(factory, "readonly", (store) => store.get(key));
+    return value === undefined ? {} : { [key]: value };
+  },
+  set: async (items) => {
+    await transact(factory, "readwrite", (store) => store.put(items[DEVICE_ITEM], DEVICE_ITEM));
+  },
+  // The whole database, so that a damaged one goes as well. Every failure counts as not deleted: no
+  // error says that nothing is there. SecurityError is a setting that may have been another one
+  // when the account was written (Firefox, Safari), InvalidStateError a file Safari could not open,
+  // UnknownError anything (IDBFactory.cpp, UniqueIDBDatabase.cpp, idb_factory.cc)
+  remove: async () => {
+    await answered(async () => done(factory.deleteDatabase(DATABASE)));
+  },
+});
 
 /** Where this browser remembers the account, or undefined where it has no database (a test) */
 export const browserDeviceDisk = (): DiskArea | undefined => {

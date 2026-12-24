@@ -3,18 +3,25 @@ import { flush } from "solid-js";
 import { describe, expect, it } from "vitest";
 import type { DiskArea } from "../disk-state.ts";
 import { DEVICE_ITEM, KEYS_ITEM } from "../session-keys.ts";
-import { PASSPHRASE, SERVER, popupSetup as setup, stored } from "./popup.test-kit.ts";
+import {
+  accountServer,
+  PASSPHRASE,
+  SERVER,
+  popupSetup as setup,
+  stored,
+} from "./popup.test-kit.ts";
 import { createPopupAccount } from "./popup-account.ts";
 
 // #269: the account this device remembers over a restart of the browser, when things go wrong
 const failing = async () => Promise.reject(new Error("no database"));
-const broken: DiskArea = { get: failing, set: failing, remove: async () => {} };
+const broken: DiskArea = { get: failing, set: failing, remove: failing };
 
 describe("a browser that remembers nothing", () => {
   it.each([
-    ["without a database", undefined],
-    ["with one that fails", broken],
-  ])("works as before until it closes, %s", async (_name, deviceDisk) => {
+    ["without a database", undefined, { ok: true }],
+    // It cannot tell whether one from before is still there, so it says so
+    ["with one that fails", broken, { ok: false, error: "not-forgotten" }],
+  ])("works as before until it closes, %s", async (_name, deviceDisk, forgotten) => {
     const { account, input, reopen, restart } = setup({ deviceDisk });
     expect(await account.connect(input)).toEqual({ ok: true });
     await account.lock();
@@ -27,7 +34,12 @@ describe("a browser that remembers nothing", () => {
     await later.restore();
     flush();
     expect(later.phase()).toBe("connect");
-    expect(await again.forget()).toEqual({ ok: true });
+    expect(await again.forget()).toEqual(forgotten);
+    // No dead end: the session area let go, so the popup asks to connect when it opens again
+    const next = reopen();
+    await next.restore();
+    flush();
+    expect(next.phase()).toBe("connect");
   });
 
   it("does not show the account from before once another one could not be written", async () => {
@@ -92,6 +104,48 @@ describe("more than one popup", () => {
       expect(account.phase()).toBe("connect");
       for (const kept of [area, disk, deviceDisk]) expect(kept.items.size).toBe(0);
     });
+  });
+
+  // Review of #269: the passphrase typed for the account shown must not reach another one's server
+  it("signs in nowhere when another popup connected another account meanwhile", async () => {
+    const { input, deps, server } = setup();
+    const other = accountServer();
+    const signedInAt: string[] = [];
+    const apiFor: typeof deps.apiFor = (device) => {
+      const { api } = device.server === SERVER ? server : other;
+      const signIn: typeof api.signIn = (...given) => {
+        signedInAt.push(device.server);
+        return api.signIn(...given);
+      };
+      return { ...api, signIn };
+    };
+    const first = createPopupAccount({ ...deps, apiFor });
+    await first.connect(input);
+    await first.lock();
+    const second = createPopupAccount({ ...deps, apiFor });
+    await second.restore();
+    await second.forget();
+    const { accountId, secretKey } = other;
+    const elsewhere = { server: "https://b.test", accountId, secretKey, passphrase: PASSPHRASE };
+    expect(await second.connect(elsewhere)).toEqual({ ok: true });
+    await second.lock();
+    signedInAt.length = 0;
+    expect(await first.unlock(PASSPHRASE)).toEqual({ ok: false, error: "account-changed" });
+    flush();
+    expect(signedInAt).toEqual([]);
+    expect(first.device()?.server).toBe("https://b.test");
+    expect(await first.unlock(PASSPHRASE)).toEqual({ ok: true });
+  });
+
+  it("writes no account state from a popup still open once another one forgot the account", async () => {
+    const { account, input, disk, reopen, server } = setup();
+    await account.connect(input);
+    const other = reopen();
+    await other.restore();
+    await account.forget();
+    const written = await other.updateState(server.api, (state) => ({ ...state, policy: 7 }));
+    expect(written.ok).toBe(true);
+    expect(disk.items.size).toBe(0);
   });
 
   it("unlocks with the Secret Key another popup entered meanwhile", async () => {

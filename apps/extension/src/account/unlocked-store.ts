@@ -57,7 +57,6 @@ const createKeptState = (disk: DiskArea | undefined) => {
     });
   return {
     clear: state.clear,
-    /** The account state as just written (state-sync.ts), for the next popup */
     keepState: async (merged: (known: KeptState | undefined) => KeptState | undefined) =>
       (await keepMerged((known) => ({ kept: merged(known), value: undefined }))).ok,
     /**
@@ -105,6 +104,9 @@ export const createUnlockedStore = (
   // Connecting, unlocking and forgetting, one page at a time: an unlock that is still on its way
   // must not bring back an account another window forgot
   const alone = <T>(run: () => Promise<T>) => exclusively("kennwort-device", run);
+  /** Runs only while this account is the one kept: a page still open writes nothing after "forget" */
+  const whileKept = <T>(record: DeviceRecord, run: () => Promise<T>) =>
+    alone(async () => (sameDevice(record, await device.read()) ? run() : undefined));
 
   return {
     /**
@@ -127,7 +129,11 @@ export const createUnlockedStore = (
         ]);
         return stored.every((result) => result.ok) ? value : "storage-failed";
       }),
-    keepState: kept.keepState,
+    /** The account state as just written (state-sync.ts), for the next popup */
+    keepState: (
+      record: DeviceRecord,
+      merged: (known: KeptState | undefined) => KeptState | undefined,
+    ) => whileKept(record, () => kept.keepState(merged)),
     readDevice: device.read,
     /** The account of an earlier popup, while the lock alarm has not rung and the server knows it */
     reopen: async (record: DeviceRecord, api: Api, now: number): Promise<Opened | undefined> => {
@@ -139,7 +145,7 @@ export const createUnlockedStore = (
       const opening = unlockWithAccountKey(unlocked.accountKey, stored);
       if (!opening.ok) return undefined;
       const opened = { ...opening.value, accountId: record.accountId, token: unlocked.token };
-      return kept.withKept(opened, stored);
+      return whileKept(record, () => kept.withKept(opened, stored));
     },
     /** Locks: the keys and the alert list made from the open account (K-405) */
     clearKeys: () => clearUnlocked(area),

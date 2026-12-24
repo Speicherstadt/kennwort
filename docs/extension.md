@@ -92,7 +92,7 @@ sign-in key, and without cookies: every request carries its session token itself
 The extension remembers the server, account ID and Secret Key on this device, like the web app: after
 a restart of the browser, it asks only for the passphrase. The price: whoever has your device needs
 only your passphrase to get into the account ([below](#festplatte)). With **Another account** it
-forgets all three immediately. If the browser gives the extension no database, as in some private windows, it remembers them
+forgets all three immediately; if the browser does not let them be deleted, it says so. If the browser gives the extension no database, as in some private windows, it remembers them
 only until the browser closes.
 
 If your keys were [renewed](konto.md#schlussel-erneuern) on another device or your account was recovered,
