@@ -3297,7 +3297,10 @@ lädt das Log neu bis dorthin und meldet, was dann nicht passt. Dasselbe prüft 
 Exports; lässt sich das Log dabei nicht noch einmal laden, gibt es keine Datei. Den Stand eines anderen
 Geräts behält das Gerät danach auch selbst. Nicht abgewehrt: Der Server liefert dem Gerät einen älteren
 Kontozustand (seine Frische beweist nichts, [P-03](#p-03-entsperren)) oder gar keinen. Dann erfährt es
-vom neueren Stand nichts, und nur ein Gerät, das ihn schon gemerkt hat, bemerkt den Widerspruch.
+vom neueren Stand nichts, und nur ein Gerät, das ihn schon gemerkt hat, bemerkt den Widerspruch. Öffnet
+es die Seite, markiert es die Gabelung sofort im Kontozustand, und alle Geräte melden sie. Hat es davor
+schon den längeren, gegabelten Stand übernommen (etwa beim Entsperren), fehlt ihm das Log zum
+Vergleichen, und der längere gewinnt.
 
 **Neuen Stand annehmen:** Nach einem eingespielten Backup passt das Log nie mehr zum gemerkten Stand. Ob
 es ein Backup war oder ein Angriff, weiß nur, wer den Server betreibt. Ist die Kette selbst bis zur

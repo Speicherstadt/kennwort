@@ -6,7 +6,14 @@
 import type { AuditApi } from "@kennwort/client/session/audit-api.ts";
 import type { RecoveryApi } from "@kennwort/client/session/recovery-api.ts";
 import type { StateDeps } from "@kennwort/client/session/state-sync.ts";
-import { type AuditSeen, acceptAuditHead, encodeBytes, sameAuditSeen } from "@kennwort/core";
+import {
+  type AuditSeen,
+  acceptAuditHead,
+  encodeBytes,
+  forkedAuditHead,
+  laterAuditSeen,
+  sameAuditSeen,
+} from "@kennwort/core";
 import { randomBytes } from "@kennwort/crypto";
 import { m } from "@kennwort/ui";
 import { untrack } from "solid-js";
@@ -69,6 +76,14 @@ export const auditDeps = (
         return other ? state : keep && { ...state, auditSeen: keep };
       });
       return found.other;
+    },
+    reportFork: async (seen) => {
+      if (!mine()) return undefined;
+      const saved = await session.updateState(api, (state) => {
+        const auditSeen = laterAuditSeen(state.auditSeen, forkedAuditHead(seen));
+        return auditSeen && { ...state, auditSeen };
+      });
+      return saved.ok ? saved.value.auditSeen : undefined;
     },
     accept: async (seen, head) => {
       if (!mine()) return { state: "failed" };

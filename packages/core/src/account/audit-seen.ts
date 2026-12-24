@@ -48,6 +48,12 @@ export const sameAuditSeen = (a: AuditSeen | undefined, b: AuditSeen | undefined
     ? a.length === b.length && a.accepted === b.accepted && constantTimeEqual(a.hash, b.hash)
     : a === b;
 
+/**
+ * What replaces a head the server's log contradicts: it outlives every longer head, so no later merge
+ * loses what one device noticed
+ */
+export const forkedAuditHead = (seen: AuditSeen): AuditSeen => ({ ...seen, hash: FORK });
+
 /** The head a person takes instead of the one seen, on every device of the account */
 export const acceptAuditHead = (seen: AuditSeen | undefined, head: AuditHead): AuditSeen => ({
   length: head.length,

@@ -3,6 +3,7 @@
 export {
   type AuditSeen,
   acceptAuditHead,
+  forkedAuditHead,
   laterAuditSeen,
   sameAuditSeen,
 } from "./account/audit-seen.ts";

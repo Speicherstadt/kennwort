@@ -24,6 +24,8 @@ export type Log = {
   ended: boolean;
   /** The head this account saw before, and whether the log is loaded down to it */
   seen: AuditSeen | undefined;
+  /** What this device knew before `seen` came from another one: the log must continue that too */
+  before: AuditSeen | undefined;
   reached: boolean;
   /** Why the log does not continue that head; the chain is checked all the same */
   mismatch: AuditFailure | undefined;
@@ -34,6 +36,7 @@ export const unloaded: Log = {
   stretch: emptyStretch,
   ended: false,
   seen: undefined,
+  before: undefined,
   reached: false,
   mismatch: undefined,
   failed: false,
@@ -77,36 +80,45 @@ const checkNow = (deps: AuditLogDeps) => {
   return companyId === undefined ? undefined : checkOf(companyId, deps.people());
 };
 
+/** A head counts beside another one unless a person accepted a log in between */
+export const besides = (before: AuditSeen | undefined, seen: AuditSeen | undefined) =>
+  before?.accepted === seen?.accepted ? before : undefined;
+
 /** The log with its comparison to the head seen before */
 export const compared = (log: Log): Log => {
-  const { reached, problem } = compareSeen(log.stretch, log.seen);
-  return { ...log, reached, mismatch: problem };
+  const own = compareSeen(log.stretch, log.before);
+  const seen = own.problem?.problem === "forked" ? log.before : log.seen;
+  const { reached, problem } = compareSeen(log.stretch, seen);
+  return { ...log, seen, reached: own.reached && reached, mismatch: problem };
 };
 
 /**
  * The newest page with the head to compare it with. The head is read before the page: what another
  * device remembers after it may name events the page lacks. The people come after the page, since a
  * key in it may be newer than theirs; if loading them brings a newer head, page and people are
- * loaded once more, or a log cut before that head would go unnoticed on this visit
+ * loaded once more, or a log cut before that head would go unnoticed on this visit. The merge kept the
+ * longer head only, so the log is compared with the one from before it as well
  */
-const newestPage = async (deps: AuditLogDeps, known: AuditSeen | undefined) => {
+const newestPage = async (deps: AuditLogDeps, log: Log) => {
   const load = async (seen: AuditSeen | undefined) => {
     const page = await deps.page({ before: "end" });
     await deps.open();
-    return { page, seen };
+    return { page, seen, before: besides(log.before, seen) };
   };
-  const seen = laterAuditSeen(deps.seen(), known);
+  const seen = laterAuditSeen(deps.seen(), log.seen);
   const first = await load(seen);
   const now = laterAuditSeen(deps.seen(), seen);
-  return !first.page || sameAuditSeen(now, seen) ? first : load(now);
+  if (!first.page || sameAuditSeen(now, seen)) return first;
+  const again = await load(now);
+  return { ...again, before: again.before ?? besides(seen, now) };
 };
 
 /** The log with the page before its oldest event; the newest page if there is none yet */
 export const loadOlder = async (deps: AuditLogDeps, log: Log): Promise<Log> => {
   const oldest = log.stretch.events[0];
-  const { page, seen } = oldest
-    ? { page: await deps.page({ before: oldest.seq }), seen: log.seen }
-    : await newestPage(deps, log.seen);
+  const { page, seen, before } = oldest
+    ? { ...log, page: await deps.page({ before: oldest.seq }) }
+    : await newestPage(deps, log);
   const check = checkNow(deps);
   if (!page || !check) return { ...log, failed: true };
   const stretch = addOlder(log.stretch, page, check);
@@ -115,6 +127,7 @@ export const loadOlder = async (deps: AuditLogDeps, log: Log): Promise<Log> => {
     ...log,
     stretch,
     seen,
+    before,
     ended: nothingNew || stretch.events[0]?.seq === 0,
   });
 };
@@ -124,12 +137,16 @@ export const loadOlder = async (deps: AuditLogDeps, log: Log): Promise<Log> => {
  * place, or to the first event if something does not fit. A page that fails leaves the rest to the
  * person
  */
-export const loadAnew = (deps: AuditLogDeps, seen: AuditSeen | undefined): Promise<Log> => {
+export const loadAnew = (
+  deps: AuditLogDeps,
+  seen: AuditSeen | undefined,
+  before?: AuditSeen,
+): Promise<Log> => {
   const down = async (from: Log): Promise<Log> => {
     const log = await loadOlder(deps, from);
     return log.failed || log.ended || (log.reached && !log.mismatch) ? log : down(log);
   };
-  return down({ ...unloaded, seen });
+  return down({ ...unloaded, seen, before });
 };
 
 /**

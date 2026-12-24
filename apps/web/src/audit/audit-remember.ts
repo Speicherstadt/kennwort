@@ -3,9 +3,16 @@
  * account holds by now replaces it. Another device may have seen more since this one was unlocked,
  * and only this comparison notices a server that shows the two of them different logs.
  */
-import { type AuditSeen, type AuditStretch, compareSeen, headOf } from "@kennwort/core";
+import {
+  type AuditSeen,
+  type AuditStretch,
+  compareSeen,
+  forkedAuditHead,
+  headOf,
+  sameAuditSeen,
+} from "@kennwort/core";
 import { createEffect, createMemo, onCleanup } from "solid-js";
-import { type Log, loadAnew, unloaded, withNewest } from "./audit-load.ts";
+import { besides, compared, type Log, loadAnew, unloaded, withNewest } from "./audit-load.ts";
 import type { AuditLogDeps } from "./audit-log.ts";
 
 /** Whether the log, compared with `seen`, also continues what the account holds */
@@ -69,15 +76,43 @@ export const rememberHeads = (
   const keep = async ({ stretch, seen }: Kept) => {
     const other = await deps.remember(stretch, seen).catch(() => undefined);
     if (!other || page.left) return;
-    const anew = await loadAnew(deps, other).catch(() => ({
+    // The server may show another log by then: it must continue the one just checked, too
+    const head = headOf(stretch);
+    await anew(other, besides(head && { ...head, accepted: seen?.accepted ?? 0 }, other));
+  };
+  const anew = async (seen: AuditSeen, before?: AuditSeen) => {
+    const loaded = await loadAnew(deps, seen, before).catch(() => ({
       ...unloaded,
-      seen: other,
+      seen,
+      before,
       failed: true,
     }));
-    if (!page.left) setLog(() => anew);
+    if (!page.left) setLog(() => loaded);
   };
   createEffect(holds, (kept) => {
     if (kept) void keep(kept);
+  });
+
+  /** The head this log contradicts, unless the account knows of the fork already */
+  const forked = createMemo(
+    () => {
+      const { mismatch, seen } = log();
+      if (mismatch?.problem !== "forked" || !seen) return undefined;
+      return sameAuditSeen(seen, forkedAuditHead(seen)) ? undefined : seen;
+    },
+    { equals: sameAuditSeen },
+  );
+  const report = async (seen: AuditSeen) => {
+    const held = await deps.reportFork(seen).catch(() => undefined);
+    if (!held || page.left) return;
+    // A person accepted a log on another device meanwhile: this one may be that
+    if (held.accepted !== seen.accepted) return anew(held);
+    setLog((now) =>
+      sameAuditSeen(now.seen, seen) ? compared({ ...now, seen: held, before: undefined }) : now,
+    );
+  };
+  createEffect(forked, (seen) => {
+    if (seen) void report(seen);
   });
 };
 

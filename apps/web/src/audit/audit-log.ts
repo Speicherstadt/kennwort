@@ -39,6 +39,8 @@ export type AuditLogDeps = AuditNames & {
    * this log does not continue it
    */
   remember: (stretch: AuditStretch, seen: AuditSeen | undefined) => Promise<AuditSeen | undefined>;
+  /** Marks in the account that a log contradicts this head; gives what the account holds then */
+  reportFork: (seen: AuditSeen) => Promise<AuditSeen | undefined>;
   /** Saves the head instead of the one seen, if that is still what the account holds */
   accept: (seen: AuditSeen | undefined, head: AuditHead) => Promise<Accepted>;
   /** From now on: whether the account was locked meanwhile */

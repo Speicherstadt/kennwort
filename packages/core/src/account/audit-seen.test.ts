@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   AuditSeen,
   acceptAuditHead,
+  forkedAuditHead,
   laterAuditSeen,
   mergeAuditSeen,
   sameAuditSeen,
@@ -40,6 +41,13 @@ describe("the audit log's head in the account state", () => {
     expect(laterAuditSeen(head(10, 0), head(12, 0))).toEqual(head(12, 0));
     // Only a person who accepts a log ends it
     expect(laterAuditSeen(forked, acceptAuditHead(forked, head(9, 1)))).toEqual(head(9, 1, 1));
+  });
+
+  it("attack: a head one device found contradicted outlives a longer one until a log is accepted", () => {
+    const fork = forkedAuditHead(head(3, 3, 2));
+    expect(fork).toEqual(head(3, 0, 2));
+    expect(laterAuditSeen(head(30, 7, 2), fork)).toEqual(fork);
+    expect(laterAuditSeen(fork, acceptAuditHead(fork, head(9, 9)))).toEqual(head(9, 9, 3));
   });
 
   it("is the same only with length, hash and acceptance", () => {
