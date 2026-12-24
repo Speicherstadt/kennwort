@@ -8,7 +8,7 @@ description: >-
 # Project plan { #projektplan }
 
 A self-hosted password manager for teams in small businesses: web app and browser extension,
-end-to-end encrypted, post-quantum hybrid, safe even against a hacked server. It fits into
+end-to-end encrypted, post-quantum hybrid, built so that even a hacked server cannot read the entries it stores. It fits into
 the Speicherstadt suite but knows no other app: sign-in through OpenID Connect, without a
 Pro version. What is built in detail, and in which order, is in the
 [build list](https://github.com/Speicherstadt/kennwort/blob/main/BAULISTE.md).

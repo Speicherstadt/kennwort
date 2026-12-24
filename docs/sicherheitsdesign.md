@@ -2067,7 +2067,7 @@ left. The server stand-in answers the same (contract `sync/test/rotation-contrac
 Implemented in `packages/core/src/membership/rotation.ts` (`rotateVaultKey`, `removeAndRotate`,
 `openRings`, `dueExits`), `membership/exit-report.ts` (`exitReport`, `pastExposures`),
 `sync/change-marks.ts`, `sync/device.ts` (`rotateEntries`, older keys for reading,
-`exposures`, `newer-epoch`, `older-epoch`, `stale-key`, `rotation-due`), with mutation tests with a threshold of 100%, in
+`exposures`, `newer-epoch`, `older-epoch`, `stale-key`, `rotation-due`), with a mutation test threshold of 100%, in
 `apps/server/src/sync/log-routes.ts`, `sync/scope.ts` and `apps/server/src/account/members.ts`
 (migration `0019_members_left`), in `packages/client/src/vaults/vaults.ts` (keys of all
 epochs via `openRings`), `packages/client/src/entries/entry-rotation.ts` and, in the web app, under
@@ -3575,7 +3575,7 @@ the client fetches the entry and checks it like any other. A test reads the data
 no plaintext.
 
 Implemented in `packages/core/src/sync/` (Zod schemas for entries, log entries and certificates,
-queue, merging, stand-in server in memory, HTTP and SSE), with mutation tests at
+queue, merging, stand-in server in memory, HTTP and SSE), with a mutation test threshold of
 100%, and `apps/server/src/sync/` (tables `vaults` and `entry_records`, routes, live events).
 
 A **stand-in server** (`packages/core/src/standin/`) offers the same sync API as a `fetch` that
