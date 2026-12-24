@@ -104,13 +104,8 @@ export type Handover = {
 /** A switch waits this long for the home's sign-in; a try without an answer must not hold it up */
 const HOME_WAIT_MS = 3000;
 
-const atMost = async (ms: number, work: Promise<unknown> | undefined) => {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise((resolve) => {
-    timer = setTimeout(resolve, ms);
-  });
-  await Promise.race([work, late]).finally(() => clearTimeout(timer));
-};
+const atMost = (ms: number, work: Promise<unknown> | undefined) =>
+  Promise.race([work, new Promise((resolve) => setTimeout(resolve, ms))]);
 
 /** Signs in to another company of the account and puts it on screen; the home needs no sign-in */
 const switcher =

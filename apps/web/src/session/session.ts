@@ -172,17 +172,15 @@ const reconnectWith = async (
  * keep the dead token. Locked and unlocked anew, the account has a new key and gets its own try.
  */
 const oneAtATime = (opened: () => Opened | undefined, run: () => Promise<boolean>) => {
-  let running: { key: Uint8Array | undefined; done: Promise<boolean> } | undefined;
+  const running = new WeakMap<Uint8Array, Promise<boolean>>();
   return () => {
     const key = opened()?.loginKey;
-    if (running && running.key === key) return running.done;
-    const mine = { key, done: run() };
-    running = mine;
-    const clear = () => {
-      if (running === mine) running = undefined;
-    };
-    mine.done.then(clear, clear);
-    return mine.done;
+    if (!key) return run();
+    const held = running.get(key);
+    if (held) return held;
+    const done = run().finally(() => running.delete(key));
+    running.set(key, done);
+    return done;
   };
 };
 
