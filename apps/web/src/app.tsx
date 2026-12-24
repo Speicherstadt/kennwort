@@ -24,6 +24,7 @@ import { devicesFor, emergencyPage, importPage, noAccessFor, OpenLink } from "./
 import { type AppApi, createStores } from "./app-stores.ts";
 import { CompaniesPage } from "./companies/companies-page.tsx";
 import { type CompanySwitcher, createCompanySwitch } from "./companies/company-switch.ts";
+import { nameRows } from "./companies/name-rows.tsx";
 import { EmergencyNotice } from "./emergency/emergency-notice.tsx";
 import { createEntryActions } from "./entries/entry-actions.tsx";
 import { markToChange } from "./entries/to-change.ts";
@@ -178,6 +179,8 @@ const OpenedFrame = (props: {
         renewPage={renewPage(props, store, reload)}
         passphrasePage={passphrasePage(props)}
         devices={devicesFor(props)}
+        account={own.name()}
+        names={nameRows(props, own, memberExits)}
         notice={() => <OfflineNotice offline={offline()} syncedAt={props.copy?.syncedAt()} />}
       />
       <ShareDialog vaults={store} />
@@ -325,6 +328,7 @@ export const App = (props: {
                   <InvitePage
                     nav={props.nav}
                     session={props.session}
+                    api={props.api}
                     id={r().id}
                     hash={hashFor(shown, "invite")}
                   />

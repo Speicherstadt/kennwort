@@ -19,6 +19,7 @@ import {
 import {
   activeLinks,
   bytes,
+  cleanMemberName,
   createAccount,
   createCompany,
   type Derive,
@@ -48,7 +49,10 @@ export type CompaniesLock = {
   switchTo: (value: Opened) => void;
 };
 
-/** One company of the account as the switcher shows it; the home has no name of its own */
+/**
+ * One company of the account as the switcher shows it: the home by the name its policy signs, if
+ * any (#178), a further one by the name the person gave it here
+ */
 export type Company = { accountId: string; name: string | undefined; home: boolean };
 
 /** An invitation as its link carries it (P-08): the ID in the path, the rest in the fragment */
@@ -59,7 +63,7 @@ export type Invitation = {
   secret: Uint8Array;
 };
 
-export type LinkError = SessionError | "not-home" | "name";
+export type LinkError = SessionError | "not-home" | "name" | "bad-name";
 
 const ownId = (value: Opened | undefined) => (value ? encodeBytes(value.accountId) : undefined);
 
@@ -177,14 +181,24 @@ const linkers = (deps: CompaniesDeps, update: UpdateState, atHome: () => Opened 
       const link = { accountId, secretKey: account.secretKey, passphrase, name };
       return linkFirst(update, stateApi, link, create, now);
     },
-    /** Sets up a further company with the operator's setup code: its owner is this account */
-    setUp: async (stateApi: StateDeps, name: string, code: string) => {
+    /**
+     * Sets up a further company with the operator's setup code: its owner is this account. Its name
+     * and the owner's are signed for its members, as in the first one (#178)
+     */
+    setUp: async (stateApi: StateDeps, typed: string, code: string, ownName?: string) => {
       if (!atHome()) return notHome;
+      if (typed.trim() === "" || ownName?.trim() === "")
+        return { ok: false as const, error: "name" as const };
+      const name = cleanMemberName(typed);
+      const person = ownName === undefined ? undefined : cleanMemberName(ownName);
+      if (name === undefined || (ownName !== undefined && person === undefined))
+        return { ok: false as const, error: "bad-name" as const };
       const passphrase = newLinkPassphrase();
-      const company = createCompany(passphrase, options);
-      const { owner, companyId, rootPublicKey, certificate } = company;
+      const names = { company: name, ...(person === undefined ? {} : { owner: person }) };
+      const company = createCompany(passphrase, options, names);
+      const { owner, companyId, rootPublicKey, certificate, policy } = company;
       const create = async (): Promise<Outcome<true>> => {
-        const token = await deps.api.setup(code, companyId, owner.upload, rootPublicKey);
+        const token = await deps.api.setup(code, companyId, owner.upload, rootPublicKey, policy);
         if (!token.ok) return token;
         return keysUploaded(await deps.api.uploadKeys(token.value, owner.upload, certificate));
       };
@@ -205,7 +219,7 @@ export const createCompanies = (deps: CompaniesDeps, lock: CompaniesLock, update
     const home = lock.home();
     if (!home) return [];
     return [
-      { accountId: encodeBytes(home.accountId), name: undefined, home: true },
+      { accountId: encodeBytes(home.accountId), name: home.state.companyName, home: true },
       ...activeLinks(home.state.linked).map((link) => ({
         accountId: link.accountId,
         name: link.name,

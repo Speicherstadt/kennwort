@@ -18,9 +18,12 @@ Wer einen Kennwort-Server betreibt, setzt in seinen Einstellungen einen Einricht
 (`KENNWORT_SETUP_CODE`, mindestens 16 Zeichen). Mit ihm legt der erste Inhaber eine Firma an:
 
 1. **Firma anlegen** wählen, den Einrichtungs-Code eingeben.
-2. Eine Passphrase wählen ([Regel](#passphrase-andern)). Niemand kann sie zurücksetzen, auch der
+2. **Firmenname** und **Dein Name** eintragen. So sehen alle Mitglieder die Firma und dich. Dein
+   Gerät signiert beide mit dem Firmenschlüssel, damit der Server sie nicht ändern kann; lesen kann
+   er sie. Beide lassen sich [später ändern](#firmenname-und-dein-name).
+3. Eine Passphrase wählen ([Regel](#passphrase-andern)). Niemand kann sie zurücksetzen, auch der
    Betreiber nicht.
-3. Das Recovery-Kit sichern (unten) und bestätigen.
+4. Das Recovery-Kit sichern (unten) und bestätigen.
 
 Danach zeigt die leere Liste dem Inhaber drei **erste Schritte**: den ersten Eintrag anlegen, aus
 einem anderen Passwortmanager [importieren](import-export.md) und das
@@ -28,6 +31,20 @@ einem anderen Passwortmanager [importieren](import-export.md) und das
 
 Ein IT-Dienstleister legt mit demselben Code weitere Firmen auf seinem Server an. Eine bestehende
 Firma öffnet der Code nicht: In eine Firma kommt man nur mit einer Einladung.
+
+## Firmenname und Dein Name
+
+- **Firmenname**: **Einstellungen → Firma → Firmenname → Ändern**, nur für Inhaber. Er steht in der
+  Seitenleiste, in den Einstellungen und auf jedem neuen Recovery-Kit. Die Geräte der anderen zeigen
+  den neuen Namen, sobald sie Kennwort das nächste Mal entsperren.
+- **Dein Name**: **Einstellungen → Konto → Dein Name → Ändern**, für Inhaber und Admins. Als
+  Mitarbeiter siehst du hier deinen Namen; ändern kann ihn ein Inhaber oder Admin unter
+  [Mitglieder](team.md#mitglieder).
+
+Wurde deine Firma angelegt, bevor Kennwort nach dem Namen fragte, steht dort **Eigene Firma**, bis ein
+Inhaber einen Namen einträgt. Bring vorher Browser-Extension und Apps auf den neuen Stand: Ältere
+Versionen erkennen die Firmen-Richtlinie mit Namen nicht als gültig an und bleiben bei der letzten
+Sperrzeit, die sie kennen.
 
 ## Mitglieder einladen
 
@@ -125,7 +142,8 @@ einen, meldet die Seite einen Angriff. Die Einzelheiten stehen im
 ## Einladung annehmen
 
 Ein Inhaber oder Admin schickt dir einen Einladungslink. Er gilt sieben Tage und nur einmal. Öffne
-ihn, wähle eine Passphrase und sichere dein Recovery-Kit. Der Teil des Links hinter `#` erreicht den
+ihn, wähle eine Passphrase und sichere dein Recovery-Kit. Deinen Namen trägst du nicht selbst ein:
+Ihn hat angegeben, wer dich eingeladen hat, und er wird signiert, sobald dich die Person bestätigt. Der Teil des Links hinter `#` erreicht den
 Server nie. Er enthält den Fingerabdruck des Firmenschlüssels, an dem dein Gerät die Firma erkennt,
 und ein Geheimnis, mit dem dein Gerät deine Schlüssel an diese Einladung bindet. Erst wenn das
 Gerät des Einladenden diese Bindung geprüft hat, bestätigt es deine Schlüssel für die Firma; einem
@@ -139,7 +157,7 @@ Der Hinweis verschwindet von selbst, sobald du bestätigt bist; neu laden musst 
 
 ## Das Recovery-Kit
 
-Nach dem Anlegen zeigt Kennwort einmal drei Angaben:
+Nach dem Anlegen zeigt Kennwort einmal den Namen der Firma und drei Angaben:
 
 | Angabe | Wofür |
 | --- | --- |
@@ -147,8 +165,8 @@ Nach dem Anlegen zeigt Kennwort einmal drei Angaben:
 | Secret Key (`K1-…`) | macht zusammen mit der Passphrase deine Schlüssel; ohne ihn hilft eine erratene Passphrase nichts |
 | Recovery Key (`R1-…`) | öffnet dein Konto, wenn du die Passphrase vergisst |
 
-Mit **Als PDF speichern** bekommst du ein Blatt zum Ausdrucken mit allen drei Angaben, der Adresse
-des Servers und einem QR-Code. Das PDF entsteht auf deinem Gerät; nichts davon geht an den Server.
+Mit **Als PDF speichern** bekommst du ein Blatt zum Ausdrucken mit dem Firmennamen, allen drei
+Angaben, der Adresse des Servers und einem QR-Code. Das PDF entsteht auf deinem Gerät; nichts davon geht an den Server.
 Bewahre das Blatt sicher auf und bestätige, dass du es getan hast. Erst dann geht es weiter.
 
 Der QR-Code öffnet auf einem neuen Gerät die Entsperr-Seite deines Servers und füllt Konto-ID und

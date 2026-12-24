@@ -169,14 +169,14 @@ test.describe("the phone", { tag: "@phone" }, () => {
     const rows = page.getByRole("list", { name: "Mitglieder" }).getByRole("listitem");
     const jonas = rows.first();
     const anna = rows.filter({ hasText: "Anna" });
-    const signName = jonas.getByRole("button", { name: "Namen bestätigen" });
+    const signName = jonas.getByRole("button", { name: "Namen von Jonas Krüger ändern" });
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 844 });
       const ownerParts = [
         jonas.getByText("Du", { exact: true }),
         jonas.getByText("Bestätigt", { exact: true }),
-        // Nothing signs the owner's name yet (#190): the mark and the way to sign it
-        jonas.getByText("Name unbestätigt", { exact: true }),
+        // Signed at the setup (#178), and the way to change it
+        jonas.getByText("Jonas Krüger", { exact: true }),
         signName,
         jonas.getByText("Inhaber"),
       ];
