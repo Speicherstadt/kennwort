@@ -421,7 +421,7 @@
   "error_invalid_account": "The account ID or Secret Key is not in the right format.",
   "error_storage_failed": "The extension could not store the keys protected. Restart the browser.",
   "error_account_changed": "The account was changed in another window. Unlock once more.",
-  "error_not_forgotten": "The account ID and Secret Key could not be deleted from this device. Try again.",
+  "error_not_forgotten": "The account ID and Secret Key could not be deleted from this device. Open the extension again and retry.",
   "popup_copy": "Copy {field} of {title}",
   "error_server_unreachable": "The server cannot be reached. Check the address and the connection.",
   "vault_members_uncertified": "A member has no confirmed keys. Without them Kennwort cannot change the vault key, so nobody was removed.",

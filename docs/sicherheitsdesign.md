@@ -878,13 +878,13 @@ What this defends against and what it does not:
   [renewing the keys](#schlussel-erneuern-nach-einem-kit-in-fremden-handen-k-307-teil-e) after a loss.
   Deleted values can stay in the browser's files until it overwrites them.
 - **Not defended against, a planted server:** Whoever knows the Secret Key and can also write to the
-  profile, or gets the person to connect the extension to their address, has the extension sign in at
-  a server of theirs. The person's next attempt to unlock there gives them a signature under a salt and a
-  challenge they chose, and with the Secret Key they can check guesses of the passphrase against it
-  offline, without any data of the real server. The passphrase itself is not sent, and without the Secret Key the
-  signature is of no use. The only sign is the server's host above the passphrase field. The same
-  goes for the server in the CLI's `device.json`. The web app keeps no server address: it signs in only at the origin
-  it was loaded from, so there it takes control over that origin, and whoever has that delivers the app's code as well.
+  profile, or gets the person to connect the extension to their address, has the extension sign in at a
+  server of theirs. The person's next attempt to unlock there gives them a signature under a salt and a
+  challenge they chose, and with the Secret Key they can check guesses of the passphrase against it offline,
+  without any data of the real server. The passphrase itself is not sent. The only sign is the server's host
+  above the passphrase field. The same goes for the server in the CLI's `device.json` and for the one the
+  mobile app keeps. The web app keeps no server address: it signs in only at the origin it was loaded from,
+  so there it takes control over that origin, and whoever has that delivers the app's code as well.
 - **Visible on the disk:** which server and which account the extension belongs to, the counter (how
   often the account has written its account state) and the size of the ciphertext, not its content.
 

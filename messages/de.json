@@ -421,7 +421,7 @@
   "error_invalid_account": "Konto-ID oder Geräteschlüssel hat nicht das richtige Format.",
   "error_storage_failed": "Die Extension konnte die Schlüssel nicht geschützt ablegen. Starte den Browser neu.",
   "error_account_changed": "Das Konto wurde in einem anderen Fenster gewechselt. Entsperre noch einmal.",
-  "error_not_forgotten": "Konto-ID und Geräteschlüssel ließen sich nicht von diesem Gerät löschen. Versuche es noch einmal.",
+  "error_not_forgotten": "Konto-ID und Geräteschlüssel ließen sich nicht von diesem Gerät löschen. Öffne die Extension neu und versuche es noch einmal.",
   "popup_copy": "{field} von {title} kopieren",
   "error_server_unreachable": "Der Server ist nicht erreichbar. Prüf die Adresse und die Verbindung.",
   "vault_members_uncertified": "Ein Mitglied hat keine bestätigten Schlüssel. Ohne sie kann Kennwort den Tresor-Schlüssel nicht wechseln, darum ist niemand entfernt.",
