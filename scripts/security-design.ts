@@ -39,14 +39,14 @@ export const ruleNames = (lines: string[]): string[] =>
 
 export type Protocol = { id: string; stops: string[] };
 
-/** Every `### P-xx` section with the attacks of its "Wehrt ab" line */
+/** Every `### P-xx` section with the attacks of its "Defends against" line */
 export const protocols = (markdown: string): Protocol[] =>
   markdown
     .split(/^### /m)
     .filter((part) => /^P-\d+/.test(part))
     .map((part) => ({
       id: part.match(/^(P-\d+)/)?.[1] ?? "",
-      stops: (part.match(/^\*\*Wehrt ab:\*\* (.+)$/m)?.[1] ?? "").match(/E-\d+/g) ?? [],
+      stops: (part.match(/^\*\*Defends against:\*\* (.+)$/m)?.[1] ?? "").match(/E-\d+/g) ?? [],
     }));
 
 /** The repository paths a cell names in backticks: anything with a slash and a file extension */

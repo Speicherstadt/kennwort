@@ -5,7 +5,7 @@
  * check every record against its log, entry, vault and version (P-09). The account state this
  * machine kept is merged into the served one first and kept again after every change (state-file.ts,
  * E-07, E-13). No key is kept: the server session is signed out and the account key overwritten
- * before the command ends, so no unlocked key outlives the process (docs/plan.md, Entscheidungen:
+ * before the command ends, so no unlocked key outlives the process (docs/plan.md, Decisions:
  * "CLI entsperrt je Befehl").
  */
 import { type ShownEntry, shown } from "@kennwort/client/entries/entries.ts";
