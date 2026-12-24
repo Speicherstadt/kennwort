@@ -13,11 +13,11 @@ import {
   buttonClass,
   cn,
   Icon,
-  List,
   type ListItem,
   m,
   SearchInput,
   selectClass,
+  type Toasts,
   toggleVariants,
 } from "@kennwort/ui";
 import { Plus, Trash2, Users } from "@kennwort/ui/icons";
@@ -27,6 +27,7 @@ import { shownEntries, toChangeCount } from "../filter.ts";
 import type { Waiting } from "../members/own-status.ts";
 import type { Navigation } from "../navigation.ts";
 import { type ListFilter, routePath } from "../routes.ts";
+import { CopyList, CopyRoom } from "./entry-copy.tsx";
 import { type Bulk, SelectList, SelectToggle, selectable } from "./entry-select.tsx";
 import { FirstSteps, WaitingNotice } from "./first-start.tsx";
 import { Link } from "./link.tsx";
@@ -170,9 +171,14 @@ const rowOf = (entry: ShownEntry, nameOf: (vaultId: string) => string): ListItem
     </span>
   ),
   // Red in the last week before an entry expires and after it (#193)
-  trailing: toChange(entry)
-    ? () => <Badge tone={expiresUrgently(entry) ? "danger" : "warning"}>{m.badge_change()}</Badge>
-    : undefined,
+  trailing: () => (
+    <>
+      {toChange(entry) && (
+        <Badge tone={expiresUrgently(entry) ? "danger" : "warning"}>{m.badge_change()}</Badge>
+      )}
+      <CopyRoom />
+    </>
+  ),
 });
 
 /** The chips and the choice of a vault, which the sidebar replaces from lg */
@@ -231,15 +237,18 @@ const Rows = (props: {
   onOpen: (id: string) => void;
   bulk: Bulk | undefined;
   onDone: () => void;
+  toasts: Toasts;
 }) => (
   <Show
     when={props.bulk}
     fallback={
-      <List
+      <CopyList
         label={props.label}
+        entries={props.entries}
         selected={props.selected}
-        onSelect={props.onOpen}
+        onOpen={props.onOpen}
         items={props.items}
+        toasts={props.toasts}
       />
     }
   >
@@ -273,6 +282,8 @@ export const EntryList = (props: {
   vaultName?: ((id: string) => string) | undefined;
   /** The entries from the vaults (K-306); the demo's while the app gives none */
   entries?: ShownEntry[] | undefined;
+  /** Where a copy from a row says what was copied (#270) */
+  toasts: Toasts;
   onNew?: (() => void) | undefined;
   /** The editor has the screen on a phone (a new entry): the list steps aside */
   covered?: boolean | undefined;
@@ -373,6 +384,7 @@ export const EntryList = (props: {
             }
             bulk={selecting() ? props.bulk : undefined}
             onDone={() => setSelecting(false)}
+            toasts={props.toasts}
           />
         </Show>
         <TrashLink trash={props.trash} />

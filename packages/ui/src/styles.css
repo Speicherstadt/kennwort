@@ -19,6 +19,21 @@
   }
 }
 
+/*
+ * A wide screen with a mouse, where what shows on hover may hide until then; and every other screen:
+ * a phone, and a tablet, which is wide but has no hover
+ */
+@custom-variant mouse {
+  @media (width >= 48rem) and (hover: hover) {
+    @slot;
+  }
+}
+@custom-variant touch {
+  @media not ((width >= 48rem) and (hover: hover)) {
+    @slot;
+  }
+}
+
 :root {
   --background: #ffffff;
   --muted: #fafafa;
