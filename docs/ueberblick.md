@@ -17,9 +17,9 @@ End-to-end encrypted, with post-quantum protection, open source and with no cost
 [Install](installation.md){ .md-button }
 
 !!! warning "For trying out, not yet externally audited"
-    Kennwort still lacks an external audit. The Android app is an alpha that has not been tried on
-    any device yet; the code for iOS is ready, but there is no app to install. Please do not manage
-    real passwords with it yet. In the demo you only enter test data anyway.
+    Kennwort still lacks an external audit. The Android app is an alpha without a release and has not
+    been tried on any device yet; the code for iOS is ready, but there is no iOS app yet. Please do not
+    manage real passwords with it yet. In the demo you only enter test data anyway.
 
 !!! tip "Try it without a server"
     The [demo](https://kennwort.app/demo/) shows the web app with the example company “Weber

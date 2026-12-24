@@ -372,7 +372,7 @@ company policies. **Switch company recovery off** deletes the key and all deposi
 server.
 
 **Depositing (everyone).** If it is on, every device, when unlocking, deposits the key of your
-account encrypted to the recovery key, and only to the one that the signed policies
+account encrypted to the key for company recovery, and only to the one that the signed policies
 name. **Company recovery** then says **Your access is deposited.** If Kennwort reports there that
 the server delivers a different key, nothing was deposited: tell an owner.
 
@@ -395,7 +395,7 @@ Your device checks that it really gets your account: confirmed by the company ke
 with exactly the state the owner saw. It rejects an access that the server packed
 itself. Every recovery is recorded, signed, in the [audit log](verwaltung.md#protokoll).
 
-**When an owner leaves.** They had the recovery key. If an owner removes another
+**When an owner leaves.** They had the key for company recovery. If an owner removes another
 owner or takes the role from them, Kennwort creates a new one at once, and everyone
 deposits anew the next time they unlock. By hand this works with **Make a new key for
 it**. What the leaving owner could already open is only protected by [new keys for your account](#schlussel-erneuern).
