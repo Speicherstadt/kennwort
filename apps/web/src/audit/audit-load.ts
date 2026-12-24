@@ -4,6 +4,7 @@
  */
 import {
   type AuditFailure,
+  type AuditKey,
   type AuditPartCheck,
   type AuditSeen,
   type AuditStretch,
@@ -57,21 +58,36 @@ const currentKeyOf = ({ certificate, previous = [], earlier = [] }: MemberView) 
   return { key, since: (same.at(-1) ?? certificate).issuedAt * 1000 };
 };
 
-/** The keys that count for an account: those of its certificates, also under a replaced root */
+/**
+ * The keys of an account in the order they replaced each other: every certificate after a renewal
+ * is issued later than the ones before (P-12)
+ */
+const historyOf = ({ certificate, previous = [], earlier = [] }: MemberView): AuditKey[] => {
+  const all = [...previous, ...earlier, ...(certificate ? [certificate] : [])];
+  const keys = new Map<string, AuditKey>();
+  for (const { edPublicKey, issuedAt } of all.toSorted((a, b) => a.issuedAt - b.issuedAt))
+    if (!keys.has(encodeBytes(edPublicKey)))
+      keys.set(encodeBytes(edPublicKey), { key: edPublicKey, since: issuedAt * 1000 });
+  return [...keys.values()];
+};
+
+/**
+ * The keys that count for an account: those of its certificates, also under a replaced root. Worked
+ * out once for each person, since the check asks for every line
+ */
 const checkOf = (companyId: string, people: readonly MemberView[]): AuditPartCheck => {
-  const byId = new Map(people.map((person) => [encodeBytes(person.accountId), person]));
+  const byId = new Map(
+    people.map((person) => {
+      const history = historyOf(person);
+      const keys = history.map(({ key }) => key);
+      return [encodeBytes(person.accountId), { keys, history, current: currentKeyOf(person) }];
+    }),
+  );
   return {
     companyId,
-    publicKeysOf: (actor) => {
-      const { certificate, previous = [], earlier = [] } = byId.get(actor) ?? {};
-      const all = [...(certificate ? [certificate] : []), ...previous, ...earlier];
-      const keys = new Map(all.map((c) => [encodeBytes(c.edPublicKey), c.edPublicKey]));
-      return [...keys.values()];
-    },
-    currentOf: (actor) => {
-      const person = byId.get(actor);
-      return person && currentKeyOf(person);
-    },
+    publicKeysOf: (actor) => byId.get(actor)?.keys ?? [],
+    currentOf: (actor) => byId.get(actor)?.current,
+    historyOf: (actor) => byId.get(actor)?.history ?? [],
   };
 };
 
