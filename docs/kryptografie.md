@@ -15,7 +15,8 @@ authoritatively; where an identifier such as F-02 or P-06 appears here, you find
 !!! warning "Not yet externally audited"
     The releases so far are for trying out, and no independent audit has examined the code. An
     external audit is planned before the public release. Everything below describes how Kennwort is built
-    and how it checks itself, not the verdict of an auditor.
+    and how it checks itself, not the verdict of an auditor. Scope and risks for such an audit are in the
+    [overview for auditors](pruefung.md).
 
 ## The guiding idea: the server is not trusted { #die-leitidee-der-server-ist-nicht-vertrauenswurdig }
 

@@ -10,7 +10,8 @@ description: >-
 This document defines how Kennwort encrypts, signs and verifies. It is the specification for
 `packages/crypto`, `packages/core` and sync: code that deviates from it is a bug, and a
 change to a format needs a new format version and new test vectors. The why is in the
-[project plan](plan.md); the how is here.
+[project plan](plan.md); the how is here. Auditors find a short way in under
+[Overview for auditors](pruefung.md).
 
 The guiding idea: **the server is not trusted.** It stores and distributes entries
 and vaults only encrypted and signed, plus public keys and the signed names of company and members,
