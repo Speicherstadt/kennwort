@@ -132,6 +132,7 @@ const appendLog = (
   vaultId: string,
   vault: Vault,
   body: string,
+  onDeleted: () => void,
 ) => {
   const parsed = parsedBody(Append, body);
   if (!parsed.success) return json({ error: "invalid" }, 400);
@@ -172,8 +173,9 @@ const appendLog = (
   if (!checked.ok) return refused(checked.error);
   if (wrappedKeys && !keysFitMembers(checked.value.members, wrappedKeys))
     return json({ error: "invalid" }, 400);
-  // After a deletion nobody is a member (roleOf), so nobody reads what the vault still holds
   vault.log.push(entry);
+  // After a deletion nobody is a member (roleOf); with the shares gone too, nobody reads an entry
+  if (entry.action === "delete") onDeleted();
   return json({ seq: entry.seq }, 201);
 };
 
@@ -272,7 +274,7 @@ export const standIn = (
     const vault = vaults.get(vaultId);
     if (vault?.companyId !== session.companyId) return notFound();
     if (`${method} ${rest}` === "POST /log")
-      return appendLog(company, session, vaultId, vault, body);
+      return appendLog(company, session, vaultId, vault, body, () => shares.dropVault(vaultId));
     // Records and changes only for the vault's current members (K-305)
     const isMember = () => roleOf(vault, session.accountId, company.now()) !== undefined;
     const role = roleOf(vault, session.accountId, company.now());
