@@ -1,6 +1,6 @@
 /**
- * The recovery kit as a printable page (P-12): company, server address, account ID, Secret Key and Recovery
- * Key, and a QR code that signs a new device in. The QR code holds address, account ID and Secret
+ * The recovery kit as a printable page (P-12): company, server address, account ID, Secret Key and
+ * Recovery Key, and a QR code that signs a new device in. The QR code holds address, account ID and Secret
  * Key only, never the Recovery Key, and puts them in the link's fragment, which no server sees.
  */
 import { encode } from "uqr";
@@ -20,8 +20,8 @@ export type KitTexts = {
 };
 
 export type KitContent = {
-  /** The company's signed name (#178), or a neutral text where nobody signed one */
-  company: string;
+  /** The company's signed name, a neutral text where nobody signed one, no line while unknown */
+  company: string | undefined;
   server: string;
   accountId: string;
   secretKey: string;
@@ -130,7 +130,7 @@ export const kitMarks = (kit: KitContent): Mark[] => {
   const fields: Mark[] = [];
   let next = fieldsTop;
   for (const [label, value] of [
-    [texts.company, kit.company],
+    ...(kit.company === undefined ? [] : [[texts.company, kit.company] as const]),
     [texts.server, kit.server],
     [texts.account, kit.accountId],
     [texts.secretKey, kit.secretKey],

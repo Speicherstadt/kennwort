@@ -9,6 +9,7 @@ import type { Navigation } from "../navigation.ts";
 import type { NewKeys, Session } from "../session/session.ts";
 import { Card, errorText, passphraseProblem } from "./form.tsx";
 import { MadeKit } from "./kit.tsx";
+import { namesProblem } from "./names-problem.ts";
 
 export const PassphraseFields = (props: {
   onInput: (passphrase: string, repeated: string) => void;
@@ -46,15 +47,7 @@ type Typed = { code: string; company: string; name: string };
 
 /** What is wrong with the code and the names, top to bottom; undefined when nothing is */
 const typedProblem = ({ code, company, name }: Typed) =>
-  code.trim() === ""
-    ? ("code-missing" as const)
-    : company.trim() === ""
-      ? ("company-missing" as const)
-      : name.trim() === ""
-        ? ("name-missing" as const)
-        : [company, name].some((typed) => cleanMemberName(typed) === undefined)
-          ? ("bad-name" as const)
-          : undefined;
+  code.trim() === "" ? ("code-missing" as const) : namesProblem(company, name);
 
 const TypedFields = (props: { onInput: (part: Partial<Typed>) => void }) => (
   <>

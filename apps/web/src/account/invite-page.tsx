@@ -6,14 +6,15 @@
  * an invitee says about themselves could only reach them by the server's word. The kit names the
  * company once its policy checked out under the pinned root (#178).
  */
-import { applyPolicy, type PolicyDeps } from "@kennwort/client/policy/policy.ts";
+import type { PolicyDeps } from "@kennwort/client/policy/policy.ts";
 import { bytes } from "@kennwort/core";
 import { Button, m } from "@kennwort/ui";
 import { createSignal, Show } from "solid-js";
+import { createCheckedCompany } from "../companies/company-name.ts";
 import type { Navigation } from "../navigation.ts";
 import type { NewKeys, Session } from "../session/session.ts";
 import { Card, errorText, passphraseProblem } from "./form.tsx";
-import { MadeKit } from "./kit.tsx";
+import { Kit } from "./kit.tsx";
 import { PassphraseFields } from "./setup-page.tsx";
 
 /** Token, secret and root fingerprint from the fragment; undefined when any is missing or malformed */
@@ -39,6 +40,7 @@ export const InvitePage = (props: {
   const [error, setError] = createSignal<string>();
   const [busy, setBusy] = createSignal(false);
   const [keys, setKeys] = createSignal<NewKeys>();
+  const company = createCheckedCompany(props);
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     const problem = passphraseProblem(passphrase().value, passphrase().repeated);
@@ -55,7 +57,7 @@ export const InvitePage = (props: {
     if (!result.ok) return setError(errorText(result.error));
     setKeys(result.value);
     // Not awaited: the keys show at once, the company's name as soon as it is checked
-    void applyPolicy(props.api, props.session);
+    void company.check();
   };
   return (
     <Show
@@ -74,7 +76,9 @@ export const InvitePage = (props: {
         </Card>
       }
     >
-      {(made) => <MadeKit keys={made()} session={props.session} nav={props.nav} />}
+      {(made) => (
+        <Kit keys={made()} company={company.name()} onDone={() => props.nav.go("/entries")} />
+      )}
     </Show>
   );
 };

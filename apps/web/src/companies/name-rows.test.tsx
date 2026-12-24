@@ -2,7 +2,7 @@
 import type { MemberView } from "@kennwort/core";
 import { setLocale } from "@kennwort/ui";
 import { render } from "@solidjs/web";
-import { createSignal, flush } from "solid-js";
+import { createMemo, createSignal, flush } from "solid-js";
 import { afterEach, describe, expect, it } from "vitest";
 import { jonasCompany, ownerRow, server } from "../members/members.test-kit.ts";
 import { withQueries } from "../queries.test-kit.tsx";
@@ -21,7 +21,7 @@ const settle = async () => {
   flush();
 };
 
-const show = async (extra: Partial<MemberView> = {}) => {
+const show = async (extra: Partial<MemberView> = {}, loading = false) => {
   setLocale("de", { reload: false });
   const c = await jonasCompany();
   flush();
@@ -35,7 +35,12 @@ const show = async (extra: Partial<MemberView> = {}) => {
     edPublicKey: c.certificate.edPublicKey,
     ...extra,
   } as MemberView);
-  const own = { me, name: () => me().name ?? undefined, people: () => [me()] };
+  const [loaded, setLoaded] = createSignal(!loading);
+  const own = {
+    me: createMemo(() => (loaded() ? me() : undefined)),
+    name: () => (loaded() ? (me().name ?? undefined) : undefined),
+    people: () => (loaded() ? [me()] : undefined),
+  };
   const rows = nameRows({ session: c.session, api: s.api }, own, {
     catchUp: async () => {},
   } as never);
@@ -52,7 +57,7 @@ const show = async (extra: Partial<MemberView> = {}) => {
     root,
   );
   await settle();
-  return { root, c, s };
+  return { root, c, s, setLoaded };
 };
 const button = (root: ParentNode, label: string) =>
   root.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
@@ -90,6 +95,18 @@ describe("the names in the settings", () => {
     button(root, "Deinen Namen ändern")?.click();
     await settle();
     expect(root.querySelector("dialog input")).not.toBeNull();
+  });
+
+  it("claims nothing about the own name or its rights while the members load", async () => {
+    const { root, setLoaded } = await show({}, true);
+    expect(root.textContent).not.toContain("Konto ohne Namen");
+    expect(root.textContent).not.toMatch(/ändern/i);
+    expect(root.textContent).toContain("Dein Name");
+    setLoaded(true);
+    await settle();
+    expect(root.textContent).toContain("Jonas");
+    expect(button(root, "Firmennamen ändern")).not.toBeNull();
+    expect(button(root, "Deinen Namen ändern")).not.toBeNull();
   });
 
   it("offers a member neither and says who can", async () => {

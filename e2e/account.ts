@@ -11,10 +11,10 @@ export const PASSPHRASE = "Pumpe Kessel Rohr Ventil";
 
 export type Owner = { token: string; secretKey: string; recoveryKey: string; device: string };
 
-/** Sets up a company in the browser and returns what the kit showed and the owner's session token */
 /** What the first owner types at the setup (#178); not the demo's company, which must show nowhere */
 export const NAMES = { company: "Fliesen Krüger", owner: "Jonas Krüger" };
 
+/** Sets up a company in the browser and returns what the kit showed and the owner's session token */
 export const setUpCompany = async (
   page: Page,
   passphrase = PASSPHRASE,

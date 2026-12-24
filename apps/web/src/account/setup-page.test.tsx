@@ -65,6 +65,13 @@ describe("SetupPage", () => {
     });
   });
 
+  it("names the first wrong field from the top, invalid or empty", async () => {
+    const p = page();
+    p.type(0, "weber-setup");
+    p.type(1, "Fliesen\u202eKrüger");
+    expect(await p.submit()).toMatch(/^Der Firmenname hat /);
+  });
+
   // #178: both names get signed, so they follow the rule of every signed name (#190)
   it("refuses a name with an invisible character and trims the others", async () => {
     const p = page();
@@ -73,10 +80,10 @@ describe("SetupPage", () => {
     p.type(2, "Mia Krüger");
     p.type(3, LONG);
     p.type(4, LONG);
-    expect(await p.submit()).toContain("keine unsichtbaren Zeichen");
+    expect(await p.submit()).toMatch(/^Der Firmenname hat .*keine unsichtbaren Zeichen/);
     p.type(1, "  Fliesen Krüger ");
     p.type(2, "Mia\u200bKrüger");
-    expect(await p.submit()).toContain("keine unsichtbaren Zeichen");
+    expect(await p.submit()).toMatch(/^Dein Name hat .*keine unsichtbaren Zeichen/);
     expect(p.setUp).not.toHaveBeenCalled();
     p.type(2, " Mia Krüger ");
     await p.submit();

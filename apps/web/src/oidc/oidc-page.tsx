@@ -5,7 +5,7 @@
  * person without an account makes one here, like an invitee, under the company root the ticket
  * names; then the recovery kit, then the codes to compare with an owner or admin, who certifies.
  */
-import { applyPolicy, type PolicyDeps } from "@kennwort/client/policy/policy.ts";
+import type { PolicyDeps } from "@kennwort/client/policy/policy.ts";
 import type { OidcApi } from "@kennwort/client/session/oidc-api.ts";
 import type { OidcTicket } from "@kennwort/core";
 import { Button, m } from "@kennwort/ui";
@@ -13,7 +13,7 @@ import { createSignal, Match, onSettled, Show, Switch } from "solid-js";
 import { Card, errorText, passphraseProblem } from "../account/form.tsx";
 import { Kit } from "../account/kit.tsx";
 import { PassphraseFields } from "../account/setup-page.tsx";
-import { companyName } from "../companies/company-name.ts";
+import { createCheckedCompany } from "../companies/company-name.ts";
 import { ownCodes } from "../members/enrolled.ts";
 import type { Navigation } from "../navigation.ts";
 import type { NewKeys, Session } from "../session/session.ts";
@@ -134,6 +134,7 @@ export const OidcPage = (props: {
       setShown(shownFor(ticket, redeemed.value));
     });
   });
+  const company = createCheckedCompany(props);
   const enrol = async (ticket: string, root: Uint8Array, passphrase: string) => {
     const made = await props.session.enrolOidc(ticket, root, passphrase);
     if (!made.ok) {
@@ -142,7 +143,7 @@ export const OidcPage = (props: {
     }
     setShown({ kind: "kit", keys: made.value });
     // Not awaited, as after an invitation: the kit names the company once its policy is checked
-    void applyPolicy(props.api, props.session);
+    void company.check();
   };
   return (
     <Switch>
@@ -173,7 +174,7 @@ export const OidcPage = (props: {
         {(kit) => (
           <Kit
             keys={kit().keys}
-            company={companyName(props.session)}
+            company={company.name()}
             onDone={() => setShown({ kind: "waiting" })}
           />
         )}

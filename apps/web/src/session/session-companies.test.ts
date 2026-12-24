@@ -53,10 +53,10 @@ describe("several companies in one account", () => {
     const { companies } = session;
     const setUp = (name: string, own: string) =>
       companies.setUp(server.deps, name, "richtiger-code", own);
-    expect(await setUp("  ", "Jonas")).toEqual({ ok: false, error: "name" });
-    expect(await setUp("Meier", " ")).toEqual({ ok: false, error: "name" });
-    expect(await setUp("Mei\u202eer", "Jonas")).toEqual({ ok: false, error: "bad-name" });
-    expect(await setUp("Meier", "Jo\u200bnas")).toEqual({ ok: false, error: "bad-name" });
+    expect(await setUp("  ", "Jonas")).toEqual({ ok: false, error: "company-missing" });
+    expect(await setUp("Meier", " ")).toEqual({ ok: false, error: "name-missing" });
+    expect(await setUp("Mei\u202eer", "Jonas")).toEqual({ ok: false, error: "company-invalid" });
+    expect(await setUp("Meier", "Jo\u200bnas")).toEqual({ ok: false, error: "name-invalid" });
     expect(policies).toHaveLength(1);
     expect((await setUp(" Meier Bäder ", " Jonas Krüger ")).ok).toBe(true);
     expect(policies.at(-1)).toMatchObject({ version: 1, name: "Meier Bäder" });
@@ -99,7 +99,7 @@ describe("several companies in one account", () => {
       ok: false,
       error: "not-home",
     });
-    expect(await session.companies.setUp(server.deps, "Meier", "richtiger-code")).toEqual({
+    expect(await session.companies.setUp(server.deps, "Meier", "richtiger-code", "Mia")).toEqual({
       ok: false,
       error: "not-home",
     });
@@ -163,7 +163,7 @@ describe("several companies in one account", () => {
       ok: false,
       error: "unexpected",
     });
-    expect(await session.companies.setUp(server.deps, "Meier", "richtiger-code")).toEqual({
+    expect(await session.companies.setUp(server.deps, "Meier", "richtiger-code", "Mia")).toEqual({
       ok: false,
       error: "unexpected",
     });
@@ -171,11 +171,13 @@ describe("several companies in one account", () => {
 
   it("sets up a further company with the setup code, and removes one", async () => {
     const { session, server, uploads } = await jonasAtWeber();
-    expect(await session.companies.setUp(server.deps, "Meier Bau", "falscher-code")).toEqual({
-      ok: false,
-      error: "wrong-code",
-    });
-    const made = await session.companies.setUp(server.deps, "Meier Bau", "richtiger-code");
+    expect(await session.companies.setUp(server.deps, "Meier Bau", "falscher-code", "Mia")).toEqual(
+      {
+        ok: false,
+        error: "wrong-code",
+      },
+    );
+    const made = await session.companies.setUp(server.deps, "Meier Bau", "richtiger-code", "Mia");
     const meierId = encodeBytes((uploads.at(-1) as AccountUpload).accountId);
     expect(made).toEqual({ ok: true, value: meierId });
     flush();

@@ -624,7 +624,9 @@ Die Einrichtung fragt den Namen der Firma und den eigenen. Beide signiert das Ge
 Wurzelschlüssel: den eigenen im Zertifikat (F-06 v2), den der Firma in der ersten Richtlinie (F-07
 v2, Version 1, sonst die Standardregel). Die Richtlinie geht mit `POST /auth/setup` an den Server; er
 legt sie zusammen mit der Firma an und nur, wenn sie zu dieser Firma gehört, Version 1 und keine
-Firmen-Recovery hat und der mitgeschickte Wurzelschlüssel sie signiert hat.
+Firmen-Recovery hat und der mitgeschickte Wurzelschlüssel sie signiert hat. Der Kontozustand des
+Inhabers merkt sich Version 1 schon beim Anlegen: Sagt der Server danach, es gebe keine Richtlinie,
+lehnt der Client das ab und signiert keine zweite Version 1 ohne Namen.
 
 Umgesetzt in `packages/core/src/account/` (anlegen, Kontozustand mit Zusammenführen, entsperren mit
 Passphrase und Recovery Key), `apps/server/src/account/`, `apps/server/src/auth/setup.ts` und in der
@@ -1572,7 +1574,8 @@ Nach dem Namen fragt die Annahme nicht: Den signiert, wer eingeladen hat, und zw
 eingetippten ([P-07](#p-07-firmen-wurzelschlussel-und-zertifikate)). Eine Angabe des Eingeladenen
 käme nur als Wort des Servers an und änderte daran nichts; die Seite sagt darum, wer den Namen
 vergibt. Nach dem Annehmen prüft der Client die Firmen-Richtlinie unter dem Wurzelschlüssel aus dem
-Link, und das Recovery-Kit nennt den signierten Firmennamen.
+Link, und das Recovery-Kit nennt den signierten Firmennamen. Die Schlüssel zeigt es sofort; solange die
+Prüfung läuft oder wenn sie scheitert, fehlt die Zeile mit der Firma auf der Seite und im PDF.
 
 Ein Bündel, das der Server unterschiebt, hat keinen gültigen MAC; ein Wurzelschlüssel, den er
 unterschiebt, passt nicht zum Link. Die Einladung ist damit in beide Richtungen geprüft.

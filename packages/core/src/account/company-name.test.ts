@@ -41,6 +41,8 @@ describe("createCompany with names", () => {
   it("keeps the company's name in the owner's sealed state", () => {
     const { owner } = made;
     expect(owner.state.companyName).toBe("Weber Haustechnik");
+    // Its device signed version 1, so no server can say there is none (P-07)
+    expect(owner.state.policy).toBe(1);
     const opened = openState(owner.accountKey, owner.accountId, 0, owner.upload.state);
     expect(opened.ok && opened.value.companyName).toBe("Weber Haustechnik");
   });
@@ -49,6 +51,7 @@ describe("createCompany with names", () => {
     const plain = createCompany("Heizung-Wasser-Licht", { derive });
     expect(plain.certificate.name).toBeUndefined();
     expect(plain.policy).toBeUndefined();
+    expect(plain.owner.state.policy).toBe(0);
     expect("companyName" in plain.owner.state).toBe(false);
     expect("name" in plain.certificate).toBe(false);
   });

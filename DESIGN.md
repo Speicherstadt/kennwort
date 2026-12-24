@@ -111,9 +111,10 @@ Esc bricht ab, Strg/Cmd+Enter speichert, Enter in einem Feld speichert wie gewoh
 verwerfen?“ mit „Weiter bearbeiten“ (Fokus) und „Verwerfen“ in `--danger`; das ist ein echter
 `<dialog>`, wie jede Bestätigung, die etwas zerstört.
 
-**Firma anlegen**: Einrichtungs-Code, Firmenname, Dein Name, Passphrase zweimal, jedes Feld mit einem
-Satz Hilfe; Fehler nennen das erste leere oder ungültige Feld von oben. Das Recovery-Kit danach (Seite
-und PDF) nennt zuerst die Firma.
+**Firma anlegen**: Einrichtungs-Code, Firmenname, Dein Name, Passphrase zweimal; jedes Feld außer
+„Passphrase wiederholen“ mit einem Satz Hilfe. Fehler nennen das erste leere oder ungültige Feld von
+oben. Das Recovery-Kit danach (Seite und PDF) nennt zuerst die Firma; nach einer Einladung oder über den
+Anmeldedienst erst, wenn ihre Richtlinie geprüft ist, bis dahin fehlt die Zeile.
 
 **Erster Start** (in der Liste): Solange der Inhaber keinen Eintrag sieht, steht bei ihm statt
 „Keine Einträge“ „Erste Schritte“: Titel, ein Satz, darunter eine Karte aus drei Zeilen wie in

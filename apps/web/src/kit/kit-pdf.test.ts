@@ -45,6 +45,21 @@ describe("the recovery kit", () => {
     );
   });
 
+  it("has no line for the company while its name is not known", () => {
+    const shown = kitMarks({ ...kit, company: undefined }).flatMap((mark) =>
+      mark.kind === "text" ? [mark.text] : [],
+    );
+    expect(shown).not.toContain(texts.company);
+    expect(shown).toContain(kit.secretKey);
+  });
+
+  it("prints the company's name in letters the fonts have and leaves the keys alone", () => {
+    const file = String.fromCharCode(...kitPdf({ ...kit, company: "Şahin Bau" }));
+    expect(file).toContain("(Sahin Bau)");
+    for (const code of [kit.accountId, kit.secretKey, kit.recoveryKey])
+      expect(file).toContain(`(${code})`);
+  });
+
   it("keeps everything on the page, also with the longest name a company can have", () => {
     for (const company of [kit.company, "Krüger ".repeat(15).slice(0, 100).trim(), "W".repeat(100)])
       for (const mark of kitMarks({ ...kit, company })) {

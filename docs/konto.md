@@ -41,6 +41,9 @@ Firma öffnet der Code nicht: In eine Firma kommt man nur mit einer Einladung.
   Mitarbeiter siehst du hier deinen Namen; ändern kann ihn ein Inhaber oder Admin unter
   [Mitglieder](team.md#mitglieder).
 
+Eine neue Firma hat ihren Namen von Anfang an. Ihre Mitglieder brauchen deshalb gleich die aktuelle
+Browser-Extension und App.
+
 Wurde deine Firma angelegt, bevor Kennwort nach dem Namen fragte, steht dort **Eigene Firma**, bis ein
 Inhaber einen Namen einträgt. Bring vorher Browser-Extension und Apps auf den neuen Stand: Ältere
 Versionen erkennen die Firmen-Richtlinie mit Namen nicht als gültig an und bleiben bei der letzten
@@ -167,6 +170,11 @@ Nach dem Anlegen zeigt Kennwort einmal den Namen der Firma und drei Angaben:
 
 Mit **Als PDF speichern** bekommst du ein Blatt zum Ausdrucken mit dem Firmennamen, allen drei
 Angaben, der Adresse des Servers und einem QR-Code. Das PDF entsteht auf deinem Gerät; nichts davon geht an den Server.
+Die Schrift im PDF kennt die Buchstaben westeuropäischer Sprachen. Andere lateinische Buchstaben druckt
+sie ohne Zusatz, aus „Şahin Bau“ wird „Sahin Bau“; andere Schriften wie Kyrillisch erscheinen als „?“.
+Auf der Seite steht der Name genau so, wie er eingetragen ist. Nach einer Einladung oder der ersten
+Anmeldung über den Anmeldedienst fehlt der Firmenname, solange Kennwort ihn nicht prüfen konnte.
+
 Bewahre das Blatt sicher auf und bestätige, dass du es getan hast. Erst dann geht es weiter.
 
 Der QR-Code öffnet auf einem neuen Gerät die Entsperr-Seite deines Servers und füllt Konto-ID und

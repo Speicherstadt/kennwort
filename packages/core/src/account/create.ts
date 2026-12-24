@@ -96,7 +96,11 @@ export type NewCompany = {
   owner: NewAccount;
   certificate: Certificate;
   rootPublicKey: Uint8Array;
-  /** The first policy, which signs the company's name (F-07 v2); none without a name */
+  /**
+   * The first policy, which signs the company's name (F-07 v2); none without a name. The owner's
+   * state counts it as seen, so it must go to the server with the setup: a server that then says
+   * there is none is refused (P-07)
+   */
   policy?: Policy;
 };
 
@@ -119,7 +123,7 @@ export const createCompany = (
     passphrase,
     {
       ...emptyState(rootFingerprint(root.publicKey), root.secretKey),
-      ...(names.company === undefined ? {} : { companyName: names.company }),
+      ...(names.company === undefined ? {} : { policy: 1, companyName: names.company }),
     },
     deps,
   );

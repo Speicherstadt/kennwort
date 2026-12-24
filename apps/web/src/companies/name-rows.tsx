@@ -115,7 +115,14 @@ const CompanyNameRow = (props: RowProps) => {
     <>
       <NameRow
         label={m.setup_company()}
-        help={mayChange() ? m.settings_company_name_help() : m.settings_company_name_help_member()}
+        help={
+          // Who may change it is known once the members loaded; until then the row claims nothing
+          props.own.me() === undefined
+            ? m.setup_company_hint()
+            : mayChange()
+              ? m.settings_company_name_help()
+              : m.settings_company_name_help_member()
+        }
         name={companyName(props.session)}
         change={m.settings_company_name_change()}
         onChange={mayChange() ? () => setOpen(true) : undefined}
@@ -145,8 +152,14 @@ const OwnNameRow = (props: RowProps) => {
     <>
       <NameRow
         label={m.setup_name()}
-        help={changeable() ? m.settings_own_name_help() : m.settings_own_name_help_member()}
-        name={props.own.name() ?? m.vault_members_unnamed()}
+        help={
+          props.own.me() === undefined
+            ? m.setup_name_hint()
+            : changeable()
+              ? m.settings_own_name_help()
+              : m.settings_own_name_help_member()
+        }
+        name={props.own.me() ? (props.own.name() ?? m.vault_members_unnamed()) : ""}
         change={m.settings_own_name_change()}
         onChange={changeable() ? () => naming.ask(changeable()) : undefined}
       />

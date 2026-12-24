@@ -31,6 +31,7 @@ import {
   unlinkCompany,
 } from "@kennwort/core";
 import { createSignal } from "solid-js";
+import { type NamesProblem, namesProblem } from "../account/names-problem.ts";
 
 export type CompaniesDeps = {
   api: AccountApi;
@@ -63,7 +64,7 @@ export type Invitation = {
   secret: Uint8Array;
 };
 
-export type LinkError = SessionError | "not-home" | "name" | "bad-name";
+export type LinkError = SessionError | "not-home" | "name" | NamesProblem;
 
 const ownId = (value: Opened | undefined) => (value ? encodeBytes(value.accountId) : undefined);
 
@@ -185,16 +186,14 @@ const linkers = (deps: CompaniesDeps, update: UpdateState, atHome: () => Opened 
      * Sets up a further company with the operator's setup code: its owner is this account. Its name
      * and the owner's are signed for its members, as in the first one (#178)
      */
-    setUp: async (stateApi: StateDeps, typed: string, code: string, ownName?: string) => {
+    setUp: async (stateApi: StateDeps, typed: string, code: string, ownName: string) => {
       if (!atHome()) return notHome;
-      if (typed.trim() === "" || ownName?.trim() === "")
-        return { ok: false as const, error: "name" as const };
+      const problem = namesProblem(typed, ownName);
       const name = cleanMemberName(typed);
-      const person = ownName === undefined ? undefined : cleanMemberName(ownName);
-      if (name === undefined || (ownName !== undefined && person === undefined))
-        return { ok: false as const, error: "bad-name" as const };
+      if (problem || name === undefined)
+        return { ok: false as const, error: problem ?? ("company-invalid" as const) };
       const passphrase = newLinkPassphrase();
-      const names = { company: name, ...(person === undefined ? {} : { owner: person }) };
+      const names = { company: name, owner: cleanMemberName(ownName) };
       const company = createCompany(passphrase, options, names);
       const { owner, companyId, rootPublicKey, certificate, policy } = company;
       const create = async (): Promise<Outcome<true>> => {
