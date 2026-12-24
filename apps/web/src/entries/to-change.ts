@@ -29,10 +29,10 @@ export const hasWeakPassword = (entry: WithFields) => checkedPasswords(entry).so
 
 /** For every password, the entries it is used in */
 const usersOf = (entries: readonly ShownEntry[]) => {
-  const users = new Map<string, Set<string>>();
+  const users = new Map<string, Set<ShownEntry>>();
   for (const entry of entries)
     for (const value of checkedPasswords(entry))
-      users.set(value, (users.get(value) ?? new Set()).add(entry.id));
+      users.set(value, (users.get(value) ?? new Set()).add(entry));
   return users;
 };
 
@@ -78,15 +78,19 @@ export const toChange = (entry: ShownEntry) =>
   entry.weak || entry.reused > 1 || (entry.marks?.length ?? 0) > 0 || expiresSoon(entry);
 
 /**
- * The other entries one of the entry's checked passwords stands in, by title: the note „Zum
- * Ändern“ links them, so each can be changed (issue 199)
+ * For each entry, the other entries one of its checked passwords stands in, by title; the passwords
+ * are gone through once for all of them, so a list can ask for every row it shows (#273)
  */
-export const sharingPassword = (
-  entry: ShownEntry,
-  entries: readonly ShownEntry[],
-): ShownEntry[] => {
-  const mine = new Set(checkedPasswords(entry));
-  return entries
-    .filter((other) => other.id !== entry.id && checkedPasswords(other).some((v) => mine.has(v)))
-    .sort((a, b) => a.title.localeCompare(b.title));
+export const passwordSharers = (entries: readonly ShownEntry[]) => {
+  const users = usersOf(entries);
+  return (entry: ShownEntry): ShownEntry[] => {
+    const same = new Set(checkedPasswords(entry).flatMap((v) => [...(users.get(v) ?? [])]));
+    return [...same]
+      .filter((other) => other.id !== entry.id)
+      .sort((a, b) => a.title.localeCompare(b.title));
+  };
 };
+
+/** The other entries of one entry: the note „Zum Ändern“ links them, so each can be changed (issue 199) */
+export const sharingPassword = (entry: ShownEntry, entries: readonly ShownEntry[]) =>
+  passwordSharers(entries)(entry);

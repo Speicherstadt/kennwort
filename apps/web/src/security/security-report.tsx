@@ -2,7 +2,7 @@
  * The monthly report (K-603) for owners and admins: once a month, on the security page, how the
  * passwords in the vaults their device opens are doing, as counts per vault. No titles: a title
  * such as „Kündigung Müller“ can say more than the person wants on a screen someone looks over;
- * the lists below have them for whoever acts on them. „Gelesen“ remembers the month in the sealed
+ * the list above has them for whoever acts on them. „Gelesen“ remembers the month in the sealed
  * account state, so every device of the account knows it. Delivery by push or mail comes with
  * K-602 (notifications).
  */

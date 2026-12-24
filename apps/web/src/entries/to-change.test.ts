@@ -6,6 +6,7 @@ import {
   expiresSoon,
   expiresUrgently,
   markToChange,
+  passwordSharers,
   sharingPassword,
   toChange,
 } from "./to-change.ts";
@@ -89,6 +90,9 @@ describe("Zum Ändern", () => {
     ];
     expect(sharingPassword(bank, all).map((e) => e.id)).toEqual(["ssh", "wifi"]);
     expect(sharingPassword(all[4] as ShownEntry, all)).toEqual([]);
+    // For many entries at once, as the security overview asks (#273)
+    const sharers = passwordSharers(all);
+    expect(all.map((e) => sharers(e))).toEqual(all.map((e) => sharingPassword(e, all)));
   });
 });
 

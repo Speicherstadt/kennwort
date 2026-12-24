@@ -11,9 +11,14 @@ import { type LeakedEntries, leakedByEntry, passwordsToCheck } from "./overview.
 
 export type LeakState =
   | { kind: "off" }
-  | { kind: "checking" }
+  /** With what the last check found, so a live change does not empty the list meanwhile (#273) */
+  | { kind: "checking"; leaked: LeakedEntries | undefined }
   | { kind: "done"; leaked: LeakedEntries }
   | { kind: "failed"; error: Exclude<LeakError, "off"> };
+
+/** What a check found: the one that is done, or the last one while a new one runs */
+export const foundBy = (state: LeakState) =>
+  state.kind === "done" || state.kind === "checking" ? state.leaked : undefined;
 
 export const createLeaks = (check: LeakCheck) => {
   const [state, setState] = createSignal<LeakState>({ kind: "off" });
@@ -24,7 +29,7 @@ export const createLeaks = (check: LeakCheck) => {
     await Promise.resolve();
     if (run !== latest) return;
     if (!enabled) return setState({ kind: "off" });
-    setState({ kind: "checking" });
+    setState((last) => ({ kind: "checking", leaked: foundBy(last) }));
     // A newer run (the switch turned off, other entries) stops this one before its next batch
     const result = await check.check(passwordsToCheck(entries), () => run === latest);
     if (run !== latest) return;
