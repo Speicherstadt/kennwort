@@ -6,7 +6,7 @@ Geheimtexte speichert. Teil der Speicherstadt, kennt aber keine andere App: Jede
 Standard (OpenID Connect, SCIM, Deep Links).
 
 Die Regeln stehen einmal, in [`docs/mitwirken.md`](docs/mitwirken.md) (Beitragen) und
-[`docs/entwicklung.md`](docs/entwicklung.md) (Bauen), auf Deutsch, für Menschen und Agenten. Diese Datei sagt, wo was
+[`docs/entwicklung.md`](docs/entwicklung.md) (Bauen), auf Englisch, für Menschen und Agenten. Diese Datei sagt, wo was
 steht und was nie passieren darf. Sie gilt für jeden Agenten; `CLAUDE.md` verweist nur hierher. Vor dem Start die
 Abschnitte lesen, die die Änderung berühren.
 
@@ -21,7 +21,7 @@ Abschnitte lesen, die die Änderung berühren.
 | Aufbau, Sprache, Code-Stil, Solid 2.0, Quellen | `docs/entwicklung.md` |
 | Solid 2.0, vor jeder Arbeit an Solid-Code (zuerst `MIGRATION.md`) | `docs/solid-2.0/` |
 
-Die Doku liegt in `docs/` (<https://kennwort.app/>), nur Deutsch. Links in README und Doku zeigen auf die Website,
+Die Doku liegt in `docs/` (<https://kennwort.app/>), nur Englisch. Links in README und Doku zeigen auf die Website,
 nicht auf `docs/*.md`.
 
 ## Skills
@@ -83,7 +83,7 @@ Agenten (`tdd-review` für Code, `doku-pruefen` für Markdown), im Agenten-Loop 
 
 ## Arbeitsweise
 
-- Code, Kommentare und Commits auf Englisch; Doku, README, Pull Requests und alles, was Nutzer lesen, auf Deutsch;
+- Code, Kommentare, Commits, Doku und README auf Englisch; Issues und Pull Requests auf Deutsch;
   die App auf Deutsch und Englisch über Paraglide (`docs/entwicklung.md`, Sprache).
 - Funktional, keine Klassen; eine Datei über ~400 Zeilen und eine Funktion über ~80 werden geteilt; Technik und
   Code-Stil in `docs/entwicklung.md`, Konventionen.
