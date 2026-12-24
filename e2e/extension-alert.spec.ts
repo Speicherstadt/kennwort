@@ -182,6 +182,15 @@ test.describe
       const warning = await warningIn(tab);
       await expect(warning.locator("header")).toContainText("portal-weber-haustechnik.test");
       await expect(warning.getByText(/„Großhandel Portal“/)).toBeVisible();
+      // Nothing is cut off at the right edge, however long the website's name is (#278)
+      expect(
+        await warning.evaluate(() => {
+          const right = document.documentElement.clientWidth;
+          return [...document.querySelectorAll("main *")]
+            .filter((element) => element.getBoundingClientRect().right > right)
+            .map((element) => element.tagName);
+        }),
+      ).toEqual([]);
       await expect(warning.getByRole("link", { name: "Passwort ändern" })).toHaveAttribute(
         "href",
         `https://${SITE}/.well-known/change-password`,

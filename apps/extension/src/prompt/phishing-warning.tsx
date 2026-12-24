@@ -66,7 +66,7 @@ const Details = (props: {
     <Button
       variant="ghost"
       size="sm"
-      class="h-auto justify-start py-1 text-left whitespace-normal"
+      class="h-auto justify-start py-1 text-left whitespace-normal!"
       onClick={(event) => props.onDismiss(event)}
     >
       {m.alert_continue({ site: props.shown.site })}
