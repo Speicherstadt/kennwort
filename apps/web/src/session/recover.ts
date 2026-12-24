@@ -47,7 +47,7 @@ const knowsCurrentKey = async (
 };
 
 /**
- * The remembered Secret Key if it is this account's current one, else a new one: in doubt the other
+ * The remembered Secret Key unless it may be from before the last renewal, else a new one: in doubt the other
  * devices need the new kit, which is better than the key of a stolen one counting again. It is read
  * after the copy and from the storage: another tab may have renewed the keys since this one opened
  */

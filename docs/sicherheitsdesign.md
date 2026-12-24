@@ -2100,7 +2100,7 @@ A device that knows the account keeps its Secret Key, so that the other devices 
 work; a foreign device does not know it and generates a new one, which the new kit shows.
 
 If another device has renewed the keys in the meantime (below), the remembered Secret Key is the one from the
-stolen kit and must not count again. The device checks this without asking the server
+stolen kit and must not count again. The device checks this without trusting the server
 (`knowsCurrentKey` in `apps/web/src/session/recover.ts`): whether AK was renewed is told by the account
 state sealed under it, because since the renewal it holds a `personalVault` that is not derived from this AK
 (`isRenewedAccount`). Then the device keeps its Secret Key only if the account state of its offline copy
@@ -2110,7 +2110,8 @@ then need the new kit or a new pairing; with the old Secret Key it would be the 
 stolen one would count again as well.
 
 *Limits:* With the Recovery Key from before the renewal, a server that replays all ciphertexts of that time
-can show the old account to a device that knows nothing of the renewal. If a device already put the old
+can show the old account to any device, even one that knows of the renewal: recovery does not
+compare AK with the offline copy. If a device already put the old
 Secret Key back into use before this check existed, it no longer detects that; renewing the keys once
 more helps against it.
 
