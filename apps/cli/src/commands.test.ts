@@ -118,14 +118,19 @@ describe("kennwort login", () => {
     expect(readDevice(h.deps.devicePath)).toEqual({ ok: true, value: device });
     expect(statSync(h.deps.devicePath).mode & 0o777).toBe(0o600);
     expect(h.out).toEqual([`Angemeldet bei ${SERVER}. Tresore: 1, Einträge: 1.`]);
-    expect(h.prompts).toEqual(["Server: ", "Konto-ID: ", "Secret Key: ", "Passphrase: "]);
+    expect(h.prompts).toEqual([
+      "Server: ",
+      "Konto-ID: ",
+      "Geräteschlüssel (Secret Key): ",
+      "Passphrase: ",
+    ]);
   });
 
   it("takes server and account from the options and asks only for the secrets", async () => {
     const h = harness([typed(formatSecretKey(device.secretKey)), typed(PASSPHRASE)]);
     const login = command("login", "--server", SERVER, "--account", encodeBytes(device.accountId));
     expect(await run(login, h.deps)).toBe(0);
-    expect(h.prompts).toEqual(["Secret Key: ", "Passphrase: "]);
+    expect(h.prompts).toEqual(["Geräteschlüssel (Secret Key): ", "Passphrase: "]);
   });
 
   it("keeps nothing when the passphrase is wrong, and never echoes it", async () => {
@@ -137,7 +142,9 @@ describe("kennwort login", () => {
     ]);
     expect(await run(command("login"), h.deps)).toBe(1);
     expect(readDevice(h.deps.devicePath)).toEqual({ ok: true, value: undefined });
-    expect(h.err).toEqual(["Passphrase, Konto-ID oder Secret Key stimmen nicht."]);
+    expect(h.err).toEqual([
+      "Passphrase, Konto-ID oder Geräteschlüssel (Secret Key) stimmen nicht.",
+    ]);
     expect(everything(h)).not.toContain("falsch-falsch");
   });
 

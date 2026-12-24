@@ -83,9 +83,12 @@ test.describe("renewing the account's keys", { tag: "@phone" }, () => {
     await axe(anna);
     await anna.getByLabel("Passphrase").fill("Vertippt und falsch");
     await anna.getByRole("button", { name: "Schlüssel jetzt erneuern" }).click();
-    await expect(anna.getByRole("alert")).toHaveText("Passphrase oder Secret Key stimmt nicht.", {
-      timeout: 20_000,
-    });
+    await expect(anna.getByRole("alert")).toHaveText(
+      "Die Passphrase stimmt nicht, oder deine Schlüssel wurden auf einem anderen Gerät erneuert.",
+      {
+        timeout: 20_000,
+      },
+    );
     const renewal = anna.waitForResponse(
       (r) => r.url().endsWith("/api/account/rekey") && r.request().method() === "PUT",
     );
@@ -149,12 +152,15 @@ test.describe("renewing the account's keys", { tag: "@phone" }, () => {
     const thief = await newDevice(browser);
     await thief.goto("/recover");
     await thief.getByLabel("Konto-ID").fill(accountId);
-    await thief.getByLabel("Recovery Key").fill(oldRecoveryKey);
+    await thief.getByLabel("Wiederherstellungsschlüssel (Recovery Key)").fill(oldRecoveryKey);
     await thief.getByLabel("Passphrase", { exact: true }).fill("Dieb Passphrase lang genug");
     await thief.getByLabel("Passphrase wiederholen").fill("Dieb Passphrase lang genug");
     await thief.getByRole("button", { name: "Neue Passphrase festlegen" }).click();
-    await expect(thief.getByRole("alert")).toHaveText("Konto-ID oder Recovery Key stimmt nicht.", {
-      timeout: 20_000,
-    });
+    await expect(thief.getByRole("alert")).toHaveText(
+      "Konto-ID oder Wiederherstellungsschlüssel stimmt nicht.",
+      {
+        timeout: 20_000,
+      },
+    );
   });
 });
