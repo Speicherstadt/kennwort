@@ -94,7 +94,7 @@ test.describe("entry types", { tag: "@phone" }, () => {
     const head = page.locator("div:has(> div > h1)");
     await expect(head.getByText("Ö", { exact: true })).toBeVisible();
     await page.getByRole("link", { name: "Einträge" }).filter({ visible: true }).first().click();
-    const row = page.getByRole("option");
+    const row = page.getByRole("listbox").getByRole("option");
     await expect(row.getByText("Ö", { exact: true })).toBeVisible();
     await expect(row).toHaveAccessibleName(/^ölhandel/);
   });
