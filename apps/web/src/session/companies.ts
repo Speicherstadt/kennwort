@@ -101,6 +101,17 @@ export type Handover = {
   writes: ImportWrite[];
 };
 
+/** A switch waits this long for the home's sign-in; a try without an answer must not hold it up */
+const HOME_WAIT_MS = 3000;
+
+const atMost = async (ms: number, work: Promise<unknown> | undefined) => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise((resolve) => {
+    timer = setTimeout(resolve, ms);
+  });
+  await Promise.race([work, late]).finally(() => clearTimeout(timer));
+};
+
 /** Signs in to another company of the account and puts it on screen; the home needs no sign-in */
 const switcher =
   (deps: CompaniesDeps, lock: CompaniesLock) =>
@@ -117,7 +128,7 @@ const switcher =
     if (!link || !id.success) return { ok: false, error: "unexpected" };
     // Only the account on screen reconnects (offline/reconnect.ts): a home still without a session
     // gets it now, or it could neither add a device nor write its state until the way back
-    if (ownId(lock.opened()) === ownId(home)) await deps.reconnect?.();
+    if (ownId(lock.opened()) === ownId(home)) await atMost(HOME_WAIT_MS, deps.reconnect?.());
     const opened = await signInAndUnlock(
       deps.api,
       id.data,

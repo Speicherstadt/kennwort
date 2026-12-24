@@ -3753,7 +3753,7 @@ linked[konto-ID] = { name, at, credentials?: { secretKey (16 Byte), passphrase (
 - **Wechseln** meldet das Gerät beim weiteren Konto an ([P-02](#p-02-anmelden), mit der
   gespeicherten Passphrase und dem Secret Key) und öffnet es ([P-03](#p-03-entsperren)); das
   Stammkonto bleibt im Speicher offen. War es nur aus der Offline-Kopie entsperrt, meldet das Gerät
-  es vor dem Wechsel wieder an. Zurück geht es ohne Anmeldung, und das weitere Konto wird dabei
+  es vor dem Wechsel wieder an und wartet darauf höchstens drei Sekunden. Zurück geht es ohne Anmeldung, und das weitere Konto wird dabei
   im Speicher überschrieben. Das Sperren überschreibt beide. Die Offline-Kopie
   ([P-22](#p-22-offline-kopie)) gehört dem Stammkonto: Solange eine andere Firma offen ist, hält und
   liefert sie nichts, sonst mischten sich deren Antworten hinein.

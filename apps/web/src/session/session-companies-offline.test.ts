@@ -2,7 +2,7 @@
 // unlocked from the offline copy, the server back, and a switch to another company
 import { type AccountUpload, encodeBytes, type Stored } from "@kennwort/core";
 import { flush } from "solid-js";
-import { expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { createLocalCopy } from "../offline/local-copy.ts";
 import { keepAccount } from "./offline-unlock.ts";
 import { derive, fakeApi, memory, PASSPHRASE } from "./session.test-kit.ts";
@@ -228,4 +228,50 @@ it("signs the home in again before another company goes on screen", async () => 
   expect(home && encodeBytes(home.accountId)).toBe(w.homeId);
   expect([...w.live.keys()]).toContain(home?.token);
   expect(home?.loginKey).toBeUndefined();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+/** The first sign-in with the kept key never gets an answer, every later one does */
+const hangFirstTry = (hooks: { key: () => Promise<void> }) => {
+  let first = true;
+  hooks.key = () => {
+    if (!first) return Promise.resolve();
+    first = false;
+    return new Promise<void>(() => {});
+  };
+};
+
+it("switches after three seconds when the background try gets no answer", async () => {
+  const w = await world();
+  hangFirstTry(w.hooks);
+  void w.session.reconnect();
+  await tick();
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const switching = w.session.companies.switchTo(w.further);
+  await vi.advanceTimersByTimeAsync(2999);
+  flush();
+  expect(w.session.companies.activeId()).toBe(w.homeId);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(await switching).toEqual({ ok: true, value: true });
+  flush();
+  expect(w.session.companies.activeId()).toBe(w.further);
+});
+
+it("signs in anew when locked and unlocked offline during a try without an answer", async () => {
+  const w = await world();
+  hangFirstTry(w.hooks);
+  void w.session.reconnect();
+  await tick();
+  w.session.lock();
+  flush();
+  w.hooks.down = true;
+  expect((await w.session.unlock(PASSPHRASE)).ok).toBe(true);
+  flush();
+  w.hooks.down = false;
+  expect(await w.session.reconnect()).toBe(true);
+  flush();
+  expect([...w.live.keys()]).toContain(w.session.opened()?.token);
 });
