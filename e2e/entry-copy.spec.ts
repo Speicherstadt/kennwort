@@ -52,6 +52,41 @@ const copied = async (page: Page, context: BrowserContext) => {
   return text;
 };
 
+/**
+ * Only the text grows, as with Firefox's „Zoom text only“ or Android's font size: the rows grow with
+ * it, and each button stays in its row
+ */
+const growText = async (page: Page, mouse: boolean) => {
+  for (const scale of [1.5, 2]) {
+    // A sheet made by script: the app's CSP lets no style element in
+    await page.evaluate((by) => {
+      const sheet = new CSSStyleSheet();
+      const size = (name: string, px: number) =>
+        `[role=option] .${CSS.escape(name)}, [aria-hidden] > .${CSS.escape(name)} { font-size: ${px * by}px }`;
+      sheet.replaceSync(size("text-[13px]", 13) + size("text-xs", 12));
+      document.adoptedStyleSheets = [sheet];
+    }, scale);
+    for (const title of ["DATEV", "Sparkasse"]) {
+      if (mouse) await option(page, title).hover();
+      const misplaced = () =>
+        button(page, "Passwort", title).evaluate((el, name) => {
+          const options = [...document.querySelectorAll('[role="option"]')];
+          const row = options.find((o) => o.textContent?.startsWith(name));
+          const at = (e?: Element | null) => e?.getBoundingClientRect() ?? new DOMRect();
+          const inRow = (e?: Element | null) =>
+            at(e).height > 0 && at(e).top >= at(row).top && at(e).bottom <= at(row).bottom;
+          const lines = [...(row?.querySelectorAll(".truncate") ?? [])];
+          const overlaps = options.some((o, i) => i > 0 && at(o).top < at(options[i - 1]).bottom);
+          return [el, ...lines].filter((e) => !inRow(e)).length + (overlaps ? 1 : 0);
+        }, title);
+      await expect.poll(misplaced, `${title} at ${scale}`).toBe(0);
+    }
+  }
+  await page.evaluate(() => {
+    document.adoptedStyleSheets = [];
+  });
+};
+
 test("Jonas copies both with the mouse and with the keyboard, and nothing opens or moves", async ({
   page,
   context,
@@ -103,6 +138,14 @@ test("Jonas copies both with the mouse and with the keyboard, and nothing opens 
   });
   await expect(page).toHaveURL(/\/entries$/);
   expect(await page.content()).not.toContain(PASSWORD);
+  await growText(page, true);
+
+  await test.step("locked, neither a button nor the password is left", async () => {
+    await page.getByRole("button", { name: "Sperren", exact: true }).first().click();
+    await expect(page.locator("input[type=password]")).toBeVisible();
+    await expect(page.getByRole("toolbar")).toHaveCount(0);
+    expect(await page.content()).not.toContain(PASSWORD);
+  });
 });
 
 test("the clipboard is cleared as after a copy in the open entry", async ({ page, browser }) => {
@@ -136,6 +179,7 @@ for (const { name, viewport } of touch)
       expect(Math.min(box?.width ?? 0, box?.height ?? 0)).toBeGreaterThanOrEqual(44);
       await expect(badge(page)).toBeVisible();
       await axe(page);
+      await growText(page, false);
       await button(page, "Passwort").tap();
       await expect(page.getByText(/^Passwort kopiert\./)).toBeVisible();
       expect(await copied(page, context)).toBe(PASSWORD);

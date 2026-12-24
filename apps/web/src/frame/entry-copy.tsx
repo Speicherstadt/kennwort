@@ -5,7 +5,7 @@
  * row under it and on keyboard focus; a phone and any other touch screen show the password's button
  * on every row. Only such rows have buttons in the page, so a long list stays as quick as without
  * them: the one Tab arrives at, and the one under the mouse or, on a touch screen, those in view.
- * Every row has the same height (--row), so its number says where it lies. The toolbar is one tab
+ * Every row has the same height (--row, which grows with the text), so its number says where it lies. The toolbar is one tab
  * stop with arrow keys (WAI-ARIA APG, toolbar). The password is read at the click and never stands
  * in the page.
  */
@@ -200,6 +200,46 @@ const createView = (count: () => number) => {
   return { box, setBox, from, to };
 };
 
+/**
+ * The height of a row's two lines, measured on a pair of its own: text can grow by itself (Firefox's
+ * „Zoom text only“, Android's font size), and lengths in rem do not follow it
+ */
+const createTextHeight = () => {
+  const [lines, setLines] = createSignal<HTMLElement>();
+  const [height, setHeight] = createSignal(0);
+  createEffect(lines, (el) => {
+    if (!el) return;
+    // 0 while the list is not shown: the last height holds
+    const resized = new ResizeObserver(() => setHeight((last) => el.offsetHeight || last));
+    resized.observe(el);
+    return () => resized.disconnect();
+  });
+  return { setLines, height };
+};
+
+/**
+ * The focus must not fall to the page when a change from another device takes the button that has
+ * it. Computing comes before the page changes and sees whether the focus is on a button here;
+ * afterwards, only if it was lost, the new tab stop takes it, or the list where nothing is left to copy
+ */
+const keepFocus = (box: () => HTMLElement | undefined, entries: () => ShownEntry[]) =>
+  createEffect(
+    () => {
+      entries();
+      const bar = box()?.querySelector('[role="toolbar"]');
+      return { held: bar?.contains(document.activeElement) === true, el: box() };
+    },
+    ({ held, el }) => {
+      if (!held) return;
+      // Out of the effect: the focus runs the button's own handler, which reads signals
+      queueMicrotask(() => {
+        if (document.activeElement !== document.body) return;
+        const stop = el?.querySelector<HTMLElement>('[role="toolbar"] [tabindex="0"]');
+        (stop ?? el?.querySelector<HTMLElement>('[role="listbox"]'))?.focus();
+      });
+    },
+  );
+
 export const CopyList = (props: {
   label: string;
   entries: ShownEntry[];
@@ -210,6 +250,8 @@ export const CopyList = (props: {
 }) => {
   const mouse = createMouse();
   const view = createView(() => props.entries.length);
+  const text = createTextHeight();
+  keepFocus(view.box, () => props.entries);
   const [active, setActive] = createSignal<number>();
   const [onButton, setOnButton] = createSignal(false);
   const shown = createMemo(() => {
@@ -220,7 +262,8 @@ export const CopyList = (props: {
   return (
     <div
       ref={view.setBox}
-      class="relative [--row:3.5rem] md:[--row:3.25rem]"
+      class="relative [--row:max(3.5rem,var(--text)+1rem)] md:[--row:max(3.25rem,var(--text)+1rem)]"
+      style={{ "--text": `${text.height()}px` }}
       onPointerOver={(event) => {
         // A finger on a laptop's screen would else hit a button that shows only now
         if (event.pointerType === "touch") return;
@@ -232,6 +275,10 @@ export const CopyList = (props: {
       }}
       onPointerLeave={() => setActive(undefined)}
     >
+      <div ref={text.setLines} aria-hidden="true" class="invisible absolute grid">
+        <span class="text-[13px] font-medium">&nbsp;</span>
+        <span class="text-xs">&nbsp;</span>
+      </div>
       {/* The option under a button is not hovered: its row is lit from below */}
       <Show when={mouse() && onButton() && active() !== undefined}>
         <div class={cn(rowClass, "rounded-md bg-accent/60")} style={{ "--at": String(active()) }} />

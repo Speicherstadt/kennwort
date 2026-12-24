@@ -202,6 +202,37 @@ describe("EntryList: the copy buttons with the keyboard", () => {
     expect(press("ArrowDown")).toBe("Passwort von Nr 000 kopieren");
   });
 
+  it.each([
+    ["another device deletes the focused entry", () => [wifi()], "Passwort von WLAN kopieren"],
+    [
+      "the focused entry loses its password",
+      () => [entry("Bank", {}), wifi()],
+      "Passwort von WLAN kopieren",
+    ],
+    ["nothing is left to copy", () => [note()], "Alle Einträge"],
+  ])("keep the focus in the list when %s", async (_, after, name) => {
+    const { button, setEntries } = listed([bank(), wifi()], "mouse");
+    button("Passwort von Bank kopieren").focus();
+    setEntries(after());
+    flush();
+    await Promise.resolve();
+    expect(document.activeElement?.getAttribute("aria-label")).toBe(name);
+  });
+
+  it("take no focus from the search, nor when it was nowhere", async () => {
+    const { root, setEntries } = listed([bank(), wifi()], "mouse");
+    setEntries([wifi()]);
+    flush();
+    await Promise.resolve();
+    expect(document.activeElement).toBe(document.body);
+    const search = root.querySelector("input");
+    search?.focus();
+    setEntries([bank()]);
+    flush();
+    await Promise.resolve();
+    expect(document.activeElement).toBe(search);
+  });
+
   it("keep the focus when the entries arrive anew", () => {
     const { button, setEntries } = listed([bank(), wifi()]);
     button("Passwort von WLAN kopieren").focus();
