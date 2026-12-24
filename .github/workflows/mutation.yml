@@ -17,8 +17,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Four parts side by side; core's three `mutate` lists together are exactly the `mutate` of
-  # packages/core/stryker.config.json
+  # The parts run side by side; core's `mutate` lists together are exactly the `mutate` of
+  # packages/core/stryker.config.json. One part for everything but sync and import took four hours,
+  # past the timeout: a mutant of a constant runs every test it is given, so these parts leave out
+  # the import parsers' slow tests, which can only miss a kill, never invent one
   mutation:
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -37,9 +39,18 @@ jobs:
             mutate: "src/import/**/*.ts,!src/**/*.test.ts,!src/**/test/**"
             # Only the parsers' own tests use them (vitest.stryker.config.ts)
             tests: "src/import/**/*.test.ts"
+          - part: core-membership
+            package: packages/core
+            mutate: "src/membership/**/*.ts,!src/**/*.test.ts,!src/**/test/**"
+            tests: "src/{*,!(import)/**/*}.test.ts"
+          - part: core-account
+            package: packages/core
+            mutate: "src/account/**/*.ts,!src/**/*.test.ts,!src/**/test/**"
+            tests: "src/{*,!(import)/**/*}.test.ts"
           - part: core-rest
             package: packages/core
-            mutate: "src/**/*.ts,!src/sync/**,!src/import/**,!src/**/*.test.ts,!src/**/test/**"
+            mutate: "src/**/*.ts,!src/sync/**,!src/import/**,!src/membership/**,!src/account/**,!src/**/*.test.ts,!src/**/test/**"
+            tests: "src/{*,!(import)/**/*}.test.ts"
     name: mutation (${{ matrix.part }})
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
