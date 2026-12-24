@@ -276,7 +276,7 @@ password belongs to, and the host of the page you are on right now:
 - **Open entry** shows the entry in the web app.
 - **This isn't … – continue anyway** closes the warning, for example if you deliberately use the same password
   here too. On the same page, the extension then does not warn
-  again for this password until you lock it.
+  again for this password until you lock the extension.
 
 The warning does not block the page; you can keep typing and clicking. It does not appear if the
 page is exactly the website of an entry with this password (the same rule as when filling in),
@@ -390,7 +390,7 @@ Exactly one item, in `chrome.storage.local`:
 | --- | --- | --- |
 | `kennwort-state` | the account state as the extension last saw or wrote it, encrypted under the Account Key, and its counter | on “Another account”, when the extension is removed and when you connect another account |
 
-The account state is the extension's memory: what it has already checked on the server, such as the
+The account state is the extension's memory: what it has already verified of the server's data, such as the
 key of your company and how far the vaults had got. It is a ciphertext like the one the server
 has anyway; without the Account Key, which never gets onto the disk, nobody opens it. Also encrypted in
 it is what else belongs to the account state: the list “Never for this site”, for
@@ -450,8 +450,8 @@ bun run --cwd apps/extension build:chrome    # or build:firefox, build:safari, o
   that puts a small app for macOS and iOS around the extension. In Xcode, choose your own team under
   **Signing & Capabilities** and start the app once. Then turn on Kennwort in Safari
   under **Settings → Extensions** and allow access to
-  websites. Without a signature this works only with **Develop → Allow Unsigned Extensions**
-  (show the “Develop” menu under **Settings → Advanced**); Safari forgets this when you
+  websites. Without a signature this works only with **Settings → Developer → Allow
+  unsigned extensions** (show the tab with “Show features for web developers” under **Settings → Advanced**); Safari forgets this when you
   quit it. On iOS and iPadOS the extension is turned on under **Settings → Apps → Safari →
   Extensions**. For the App Store, a person signs with the team's
   certificate and submits the app through App Store Connect. The automated checks build and check only the folder:

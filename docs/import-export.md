@@ -81,7 +81,7 @@ with zeros.
 | Keeper | CSV | folders and shared folders, custom fields, one-time code |
 | NordPass | CSV | logins with several addresses and custom fields, cards, identities, notes, folders |
 | Enpass | JSON | logins, cards, notes, identities, all fields, folders with subfolders, favorites; the trash stays out |
-| Team Password Manager | CSV (all passwords or one project) | logins with access, e-mail, notes, tags, the ten custom fields and the expiry date; projects as folders (see [Team Password Manager](#team-password-manager)) |
+| Team Password Manager | CSV (all passwords or one project) | logins with access information, e-mail, notes, tags, the ten custom fields and the expiry date; projects as folders (see [Team Password Manager](#team-password-manager)) |
 | Any manager with FIDO Credential Exchange | CXF as unencrypted JSON | all types (login, one-time code, note, card, Wi-Fi, SSH key, API key, address and name as an identity, IDs with their fields), custom fields, addresses, tags, favorites, collections as folders, passkeys with an ES256 key; attachments stay out (see [CXF](#fido-credential-exchange-cxf)) |
 | Chrome, Edge, Brave, Opera | CSV | logins with note |
 | Firefox | CSV | logins; the title is the address |
