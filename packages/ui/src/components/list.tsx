@@ -24,10 +24,9 @@ export type ListProps = {
   label: string;
   items: ListItem[];
   selected?: string | undefined;
-  /** The row the pointer is on while it is over something laid on the row, such as its buttons */
-  active?: string | undefined;
-  class?: string;
   onSelect: (id: string) => void;
+  /** More classes for every option, such as a fixed height */
+  optionClass?: string;
 };
 
 export const optionId = (base: string, id: string) => `${base}-${id}`;
@@ -53,7 +52,7 @@ export const List = (props: ListProps) => {
       aria-activedescendant={
         selectedIndex() >= 0 ? optionId(base, props.selected ?? "") : undefined
       }
-      class={cn("grid gap-0.5 rounded-lg p-1 focus-visible:outline-2", props.class)}
+      class="grid gap-0.5 rounded-lg p-1 focus-visible:outline-2"
       onKeyDown={onKeyDown}
       onClick={(event) => {
         // One handler for all options: the listbox takes the keys, the options only show the choice
@@ -69,13 +68,11 @@ export const List = (props: ListProps) => {
             role="option"
             tabindex={-1}
             id={optionId(base, item.id)}
-            data-active={item.id === props.active ? "" : undefined}
             aria-selected={ariaBoolean(item.id === props.selected)}
             class={cn(
               "flex cursor-default items-center gap-2.5 rounded-md p-2 transition-colors [content-visibility:auto] [contain-intrinsic-size:auto_56px]",
-              item.id === props.selected
-                ? "bg-accent"
-                : "hover:bg-accent/60 data-active:bg-accent/60",
+              item.id === props.selected ? "bg-accent" : "hover:bg-accent/60",
+              props.optionClass,
             )}
           >
             {item.leading?.()}

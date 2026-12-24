@@ -27,7 +27,7 @@ import { shownEntries, toChangeCount } from "../filter.ts";
 import type { Waiting } from "../members/own-status.ts";
 import type { Navigation } from "../navigation.ts";
 import { type ListFilter, routePath } from "../routes.ts";
-import { CopyList, CopyRoom } from "./entry-copy.tsx";
+import { CopyList } from "./entry-copy.tsx";
 import { type Bulk, SelectList, SelectToggle, selectable } from "./entry-select.tsx";
 import { FirstSteps, WaitingNotice } from "./first-start.tsx";
 import { Link } from "./link.tsx";
@@ -171,14 +171,9 @@ const rowOf = (entry: ShownEntry, nameOf: (vaultId: string) => string): ListItem
     </span>
   ),
   // Red in the last week before an entry expires and after it (#193)
-  trailing: () => (
-    <>
-      {toChange(entry) && (
-        <Badge tone={expiresUrgently(entry) ? "danger" : "warning"}>{m.badge_change()}</Badge>
-      )}
-      <CopyRoom />
-    </>
-  ),
+  trailing: toChange(entry)
+    ? () => <Badge tone={expiresUrgently(entry) ? "danger" : "warning"}>{m.badge_change()}</Badge>
+    : undefined,
 });
 
 /** The chips and the choice of a vault, which the sidebar replaces from lg */

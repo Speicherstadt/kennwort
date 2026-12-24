@@ -1,10 +1,13 @@
 /**
  * The list of entries with copy buttons on every row (#270), so a password is copied without opening
  * its entry. An option of a listbox may hold no buttons (its children are presentational), so they
- * lie beside the listbox, in a toolbar that shares its rows (CSS subgrid). A phone and any other
- * touch screen show the password's button all the time; with a mouse both buttons show on hover and
- * keyboard focus. The toolbar is one tab stop with arrow keys (WAI-ARIA APG, toolbar). The password
- * is read at the click and never stands in the page.
+ * lie beside the listbox, in a toolbar laid over its rows. With a mouse, both buttons show on the
+ * row under it and on keyboard focus; a phone and any other touch screen show the password's button
+ * on every row. Only such rows have buttons in the page, so a long list stays as quick as without
+ * them: the one Tab arrives at, and the one under the mouse or, on a touch screen, those in view.
+ * Every row has the same height (--row), so its number says where it lies. The toolbar is one tab
+ * stop with arrow keys (WAI-ARIA APG, toolbar). The password is read at the click and never stands
+ * in the page.
  */
 import type { ShownEntry } from "@kennwort/client/entries/entries.ts";
 import {
@@ -19,7 +22,7 @@ import {
   type Toasts,
 } from "@kennwort/ui";
 import { Copy, KeyRound, User } from "@kennwort/ui/icons";
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, flush, onSettled, Show } from "solid-js";
 
 type CopyField = "username" | "password";
 type Place = { id: string | undefined; field: CopyField };
@@ -29,14 +32,31 @@ const fields = {
   password: { label: m.field_password, icon: KeyRound },
 };
 
-/** The room a row keeps free for its buttons, so that nothing moves when they show */
-export const CopyRoom = () => <span class="w-9 shrink-0 mouse:w-13" />;
+/** The rows with buttons change in steps of so many, with one step more above and below the screen */
+const STEP = 8;
+
+/** Where row number --at lies: the list's padding, then rows with its gap between them */
+const rowClass = "absolute inset-x-1 top-[calc(0.25rem+var(--at)*(var(--row)+0.125rem))] h-(--row)";
+
+/** A wide screen with a mouse; a tablet is wide too, but has no hover */
+const createMouse = () => {
+  const query = matchMedia("(width >= 48rem) and (hover: hover)");
+  const [mouse, setMouse] = createSignal(query.matches);
+  onSettled(() => {
+    const changed = () => setMouse(query.matches);
+    query.addEventListener("change", changed);
+    return () => query.removeEventListener("change", changed);
+  });
+  return mouse;
+};
 
 const CopyButton = (props: {
   field: CopyField;
   entry: ShownEntry;
+  mouse: boolean;
   stop: boolean;
   onFocus: () => void;
+  onKeyDown: (event: KeyboardEvent & { currentTarget: HTMLElement }) => void;
   toasts: Toasts;
 }) => {
   const field = () => fields[props.field].label();
@@ -46,80 +66,99 @@ const CopyButton = (props: {
       <IconButton
         label={label()}
         title={label()}
-        data-field={props.field}
         tabindex={props.stop ? 0 : -1}
-        class={cn(
-          "pointer-events-auto size-11 mouse:pointer-events-none mouse:size-7 mouse:group-data-active:pointer-events-auto",
-          props.field === "username" && "touch:hidden",
-        )}
+        // md: always holds with a mouse, and is needed to win over the icon button's own size
+        class={props.mouse ? "md:size-7" : "pointer-events-auto size-11"}
         onFocus={() => props.onFocus()}
+        onKeyDown={(event) => props.onKeyDown(event)}
         onClick={() => void copyText(props.entry[props.field], field(), props.toasts)}
       >
-        <Icon icon={fields[props.field].icon} class="touch:hidden" />
         {/* Alone in its row it says „copy“, not a second key beside the one of the login */}
-        <Icon icon={Copy} class="mouse:hidden" />
+        <Icon icon={props.mouse ? fields[props.field].icon : Copy} />
       </IconButton>
     </Show>
   );
 };
 
-/** Up and down stay on the same field, left and right in the row; a button not shown is no stop */
-const onArrow = (event: KeyboardEvent & { currentTarget: HTMLElement }) => {
-  const from = (event.target as Element).closest<HTMLElement>("[data-field]");
-  if (!from) return;
-  const across = event.key === "ArrowLeft" || event.key === "ArrowRight";
-  const all = across
-    ? from.parentElement?.querySelectorAll<HTMLElement>("[data-field]")
-    : event.currentTarget.querySelectorAll<HTMLElement>(`[data-field="${from.dataset.field}"]`);
-  const shown = [...(all ?? [])].filter((button) => getComputedStyle(button).display !== "none");
-  const next = nextIndex(
-    event.key,
-    shown.indexOf(from),
-    shown.length,
-    across ? "horizontal" : "vertical",
-  );
-  if (next === undefined) return;
-  event.preventDefault();
-  shown[next]?.focus();
+/** The place itself while its entry still has the value, else the first password or user name */
+const stopAt = (entries: ShownEntry[], place: Place): Place => {
+  if (entries.some((e) => e.id === place.id && e[place.field] !== "")) return place;
+  const first = entries.find((e) => e.password !== "");
+  return first
+    ? { id: first.id, field: "password" }
+    : { id: entries.find((e) => e.username !== "")?.id, field: "username" };
 };
 
 const CopyBar = (props: {
   entries: ShownEntry[];
   selected: string | undefined;
-  active: string | undefined;
+  mouse: boolean;
+  /** The numbers of the rows that show their buttons */
+  shown: number[];
   toasts: Toasts;
 }) => {
+  const offered = (): CopyField[] => (props.mouse ? ["username", "password"] : ["password"]);
   // Where Tab arrives: where the focus was last, and after another entry opened, there
   const [last, setLast] = createSignal((): Place => ({ id: props.selected, field: "password" }));
-  const stop = createMemo((): Place => {
-    const { id, field } = last();
-    if (props.entries.some((e) => e.id === id && e[field] !== "")) return { id, field };
-    const first = props.entries.find((e) => e.password !== "");
-    return first
-      ? { id: first.id, field: "password" }
-      : { id: props.entries.find((e) => e.username !== "")?.id, field: "username" };
+  const stop = createMemo(() => stopAt(props.entries, last()));
+  // The stop comes first and so keeps its place, and with it the focus, whatever scrolls by
+  const rows = createMemo(() => {
+    const at = props.entries.findIndex((e) => e.id === stop().id);
+    return [at, ...props.shown.filter((i) => i !== at)].flatMap((i) => {
+      const entry = props.entries[i];
+      return entry ? [{ entry, at: i }] : [];
+    });
   });
+  const onKeyDown = (
+    event: KeyboardEvent & { currentTarget: HTMLElement },
+    entry: ShownEntry,
+    field: CopyField,
+  ) => {
+    // Left and right stay in the row, up and down on the same field
+    const across = event.key === "ArrowLeft" || event.key === "ArrowRight";
+    const filled = (
+      across
+        ? offered().map((other) => ({ entry, field: other }))
+        : props.entries.map((other) => ({ entry: other, field }))
+    ).filter((p) => p.entry[p.field] !== "");
+    const from = filled.findIndex((p) => p.entry.id === entry.id && p.field === field);
+    const next = nextIndex(event.key, from, filled.length, across ? "horizontal" : "vertical");
+    const place = next === undefined ? undefined : filled[next];
+    if (!place) return;
+    event.preventDefault();
+    const bar = event.currentTarget.closest('[role="toolbar"]');
+    // The row may have no buttons yet: first they are made, then they take the focus
+    setLast({ id: place.entry.id, field: place.field });
+    flush();
+    bar?.querySelector<HTMLElement>('[tabindex="0"]')?.focus();
+  };
   return (
-    // Positioned to lie above the options: content-visibility gives each a stacking context
-    <div
-      role="toolbar"
-      aria-label={m.list_copy()}
-      class="pointer-events-none relative col-start-1 row-[1/span_var(--rows)] grid grid-rows-subgrid p-1"
-      onKeyDown={onArrow}
-    >
-      <For each={props.entries} keyed={(entry) => entry.id}>
-        {(entry) => (
+    <div role="toolbar" aria-label={m.list_copy()}>
+      <For each={rows()} keyed={(row) => row.entry.id}>
+        {(row) => (
           <div
-            data-active={props.active === entry().id ? "" : undefined}
-            class="group flex items-center justify-end pr-1 mouse:pr-2 mouse:opacity-0 mouse:data-active:opacity-100 mouse:has-focus-visible:opacity-100"
+            style={{ "--at": String(row().at) }}
+            class={cn(
+              rowClass,
+              "pointer-events-none flex items-center justify-end",
+              props.mouse ? "pr-2" : "pr-1",
+              // The stop is there for Tab, unseen until the focus or the mouse comes
+              props.mouse &&
+                (props.shown.includes(row().at)
+                  ? "[&>button]:pointer-events-auto"
+                  : "not-has-focus-visible:opacity-0"),
+            )}
           >
-            <For each={["username", "password"] as const}>
+            <For each={offered()}>
               {(field) => (
                 <CopyButton
                   field={field}
-                  entry={entry()}
-                  stop={stop().id === entry().id && stop().field === field}
-                  onFocus={() => setLast({ id: entry().id, field })}
+                  entry={row().entry}
+                  mouse={props.mouse}
+                  stop={stop().id === row().entry.id && stop().field === field}
+                  // On a touch screen the row would change its place in the page under the finger
+                  onFocus={() => props.mouse && setLast({ id: row().entry.id, field })}
+                  onKeyDown={(event) => onKeyDown(event, row().entry, field)}
                   toasts={props.toasts}
                 />
               )}
@@ -131,6 +170,36 @@ const CopyBar = (props: {
   );
 };
 
+/** Which rows are in view, by the place of the list in the window; the first ones until it has one */
+const createView = (count: () => number) => {
+  const [box, setBox] = createSignal<HTMLElement>();
+  const [from, setFrom] = createSignal(0);
+  const [to, setTo] = createSignal(4 * STEP);
+  createEffect(box, (el) => {
+    if (!el) return;
+    const look = () => {
+      const { top, height } = el.getBoundingClientRect();
+      const step = (height / count()) * STEP;
+      // Not shown: on a phone while an entry is open
+      if (!(step > 0)) return;
+      setFrom(Math.max(0, Math.floor(-top / step) - 1) * STEP);
+      setTo((Math.ceil((innerHeight - top) / step) + 1) * STEP);
+    };
+    // Its first call comes by itself, further ones as the list is shown again or changes its length
+    const resized = new ResizeObserver(look);
+    resized.observe(el);
+    // Scrolling does not bubble, but whatever scrolls the list is seen on the way down
+    document.addEventListener("scroll", look, { capture: true, passive: true });
+    window.addEventListener("resize", look);
+    return () => {
+      resized.disconnect();
+      document.removeEventListener("scroll", look, { capture: true });
+      window.removeEventListener("resize", look);
+    };
+  });
+  return { box, setBox, from, to };
+};
+
 export const CopyList = (props: {
   label: string;
   entries: ShownEntry[];
@@ -139,32 +208,48 @@ export const CopyList = (props: {
   onOpen: (id: string) => void;
   toasts: Toasts;
 }) => {
-  const [active, setActive] = createSignal<string>();
+  const mouse = createMouse();
+  const view = createView(() => props.entries.length);
+  const [active, setActive] = createSignal<number>();
+  const [onButton, setOnButton] = createSignal(false);
+  const shown = createMemo(() => {
+    const at = active();
+    if (mouse()) return at === undefined ? [] : [at];
+    return props.entries.slice(view.from(), view.to()).map((_, i) => view.from() + i);
+  });
   return (
     <div
-      class="grid grid-cols-1 gap-y-0.5"
-      style={{ "--rows": String(props.entries.length) }}
+      ref={view.setBox}
+      class="relative [--row:3.5rem] md:[--row:3.25rem]"
       onPointerOver={(event) => {
-        // Option and buttons of a row lie in two grids at the same place among their siblings
-        const row = (event.target as Element).closest('[role="option"], [role="toolbar"] > div');
-        const at = row ? [...(row.parentElement?.children ?? [])].indexOf(row) : -1;
-        setActive(props.entries[at]?.id);
+        // A finger on a laptop's screen would else hit a button that shows only now
+        if (event.pointerType === "touch") return;
+        const target = event.target as Element;
+        const row = target.closest<HTMLElement>('[role="option"], [role="toolbar"] > div');
+        const height = event.currentTarget.offsetHeight / props.entries.length;
+        setActive(row ? Math.round(row.offsetTop / height) : undefined);
+        setOnButton(target.closest('[role="toolbar"]') !== null);
       }}
       onPointerLeave={() => setActive(undefined)}
     >
+      {/* The option under a button is not hovered: its row is lit from below */}
+      <Show when={mouse() && onButton() && active() !== undefined}>
+        <div class={cn(rowClass, "rounded-md bg-accent/60")} style={{ "--at": String(active()) }} />
+      </Show>
       <List
         label={props.label}
         selected={props.selected}
-        active={active()}
         onSelect={props.onOpen}
         items={props.items}
-        class="col-start-1 row-[1/span_var(--rows)] grid-rows-subgrid"
+        // The room for the buttons is always free, so nothing moves when they show
+        optionClass={cn("h-(--row)", mouse() ? "pr-17.5" : "pr-13.5")}
       />
       <Show when={props.entries.some((e) => e.password !== "" || e.username !== "")}>
         <CopyBar
           entries={props.entries}
           selected={props.selected}
-          active={active()}
+          mouse={mouse()}
+          shown={shown()}
           toasts={props.toasts}
         />
       </Show>

@@ -10,6 +10,7 @@ let dispose = () => {};
 afterEach(() => {
   dispose();
   document.body.innerHTML = "";
+  vi.restoreAllMocks();
 });
 
 const SECRET = "Rohr-Ventil-2026!";
@@ -38,7 +39,15 @@ const note = () => entry("Notiz", {});
 const user = () => entry("Nur Name", { username: "anna" });
 const wifi = () => entry("WLAN", { password: "Heizung-42" });
 
-const listed = (first: ShownEntry[]) => {
+const long = () =>
+  Array.from({ length: 500 }, (_, i) =>
+    entry(`Nr ${String(i).padStart(3, "0")}`, { username: "jonas", password: SECRET }),
+  );
+
+/** On a touch screen by default; there every row in view has its button */
+const listed = (first: ShownEntry[], device: "touch" | "mouse" = "touch") => {
+  const query = Object.assign(new EventTarget(), { matches: device === "mouse" });
+  vi.spyOn(window, "matchMedia").mockReturnValue(query as MediaQueryList);
   setLocale("de", { reload: false });
   const writeText = vi.fn(async () => {});
   Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
@@ -64,11 +73,23 @@ const listed = (first: ShownEntry[]) => {
   flush();
   const buttons = () => [...root.querySelectorAll<HTMLButtonElement>('[role="toolbar"] button')];
   const names = () => buttons().map((b) => b.getAttribute("aria-label"));
+  /** The mouse on a row; there is no layout here, so the test says where the rows lie */
+  const point = (at: number) => {
+    const option = root.querySelectorAll<HTMLElement>('[role="option"]')[at] as HTMLElement;
+    const box = option.closest(".relative") as HTMLElement;
+    Object.defineProperty(option, "offsetTop", { value: 4 + at * 54 });
+    Object.defineProperty(box, "offsetHeight", {
+      value: 54 * first.length + 6,
+      configurable: true,
+    });
+    option.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" }));
+    flush();
+  };
   const button = (name: string) =>
     buttons().find((b) => b.getAttribute("aria-label") === name) as HTMLButtonElement;
   const stops = () =>
     buttons().flatMap((b) => (b.tabIndex === 0 ? [b.getAttribute("aria-label")] : []));
-  return { root, go, writeText, toasts, setEntries, setSelected, names, button, stops };
+  return { root, go, writeText, toasts, setEntries, setSelected, names, button, stops, point };
 };
 const press = (key: string) => {
   document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
@@ -78,7 +99,7 @@ const press = (key: string) => {
 
 describe("EntryList: copying from a row", () => {
   it("copies user name and password as the open entry does, and opens nothing", async () => {
-    const { button, writeText, toasts, go } = listed([bank()]);
+    const { button, writeText, toasts, go } = listed([bank()], "mouse");
     button("Passwort von Bank kopieren").click();
     await vi.waitFor(() => expect(toasts.toasts()[0]?.text).toMatch(/^Passwort kopiert\./));
     expect(writeText).toHaveBeenLastCalledWith(SECRET);
@@ -96,12 +117,7 @@ describe("EntryList: copying from a row", () => {
 
   it("offers only what an entry has, and nothing while choosing several", () => {
     const { root, names } = listed([bank(), note(), user(), wifi()]);
-    expect(names().toSorted()).toEqual([
-      "Benutzername von Bank kopieren",
-      "Benutzername von Nur Name kopieren",
-      "Passwort von Bank kopieren",
-      "Passwort von WLAN kopieren",
-    ]);
+    expect(names()).toEqual(["Passwort von Bank kopieren", "Passwort von WLAN kopieren"]);
     [...root.querySelectorAll("button")].find((b) => b.textContent === "Auswählen")?.click();
     flush();
     expect(names()).toEqual([]);
@@ -111,22 +127,45 @@ describe("EntryList: copying from a row", () => {
     expect(listed([note()]).root.querySelector('[role="toolbar"]')).toBeNull();
   });
 
-  it("lights the row under the pointer, also while it is on the row's buttons", () => {
-    const { root, button } = listed([bank(), wifi()]);
-    const active = () =>
-      [...root.querySelectorAll('[role="toolbar"] > div')].map((r) =>
-        r.hasAttribute("data-active"),
-      );
-    const over = (el: Element | undefined) => {
-      el?.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
-      flush();
-    };
-    const second = root.querySelectorAll('[role="option"]')[1] as HTMLElement;
-    over(second);
-    expect(active()).toEqual([false, true]);
-    over(button("Passwort von WLAN kopieren"));
-    expect(active()).toEqual([false, true]);
-    expect(second.hasAttribute("data-active")).toBe(true);
+  it("shows both on the row under the mouse, beside the one Tab arrives at", () => {
+    const { names, point } = listed([user(), bank(), note(), wifi()], "mouse");
+    const stop = ["Benutzername von Bank kopieren", "Passwort von Bank kopieren"];
+    expect(names()).toEqual(stop);
+    point(1); // the note
+    expect(names()).toEqual(stop);
+    point(2);
+    expect(names()).toEqual([...stop, "Benutzername von Nur Name kopieren"]);
+    point(3);
+    expect(names()).toEqual([...stop, "Passwort von WLAN kopieren"]);
+  });
+
+  // 2,000 entries with buttons each made scrolling twice as slow; a number, as times vary in CI
+  it("has buttons only for the rows in view, however long the list", () => {
+    const { root, names } = listed(long());
+    expect(root.querySelectorAll('[role="option"]')).toHaveLength(500);
+    expect(names().length).toBeGreaterThan(20);
+    expect(names().length).toBeLessThan(50);
+  });
+
+  it("has buttons only for two rows with a mouse, however long the list", () => {
+    const { names, point } = listed(long(), "mouse");
+    point(300);
+    expect(names()).toHaveLength(4);
+  });
+
+  it("moves the buttons along with the rows that scroll into view", () => {
+    const place = vi.spyOn(Element.prototype, "getBoundingClientRect");
+    place.mockReturnValue(new DOMRect(0, -200 * 54, 340, 500 * 54));
+    const { names } = listed(long());
+    document.body.dispatchEvent(new Event("scroll"));
+    flush();
+    place.mockRestore();
+    expect(names()).toContain("Passwort von Nr 200 kopieren");
+    expect(names()).toContain("Passwort von Nr 210 kopieren");
+    // The tab stop stays, the first rows' other buttons are gone
+    expect(names()).toContain("Passwort von Nr 000 kopieren");
+    expect(names()).not.toContain("Passwort von Nr 001 kopieren");
+    expect(names().length).toBeLessThan(50);
   });
 });
 
@@ -142,7 +181,7 @@ describe("EntryList: the copy buttons with the keyboard", () => {
   });
 
   it("move between rows with up and down and inside a row with left and right", () => {
-    const { button, stops, go } = listed([bank(), note(), wifi()]);
+    const { button, stops, go } = listed([bank(), note(), wifi()], "mouse");
     button("Passwort von Bank kopieren").focus();
     expect(press("ArrowDown")).toBe("Passwort von WLAN kopieren");
     expect(stops()).toEqual(["Passwort von WLAN kopieren"]);
@@ -150,6 +189,17 @@ describe("EntryList: the copy buttons with the keyboard", () => {
     expect(press("ArrowLeft")).toBe("Benutzername von Bank kopieren");
     expect(press("ArrowRight")).toBe("Passwort von Bank kopieren");
     expect(go).not.toHaveBeenCalled();
+  });
+
+  it("go by the entries, also to a row that had no buttons yet", () => {
+    const { button, setSelected, stops } = listed(long(), "mouse");
+    setSelected("Nr 400");
+    flush();
+    expect(stops()).toEqual(["Passwort von Nr 400 kopieren"]);
+    button("Passwort von Nr 400 kopieren").focus();
+    expect(press("ArrowDown")).toBe("Passwort von Nr 401 kopieren");
+    expect(press("End")).toBe("Passwort von Nr 499 kopieren");
+    expect(press("ArrowDown")).toBe("Passwort von Nr 000 kopieren");
   });
 
   it("keep the focus when the entries arrive anew", () => {

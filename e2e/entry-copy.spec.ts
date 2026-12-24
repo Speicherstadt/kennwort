@@ -58,7 +58,8 @@ test("Jonas copies both with the mouse and with the keyboard, and nothing opens 
 }) => {
   await list(page);
   await page.getByRole("heading", { level: 1 }).hover();
-  expect(await opacity(page, "Sparkasse")).toBe("0");
+  await expect(button(page, "Passwort")).toHaveCount(0);
+  expect(await opacity(page, "DATEV")).toBe("0");
   const before = [await option(page, "Sparkasse").boundingBox(), await badge(page).boundingBox()];
 
   await option(page, "Sparkasse").hover();
@@ -77,6 +78,9 @@ test("Jonas copies both with the mouse and with the keyboard, and nothing opens 
   expect(place.y).toBeGreaterThan(row.y);
   expect(place.y + place.height).toBeLessThan(row.y + row.height);
 
+  // On the button the row stays lit, though its option is not hovered any more
+  await button(page, "Benutzername").hover();
+  expect(await opacity(page, "Sparkasse")).toBe("1");
   await button(page, "Benutzername").click();
   await expect(page.getByText(/^Benutzername kopiert\./)).toBeVisible();
   expect(await copied(page, context)).toBe("weber");
