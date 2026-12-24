@@ -179,7 +179,7 @@ const createAccepting = (
       .catch(() => ({ state: "failed" as const }));
     if (done.state === "failed") return setAccepting("failed");
     if (done.state === "accepted") {
-      setLog((now) => compared({ ...now, seen: done.seen }));
+      setLog((now) => compared({ ...now, seen: done.seen, before: undefined }));
       return setAccepting("none");
     }
     // The other device may have seen newer events than the ones loaded here

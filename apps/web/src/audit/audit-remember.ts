@@ -105,7 +105,6 @@ export const rememberHeads = (
     if (!held || page.left) return;
     // A person accepted a log on another device meanwhile: this one may be that
     if (held.accepted !== seen.accepted) return anew(held);
-    if (!forked) return;
     page.told = held;
     setLog((now) =>
       sameAuditSeen(now.seen, seen) ? compared({ ...now, seen: held, before: undefined }) : now,
