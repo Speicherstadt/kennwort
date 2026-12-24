@@ -232,6 +232,6 @@ jobs:
     timeout-minutes: 5
     steps:
       - run: |
-          for result in "${{ needs.unit.result }}" "${{ needs.e2e.result }}" "${{ needs.engines.result }}" "${{ needs.image.result }}"; do
+          for result in "${{ needs.changes.result }}" "${{ needs.unit.result }}" "${{ needs.e2e.result }}" "${{ needs.engines.result }}" "${{ needs.image.result }}"; do
             case "$result" in success | skipped) ;; *) echo "A part ended with: $result"; exit 1 ;; esac
           done
