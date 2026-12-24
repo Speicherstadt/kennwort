@@ -63,6 +63,24 @@ them ([Browser extension](extension.md#festplatte)).
 
 How this is secured technically is described in the [Security design](sicherheitsdesign.md#p-15-was-der-server-sieht).
 
+## The browser extension { #browser-erweiterung }
+
+The [browser extension](extension.md) sends data only to the Kennwort server whose address you enter.
+The developers of Kennwort receive nothing, there is no analysis, no advertising and no third party.
+
+- **Sent to your server:** your account ID and the signature for signing in, a random device ID and
+  the name of browser and system for the device list, and your entries, encrypted. A login from a
+  website is sent only when you choose **Save** or **Update**.
+- **Stays in the browser:** your passphrase, your Secret Key, unlocked keys, the pages you visit and
+  what you type there. The extension compares them on your device to find matching logins and to warn
+  about phishing.
+
+The extension uses this data only to find, fill in, generate and save your logins, to sign you in with
+passkeys and to warn you. Its use of information complies with the
+[Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/policies),
+including the Limited Use requirements: nothing is sold, used for advertising or creditworthiness, passed on
+to others or read by people at Kennwort.
+
 ## Download data { #daten-herunterladen }
 
 Under **Settings → Privacy → Download data** you download everything the server stores about your

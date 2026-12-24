@@ -481,6 +481,10 @@ store adds itself (for Chrome, `_metadata/`) are not part of the build. How to r
 and compare it with its signed manifest is described in the
 [security design](sicherheitsdesign.md#nachbauen-und-vergleichen-k-408).
 
+The texts, pictures and answers for the Chrome Web Store and addons.mozilla.org, with the steps to
+submit, are in
+[`apps/extension/store`](https://github.com/Speicherstadt/kennwort/blob/main/apps/extension/store/README.md).
+
 The name, the description and the text of the toolbar button are in
 `apps/extension/public/_locales`, because browsers and stores read them themselves. All other texts
 come, as in the web app, from `messages/de.json` and `messages/en.json`, translated by a

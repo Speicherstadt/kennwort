@@ -93,6 +93,17 @@ export const COMMANDS = {
   },
 };
 
+/**
+ * The logo of the web app (apps/web/public/icons/icon.svg), drawn by apps/web/scripts/render-icons.ts. The
+ * Chrome Web Store takes no package without the one of 128 px (apps/extension/store/README.md).
+ */
+export const ICONS = {
+  16: "icons/icon-16.png",
+  32: "icons/icon-32.png",
+  48: "icons/icon-48.png",
+  128: "icons/icon-128.png",
+};
+
 const common = {
   manifest_version: 3,
   name: "__MSG_extension_name__",
@@ -100,7 +111,12 @@ const common = {
   default_locale: "de",
   // Browsers take only dotted numbers: a release candidate (0.2.0-rc.1) ships as 0.2.0
   version: rootPackage.version.split("-")[0] ?? rootPackage.version,
-  action: { default_popup: "popup.html", default_title: "__MSG_extension_action__" },
+  icons: ICONS,
+  action: {
+    default_popup: "popup.html",
+    default_title: "__MSG_extension_action__",
+    default_icon: ICONS,
+  },
   commands: COMMANDS,
   // The session area for unlocked keys, the lock alarm, the address of the active tab only after
   // a click on the button (activeTab), and the browser's frame tree, from which the service worker

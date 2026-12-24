@@ -16,8 +16,8 @@ import { newDevice, PASSPHRASE, setUpCompany, unlock } from "../account.ts";
 import { annaJoins, openVaults } from "../company.ts";
 import { addEntry, goInApp } from "../entries.ts";
 import { launchExtension, openPopup } from "../extension.ts";
+import { connectPopup, SERVER, settle } from "./capture.ts";
 
-const SERVER = "http://localhost:5176";
 const PORTAL = "https://portal.weber-haustechnik.test/login";
 const out = process.env.SCREENSHOT_DIR ?? join("test-results", "screenshots");
 
@@ -125,13 +125,6 @@ const setUpWeber = async (browser: Browser): Promise<Company> => {
   return { device: owner.device, accountId, secretKey: owner.secretKey, entry: ids[1] ?? "" };
 };
 
-/** Waits until fonts and pictures are in and nothing moves any more */
-const settle = async (page: Page) => {
-  await page.evaluate(() => document.fonts.ready);
-  await page.waitForLoadState("networkidle");
-  await page.waitForTimeout(400);
-};
-
 const shoot = async (page: Page, name: string) => {
   await settle(page);
   await page.screenshot({ path: join(out, `${name}.png`), animations: "disabled", caret: "hide" });
@@ -178,11 +171,7 @@ const popupScreens = async (company: Company) => {
       const tab = context.pages()[0] ?? (await context.newPage());
       await tab.goto(PORTAL);
       const popup = await openPopup(context);
-      await popup.getByLabel("Server", { exact: true }).fill(SERVER);
-      await popup.getByLabel("Account ID", { exact: true }).fill(company.accountId);
-      await popup.getByLabel("Secret Key", { exact: true }).fill(company.secretKey);
-      await popup.getByLabel("Passphrase", { exact: true }).fill(PASSPHRASE);
-      await popup.getByRole("button", { name: "Connect and unlock" }).click();
+      await connectPopup(popup, "en", company);
       await expect(popup.getByRole("listitem").first()).toBeVisible({ timeout: 30_000 });
       await popup.setViewportSize({ width: 360, height: 600 });
       await shoot(popup, `popup-extension-${colorScheme}`);
