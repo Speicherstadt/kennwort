@@ -35,6 +35,8 @@ export type CompaniesDeps = {
   api: AccountApi;
   derive?: Derive | undefined;
   now?: (() => number) | undefined;
+  /** Signs the account on screen in again, if it was unlocked from the offline copy */
+  reconnect?: (() => Promise<boolean>) | undefined;
   /** The home's offline copy: it keeps nothing while another company is on screen */
   copy?: { suspend: (on: boolean) => void } | undefined;
 };
@@ -113,6 +115,9 @@ const switcher =
     const link = activeLinks(home.state.linked).find((l) => l.accountId === accountId);
     const id = bytes(16).safeParse(accountId);
     if (!link || !id.success) return { ok: false, error: "unexpected" };
+    // Only the account on screen reconnects (offline/reconnect.ts): a home still without a session
+    // gets it now, or it could neither add a device nor write its state until the way back
+    if (ownId(lock.opened()) === ownId(home)) await deps.reconnect?.();
     const opened = await signInAndUnlock(
       deps.api,
       id.data,
