@@ -3,7 +3,6 @@
  * they are after it was fetched, and the whole compared with what this account saw before.
  */
 import {
-  type AuditEvent,
   type AuditFailure,
   type AuditPartCheck,
   type AuditSeen,
@@ -133,16 +132,19 @@ export const loadAnew = (deps: AuditLogDeps, seen: AuditSeen | undefined): Promi
   return down({ ...unloaded, seen });
 };
 
-/** The log with everything after its newest event, page after page until none is new */
+/**
+ * The log with everything after its newest event, page after page until none is new; undefined if
+ * one does not load, which is no word on whether there is more
+ */
 export const withNewest = async (
   deps: AuditLogDeps,
   stretch: AuditStretch,
-): Promise<AuditStretch> => {
+): Promise<AuditStretch | undefined> => {
   const last = stretch.events.at(-1)?.seq ?? -1;
-  const page: AuditEvent[] = (await deps.page({ from: last + 1 })) ?? [];
-  if (!page.some((event) => event.seq > last)) return stretch;
+  const page = await deps.page({ from: last + 1 });
+  if (!page?.some((event) => event.seq > last)) return page && stretch;
   // A colleague may have renewed the keys while the page was open
   await deps.open();
   const check = checkNow(deps);
-  return check ? withNewest(deps, addNewer(stretch, page, check)) : stretch;
+  return check ? withNewest(deps, addNewer(stretch, page, check)) : undefined;
 };

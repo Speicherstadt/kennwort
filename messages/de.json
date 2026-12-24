@@ -1616,6 +1616,7 @@
   "audit_export_empty": "Kein Ereignis passt zum Filter, es gibt nichts zu exportieren.",
   "audit_export_refused": "Der Server hat den Export nicht ins Protokoll eingetragen. Ohne Eintrag gibt es keine Datei – prüfe die Verbindung und versuche es noch einmal.",
   "audit_export_missing": "Der Server hat den Export angenommen, aber er steht nicht im Protokoll. Deshalb gibt es keine Datei.",
+  "audit_export_unloaded": "Das Protokoll ließ sich nach dem Eintrag des Exports nicht noch einmal laden. Deshalb gibt es keine Datei. Prüfe die Verbindung und versuche es noch einmal.",
   "audit_person_unknown": "Unbekanntes Konto {id}",
   "audit_vault_unknown": "Tresor ohne Zugriff {id}",
   "audit_target_all_vaults": "Alle Tresore",

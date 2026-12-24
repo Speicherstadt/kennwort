@@ -9,6 +9,7 @@ const ERRORS: Record<ExportError, () => string> = {
   empty: m.audit_export_empty,
   refused: m.audit_export_refused,
   missing: m.audit_export_missing,
+  unloaded: m.audit_export_unloaded,
 };
 
 const inState = <S extends ExportState["state"]>(now: ExportState, state: S) =>

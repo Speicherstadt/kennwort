@@ -83,13 +83,14 @@ export const rememberHeads = (
 
 /**
  * The log of an export once more against the account, right before the file: what another device
- * saw meanwhile, and with that whether the file may call the log whole
+ * saw meanwhile, and with that whether the file may call the log whole. Undefined if the log does
+ * not load up to what the other device saw: that is no missing end
  */
 export const recheck = async (deps: AuditLogDeps, log: Log, stretch: AuditStretch) => {
   const same = { stretch, seen: log.seen, mismatch: log.mismatch };
-  if (log.mismatch || !headOf(stretch)) return same;
+  if (log.mismatch) return same;
   const other = await deps.remember(stretch, log.seen);
   if (!other) return same;
   const newest = await withNewest(deps, stretch);
-  return { stretch: newest, seen: other, mismatch: compareSeen(newest, other).problem };
+  return newest && { stretch: newest, seen: other, mismatch: compareSeen(newest, other).problem };
 };

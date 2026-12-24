@@ -51,7 +51,7 @@ export type AuditLogDeps = AuditNames & {
   newId: () => string;
 };
 
-export type ExportError = "empty" | "refused" | "missing";
+export type ExportError = "empty" | "refused" | "missing" | "unloaded";
 export type ExportState =
   | { state: "none" }
   /** Waits for the rest of the log */
@@ -80,22 +80,28 @@ const runExport = async (deps: AuditLogDeps, log: Log, wanted: Export, left: () 
   if (events.length === 0) return { state: failed("empty"), checked: log };
   const subject = auditExportSubject({ format, rows: events.length, id: deps.newId() });
   if (!(await deps.sign(subject))) return { state: failed("refused"), checked: log };
-  const checked = await recheck(deps, log, await withNewest(deps, log.stretch));
+  const newest = await withNewest(deps, log.stretch);
+  // A lock takes everything off the screen; no file comes after it. Nor is anything compared or
+  // saved: another company's account may be open by now
+  const gone = { state: { state: "none" as const }, checked: log };
+  if (locked() || left()) return gone;
+  const checked = newest && (await recheck(deps, log, newest));
+  if (!checked) return { state: failed("unloaded"), checked: log };
   const logged = checked.stretch.events
     .slice(log.stretch.events.length)
     .some((e) => e.action === "audit-export" && e.subject === subject);
   if (!logged) return { state: failed("missing"), checked };
   const companyId = deps.companyId();
-  // A lock takes everything off the screen; no file comes after it
-  if (locked() || left() || companyId === undefined)
-    return { state: { state: "none" as const }, checked };
+  if (locked() || left() || companyId === undefined) return gone;
+  // The rows are those of the view; a line that broke the chain since makes the file no whole log
+  const stretch = checked.stretch.problem ? checked.stretch : log.stretch;
   const file = auditFile(format, {
     companyId,
     now: deps.now(),
     filter,
-    stretch: log.stretch,
+    stretch,
     mismatch: checked.mismatch,
-    rows: events.map((event) => fileRow(deps, event, log.stretch)),
+    rows: events.map((event) => fileRow(deps, event, stretch)),
   });
   // The download overwrites the bytes, so nothing reads the file after it
   const { name } = file;
@@ -121,7 +127,10 @@ const exportOnceLoaded = (deps: AuditLogDeps, parts: ExportParts) => {
   });
   const write = async (from: Log, wanted: Export) => {
     setExporting({ state: "writing" });
-    const done = await runExport(deps, from, wanted, () => page.left);
+    const done = await runExport(deps, from, wanted, () => page.left).catch(() => ({
+      state: { state: "failed" as const, error: "unloaded" as const },
+      checked: from,
+    }));
     if (page.left) return;
     const { stretch, seen } = done.checked;
     change(from, compared({ ...from, stretch, seen }));

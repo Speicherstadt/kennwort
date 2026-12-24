@@ -3294,9 +3294,10 @@ Kontozustand vom Server und vergleicht das Log mit dem Stand darin (`headToKeep`
 `apps/web/src/audit/audit-remember.ts`), auch wenn es selbst nichts Neues zu merken hat. Ein anderes Gerät
 kann inzwischen mehr gesehen haben. Setzt das Log dessen Stand nicht fort, ersetzt das Gerät ihn nicht,
 lädt das Log neu bis dorthin und meldet, was dann nicht passt. Dasselbe prüft es vor der Datei eines
-Exports. Nicht abgewehrt: Der Server liefert dem Gerät einen älteren Kontozustand (seine Frische beweist
-nichts, [P-03](#p-03-entsperren)). Dann weiß es vom neueren Stand nichts, und nur ein Gerät, das ihn noch
-selbst gemerkt hat, bemerkt den Widerspruch.
+Exports; lässt sich das Log dabei nicht noch einmal laden, gibt es keine Datei. Den Stand eines anderen
+Geräts behält das Gerät danach auch selbst. Nicht abgewehrt: Der Server liefert dem Gerät einen älteren
+Kontozustand (seine Frische beweist nichts, [P-03](#p-03-entsperren)) oder gar keinen. Dann erfährt es
+vom neueren Stand nichts, und nur ein Gerät, das ihn schon gemerkt hat, bemerkt den Widerspruch.
 
 **Neuen Stand annehmen:** Nach einem eingespielten Backup passt das Log nie mehr zum gemerkten Stand. Ob
 es ein Backup war oder ein Angriff, weiß nur, wer den Server betreibt. Ist die Kette selbst bis zur

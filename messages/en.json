@@ -1616,6 +1616,7 @@
   "audit_export_empty": "No event matches the filter, there is nothing to export.",
   "audit_export_refused": "The server did not enter the export in the log. Without the entry there is no file – check the connection and try again.",
   "audit_export_missing": "The server accepted the export, but it is not in the log. So there is no file.",
+  "audit_export_unloaded": "The log could not be loaded again after the export was entered. So there is no file. Check the connection and try again.",
   "audit_person_unknown": "Unknown account {id}",
   "audit_vault_unknown": "Vault without access {id}",
   "audit_target_all_vaults": "All vaults",
