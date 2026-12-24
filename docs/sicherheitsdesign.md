@@ -584,7 +584,7 @@ Implemented in `packages/crypto/src/account.ts` (AK, key block, ways to unlock),
 
 What a client remembers in order to check the server is in the **account state**: the fingerprint of the
 company root key, known key bundles, the latest head of every membership log,
-the highest version of every entry, the invitations that the account has certified, together with the account
+the highest version of every entry shared with the account ([P-10](#p-10-einzelnen-eintrag-teilen)), the invitations that the account has certified, together with the account
 for each, per account the issue date of the newest certificate it has seen, and the
 highest version of the company policy with its lock time and its company name (`companyName`) and the confirmed changes of the
 root key (`retiredRoots`, P-07), plus the name of every wrapped AK that a passphrase changed in the
@@ -2274,7 +2274,7 @@ Residual risks:
 
 ### P-13 Company recovery { #p-13-firmen-recovery }
 
-The default for companies, can be switched off per company (project plan, decisions): whoever has lost passphrase,
+Off at first; an owner switches it on for the company (project plan, decisions). Then whoever has lost passphrase,
 recovery kit and devices gets access again through an owner. The models are
 “Account Recovery” by Bitwarden (the user's key wrapped to the organization's public
 key) and Account Recovery by Passbolt (a request that an admin approves);
@@ -2532,8 +2532,8 @@ multiple of 256 bytes before encryption.
   The build is reproducible: anyone can rebuild a commit and compare the hashes with the
   published release manifest (K-408). Details below.
 - **Extension**: plaintext interface in the extension, reproducible build per browser (K-408,
-  “Rebuilding and comparing” below), checking of the web app by the extension.
-- **Dependencies**: about six runtime packages on a list with reasons (K-102), pinned
+  “Rebuilding and comparing” below). Planned, not built yet: the extension checks the web app.
+- **Dependencies**: few runtime packages on a list with reasons (K-102), pinned
   exactly, no install scripts.
 
 #### Signed releases of the PWA { #signierte-releases-der-pwa }
@@ -2615,7 +2615,8 @@ Residual risk:
   installs a different version without asking. A service worker cannot prevent its own
   replacement; so a server that delivers a `sw.js` of its own gets around the check. The
   check protects against altered files of the app, not against a server that deliberately replaces the
-  service worker. The extension, which checks the web app, is meant to help against that (above).
+  service worker. A check of the web app by the extension is meant to help against that; it
+  is planned, not built yet (above).
 - Documents that a foreign page embeds: an `<object>` or `<embed>` pointing to an address of the
   server is a request of the foreign page, which Kennwort's service worker never sees. An
   HTML document with which the server answers it would run under the app's origin; only

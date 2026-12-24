@@ -19,8 +19,8 @@ signing and checking happens in the clients.
 | Part | What it holds |
 | --- | --- |
 | Server (Bun, Hono, SQLite) | ciphertexts, signed logs, public keys and certificates; in plaintext, among other things, names of company and members, who is in which vault, times, sizes, IP addresses ([full list](sicherheitsdesign.md#p-15-was-der-server-sieht)) |
-| Web app (PWA) | unlocked keys only in memory; on disk the Secret Key (`localStorage`) and an encrypted [offline copy](sicherheitsdesign.md#p-22-offline-kopie) |
-| Browser extension (MV3) | unlocked keys and Secret Key in `chrome.storage.session`; on disk only the sealed account state |
+| Web app (PWA) | unlocked keys only in memory; on disk the Secret Key (`localStorage`) and an [offline copy](sicherheitsdesign.md#p-22-offline-kopie): entries, vault names and keys encrypted, names of company and members readable |
+| Browser extension (MV3) | unlocked keys only in `chrome.storage.session`; on disk server, account ID, Secret Key and device ID in plaintext (IndexedDB) and the sealed account state |
 | Command line | the Secret Key and the sealed account state on disk; [unlocks per command](cli.md#sicherheit) |
 | Phone app (Tauri 3) | early: Android has no release, iOS has never been compiled |
 
@@ -30,7 +30,8 @@ signing and checking happens in the clients.
   members for anything new. The [attacker table](sicherheitsdesign.md#wer-angreift) says what each can and cannot do.
 - **Trusted:** the unlocked device with its browser and operating system, and the code that runs there.
 - **Trusted within the company:** owners and admins hold the company root key, which certifies members' keys;
-  managers of a vault decide who is in it.
+  managers of a vault decide who is in it. If company recovery is switched on (it is off at first), owners
+  can open every account that has deposited its key ([P-13](sicherheitsdesign.md#p-13-firmen-recovery)).
 - **Trusted once:** the root key at first contact, where no invitation link carries its fingerprint.
 
 ## Keys and algorithms { #schluessel }
@@ -54,10 +55,10 @@ Each claim holds only with the residual risks of its section. The
 
 | Claim | Design | Code | Attack test |
 | --- | --- | --- | --- |
-| The server cannot read an entry or change it unnoticed; all fields are in one signed ciphertext. | [P-09](sicherheitsdesign.md#p-09-eintrage-speichern-und-lesen) | [`record.ts`](https://github.com/Speicherstadt/kennwort/blob/main/packages/core/src/sync/record.ts) | [`catalog.test.ts`](https://github.com/Speicherstadt/kennwort/blob/main/packages/core/src/adversary/catalog.test.ts) |
+| As long as the device runs genuine code ([P-16](sicherheitsdesign.md#p-16-ausgelieferter-code)), the server cannot read an entry or change it unnoticed; all fields are in one signed ciphertext. | [P-09](sicherheitsdesign.md#p-09-eintrage-speichern-und-lesen) | [`record.ts`](https://github.com/Speicherstadt/kennwort/blob/main/packages/core/src/sync/record.ts) | [`catalog.test.ts`](https://github.com/Speicherstadt/kennwort/blob/main/packages/core/src/adversary/catalog.test.ts) |
 | A client rejects an entry that was moved or is older than the version it remembers. | [P-09](sicherheitsdesign.md#p-09-eintrage-speichern-und-lesen) | [`device.ts`](https://github.com/Speicherstadt/kennwort/blob/main/packages/core/src/sync/device.ts) | [`eth.test.ts`](https://github.com/Speicherstadt/kennwort/blob/main/packages/core/src/adversary/eth.test.ts) |
 | A stolen database does not allow guessing the passphrase without the Secret Key, and the server cannot lower the Argon2id parameters. | [F-05](sicherheitsdesign.md#f-05-ableitung-aus-der-passphrase-v1) | [`passphrase.ts`](https://github.com/Speicherstadt/kennwort/blob/main/packages/crypto/src/passphrase.ts) | [`catalog.test.ts`](https://github.com/Speicherstadt/kennwort/blob/main/packages/core/src/adversary/catalog.test.ts) |
-| The server cannot add a member to a vault; every change is signed by a manager. | [P-06](sicherheitsdesign.md#p-06-mitgliedschafts-log) | [`verify-log.ts`](https://github.com/Speicherstadt/kennwort/blob/main/packages/core/src/membership/verify-log.ts) | [`eth.test.ts`](https://github.com/Speicherstadt/kennwort/blob/main/packages/core/src/adversary/eth.test.ts) |
+| The server cannot add a member to a vault; every change is signed by a manager, except that members sign the renewal of their own keys themselves. | [P-06](sicherheitsdesign.md#p-06-mitgliedschafts-log) | [`verify-log.ts`](https://github.com/Speicherstadt/kennwort/blob/main/packages/core/src/membership/verify-log.ts) | [`eth.test.ts`](https://github.com/Speicherstadt/kennwort/blob/main/packages/core/src/adversary/eth.test.ts) |
 | Clients share only to keys certified by the company root key. | [P-07](sicherheitsdesign.md#p-07-firmen-wurzelschlussel-und-zertifikate) | [`members.ts`](https://github.com/Speicherstadt/kennwort/blob/main/packages/core/src/membership/members.ts) | [`name-swap.test.ts`](https://github.com/Speicherstadt/kennwort/blob/main/packages/core/src/adversary/name-swap.test.ts) |
 | After a removal and the key change, the person who left cannot read new entries. | [P-11](sicherheitsdesign.md#p-11-austritt-und-schlusselwechsel) | [`rotation.ts`](https://github.com/Speicherstadt/kennwort/blob/main/packages/core/src/membership/rotation.ts) | [`exit.test.ts`](https://github.com/Speicherstadt/kennwort/blob/main/packages/core/src/adversary/exit.test.ts) |
 | A device hands the account to a new one only after its device code and the passphrase were entered. | [P-04](sicherheitsdesign.md#p-04-neues-gerat) | [`consent.ts`](https://github.com/Speicherstadt/kennwort/blob/main/apps/web/src/pairing/consent.ts) | [`pairing.test.ts`](https://github.com/Speicherstadt/kennwort/blob/main/apps/web/src/pairing/pairing.test.ts) |
@@ -82,8 +83,12 @@ The most important ones; every protocol lists its own under “Residual risk”.
   which entry versions they saw ([P-09](sicherheitsdesign.md#p-09-eintrage-speichern-und-lesen)).
 - **Comparison codes** protect only if people compare them, at first contact, for new members and after a
   change of the root key ([P-07](sicherheitsdesign.md#p-07-firmen-wurzelschlussel-und-zertifikate)).
-- **Only the server enforces** the waiting time of [emergency access](sicherheitsdesign.md#p-14-notfallzugriff),
-  expiry and number of fetches of [one-time links](sicherheitsdesign.md#p-18-einmal-links), sign-in lockouts and real deletion.
+- **Against a malicious server, nothing enforces** expiry and number of fetches of
+  [one-time links](sicherheitsdesign.md#p-18-einmal-links), sign-in lockouts or real deletion. The waiting time of
+  [emergency access](sicherheitsdesign.md#p-14-notfallzugriff) is then checked only by the trusted person's own
+  client, which that person can bypass.
+- **A lost device:** the Secret Key is on it in plaintext, so whoever can read its disk needs only the
+  passphrase ([P-03](sicherheitsdesign.md#p-03-entsperren)).
 - **No taking back:** whoever left keeps what they read. A changed passphrase does not change AK: the old
   passphrase, the Secret Key and an old ciphertext still open it
   ([P-03](sicherheitsdesign.md#p-03-entsperren)).
@@ -103,13 +108,16 @@ Sizes are lines of source with comments, without tests and generated files, roun
 | 1 | [`packages/crypto/src`](https://github.com/Speicherstadt/kennwort/tree/main/packages/crypto/src) | 2,200 | Are formats, context binding and key derivation right? |
 | 1 | `membership`, `sync`, `account`, `auth` in [`packages/core/src`](https://github.com/Speicherstadt/kennwort/tree/main/packages/core/src) | 6,800 | Does a lying server get past a check? |
 | 1 | [`packages/client/src`](https://github.com/Speicherstadt/kennwort/tree/main/packages/client/src) | 5,500 | Is every answer of the server checked before use? |
-| 2 | [`apps/extension/src`](https://github.com/Speicherstadt/kennwort/tree/main/apps/extension/src) | 7,600 | Can a website obtain a login, or a click? |
+| 2 | [`apps/extension/src`](https://github.com/Speicherstadt/kennwort/tree/main/apps/extension/src) | 7,500 | Can a website obtain a login, or a click? |
 | 2 | `session`, `offline`, `pairing`, `recovery`, `sw` in [`apps/web/src`](https://github.com/Speicherstadt/kennwort/tree/main/apps/web/src) | 3,400 | Do keys stay in memory, and does the update check hold? |
 | 3 | `auth`, `account`, `sync`, `tenancy`, `oidc`, `audit` in [`apps/server/src`](https://github.com/Speicherstadt/kennwort/tree/main/apps/server/src) | 6,800 | Sign-in, roles, separation of companies |
+| 3 | `audit`, `links`, `webauthn`, `totp`, `leaks`, `headers` in [`packages/core/src`](https://github.com/Speicherstadt/kennwort/tree/main/packages/core/src) | 1,800 | Is a forged audit log noticed? Do link secrets stay off the server? |
 | 4 | `import`, `export` in [`packages/core/src`](https://github.com/Speicherstadt/kennwort/tree/main/packages/core/src) | 5,100 | Parsers for foreign files |
+| 4 | [`apps/cli`](https://github.com/Speicherstadt/kennwort/tree/main/apps/cli) | 1,100 | Handling of secrets in the terminal and in files |
 | 4 | [`apps/mobile`](https://github.com/Speicherstadt/kennwort/tree/main/apps/mobile) | 3,400 | Autofill and the bridge to the web view; better after a first release |
 
-Priority 1 alone is about 14,500 lines. What the table leaves out is mostly interface.
+Priority 1 alone is about 14,500 lines. The table leaves out the interface and the smaller parts of
+the server, such as notifications and backups.
 
 ## Build and test { #bauen-und-testen }
 
