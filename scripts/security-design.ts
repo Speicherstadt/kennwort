@@ -3,10 +3,13 @@
  * threat and crypto rule of the plan has a protocol, every protocol names the attacks it stops.
  */
 
+/** A heading without the anchor written after it: `## Title { #anchor }` */
+const title = (line: string) => line.replace(/\s*\{ #[^}]*\}\s*$/, "").trim();
+
 /** The lines of a Markdown section, from its heading to the next heading of the same level */
 export const section = (markdown: string, heading: string): string[] => {
   const lines = markdown.split("\n");
-  const start = lines.findIndex((line) => line.trim() === heading);
+  const start = lines.findIndex((line) => title(line) === heading);
   if (start === -1) return [];
   const level = heading.split(" ")[0] ?? "";
   const end = lines.findIndex(

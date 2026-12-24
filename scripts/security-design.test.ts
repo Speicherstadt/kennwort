@@ -84,6 +84,12 @@ describe("section", () => {
   });
 });
 
+describe("section with anchors", () => {
+  it("finds a heading that has its anchor written after it", () => {
+    expect(section("## A { #a-b }\nx\n## C { #c }\ny", "## A")).toEqual(["x"]);
+  });
+});
+
 describe("tableColumn", () => {
   it("reads only the first table of the lines", () => {
     expect(tableColumn(["| A |", "| --- |", "| x |", "", "| B |", "| --- |", "| y |"])).toEqual([
