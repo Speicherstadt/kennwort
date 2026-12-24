@@ -139,10 +139,11 @@ const firefox = {
     gecko: {
       id: GECKO_ID,
       strict_min_version: FIREFOX_MIN_VERSION,
-      // Nothing goes to the developer or a third party: the popup talks only to the company's own
-      // server, which the user enters, and sends it only ciphertexts, public keys and a signature
-      // (P-02, P-15); the address of the tab never leaves the popup
-      data_collection_permissions: { required: ["none"] },
+      // The popup talks only to the company's own server, which the user enters, and sends it only
+      // ciphertexts, public keys and a signature (P-02, P-15). Mozilla still counts that as
+      // transmission: any data "handled outside of the add-on or the local browser", with no
+      // exception for encrypted data or a server of one's own (Add-on Policies, 6; #278)
+      data_collection_permissions: { required: ["authenticationInfo"] },
     },
     gecko_android: { strict_min_version: FIREFOX_ANDROID_MIN_VERSION },
   },
