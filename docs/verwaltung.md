@@ -93,7 +93,7 @@ meldet die Seite es neu.
 
 Auch wenn alles grün ist, weißt du nicht,
 
-- ob am Ende etwas fehlt, was dein Konto noch nie gesehen hat: Die neuesten Ereignisse kann der
+- ob am Ende etwas fehlt, wovon dieses Gerät noch nichts weiß: Die neuesten Ereignisse kann der
   Server zurückhalten;
 - ob der Server alles aufgeschrieben und nichts erfunden hat: Die meisten Zeilen schreibt er selbst.
   Nur Exporte, Wiederherstellungen, erneuerte Schlüssel und geöffnete Notfallzugriffe hat ein Gerät

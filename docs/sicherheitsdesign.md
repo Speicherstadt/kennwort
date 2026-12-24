@@ -3280,7 +3280,7 @@ oder genau zwischen zweien weglässt, ist eine Lücke; hört er vor der Nummer 0
 Gefiltert wird nur auf dem Gerät, über die geprüften Zeilen; einen Filter am Server gibt es nicht, denn
 eine Zeile, die er weglässt, sähe dann aus wie eine, die nicht passt. Länge und letzter Hash liegen
 danach im Kontozustand (`auditSeen`), und die Seite lädt beim nächsten Mal mindestens bis dorthin: Ein
-gekürztes oder neu berechnetes Log fällt auf jedem Gerät des Kontos auf. Dieser Vergleich
+gekürztes oder neu berechnetes Log fällt auf jedem Gerät auf, das diesen Stand kennt. Dieser Vergleich
 (`compareSeen`) läuft getrennt von der Kette: Weicht das Log vom gemerkten Stand ab, lädt und prüft die
 Seite es trotzdem bis zur Nummer 0 und meldet beides, auch im JSON-Export (`problem` für die Kette,
 `seenBefore` für den Vergleich). Ein eingespieltes Backup verdeckt so keine geänderte Zeile. Sehen zwei
@@ -3297,8 +3297,11 @@ lädt das Log neu bis dorthin und meldet, was dann nicht passt. Dasselbe prüft 
 Exports; lässt sich das Log dabei nicht noch einmal laden, gibt es keine Datei. Den Stand eines anderen
 Geräts behält das Gerät danach auch selbst. Nicht abgewehrt: Der Server liefert dem Gerät einen älteren
 Kontozustand (seine Frische beweist nichts, [P-03](#p-03-entsperren)) oder gar keinen. Dann erfährt es
-vom neueren Stand nichts, und nur ein Gerät, das ihn schon gemerkt hat, bemerkt den Widerspruch. Öffnet
-es die Seite, markiert es die Gabelung sofort im Kontozustand, und alle Geräte melden sie. Hat es davor
+vom neueren Stand nichts, und nur ein Gerät, das ihn schon gemerkt hat, bemerkt den Widerspruch. Zeigt
+der Server ihm das gegabelte Log, meldet es die Gabelung und markiert sie im Kontozustand. Die anderen
+Geräte melden sie, sobald sie diesen Kontozustand bekommen; auch den kann der Server ablehnen oder
+zurückhalten. Hat eine Person inzwischen auf einem anderen Gerät einen neuen Stand angenommen, übernimmt
+das Gerät diesen, statt weiter zu warnen. Hat es vor dem Öffnen
 schon den längeren, gegabelten Stand übernommen (etwa beim Entsperren), fehlt ihm das Log zum
 Vergleichen, und der längere gewinnt.
 
@@ -3345,7 +3348,8 @@ keine Datei.
 
 **Was die Kette nicht beweist:** Zeilen ohne Signatur schreibt der Server selbst; er kann ein Ereignis
 von Anfang an weglassen, erfinden oder mit falscher Zeit eintragen. Neue Ereignisse kann er
-zurückhalten, solange kein Gerät des Kontos sie gesehen hat, und zwei Konten verschiedene Logs zeigen:
+vor jedem Gerät zurückhalten, das den Stand mit ihnen nicht kennt, auch wenn ein anderes Gerät des
+Kontos sie gesehen hat (älterer Kontozustand, siehe oben), und zwei Konten verschiedene Logs zeigen:
 Die Konten vergleichen ihre Stände nicht untereinander. Die Seite sagt das unter „Was die Prüfung nicht
 beweist“.
 

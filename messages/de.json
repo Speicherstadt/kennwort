@@ -1585,7 +1585,7 @@
     }
   ],
   "audit_limits_title": "Was die Prüfung nicht beweist",
-  "audit_limits_tail": "Die neuesten Ereignisse kann der Server zurückhalten, solange dein Konto sie noch nicht gesehen hat.",
+  "audit_limits_tail": "Die neuesten Ereignisse kann der Server zurückhalten, solange dieses Gerät noch nichts von ihnen weiß.",
   "audit_limits_server": "Die meisten Zeilen schreibt der Server selbst. Lässt er ein Ereignis von Anfang an weg oder erfindet eines, passt die Kette trotzdem. Nur Exporte, Wiederherstellungen, erneuerte Schlüssel und geöffnete Notfallzugriffe hat ein Gerät unterschrieben; die kann er nicht erfinden, ohne dass es hier auffällt.",
   "audit_limits_time": "Die Zeiten sind die Uhr des Servers.",
   "audit_problem_title": "Das Protokoll stimmt nicht.",

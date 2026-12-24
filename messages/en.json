@@ -1585,7 +1585,7 @@
     }
   ],
   "audit_limits_title": "What the check does not prove",
-  "audit_limits_tail": "The server can hold back the newest events as long as your account has not seen them.",
+  "audit_limits_tail": "The server can hold back the newest events as long as this device does not know of them.",
   "audit_limits_server": "The server writes most lines itself. If it leaves out an event from the start or makes one up, the chain still fits. Only exports, recoveries, renewed keys and opened emergency access were signed by a device; it cannot make those up without it showing here.",
   "audit_limits_time": "The times are the server's clock.",
   "audit_problem_title": "The log is wrong.",
