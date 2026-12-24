@@ -172,9 +172,8 @@ const appendLog = (
   if (!checked.ok) return refused(checked.error);
   if (wrappedKeys && !keysFitMembers(checked.value.members, wrappedKeys))
     return json({ error: "invalid" }, 400);
+  // After a deletion nobody is a member (roleOf), so nobody reads what the vault still holds
   vault.log.push(entry);
-  // A deleted vault keeps its log only, as on the server
-  if (entry.action === "delete") vault.entries.clear();
   return json({ seq: entry.seq }, 201);
 };
 
