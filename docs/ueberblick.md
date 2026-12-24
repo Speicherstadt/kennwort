@@ -5,7 +5,7 @@ description: >-
   Betrieben. Web-App, Browser-Extension und App, ohne Kosten pro Benutzer.
 ---
 
-# Kennwort – alle Funktionen im Detail
+# Kennwort – alle Funktionen im Detail { #kennwort-alle-funktionen-im-detail }
 
 **Die Zugänge deines Teams – nur für euch lesbar, auf deinem eigenen Server.**
 
@@ -32,7 +32,7 @@ Ende-zu-Ende-verschlüsselt, mit Post-Quanten-Schutz, Open Source und ohne Koste
     bestätigte Mitglieder, Lea wartet auf die Bestätigung, und ihre Passphrasen kennt niemand. Gib
     dort keine echten Passwörter ein.
 
-## Was Kennwort kann
+## Was Kennwort kann { #was-kennwort-kann }
 
 - **Tresore fürs Team**: Logins, Notizen, WLAN, Karten, SSH- und API-Schlüssel, Einmal-Codes und
   Passkeys in [Tresoren](tresore.md) mit Rollen und Zugriff auf Zeit.
@@ -50,7 +50,7 @@ Ende-zu-Ende-verschlüsselt, mit Post-Quanten-Schutz, Open Source und ohne Koste
 - **Umzug in Minuten**: Import aus Bitwarden, 1Password, LastPass, KeePass, Team Password Manager,
   Passbolt und den Browsern, direkt auf deinem Gerät ([Import und Export](import-export.md)).
 
-## Rundgang
+## Rundgang { #rundgang }
 
 Die Web-App zeigt am Rechner Liste und Eintrag nebeneinander, mit der Seitenleiste für Tresore (dein
 persönlicher zuerst, dann die geteilten mit der Zahl ihrer Personen); am Handy einen Bildschirm nach
@@ -103,7 +103,7 @@ Am Handy und im Popup der Extension (360 × 600):
   <img src="assets/screenshots/popup-extension-light.webp" alt="Das Popup der Extension mit dem Login für die Seite" width="200">
 </picture>
 
-## Was Kennwort verspricht
+## Was Kennwort verspricht { #was-kennwort-verspricht }
 
 Kennwort ist gegen einen Server gebaut, der selbst angegriffen wird:
 
@@ -123,7 +123,7 @@ Kennwort ist gegen einen Server gebaut, der selbst angegriffen wird:
 Die Einzelheiten stehen im [Sicherheitsdesign](sicherheitsdesign.md), was der Server über dich
 speichert unter [Datenschutz](datenschutz.md).
 
-## Installation
+## Installation { #installation }
 
 Ein Container mit Caddy davor für TLS, mit Docker Compose oder Podman Quadlet:
 
@@ -138,6 +138,6 @@ docker compose up -d
 Danach legst du mit dem Einrichtungs-Code deine Firma an. Alles Weitere: [Installation](installation.md),
 [Backups](backup.md), [Updates](updates.md) und [Verwaltung](verwaltung.md).
 
-## Fragen
+## Fragen { #fragen }
 
 Kosten, Umzug, vergessene Passphrase: Antworten stehen in der [FAQ](faq.md).

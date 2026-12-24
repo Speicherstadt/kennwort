@@ -5,13 +5,13 @@ description: >-
   Weber Haustechnik, seine Ziele, die Ergebnisse und wie man ihn selbst laufen lässt.
 ---
 
-# Lasttest
+# Lasttest { #lasttest }
 
 Jedes geöffnete Gerät hält eine Verbindung zum Server offen (Server-Sent Events) und hört, sobald
 jemand einen Eintrag in einem gemeinsamen Tresor ändert. Der Lasttest prüft, dass das auch mit
 vielen Geräten zugleich schnell bleibt.
 
-## Was er tut
+## Was er tut { #was-er-tut }
 
 1. Er startet den Server in einem eigenen Prozess auf Port 28750 mit einer frischen Datenbank und
    dem Tresor „Büro“ von Weber Haustechnik samt signiertem Mitglieder-Log (Jonas verwaltet, Anna
@@ -35,7 +35,7 @@ Die Sitzungen sind feste Test-Token statt einer Anmeldung: Gemessen werden Sync 
 Argon2id beim Anmelden. Sonst ist es dieselbe App wie im Betrieb, hinter `Bun.serve` wie in
 `main.ts`.
 
-## Ziele
+## Ziele { #ziele }
 
 | Messwert | Ziel |
 | --- | --- |
@@ -47,7 +47,7 @@ Argon2id beim Anmelden. Sonst ist es dieselbe App wie im Betrieb, hinter `Bun.se
 
 Warum diese Werte, steht im [Projektplan](plan.md) unter „Entscheidungen“.
 
-## Ergebnisse
+## Ergebnisse { #ergebnisse }
 
 Lauf vom 23. November 2026 auf einer Linux-Maschine mit vier Kernen, 100 Geräte, 335 Schreibvorgänge,
 33 165 erwartete Ankünfte:
@@ -64,7 +64,7 @@ Lauf vom 23. November 2026 auf einer Linux-Maschine mit vier Kernen, 100 Geräte
   Abgleichen meldet (mehrere Sekunden), misst vor allem den Test selbst: Er prüft die Signaturen
   aller hundert Geräte in einem Prozess. Darum ist dafür kein Ziel gesetzt.
 
-### Gefundener Engpass
+### Gefundener Engpass { #gefundener-engpass }
 
 Der erste Lauf verfehlte die Ziele: Jedes Schreiben las für jeden offenen Stream einzeln das
 Mitglieder-Log des Tresors und schaute nach, ob die Person die Firma verlassen hat. Ein Schreiben
@@ -77,7 +77,7 @@ nach dem Log, die die Firma nicht verlassen haben), und jeder Stream prüft nur 
 Ein Schreiben kostet nun rund 2,5 ms, gleich ob ein Gerät zuhört oder hundert. Wer aus dem Tresor
 entfernt wird oder die Firma verlässt, hört weiterhin nichts mehr; das prüfen die bisherigen Tests.
 
-## Selbst laufen lassen
+## Selbst laufen lassen { #selbst-laufen-lassen }
 
 Im Repository, nach `bun install`:
 

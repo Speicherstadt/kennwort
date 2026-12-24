@@ -5,7 +5,7 @@ description: >-
   in einem Konto – für Handwerksbetriebe und IT-Dienstleister, die Zugänge ihrer Kunden verwalten.
 ---
 
-# Handwerk und IT-Dienstleister
+# Handwerk und IT-Dienstleister { #handwerk-und-it-dienstleister }
 
 Wer Heizungen, Netzwerke oder Server für Kunden einrichtet, hat ständig mit fremden Zugängen zu
 tun: der Router der Heizungsanlage, das WLAN im Laden, das Admin-Konto der Telefonanlage. Kennwort
@@ -13,7 +13,7 @@ hilft an drei Stellen: ein Etikett am Gerät führt zum richtigen Eintrag, am En
 der Tresor an den Kunden, und wer für mehrere Firmen arbeitet, wechselt zwischen ihnen, ohne sich
 neu anzumelden.
 
-## QR-Etiketten
+## QR-Etiketten { #qr-etiketten }
 
 Öffne einen Eintrag und wähle **Etikett**. Du siehst eine Vorschau mit QR-Code und Beschriftung:
 
@@ -29,7 +29,7 @@ Kennwort; gezeigt wird der Eintrag erst nach dem Entsperren und nur, wenn das Ko
 Wer das Etikett fotografiert, kommt damit an nichts heran. Der Code entsteht auf deinem Gerät, an
 den Server geht dabei nichts.
 
-## Mehrere Firmen in einem Konto
+## Mehrere Firmen in einem Konto { #mehrere-firmen-in-einem-konto }
 
 Ein IT-Dienstleister betreut viele Firmen, ein Handwerker ist oft auch in der Firma seines Kunden
 eingetragen. Unter **Einstellungen → Firmen** siehst du alle Firmen deines Kontos und wechselst mit
@@ -65,7 +65,7 @@ Gut zu wissen:
 - Über den Anmeldedienst (OpenID Connect) bist du in einer Firma; weitere Firmen kommen über
   Einladungen.
 
-## Übergabe an den Kunden
+## Übergabe an den Kunden { #ubergabe-an-den-kunden }
 
 Am Ende eines Auftrags gehören die Zugänge dem Kunden. So gibst du ihm einen Tresor:
 

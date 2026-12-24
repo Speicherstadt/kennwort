@@ -5,7 +5,7 @@ description: >-
   die App für Android (noch auf keinem Gerät erprobt) mit systemweitem Ausfüllen; der Code für iOS liegt bereit.
 ---
 
-# Handy und App
+# Handy und App { #handy-und-app }
 
 Am Handy gibt es Kennwort auf zwei Wegen, dauerhaft nebeneinander: die Web-App, die du ohne App
 Store installierst, und eine App für Android und iOS, die in allen Apps ausfüllt. In Firefox für
@@ -17,7 +17,7 @@ Android läuft zusätzlich die [Browser-Extension](extension.md).
 | Extension in Firefox für Android ab 142 | da | Inline-Menü zeigt Treffer; kopieren aus dem Popup |
 | App für Android und iOS | unter Android mit dem Server verbunden und mit Autofill-Dienst, noch ohne Release (letzte Bauphase) | unter Android in anderen Apps und Browsern; iOS und Passkeys folgen |
 
-## Die Web-App
+## Die Web-App { #die-web-app }
 
 Öffne die Adresse deines Kennwort-Servers im Browser und installiere sie:
 
@@ -33,14 +33,14 @@ und liest deine Einträge ([Ohne Verbindung](konto.md#ohne-verbindung)).
 Die Web-App passt für Aushilfen, geteilte Geräte, Baustellen-Tablets und alle, die nichts
 installieren wollen oder dürfen.
 
-## Die App
+## Die App { #die-app }
 
 Die App für Android und iOS ist die letzte Bauphase im [Projektplan](plan.md#handy-und-mobile-app).
 Sie ist eine Tauri-3-App (3.0.0-alpha.6; Tauri 3 ist noch nicht stabil) in `apps/mobile`, die genau
 den Build der Web-App zeigt, mit derselben Oberfläche und derselben
 [Kryptografie](kryptografie.md).
 
-### Stand
+### Stand { #stand }
 
 | Was | Android | iOS |
 | --- | --- | --- |
@@ -54,7 +54,7 @@ den Build der Web-App zeigt, mit derselben Oberfläche und derselben
 
 Bis zum ersten Release ist die Web-App der Weg am Handy.
 
-### Mit dem Server verbinden
+### Mit dem Server verbinden { #mit-dem-server-verbinden }
 
 Beim ersten Start fragt die App nach der Adresse deines Kennwort-Servers, wie die
 [Extension](extension.md): Sie steht auf deinem Notfall-Blatt (Recovery Kit), etwa
@@ -79,7 +79,7 @@ Protokolliert wird davon nichts.
 Noch nicht in der App: die Anmeldung über den Identitätsanbieter deiner Firma (OIDC). Auf dem
 iPhone fehlt die Verbindung noch ganz, sie kommt mit dem Bau auf dem Mac.
 
-### Backup und neues Handy
+### Backup und neues Handy { #backup-und-neues-handy }
 
 Die App liegt nicht im Backup von Android. Auf dem Handy stehen dein Geräteschlüssel (Secret Key) und die
 Offline-Kopie deiner Tresore, und der Geräteschlüssel soll nur auf deinen Geräten und auf dem Notfall-Blatt
@@ -99,7 +99,7 @@ Ein neues Handy richtest du so ein:
 Deine Einträge liegen verschlüsselt auf dem Server und sind danach wieder da; verloren geht durch
 den Umzug nichts. Das alte Handy meldest du unter [Geräte](konto.md#gerate) ab.
 
-### Ausfüllen in anderen Apps
+### Ausfüllen in anderen Apps { #ausfullen-in-anderen-apps }
 
 Unter Android füllt Kennwort Benutzername und Passwort in anderen Apps und in Browsern aus.
 Einschalten: **Einstellungen → Passwörter, Passkeys und Konten** (je nach Gerät auch **System →
@@ -134,7 +134,7 @@ dem Gerät ablegen, und das [Sicherheitsdesign](sicherheitsdesign.md#p-17-ausful
 erst mit einer eigenen, geprüften Regel. Einmal-Codes füllt Kennwort nicht aus; die kopierst du aus
 dem Eintrag.
 
-### Zwischenablage und Bildschirmschutz
+### Zwischenablage und Bildschirmschutz { #zwischenablage-und-bildschirmschutz }
 
 Kopierst du ein Passwort, einen Einmalcode oder ein anderes Feld, leert Kennwort die
 Zwischenablage wieder: die App unter Android nach 30 Sekunden, die Web-App nach 30 Sekunden oder
@@ -173,7 +173,7 @@ mit deinem nächsten Klick danach. Der Hinweis nach dem Kopieren sagt, was gilt.
   Zwischenablage ([Extension](extension.md#einmalcodes)).
 - **App unter iOS**: kopiert vorerst wie die Web-App im Browser.
 
-### Updates der App
+### Updates der App { #updates-der-app }
 
 Die App lädt nie Code von einem Server. Ihre Oberfläche liegt fertig gebaut in der App, und neue
 Versionen kommen nur als ganzes App-Paket, signiert mit dem Schlüssel des Kennwort-Projekts: unter
@@ -188,7 +188,7 @@ Server und zurück.
 Die Inhaltsrichtlinie (CSP) der App ist mindestens so streng wie die der Web-App: dieselben Regeln,
 dazu nur der interne Kanal zwischen Oberfläche und App; der Server kommt darin nicht vor. Ein Test vergleicht beide bei jedem Lauf.
 
-### Selbst bauen
+### Selbst bauen { #selbst-bauen }
 
 Die App baut aus dem Repository heraus:
 
@@ -211,7 +211,7 @@ Anmeldeformular den Vorschlag bekommt und vor dem Entsperren nichts ausgefüllt 
 Merge auf. Das Ausfüllen nach dem Entsperren prüft vor einem Release eine Person auf einem echten
 Handy.
 
-### iOS auf einem Mac
+### iOS auf einem Mac { #ios-auf-einem-mac }
 
 Die iOS-App baut kein automatischer Lauf; das macht ein Mensch auf einem Mac. Das Projekt in
 `apps/mobile/src-tauri/gen/apple` ist aus der Vorlage von Tauri angelegt, aber noch nie gebaut.
@@ -226,7 +226,7 @@ Auf dem Mac:
 4. In Xcode das Team für die Signatur wählen (`bundle.iOS.developmentTeam` in
    `src-tauri/tauri.conf.json`) und die Bundle-ID `app.kennwort` im Apple-Konto anlegen.
 
-### iOS-AutoFill bauen
+### iOS-AutoFill bauen { #ios-autofill-bauen }
 
 Die AutoFill-Erweiterung (Credential Provider) liegt fertig geschrieben in
 `apps/mobile/plugins/autofill/ios`, aber noch nie übersetzt: Ohne Mac gibt es weder Xcode noch

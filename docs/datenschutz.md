@@ -5,14 +5,14 @@ description: >-
   herunterlädst und dein Konto löschst (DSGVO, Art. 15, 17 und 20).
 ---
 
-# Datenschutz
+# Datenschutz { #datenschutz }
 
 Kennwort ist Ende-zu-Ende-verschlüsselt: Der Server speichert verschlüsselte Einträge und Tresore, öffentliche Schlüssel und
 das, was er braucht, um Anfragen zu beantworten. Was verschlüsselt ist, kann er nicht lesen. Diese
 Seite sagt genau, was das ist, wie du es herunterlädst und wie du dein Konto löschst. In der App
 findest du dasselbe unter **Einstellungen → Datenschutz**.
 
-## Was der Server speichert
+## Was der Server speichert { #was-der-server-speichert }
 
 | Was | Wozu | Lesbar für den Server |
 | --- | --- | --- |
@@ -48,7 +48,7 @@ Wer keine IP-Adressen im Log speichern will, startet den Server mit
 niemand mehr automatisch. Token, Schlüssel und Passphrasen stehen in keinem Log. Das Log ist nicht
 Teil von „Daten herunterladen“; frag dafür den Betreiber.
 
-## Was der Server nie sieht
+## Was der Server nie sieht { #was-der-server-nie-sieht }
 
 - deine Passphrase, deinen Geräteschlüssel (Secret Key) und deinen Wiederherstellungsschlüssel (Recovery Key)
 - Passwörter, Benutzernamen, Adressen, Notizen und alle anderen Inhalte deiner Einträge
@@ -59,7 +59,7 @@ weil sie signiert sind.
 
 Wie das technisch gesichert ist, steht im [Sicherheitsdesign](sicherheitsdesign.md#p-15-was-der-server-sieht).
 
-## Daten herunterladen
+## Daten herunterladen { #daten-herunterladen }
 
 Unter **Einstellungen → Datenschutz → Daten herunterladen** lädst du alles, was der Server über dein
 Konto speichert, als JSON-Datei herunter (Auskunft und Datenübertragbarkeit nach Art. 15 und 20
@@ -70,7 +70,7 @@ ihrer ID.
 Deine Einträge selbst stehen im verschlüsselten [Export](import-export.md) der App, den nur ein Gerät
 machen kann. Exportieren dürfen Inhaber und Admins der Firma; als Mitarbeiter fragst du sie.
 
-## Konto löschen
+## Konto löschen { #konto-loschen }
 
 Unter **Einstellungen → Datenschutz → Konto löschen** löschst du dein Konto (Art. 17 DSGVO). Du
 bestätigst mit deiner Passphrase; eine falsche Passphrase löscht nichts. Danach vergisst das Gerät

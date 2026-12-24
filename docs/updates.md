@@ -6,9 +6,9 @@ description: >-
   entsteht.
 ---
 
-# Updates
+# Updates { #updates }
 
-## Aktualisieren
+## Aktualisieren { #aktualisieren }
 
 Die Beispiele nennen eine feste Version des Images, nie `latest`: Ein Update geschieht, wenn du die
 Version anhebst, nicht von selbst.
@@ -42,7 +42,7 @@ Service Worker nimmt eine neue Version nur mit gültiger Signatur, passenden Has
 Folgenummer an ([Sicherheitsdesign](sicherheitsdesign.md#p-16-ausgelieferter-code)). Ein
 Server kann so keine ältere, signierte Version mit einer bekannten Lücke zurückspielen.
 
-## Zurück auf die alte Version
+## Zurück auf die alte Version { #zuruck-auf-die-alte-version }
 
 Eine ältere Version (ab 0.2.0) startet nicht auf einer Datenbank, die eine neuere migriert hat: Sie
 beendet sich mit `the database was migrated by a newer Kennwort` und nennt die Version, die die
@@ -74,7 +74,7 @@ gespeichert wurde, ist danach weg ([was die Geräte dann zeigen](backup.md#wiede
 `restore` legt die neuere Datenbank als `kennwort.db.replaced-<zeit>` daneben, statt sie zu
 löschen, und nimmt selbst kein Backup einer neueren Version an.
 
-## Tags des Images
+## Tags des Images { #tags-des-images }
 
 | Tag | Inhalt |
 | --- | --- |
@@ -83,7 +83,7 @@ löschen, und nimmt selbst kein Backup einer neueren Version an.
 | `latest` | das neueste Release |
 | `x.y.z-rc.N`, `next` | Vorabversionen; `latest` bleibt dabei |
 
-## Der Update-Hinweis
+## Der Update-Hinweis { #der-update-hinweis }
 
 Erscheint ein neueres Release, bekommen Inhaber und Admins jeder Firma auf dem Server einmal die
 Mitteilung „Eine neuere Version von Kennwort ist erschienen“, in der Glocke und, wo eingeschaltet,
@@ -118,7 +118,7 @@ Dann fragt der Server nie; Releases findest du unter
 [GitHub Releases](https://github.com/Speicherstadt/kennwort/releases), dort gibt es auch einen
 Atom-Feed.
 
-## Wie ein Release entsteht
+## Wie ein Release entsteht { #wie-ein-release-entsteht }
 
 Ein Release startest du unter **Actions → Bump version → Run workflow** mit `patch`, `minor` oder
 `major` (Release Candidates mit `preminor` und danach `prerelease`). Der Workflow hebt die Version in

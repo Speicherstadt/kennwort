@@ -18,7 +18,7 @@ hide:
 
 <p class="showcase-kicker">Passwortmanager für kleine Betriebe, selbst gehostet</p>
 
-# Die Zugänge deines Teams. Nur für euch lesbar.
+# Die Zugänge deines Teams. Nur für euch lesbar. { #die-zugange-deines-teams-nur-fur-euch-lesbar }
 
 <p class="showcase-claim">Tresore fürs Team, eine Browser-Extension, die erst nach deinem Klick
 ausfüllt, eine Web-App fürs Handy und eine Kommandozeile. Verschlüsselt wird auf dem Gerät – dein
@@ -47,7 +47,7 @@ Server kann eure Einträge nicht lesen.</p>
 <div markdown>
 <span class="showcase-kicker">Tresore</span>
 
-## Jeder sieht, was er braucht
+## Jeder sieht, was er braucht { #jeder-sieht-was-er-braucht }
 
 Ein persönlicher Tresor für jeden, geteilte Tresore für Büro, Baustelle oder Buchhaltung. Rollen
 und Zugriff auf Zeit.
@@ -62,7 +62,7 @@ und Zugriff auf Zeit.
 <div markdown>
 <span class="showcase-kicker">Einträge</span>
 
-## Mehr als Passwörter
+## Mehr als Passwörter { #mehr-als-passworter }
 
 Logins, Notizen, WLAN, Karten, SSH- und API-Schlüssel, Einmal-Codes und Passkeys. Für Externe ein
 [Einmal-Link](einmal-links.md), der abläuft und sich nur so oft öffnen lässt, wie du wählst.
@@ -77,7 +77,7 @@ Logins, Notizen, WLAN, Karten, SSH- und API-Schlüssel, Einmal-Codes und Passkey
 <div markdown>
 <span class="showcase-kicker">Team</span>
 
-## Niemand kommt heimlich dazu
+## Niemand kommt heimlich dazu { #niemand-kommt-heimlich-dazu }
 
 Jede Mitgliedschaft ist unterschrieben, und jedes Gerät prüft die Unterschriften. Ein Server, der
 einen Fremden in einen Tresor schmuggeln will, fällt auf.
@@ -92,7 +92,7 @@ einen Fremden in einen Tresor schmuggeln will, fällt auf.
 <div markdown>
 <span class="showcase-kicker">Sicherheit</span>
 
-## Schwache Passwörter auf einen Blick
+## Schwache Passwörter auf einen Blick { #schwache-passworter-auf-einen-blick }
 
 Schwache, doppelte und geleakte Passwörter der Tresore, die du siehst, in einer Liste – mit dem
 Weg zum Ändern.
@@ -107,7 +107,7 @@ Weg zum Ändern.
 <div markdown>
 <span class="showcase-kicker">Mitteilungen</span>
 
-## Du erfährst, was sich ändert
+## Du erfährst, was sich ändert { #du-erfahrst-was-sich-andert }
 
 Anna bittet um Zugriff auf einen Tresor, eine Einladung wurde angenommen, ein Einmal-Link wurde
 abgerufen: Kennwort sagt dir Bescheid, wenn jemand auf dich wartet.
@@ -122,7 +122,7 @@ abgerufen: Kennwort sagt dir Bescheid, wenn jemand auf dich wartet.
 <div markdown>
 <span class="showcase-kicker">Browser-Extension</span>
 
-## Ausfüllen erst nach deinem Klick
+## Ausfüllen erst nach deinem Klick { #ausfullen-erst-nach-deinem-klick }
 
 Treffer nur für den exakten Host, nie in fremde iFrames. Neue Logins speichern, Passkeys nutzen,
 eine Warnung, wenn du ein gespeichertes Passwort auf einer Seite eintippst, die nicht zu ihm passt.
@@ -136,7 +136,7 @@ eine Warnung, wenn du ein gespeichertes Passwort auf einer Seite eintippst, die 
 <div class="showcase-center" markdown>
 <span class="showcase-kicker">Am Handy</span>
 
-## Am Handy ein Bildschirm nach dem anderen
+## Am Handy ein Bildschirm nach dem anderen { #am-handy-ein-bildschirm-nach-dem-anderen }
 
 Die Web-App lässt sich installieren, mit Tab-Leiste unten. Die App für Android füllt in anderen
 Apps aus (noch auf keinem Gerät erprobt); der Code für iOS liegt bereit.
@@ -155,7 +155,7 @@ Apps aus (noch auf keinem Gerät erprobt); der Code für iOS liegt bereit.
 
 <div class="showcase-center" markdown>
 
-## Gebaut gegen einen bösartigen Server
+## Gebaut gegen einen bösartigen Server { #gebaut-gegen-einen-bosartigen-server }
 
 </div>
 
@@ -208,7 +208,7 @@ AGPL-3.0, reproduzierbare Builds, ein Container auf deinem Server ([Installation
 
 <div class="showcase-hero" markdown>
 
-## Für Handwerk, Büros und IT-Dienstleister
+## Für Handwerk, Büros und IT-Dienstleister { #fur-handwerk-buros-und-it-dienstleister }
 
 <p class="showcase-claim">QR-Etiketten für Geräte, Übergabe an den Kunden, mehrere Firmen in einem
 Konto: <a href="handwerk.html">Handwerk und IT-Dienstleister</a>.</p>

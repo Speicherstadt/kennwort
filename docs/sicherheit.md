@@ -6,7 +6,7 @@ description: >-
   und Admins – und was dabei dein Gerät verlässt.
 ---
 
-# Sicherheits-Übersicht
+# Sicherheits-Übersicht { #sicherheits-ubersicht }
 
 Die Seite **Sicherheit** zeigt auf einen Blick, welche Passwörter du ändern solltest. Du findest sie
 unter **Einstellungen → Sicherheit**, am Desktop ab einer breiten Ansicht auch in der Seitenleiste.
@@ -14,7 +14,7 @@ Alles darauf rechnet dein Gerät aus den Einträgen aus, die es ohnehin entschl�
 Tresore, die du lesen kannst. Einträge, die jemand mit dir geteilt hat, stehen nicht darin: Du
 kannst sie nur lesen, ändern muss sie jemand im Tresor, aus dem sie kommen.
 
-## Was die Seite zeigt
+## Was die Seite zeigt { #was-die-seite-zeigt }
 
 Oben stehen fünf Zahlen, darunter je eine Liste:
 
@@ -31,7 +31,7 @@ Oben stehen fünf Zahlen, darunter je eine Liste:
 Jede Zeile nennt den Titel und darunter, warum der Eintrag dort steht; ein Tipp auf den Titel öffnet
 den Eintrag. Ein Passwort zeigt die Seite nie.
 
-## Jetzt ändern
+## Jetzt ändern { #jetzt-andern }
 
 Neben jedem Eintrag mit Website steht **Jetzt ändern**, außer unter „Läuft bald ab“: Dort hilft
 kein neues Passwort, sondern ein späteres Ablaufdatum. Es öffnet in einem neuen Tab die Seite, die
@@ -51,7 +51,7 @@ landest du auf ihrer Startseite oder einer Fehlerseite und gehst von dort weiter
 
 Nach dem Ändern trägst du das neue Passwort im Eintrag ein; dann verschwindet er aus der Liste.
 
-## Prüfung gegen Datenlecks
+## Prüfung gegen Datenlecks { #prufung-gegen-datenlecks }
 
 Die Prüfung ist **aus**, bis du sie selbst einschaltest: unten auf der Seite, **Passwörter gegen
 bekannte Datenlecks prüfen**. Sie gilt nur für dein Konto, auf allen deinen Geräten; die Wahl steht
@@ -82,7 +82,7 @@ gar nichts davon hinausgeht, lässt die Prüfung aus.
 Prüfung für alle auf dem Server ab; dann sagt die Seite „Dein Kennwort-Server bietet die Prüfung
 nicht an“.
 
-## Monatsbericht
+## Monatsbericht { #monatsbericht }
 
 Inhaber und Admins sehen einmal im Monat oben auf der Seite den **Monatsbericht**: je Tresor, den
 ihr Gerät öffnen kann, wie viele Einträge er hat und wie viele davon schwach, mehrfach verwendet,

@@ -5,19 +5,19 @@ description: >-
   jedes Gerät prüft, bevor es einen Tresor öffnet.
 ---
 
-# Tresore
+# Tresore { #tresore }
 
 Jeder Eintrag liegt in einem Tresor. Ein Tresor hat einen eigenen Schlüssel, und nur seine
 Mitglieder bekommen ihn: verpackt an ihre bestätigten Schlüssel, so dass der Server ihn nie sieht.
 Auch der Name eines Tresors ist mit diesem Schlüssel verschlüsselt; der Server kennt nur seine
 Nummer und wer Mitglied ist.
 
-## Der persönliche Tresor
+## Der persönliche Tresor { #der-personliche-tresor }
 
 Beim ersten Öffnen legt Kennwort für dich den Tresor **Persönlich** an, sobald deine Schlüssel
 bestätigt sind – einmal, auch wenn du mehrere Geräte zugleich öffnest. In ihm bist nur du; was du dort ablegst, sieht niemand sonst in der Firma.
 
-## Einen Tresor anlegen
+## Einen Tresor anlegen { #einen-tresor-anlegen }
 
 Unter **Team → Tresore** (Team ist der dritte Punkt der Navigation; auf dem Desktop auch über
 **Alle Tresore** in der Seitenleiste) stehen links alle geteilten Tresore, in denen du Mitglied bist,
@@ -26,7 +26,7 @@ und darunter dein persönlicher Tresor (**Nur für dich**).
 Mit **Neuer Tresor** gibst du einen Namen ein und wählst **Tresor anlegen**. Wer einen Tresor
 anlegt, verwaltet ihn.
 
-## Umbenennen und löschen
+## Umbenennen und löschen { #umbenennen-und-loschen }
 
 Wer einen Tresor verwaltet, findet beides im Menü **⋯** oben rechts am Tresor:
 
@@ -46,7 +46,7 @@ Tresore haben **keinen Papierkorb**: Ein gelöschter Tresor lässt sich nicht zu
 vom Betreiber des Servers. Wer nur einzelne Einträge loswerden will, löscht die Einträge. Der
 persönliche Tresor lässt sich nicht löschen.
 
-## Mitglieder eines Tresors
+## Mitglieder eines Tresors { #mitglieder-eines-tresors }
 
 Wählst du einen Tresor in der Liste, siehst du rechts seine Mitglieder, geordnet nach ihrer Rolle:
 
@@ -79,7 +79,7 @@ Tresor erneut Zugriff anfragen; Freigeben verlängert dann seinen Zugriff ohne E
 Hat ein anderes Gerät den Tresor gerade geändert, lädt Kennwort den neuen Stand und bittet dich,
 die Änderung noch einmal zu machen.
 
-## Wenn jemand geht
+## Wenn jemand geht { #wenn-jemand-geht }
 
 **Aus dem Tresor entfernen** macht auf dem Gerät des Verwalters vier Dinge in einem Zug:
 
@@ -107,7 +107,7 @@ Bis der Schlüssel gewechselt ist, kennt die entfernte Person noch den aktuellen
 alle Geräte oben den Hinweis, dass im Tresor ein Schlüsselwechsel aussteht, und niemand kann dort
 etwas anlegen oder ändern. Lesen geht weiter, auch ohne Verbindung.
 
-## Zugriff anfragen
+## Zugriff anfragen { #zugriff-anfragen }
 
 Schickt dir jemand den Link zu einem Tresor, in dem du nicht Mitglied bist, zeigt Kennwort **Kein
 Zugriff** und nichts vom Tresor. Mit **Zugriff anfragen** landet deine Anfrage bei seinen
@@ -117,7 +117,7 @@ Verwaltern: Am Tresor in der Liste erscheint ein Zähler, und über den Mitglied
 verpackt erst das Gerät eines Verwalters an deine bestätigten Schlüssel. Freigeben geht darum nur,
 wenn deine Schlüssel schon bestätigt sind.
 
-## Was dein Gerät prüft
+## Was dein Gerät prüft { #was-dein-gerat-pruft }
 
 Zu jedem Tresor gehört ein Protokoll: Wer ihn angelegt hat, wer aufgenommen, geändert oder
 entfernt wurde, jeweils von einem Verwalter signiert. Dein Gerät prüft das ganze Protokoll, bevor

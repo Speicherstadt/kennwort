@@ -6,13 +6,13 @@ description: >-
   andere Apps per Deep Link auf Tresore und Einträge verweisen.
 ---
 
-# Anmeldedienst und Deep Links
+# Anmeldedienst und Deep Links { #anmeldedienst-und-deep-links }
 
 Hat deine Firma schon einen Anmeldedienst – Keycloak, Authentik, Entra ID oder in der
 Speicherstadt-Suite Kontext –, kann Kennwort ihn nutzen. Das ist ein Zusatz: Kennwort hat weiter
 eigene Konten mit Passphrase, Geräteschlüssel (Secret Key) und Passkey.
 
-## Was der Anmeldedienst darf – und was nicht
+## Was der Anmeldedienst darf – und was nicht { #was-der-anmeldedienst-darf-und-was-nicht }
 
 Kennwort verschlüsselt Ende-zu-Ende. Daran ändert der Anmeldedienst nichts:
 
@@ -27,14 +27,14 @@ Kennwort verschlüsselt Ende-zu-Ende. Daran ändert der Anmeldedienst nichts:
 
 Wie das im Einzelnen geschützt ist, steht im [Sicherheitsdesign](sicherheitsdesign.md#p-25-anmeldung-uber-openid-connect).
 
-## Für alle: Konto verknüpfen
+## Für alle: Konto verknüpfen { #fur-alle-konto-verknupfen }
 
 Unter **Einstellungen → Anmeldedienst** verknüpfst du dein Konto mit deiner Anmeldung beim
 Anmeldedienst. Kennwort erkennt dich am festen Kennzeichen des Anmeldedienstes (`sub`), nie an
 deiner Mail-Adresse. Wer beim Anmeldedienst gesperrt wird, kommt mit Passphrase weiter in Kennwort:
 Entferne die Person unter **Team → Mitglieder** aus der Firma.
 
-## Neue Personen aufnehmen
+## Neue Personen aufnehmen { #neue-personen-aufnehmen }
 
 1. Eine Inhaberin oder ein Admin schaltet unter **Einstellungen → Anmeldedienst** „Neue Personen
    über … aufnehmen“ ein und gibt den **Link zum Beitreten** weiter.
@@ -49,7 +49,7 @@ Entferne die Person unter **Team → Mitglieder** aus der Firma.
 Bis dahin hat die neue Person keinen Tresor der Firma und kann keinen bekommen. Ein Konto, das
 jemand anderes untergeschoben hat, hätte einen anderen Code.
 
-## Für Betreiber: Einstellungen
+## Für Betreiber: Einstellungen { #fur-betreiber-einstellungen }
 
 Den Anmeldedienst stellt der Betreiber des Servers ein:
 
@@ -66,26 +66,26 @@ Weiterleitungsadresse `https://<deine Kennwort-Adresse>/auth/oidc/callback` (aus
 `KENNWORT_PUBLIC_URL`). Kennwort verlangt PKCE (S256) und ein signiertes ID-Token (RS256, PS256,
 ES256 oder EdDSA). Das Client-Geheimnis steht nie im Log und geht nie an einen Browser.
 
-### Keycloak
+### Keycloak { #keycloak }
 
 - Client anlegen: *Client authentication* an, *Standard flow* an, *Valid redirect URIs* wie oben,
   unter *Advanced* „Proof Key for Code Exchange Code Challenge Method“ auf `S256`.
 - `KENNWORT_OIDC_ISSUER=https://sso.example.de/realms/<realm>`
 
-### Authentik
+### Authentik { #authentik }
 
 - *Applications → Providers → OAuth2/OpenID Provider*, *Client type* „Confidential“, Redirect URI
   wie oben, Signierschlüssel auswählen (sonst signiert Authentik mit HS256, das Kennwort ablehnt).
 - `KENNWORT_OIDC_ISSUER=https://auth.example.de/application/o/<slug>/` (mit Schrägstrich am Ende,
   genau wie in der Discovery).
 
-### Microsoft Entra ID
+### Microsoft Entra ID { #microsoft-entra-id }
 
 - *App registrations → New registration*, Plattform „Web“, Redirect URI wie oben; unter
   *Certificates & secrets* ein Client-Geheimnis.
 - `KENNWORT_OIDC_ISSUER=https://login.microsoftonline.com/<tenant-id>/v2.0`
 
-## Deep Links
+## Deep Links { #deep-links }
 
 Andere Apps können auf einen Tresor oder Eintrag verweisen, nur über seine ID:
 
@@ -96,7 +96,7 @@ Andere Apps können auf einen Tresor oder Eintrag verweisen, nur über seine ID:
 Ein Link trägt nie ein Geheimnis und öffnet nichts von selbst: Ist Kennwort gesperrt, kommt zuerst
 das Entsperren, und danach siehst du nur, was du ohnehin lesen darfst.
 
-## Noch nicht da
+## Noch nicht da { #noch-nicht-da }
 
 **SCIM** zum Anlegen und Entfernen von Konten aus dem Anmeldedienst ist zurückgestellt. Kennwort
 könnte ein Konto ohnehin nicht selbst entfernen, denn den Schlüsselwechsel macht das Gerät eines

@@ -5,14 +5,14 @@ description: >-
   Quellen, auf die sich jedes Detail stützt.
 ---
 
-# Entwicklung
+# Entwicklung { #entwicklung }
 
 Wie ein Beitrag entsteht, steht unter [Mitwirken](mitwirken.md), was als Nächstes gebaut wird in der
 [Bauliste](https://github.com/Speicherstadt/kennwort/blob/main/BAULISTE.md), warum es so gebaut ist im
 [Projektplan](plan.md). Die Befehle für alle Prüfungen und die Ports für Tests stehen im Skill
 [`checks`](https://github.com/Speicherstadt/kennwort/blob/main/.agents/skills/checks/SKILL.md).
 
-## Aufbau
+## Aufbau { #aufbau }
 
 Ein Monorepo mit Bun-Workspaces; welches Paket was enthält, steht im
 [README](https://github.com/Speicherstadt/kennwort#entwicklung). `packages/crypto` nutzt nur `@noble/*`, die
@@ -25,16 +25,16 @@ absichtlich falsch verhält, spielt die Angriffe der ETH-Studie nach
 
 Testdaten: die Firma „Weber Haustechnik“ mit Jonas, Anna, Sandra, Max, Tim und Lea.
 
-## Konventionen
+## Konventionen { #konventionen }
 
-### Sprache
+### Sprache { #sprache }
 
 - Code, Kommentare und Commits auf Englisch; `README.md` und `docs/` nur auf Deutsch.
 - Die App auf Deutsch und Englisch über Paraglide (`messages/de.json`, `messages/en.json`), für jeden Text
   jeder Oberfläche, auch in der Extension und der Mobile-App, denn alle teilen `packages/ui`. `_locales/`
   nur für das, was Browser und Stores lesen (Name, Beschreibung und Texte des Manifests der Extension).
 
-### Technik
+### Technik { #technik }
 
 Die Technik folgt `tech-stack.md` in firsttris/workflows, mit vier Abweichungen, die der
 [Projektplan](plan.md#stack) begründet: Solid 2 statt React auch für die Web-App, kein TanStack Start und kein
@@ -46,7 +46,7 @@ Die Oberfläche im Stil von shadcn ohne Komponenten-Bibliothek: natives `<dialog
 CSS Anchor Positioning, eigene `cn()` und `variants()`, Tailwind 4, Geist und Zinc-Tokens; die Einzelheiten
 stehen in [`DESIGN.md`](https://github.com/Speicherstadt/kennwort/blob/main/DESIGN.md).
 
-### Code-Stil
+### Code-Stil { #code-stil }
 
 - Clean Code, funktional geschrieben: klare Namen, kleine Funktionen, die eine Sache tun, Abhängigkeiten werden
   übergeben, keine Doppelungen und kein toter Code, Kommentare sagen warum. Die Ideen hinter SOLID und den
@@ -60,7 +60,7 @@ stehen in [`DESIGN.md`](https://github.com/Speicherstadt/kennwort/blob/main/DESI
 - Eine Datei tut eine Sache: über ~400 Zeilen wird sie geteilt, eine Funktion über ~80. Ein Refactor ändert
   kein Verhalten.
 
-## Solid 2.0
+## Solid 2.0 { #solid-20 }
 
 Die Oberfläche ist Solid 2.0 (`solid-js` und `@solidjs/web` 2.x, stabil seit 11/2026). API und Verhalten
 weichen stark von 1.x ab, und das meiste, was über Solid bekannt ist, gilt für 1.x: nicht raten.
@@ -101,7 +101,7 @@ weichen stark von 1.x ab, und das meiste, was über Solid bekannt ist, gilt für
   (`vitest.solid-diagnostics.ts`). Die Ursache beheben; der Skill `reactivity-diagnostics` ordnet jedem Code
   die Reparatur zu. Eine Diagnose nie mit `untrack` stummschalten, außer der Wert darf sich nie ändern.
 
-## Quellen
+## Quellen { #quellen }
 
 Details stützen sich auf die Quellen, nicht auf das Gedächtnis. Flach (`git clone --depth 1`) in ein
 temporäres Verzeichnis klonen und die Quelle in Kommentaren und Commit-Nachrichten nennen, wo sie ein Detail

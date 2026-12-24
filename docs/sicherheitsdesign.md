@@ -5,7 +5,7 @@ description: >-
   Format mit Version und alle Protokolle von Konto bis Notfallzugriff – und was der Server sieht.
 ---
 
-# Sicherheitsdesign
+# Sicherheitsdesign { #sicherheitsdesign }
 
 Dieses Dokument legt fest, wie Kennwort verschlüsselt, signiert und prüft. Es ist die Vorgabe für
 `packages/crypto`, `packages/core` und den Sync: Code, der davon abweicht, ist ein Fehler, und eine
@@ -17,7 +17,7 @@ und Tresore nur verschlüsselt und signiert, dazu öffentliche Schlüssel und di
 lesbaren Namen von Firma und Mitgliedern ([P-15](#p-15-was-der-server-sieht)). Alles, was über Zugriff entscheidet, prüft der Client
 selbst.
 
-### Namen in der Oberfläche
+### Namen in der Oberfläche { #namen-in-der-oberflache }
 
 Dieses Dokument und der Code benutzen die Protokollnamen. Oberfläche und Anleitung nennen dieselben
 Dinge so ([Konto und Entsperren](konto.md#das-recovery-kit)):
@@ -32,9 +32,9 @@ Dinge so ([Konto und Entsperren](konto.md#das-recovery-kit)):
 | Account Key (AK) | nur umschrieben: die Schlüssel deines Kontos |
 | Geheimtext, Chiffretext | verschlüsselte Daten |
 
-## Bedrohungsmodell
+## Bedrohungsmodell { #bedrohungsmodell }
 
-### Wer angreift
+### Wer angreift { #wer-angreift }
 
 | Angreifer | Kann | Kann nicht |
 | --- | --- | --- |
@@ -50,7 +50,7 @@ Außerhalb des Modells: Schadsoftware auf dem entsperrten Gerät, ein Angreifer 
 Gerät in der Hand, eine kompromittierte Browser- oder Betriebssystem-Installation und die erste
 Begegnung mit dem Firmen-Wurzelschlüssel (TOFU, siehe [P-07](#p-07-firmen-wurzelschlussel-und-zertifikate)).
 
-### Angriffskatalog nach der ETH-Studie
+### Angriffskatalog nach der ETH-Studie { #angriffskatalog-nach-der-eth-studie }
 
 Die Studie der ETH Zürich und der USI (Scarlata, Torrisi, Backendal, Paterson: „Zero Knowledge
 (About) Encryption“, USENIX Security 2026) zeigt, wie ein bösartiger Server Bitwarden, LastPass,
@@ -95,7 +95,7 @@ Test nach. Die Klassen und Mechanismen folgen den veröffentlichten Zusammenfass
 | E-26 | Austritt | gibt einem ausgetretenen Mitglied weiter Zugriff auf neue Daten |
 | E-27 | Anmeldung | verschafft über Ansprüche im ID-Token (Rolle, Rechte) Zugriff ohne Verwalter oder Zertifikat |
 
-### Abdeckung des Projektplans
+### Abdeckung des Projektplans { #abdeckung-des-projektplans }
 
 Jede Zeile des Bedrohungsmodells und jede Regel der Kryptografie aus dem Projektplan hat hier ein
 Protokoll. Ein Test (`scripts/security-design.test.ts`) hält diese Tabelle mit dem Projektplan
@@ -131,7 +131,7 @@ gleich.
 | Entsperren | [P-03](#p-03-entsperren) | E-03 |
 | Ableitung | [F-04](#f-04-kodierung-und-ableitung) | – |
 
-### Angriffe als Tests
+### Angriffe als Tests { #angriffe-als-tests }
 
 Ein Testserver, der gezielt lügt (`packages/core/src/adversary/`), spielt die Angriffe nach: Er
 legt sich um einen ehrlichen Server oder um `fetch` und ändert, was dieser antwortet. Jeder Test
@@ -180,7 +180,7 @@ Umgebung des Loops nicht abrufbar war.
 Beim Bau des Testservers fiel auf, dass der Client das Zertifikat eines Autors nicht gegen den
 Firmen-Wurzelschlüssel und das Log prüfte; das ist behoben (E-05).
 
-## Bausteine
+## Bausteine { #bausteine }
 
 Nur standardisierte Verfahren aus `@noble/*`, nichts selbst gebaut:
 
@@ -196,7 +196,7 @@ Nur standardisierte Verfahren aus `@noble/*`, nichts selbst gebaut:
 | Datenleck-Prüfung | SHA-1, nur als Name, unter dem Pwned Passwords ein Passwort führt, nie zum Schutz ([P-23](#p-23-sicherheits-ubersicht-und-datenleck-prufung)) | FIPS 180-4, Have I Been Pwned API v3 | `@noble/hashes/legacy` |
 | Zufall | `crypto.getRandomValues` | Web Crypto | über `@noble/hashes/utils` |
 
-## Formate
+## Formate { #formate }
 
 Jedes Format beginnt mit einem Byte für seine Version. Ein Client liest nur Versionen, die er
 kennt, und fällt nie auf eine ältere zurück, weil der Server es verlangt: Eine unbekannte oder
@@ -204,7 +204,7 @@ abgekündigte Version ist ein Fehler, keine Einladung zum Ausweichen (E-17, E-19
 kommen mit neuen Testvektoren; alte bleiben lesbar, bis ein Client sie beim nächsten Schreiben in
 die neue überführt.
 
-### F-04 Kodierung und Ableitung
+### F-04 Kodierung und Ableitung { #f-04-kodierung-und-ableitung }
 
 - **Kodierung** `enc(t₁, …, tₙ)`: jedes Teil als 4-Byte-Länge (Big Endian) und seine Bytes.
   Zeichenketten als UTF-8 in NFC (nur wohlgeformte; ein einzelnes Surrogat ist ein Fehler), Zahlen als 8 Byte Big Endian, IDs als ihre 16 Bytes (UUIDv7).
@@ -222,7 +222,7 @@ die neue überführt.
   Wurzelschlüssel `SHA-512/256(enc("kennwort/fp-root/v1", edPk))`, Firmen-Recovery-Schlüssel
   `SHA-512/256(enc("kennwort/fp-recovery/v1", xwingPk))`.
 
-### F-01 Geheimtext v1
+### F-01 Geheimtext v1 { #f-01-geheimtext-v1 }
 
 ```text
 0x01 ‖ nonce (24 Byte, zufällig) ‖ XChaCha20-Poly1305(schlüssel, nonce, klartext, aad) (n + 16 Byte)
@@ -237,7 +237,7 @@ steht in der Bezeichnung der AAD; ein umgeschriebenes Byte scheitert an der Prü
 Umgesetzt in `packages/crypto/src/box.ts`; die Testvektoren in `packages/crypto/vectors/box-v1.json`
 rechnet libsodium aus, nicht der Code, den sie prüfen.
 
-### F-02 An einen öffentlichen Schlüssel verpackt v1
+### F-02 An einen öffentlichen Schlüssel verpackt v1 { #f-02-an-einen-offentlichen-schlussel-verpackt-v1 }
 
 ```text
 (ss, ct) = X-Wing.Encaps(pkₓ)                       ct: 1120 Byte, ss: 32 Byte
@@ -275,7 +275,7 @@ Zwei Fälle prüfen anders:
   ([P-13](#p-13-firmen-recovery)): Dort prüfen der QR-Code und der Vergleichscode auf beiden Geräten,
   wer verpackt hat.
 
-### F-03 Signatur v1
+### F-03 Signatur v1 { #f-03-signatur-v1 }
 
 ```text
 signatur = 0x01 ‖ Ed25519.Sign(sk, enc("kennwort/sig/v1", zweck, feld₁, …, feldₙ))   64 Byte + 1
@@ -284,7 +284,7 @@ signatur = 0x01 ‖ Ed25519.Sign(sk, enc("kennwort/sig/v1", zweck, feld₁, …,
 Jede Signatur nennt ihren Zweck; eine Signatur für einen Log-Eintrag gilt nie als Zertifikat oder
 umgekehrt. Geprüft wird streng nach RFC 8032 (kanonisches S, kein Punkt kleiner Ordnung).
 
-### F-05 Ableitung aus der Passphrase v1
+### F-05 Ableitung aus der Passphrase v1 { #f-05-ableitung-aus-der-passphrase-v1 }
 
 ```text
 parameter  = Argon2id, m = 64 MiB, t = 3, p = 1, 32 Byte Ausgabe          (fest in v1)
@@ -302,7 +302,7 @@ nicht senken (E-18). Stärkere Parameter heißen v2. Das Salt ist genau 16 Byte,
 **Secret Key** sind 128 zufällige Bits, die nur auf den Geräten und im Recovery-Kit liegen, angezeigt als `K1-` und 26 Zeichen Crockford-Base32
 mit Prüfziffer. Ohne ihn ist eine gestohlene Datenbank auch mit schwacher Passphrase nicht zu raten.
 
-### F-06 Schlüsselbündel und Zertifikat v1 und v2
+### F-06 Schlüsselbündel und Zertifikat v1 und v2 { #f-06-schlusselbundel-und-zertifikat-v1-und-v2 }
 
 ```text
 bündel        = enc("kennwort/bundle/v1", konto-ID, xwingPk (1216 Byte), edPk (32 Byte))
@@ -331,7 +331,7 @@ Umgesetzt in `packages/core/src/membership/member-name.ts` und `certificate.ts`;
 `packages/crypto/vectors/certificate-v2.json`, mit libsodium gerechnet
 (`generate-certificate.ts`).
 
-### F-07 Firmen-Richtlinie v1 und v2
+### F-07 Firmen-Richtlinie v1 und v2 { #f-07-firmen-richtlinie-v1-und-v2 }
 
 ```text
 richtlinie v1 = enc("kennwort/policy/v1", firmen-ID, version, sperren-nach-minuten,
@@ -353,7 +353,7 @@ hält eine Richtlinie mit Namen für nicht gültig signiert; er bleibt bei der l
 aktualisiert ist. Umgesetzt in `packages/core/src/membership/policy.ts`; Testvektoren in
 `packages/crypto/vectors/policy-v2.json`, mit libsodium gerechnet (`generate-policy.ts`).
 
-### F-08 Firmen-Recovery-Hinterlegung v1
+### F-08 Firmen-Recovery-Hinterlegung v1 { #f-08-firmen-recovery-hinterlegung-v1 }
 
 ```text
 paket    = F-02(recovery-schlüssel, AK, zweck "company", kontext konto-ID)
@@ -372,7 +372,7 @@ geprüft). Die beiden anderen Verpackungen der Firmen-Recovery – der Recovery-
 Inhaber (Zweck `company-recovery-key`) und AK an das neue Gerät (Zweck `recovery-device`) – sind
 F-02 und stehen mit eigenen Vektoren in `wrap-v1.json`.
 
-### F-09 Notfall-Freigabe v1
+### F-09 Notfall-Freigabe v1 { #f-09-notfall-freigabe-v1 }
 
 ```text
 ansehen:     paket    = F-02(person, VKₑ, zweck "emergency", kontext tresor-ID, epoche, geber-ID, person-ID)
@@ -403,7 +403,7 @@ Kontext jedes Pakets; ein Paket für ein anderes Paar öffnet sich nicht. Umgese
 entstehen ohne den Code, den sie prüfen (HKDF und SHA-512/256 aus `node:crypto`, AEAD und Ed25519 aus
 libsodium, X-Wing gegen die Vektoren des Entwurfs geprüft).
 
-### F-10 Phishing-Warnung v1
+### F-10 Phishing-Warnung v1 { #f-10-phishing-warnung-v1 }
 
 ```text
 parameter = Argon2id, m = 1 MiB, t = 2, p = 1, 4 Byte Ausgabe                   (fest in v1)
@@ -421,7 +421,7 @@ Klartext hält. Umgesetzt in `packages/crypto/src/password-alert.ts`; die Testve
 `packages/crypto/vectors/password-alert-v1.json` entstehen ohne den Code, den sie prüfen (Argon2id
 und HKDF aus `node:crypto`).
 
-### F-11 Schlüsselerneuerung v1
+### F-11 Schlüsselerneuerung v1 { #f-11-schlusselerneuerung-v1 }
 
 ```text
 aussage = enc("kennwort/rekey/v1", konto-ID, konto-salt, anmelde-pk, recovery-anmelde-pk,
@@ -439,7 +439,7 @@ Das tut erst ein neues Zertifikat des Wurzelschlüssels (P-07). Umgesetzt in
 `packages/crypto/src/rekey.ts`; die Testvektoren in `packages/crypto/vectors/rekey-v1.json`
 rechnet libsodium aus (`generate-rekey.ts`).
 
-### F-12 Passkey-Schlüssel v1
+### F-12 Passkey-Schlüssel v1 { #f-12-passkey-schlussel-v1 }
 
 ```text
 schlüssel   = 0x01 ‖ d (32 Byte, Big Endian, 1 ≤ d < n von P-256)
@@ -472,7 +472,7 @@ dann ein Schlüssel in F-12, wenn sein PKCS#8 (RFC 5958) `id-ecPublicKey` mit `s
 bleibt draußen und wird gezählt. Der DER-Leser kennt nur kurze Längen und eine Längenangabe nach
 0x81 und prüft jede gegen die Datei.
 
-### F-13 Verschlüsselter Export v1
+### F-13 Verschlüsselter Export v1 { #f-13-verschlusselter-export-v1 }
 
 ```text
 parameter = Argon2id, m = 64 MiB, t = 3, p = 1, 32 Byte Ausgabe                  (fest in v1)
@@ -497,7 +497,7 @@ drumherum in `packages/core/src/export/kennwort-json.ts`; die Testvektoren in
 `packages/crypto/vectors/export-v1.json` entstehen ohne den Code, den sie prüfen (Argon2id und
 HKDF aus `node:crypto`, AEAD aus libsodium).
 
-### F-14 Neuer Wurzelschlüssel v1
+### F-14 Neuer Wurzelschlüssel v1 { #f-14-neuer-wurzelschlussel-v1 }
 
 ```text
 aussage = enc("kennwort/root-change/v1", firmen-ID, fp(alter wurzelschlüssel), neuer edPk, zeit)
@@ -518,7 +518,7 @@ mit einem Inhaber verglichen hat (P-07). Umgesetzt in
 entstehen ohne den Code, den sie prüfen (Ed25519 aus libsodium, SHA-512/256 aus `node:crypto`,
 `generate-root-change.ts`).
 
-### F-15 Einmal-Link v1
+### F-15 Einmal-Link v1 { #f-15-einmal-link-v1 }
 
 ```text
 geheimnis = 32 zufällige Byte, neu je Link, nur im Fragment des Links
@@ -555,7 +555,7 @@ die Testvektoren in `packages/crypto/vectors/one-time-link-v1.json` entstehen oh
 sie prüfen (Argon2id und HKDF aus `node:crypto`, AEAD aus libsodium,
 `generate-one-time-link.ts`).
 
-## Schlüsselhierarchie
+## Schlüsselhierarchie { #schlusselhierarchie }
 
 ```text
 Passkey (PRF) ──────────────┐
@@ -610,12 +610,12 @@ Entsperrte Schlüssel liegen nur im Speicher (in der Extension in `chrome.storag
 nur ihre Offline-Kopie aus Geheimtexten ([P-22](#p-22-offline-kopie)), in `chrome.storage.local` die
 Extension nur den versiegelten Kontozustand ([P-03](#p-03-entsperren)).
 
-## Protokolle
+## Protokolle { #protokolle }
 
 Jedes Protokoll nennt, welche Angriffe des Katalogs es abwehrt. „Restrisiko“ nennt ehrlich, was
 bleibt.
 
-### P-01 Konto anlegen
+### P-01 Konto anlegen { #p-01-konto-anlegen }
 
 1. Der Client erzeugt AK, Secret Key, Konto-Salt, X-Wing- und Ed25519-Schlüssel.
 2. Er verschlüsselt den Schlüsselblock (private Schlüssel und den Fingerabdruck des
@@ -652,7 +652,7 @@ Passphrase und die Aufrufe des Servers teilen Web-App und Extension in `packages
 
 **Wehrt ab:** E-10, E-18, E-24.
 
-### P-02 Anmelden
+### P-02 Anmelden { #p-02-anmelden }
 
 Anmelden (beim Server) und Entsperren (der Schlüssel) sind getrennt; Anmelden gibt nur Zugang zu
 Geheimtexten.
@@ -751,7 +751,7 @@ Log und Audit-Eintrag) und `packages/core/src/auth/sign-in.ts` (die Seite des Ge
 
 **Wehrt ab:** E-24, E-27, E-03.
 
-### P-03 Entsperren
+### P-03 Entsperren { #p-03-entsperren }
 
 | Weg | Schlüssel, unter dem AK liegt |
 | --- | --- |
@@ -987,7 +987,7 @@ Kontozustand führt sie wie Web-App und Extension in jeden ein, den der Server l
 
 **Wehrt ab:** E-01, E-03, E-18.
 
-### P-04 Neues Gerät
+### P-04 Neues Gerät { #p-04-neues-gerat }
 
 1. Das neue Gerät erzeugt ein Einmal-Schlüsselpaar (X-Wing), meldet den öffentlichen Schlüssel beim
    Server an (`POST /auth/pairings`) und bekommt eine Kopplungs-ID und ein Abfrage-Token, von dem
@@ -1162,7 +1162,7 @@ die damit neu beginnt (`onFragment`). Das neue Gerät fragt alle vier Sekunden n
 
 **Wehrt ab:** E-09, E-10, E-25.
 
-### P-05 Tresor anlegen und Mitglieder aufnehmen
+### P-05 Tresor anlegen und Mitglieder aufnehmen { #p-05-tresor-anlegen-und-mitglieder-aufnehmen }
 
 1. Anlegen: VK₀ zufällig; der Genesis-Eintrag des Mitgliedschafts-Logs
    ([P-06](#p-06-mitgliedschafts-log)) nennt den Anlegenden als Verwalter.
@@ -1236,7 +1236,7 @@ Hat das Konto seinen AK erneuert ([P-12](#p-12-recovery-kit)), steht die erste I
 
 **Wehrt ab:** E-02, E-05, E-06, E-16, E-27.
 
-### P-06 Mitgliedschafts-Log
+### P-06 Mitgliedschafts-Log { #p-06-mitgliedschafts-log }
 
 Ein Log je Tresor, eine Hash-Kette signierter Einträge:
 
@@ -1358,7 +1358,7 @@ durchgelassen hat.
 
 **Wehrt ab:** E-06, E-07, E-08, E-16, E-19.
 
-### P-07 Firmen-Wurzelschlüssel und Zertifikate
+### P-07 Firmen-Wurzelschlüssel und Zertifikate { #p-07-firmen-wurzelschlussel-und-zertifikate }
 
 - Beim Anlegen der Firma erzeugt der Inhaber einen Ed25519-Wurzelschlüssel; der private Teil liegt
   an jeden Inhaber und Admin verpackt (F-02). Der erste Inhaber hat ihn in seinem Kontozustand.
@@ -1571,7 +1571,7 @@ Wurzelschlüssel selbst.
 
 **Wehrt ab:** E-02, E-05, E-10.
 
-### P-08 Einladung
+### P-08 Einladung { #p-08-einladung }
 
 1. Ein Verwalter erzeugt ein Einladungsgeheimnis `s` (256 Bit); der Link trägt `s` und den
    Fingerabdruck des Firmen-Wurzelschlüssels im Fragment (`#…`), das nie zum Server geht.
@@ -1665,7 +1665,7 @@ annehmen), `packages/core/src/membership/policy.ts` (Firmen-Richtlinie),
 
 **Wehrt ab:** E-01, E-02, E-05, E-10.
 
-### P-09 Einträge speichern und lesen
+### P-09 Einträge speichern und lesen { #p-09-eintrage-speichern-und-lesen }
 
 ```text
 eintrag   = { tresor-ID, eintrags-ID, version, epoche, ek: F-01(VKₑ, EK), inhalt: F-01(EK, json), autor, signatur }
@@ -1775,7 +1775,7 @@ geprüfte Log des Tresors; entsperrte Inhalte liegen nur im Speicher.
 
 **Wehrt ab:** E-11, E-12, E-13, E-14, E-15, E-16, E-17.
 
-### P-10 Einzelnen Eintrag teilen
+### P-10 Einzelnen Eintrag teilen { #p-10-einzelnen-eintrag-teilen }
 
 ```text
 freigabe  = { tresor-ID, eintrags-ID, empfänger, rolle, gültig-bis, bindung, ek: F-02(empfänger, EK), teilender, zeit, signatur }
@@ -1886,7 +1886,7 @@ Restrisiken:
 
 **Wehrt ab:** E-05, E-12, E-13, E-16.
 
-### P-11 Austritt und Schlüsselwechsel
+### P-11 Austritt und Schlüsselwechsel { #p-11-austritt-und-schlusselwechsel }
 
 Wer geht, behält, was er schon entschlüsselt hat, und die Tresor-Schlüssel der Epochen, in denen er
 Mitglied war; davor schützt kein Protokoll (ETH-Studie, E-26; ebenso die Whitepaper von Bitwarden,
@@ -2074,7 +2074,7 @@ Restrisiken:
 
 **Wehrt ab:** E-26, E-16, E-07.
 
-### P-12 Recovery-Kit
+### P-12 Recovery-Kit { #p-12-recovery-kit }
 
 Ein Recovery Key (256 Bit) verschlüsselt AK (F-01, Weg `recovery`). Das Kit ist ein Blatt,
 gedruckt oder als PDF, mit Firmenname (F-07 v2, ohne ihn „Eigene Firma“; die Zeile fehlt, solange das Gerät die Richtlinie nicht geprüft hat), Server-Adresse, Konto, Secret Key und Recovery Key und QR-Code. Der Recovery Key
@@ -2115,7 +2115,7 @@ Secret Key und Recovery Key stehen nie im Titel, in der Adresse oder im Dateinam
 Druckertreiber oder ein Drucker im Netz zwischenspeichert, liegt außerhalb von Kennwort. In der
 Mobile-App fehlt der Knopf: `wry` bringt den WebViews von Android und iOS keinen Druckdialog mit.
 
-#### Schlüssel erneuern nach einem Kit in fremden Händen (K-307 Teil e)
+#### Schlüssel erneuern nach einem Kit in fremden Händen (K-307 Teil e) { #schlussel-erneuern-nach-einem-kit-in-fremden-handen-k-307-teil-e }
 
 Das Kit trägt Secret Key und Recovery Key. Wer beides hat und dazu einen Recovery-Geheimtext (der
 Server, ein Dieb der Datenbank, wer eine frühere Antwort mitgelesen hat), öffnet AK und damit den
@@ -2217,7 +2217,7 @@ Restrisiken:
 
 **Wehrt ab:** E-01, E-05, E-07.
 
-### P-13 Firmen-Recovery
+### P-13 Firmen-Recovery { #p-13-firmen-recovery }
 
 Standard für Firmen, pro Firma abschaltbar (Projektplan, Entscheidungen): Wer Passphrase,
 Recovery-Kit und Geräte verloren hat, bekommt über einen Inhaber wieder Zugang. Vorbild sind die
@@ -2340,7 +2340,7 @@ Weitere Restrisiken (Review von K-307 Teil c):
 
 **Wehrt ab:** E-01, E-02, E-10.
 
-### P-14 Notfallzugriff
+### P-14 Notfallzugriff { #p-14-notfallzugriff }
 
 Eine Person des Vertrauens kommt nach einer Wartezeit an die Einträge des Gebenden, wenn ihm etwas
 zustößt. Vorbild ist der „Emergency Access“ von Bitwarden (eine Vertrauensperson, eine Wartezeit, in
@@ -2442,7 +2442,7 @@ Restrisiken:
 
 **Wehrt ab:** E-04, E-05, E-16.
 
-### P-15 Was der Server sieht
+### P-15 Was der Server sieht { #p-15-was-der-server-sieht }
 
 | Sieht der Server | Sieht er nicht |
 | --- | --- |
@@ -2468,7 +2468,7 @@ Verschlüsseln auf ein Vielfaches von 256 Byte aufgefüllt.
 
 **Wehrt ab:** E-14, E-24.
 
-### P-16 Ausgelieferter Code
+### P-16 Ausgelieferter Code { #p-16-ausgelieferter-code }
 
 - **PWA**: Jede Version hat ein Release-Manifest (Datei → SHA-256), signiert mit dem
   Release-Schlüssel (Ed25519, F-03, Zweck `release`). Der Service Worker kennt den öffentlichen
@@ -2481,7 +2481,7 @@ Verschlüsseln auf ein Vielfaches von 256 Byte aufgefüllt.
 - **Abhängigkeiten**: etwa sechs Laufzeitpakete auf einer Liste mit Begründung (K-102), exakt
   gepinnt, keine Install-Skripte.
 
-#### Signierte Releases der PWA
+#### Signierte Releases der PWA { #signierte-releases-der-pwa }
 
 Der Build (`apps/web`, `bun run build`) legt neben die Dateien mit Hash im Namen drei Dateien mit
 festem Namen:
@@ -2569,7 +2569,7 @@ Restrisiko:
   seine eigenen Antworten, siehe „CSP und Sicherheits-Kopfzeilen“).
 - Die PWA am Handy ohne Extension.
 
-#### CSP und Sicherheits-Kopfzeilen
+#### CSP und Sicherheits-Kopfzeilen { #csp-und-sicherheits-kopfzeilen }
 
 Die Web-App läuft unter einer strengen Content Security Policy. Sie hilft nicht gegen einen
 bösartigen Server (der schickt die Kopfzeilen selbst und könnte sie weglassen), sondern gegen alles,
@@ -2676,7 +2676,7 @@ Restrisiko:
 - Der erste Abruf über http, bevor HSTS gilt, ist ungeschützt, solange die Domain nicht in der
   Preload-Liste steht.
 
-#### Nachbauen und vergleichen (K-408)
+#### Nachbauen und vergleichen (K-408) { #nachbauen-und-vergleichen-k-408 }
 
 Der Build ist reproduzierbar: Derselbe Commit ergibt Byte für Byte dieselben Dateien, egal wann, in
 welchem Ordner, in welcher Zeitzone und mit welcher Locale. Damit kann jeder ohne Vertrauen in den
@@ -2720,7 +2720,7 @@ Prüfungen unter „Abhängigkeiten“ oben und ein Audit.
 
 **Wehrt ab:** E-22, E-17.
 
-### P-17 Ausfüllen
+### P-17 Ausfüllen { #p-17-ausfullen }
 
 - Nur nach Klick oder Enter auf einen Eintrag im Inline-Menü, nie beim Laden einer Seite und nie
   auf ein Ereignis, das ein Skript der Seite erzeugt (`isTrusted`).
@@ -3121,7 +3121,7 @@ einem Mac und ist bis dahin nicht übersetzt.
 
 **Wehrt ab:** E-14.
 
-### P-18 Einmal-Links
+### P-18 Einmal-Links { #p-18-einmal-links }
 
 Ein Mitglied schickt einen Eintrag oder einen freien Text an jemanden ohne Konto (K-601):
 
@@ -3182,7 +3182,7 @@ Einmal-Links (etwa sie abzuschalten) gibt es noch nicht.
 
 **Wehrt ab:** E-20.
 
-### P-19 Import und Export
+### P-19 Import und Export { #p-19-import-und-export }
 
 Der Import liest die Datei nur im Client und verschlüsselt jeden Eintrag nach
 [P-09](#p-09-eintrage-speichern-und-lesen).
@@ -3253,7 +3253,7 @@ nicht.
 
 **Wehrt ab:** E-17, E-18, E-21, E-23.
 
-### P-20 Audit-Log
+### P-20 Audit-Log { #p-20-audit-log }
 
 Jedes Ereignis ist ein Glied einer Hash-Kette (`hash = SHA-512/256(enc("kennwort/audit/v1",
 vorgänger-hash, ereignis))`); Ereignisse, die ein Client auslöst (Export, Recovery,
@@ -3380,7 +3380,7 @@ Mutation-Tests bei 100 %), `apps/web/src/audit/` (die Seite) und `apps/server/sr
 
 **Wehrt ab:** E-23.
 
-### P-21 Sync
+### P-21 Sync { #p-21-sync }
 
 Der Server speichert je Eintrag die Geheimtexte mit Version; Clients laden Änderungen per SSE und
 schreiben mit der Version, von der sie ausgingen. Konflikte löst der Client: Beide Stände bleiben
@@ -3473,7 +3473,7 @@ fehl. Seitdem antwortet der Server auch auf unbekannte Routen mit JSON.
 
 **Wehrt ab:** E-13, E-15.
 
-### P-22 Offline-Kopie
+### P-22 Offline-Kopie { #p-22-offline-kopie }
 
 Die Web-App entsperrt und liest auch ohne Server (K-308 Teil b). Dafür hält jedes Gerät eine Kopie
 in IndexedDB (Datenbank `kennwort-offline`), und zwar nur, was ohnehin verschlüsselt ist oder der
@@ -3574,7 +3574,7 @@ und `packages/core/src/auth/sign-in.ts` (`signInWithLoginKey`, „unreachable“
 
 **Wehrt ab:** E-07, E-13, E-15.
 
-### P-23 Sicherheits-Übersicht und Datenleck-Prüfung
+### P-23 Sicherheits-Übersicht und Datenleck-Prüfung { #p-23-sicherheits-ubersicht-und-datenleck-prufung }
 
 Die Seite „Sicherheit“ (K-603) zeigt schwache, mehrfach verwendete und geleakte Passwörter, die
 Einträge mit Änderungs-Markierung (P-11) und die Einträge, die in höchstens 30 Tagen ablaufen
@@ -3654,7 +3654,7 @@ Listen, Bericht, „Jetzt ändern“ über `packages/client/src/entries/change-p
 
 **Wehrt ab:** E-14.
 
-### P-24 Mitteilungen und Web-Push
+### P-24 Mitteilungen und Web-Push { #p-24-mitteilungen-und-web-push }
 
 Kennwort sagt Bescheid, wenn für eine Person etwas zu tun ist (K-602): in der App immer, auf Wunsch
 auch als Push auf ihre Geräte. Der Server schreibt eine Mitteilung nur aus Ereignissen, die er
@@ -3762,7 +3762,7 @@ Push-Einstellungen) und `apps/web/src/sw/push.ts` (Text und Klick im Service Wor
 
 **Wehrt ab:** E-14.
 
-### P-25 Anmeldung über OpenID Connect
+### P-25 Anmeldung über OpenID Connect { #p-25-anmeldung-uber-openid-connect }
 
 Firmen, die schon einen Anmeldedienst haben (Keycloak, Authentik, Entra ID, in der Suite Kontext),
 können ihn mit Kennwort verbinden (K-604). Der Grundsatz: **Die Ende-zu-Ende-Verschlüsselung hängt
@@ -3854,7 +3854,7 @@ Anmeldedienst (`apps/server/src/testing/fake-idp.ts`), auch in Playwright.
 
 **Wehrt ab:** E-02, E-03, E-06, E-27.
 
-### P-26 Deep Links
+### P-26 Deep Links { #p-26-deep-links }
 
 Andere Apps verweisen auf einen Eintrag oder Tresor nur über offene Wege (K-604): die Adressen der
 App (`/vaults/<id>`, `/vaults/<id>/<eintrag>`, `/entries/<eintrag>`) und das Schema
@@ -3868,7 +3868,7 @@ Umgesetzt in `apps/web/src/deep-link.ts` und `apps/web/public/manifest.webmanife
 
 **Wehrt ab:** E-14.
 
-### P-27 Mehrere Firmen, Übergabe an den Kunden und QR-Etiketten
+### P-27 Mehrere Firmen, Übergabe an den Kunden und QR-Etiketten { #p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten }
 
 Für Handwerk und IT-Dienstleister (K-605): eine Person in mehreren Firmen, ein Tresor, der an den
 Kunden geht, und ein Etikett am Gerät, das zum Eintrag führt.
@@ -3963,7 +3963,7 @@ Umgesetzt in `packages/core/src/account/linked.ts` (Zugänge, Zusammenführen, G
 
 **Wehrt ab:** E-06, E-07, E-08, E-10, E-14.
 
-### P-28 Konto löschen und Daten herunterladen
+### P-28 Konto löschen und Daten herunterladen { #p-28-konto-loschen-und-daten-herunterladen }
 
 Eine Person löscht ihr Konto selbst (K-607, Art. 17 DSGVO) und lädt herunter, was der Server über
 sie speichert (Art. 15 und 20). Der Server kann ein Konto aus der Ende-zu-Ende-Verschlüsselung nicht

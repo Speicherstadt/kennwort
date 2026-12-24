@@ -6,7 +6,7 @@ description: >-
   Bitwarden, 1Password und Passbolt und die Grenzen.
 ---
 
-# Kryptografie
+# Kryptografie { #kryptografie }
 
 Diese Seite erklärt, was an Kennworts Verschlüsselung besonders ist, und warum. Sie fasst das
 [Sicherheitsdesign](sicherheitsdesign.md) zusammen, das die Formate und Protokolle verbindlich
@@ -17,7 +17,7 @@ festlegt; wo hier eine Kennung wie F-02 oder P-06 steht, findest du dort die Ein
     externes Audit steht vor der Veröffentlichung an. Alles unten beschreibt, wie Kennwort gebaut
     ist und wie es sich selbst prüft, nicht das Urteil eines Prüfers.
 
-## Die Leitidee: Der Server ist nicht vertrauenswürdig
+## Die Leitidee: Der Server ist nicht vertrauenswürdig { #die-leitidee-der-server-ist-nicht-vertrauenswurdig }
 
 Die meisten Passwortmanager verschlüsseln Ende-zu-Ende. Die Studie der ETH Zürich und der USI
 (Scarlata, Torrisi, Backendal, Paterson: „Zero Knowledge (About) Encryption“, USENIX Security 2026)
@@ -33,7 +33,7 @@ selbst. Aus der Studie und Kennworts eigenen Funktionen entstand ein Katalog von
 (E-01 bis E-27), und jeder davon läuft als Test gegen einen Testserver, der absichtlich lügt
 ([Angriffe als Tests](sicherheitsdesign.md#angriffe-als-tests)).
 
-## Die Verfahren
+## Die Verfahren { #die-verfahren }
 
 Nur standardisierte Verfahren, nichts selbst erfunden:
 
@@ -51,9 +51,9 @@ Alle stammen aus den `@noble`-Bibliotheken von Paul Miller (`@noble/ciphers`, `@
 `@noble/hashes`, `@noble/post-quantum`): reines TypeScript ohne weitere Abhängigkeiten. Eine
 eigene Implementierung eines Verfahrens gibt es in Kennwort nicht ([Bausteine](sicherheitsdesign.md#bausteine)).
 
-## Was daran gut ist
+## Was daran gut ist { #was-daran-gut-ist }
 
-### Post-Quanten-Schutz gegen „jetzt speichern, später entschlüsseln“
+### Post-Quanten-Schutz gegen „jetzt speichern, später entschlüsseln“ { #post-quanten-schutz-gegen-jetzt-speichern-spater-entschlusseln }
 
 Wer heute verschlüsselte Daten mitschneidet oder eine Datenbank stiehlt, kann sie aufheben, bis es
 einen Quantenrechner gibt, der X25519 oder RSA bricht. Bei einem Passwortmanager ist das kein
@@ -70,7 +70,7 @@ Nicht quantensicher sind die Signaturen (Ed25519): Ein künftiger Quantenrechner
 fälschen, aber keine Daten nachträglich lesen, die heute verschlüsselt werden. Das ist die Gefahr,
 gegen die „jetzt speichern, später entschlüsseln“ zielt.
 
-### XChaCha20-Poly1305 mit Bindung an den Ort (AAD)
+### XChaCha20-Poly1305 mit Bindung an den Ort (AAD) { #xchacha20-poly1305-mit-bindung-an-den-ort-aad }
 
 Jeder Geheimtext ist authentisiert: Wer ein Bit ändert, bekommt einen Fehler statt veränderter
 Daten. Die lange Nonce von XChaCha20 (192 Bit) lässt sich gefahrlos zufällig wählen. Dazu bindet
@@ -99,7 +99,7 @@ der ETH-Studie bei Produkten, die sich die Iterationszahl vom Server sagen ließ
 Beim Anmelden bekommt der Server weder Passphrase noch Geräteschlüssel noch einen Schlüssel daraus, nur
 eine Signatur mit einem eigenen Anmeldeschlüssel (E-24).
 
-### Unterschriebene Mitgliedschaften
+### Unterschriebene Mitgliedschaften { #unterschriebene-mitgliedschaften }
 
 Wer in einem Tresor ist, steht in einem **Mitgliedschafts-Log**: einer Hash-Kette, in der jeder
 Eintrag von einem Verwalter mit Ed25519 unterschrieben ist. Dein Gerät prüft bei jedem Abruf die
@@ -115,7 +115,7 @@ Schlüssel unterschieben (E-05, E-10;
 lernt ein Gerät beim ersten Kontakt (TOFU); einen Wechsel danach bestätigen alle Mitglieder mit
 einem Vergleichscode.
 
-### Kein Zurückspielen alter Stände
+### Kein Zurückspielen alter Stände { #kein-zuruckspielen-alter-stande }
 
 Ein Server, der nicht fälschen kann, könnte versuchen, einen alten, echten Stand zu zeigen: ein
 Passwort von vor der Änderung, ein Log von vor dem Austritt eines Kollegen. Dagegen merkt sich
@@ -127,13 +127,13 @@ die Web-App selbst nimmt nur ein neueres Release an als das, das sie schon gepr�
 Ehrlich gesagt: Einen ganz neuen Eintrag, den ein Gerät nie gesehen hat, kann der Server diesem
 Gerät vorenthalten; das kann kein Client bemerken.
 
-### Keine Rückwärtskompatibilität, die schwächt
+### Keine Rückwärtskompatibilität, die schwächt { #keine-ruckwartskompatibilitat-die-schwacht }
 
 Jedes Format beginnt mit einer Versionsnummer, und ein Client fällt nie auf eine ältere zurück,
 weil der Server es verlangt. Eine unbekannte Version ist ein Fehler, keine Einladung zum Ausweichen
 (E-17, E-19; [Formate](sicherheitsdesign.md#formate)).
 
-### Signierte, nachbaubare Web-App
+### Signierte, nachbaubare Web-App { #signierte-nachbaubare-web-app }
 
 Eine Web-App hat ein Grundproblem: Der Server, dem man nicht traut, liefert auch den Code. Kennwort
 löst das mit einem Service Worker: Jedes Release hat ein Manifest mit dem SHA-256 jeder Datei,
@@ -144,7 +144,7 @@ reproduzierbar: Jeder kann einen Commit nachbauen und mit `bun run reproducible`
 dem veröffentlichten Manifest vergleichen. Die Extension und die App bringen ihren Code ohnehin im
 signierten Paket mit.
 
-### Entsperren mit Passkey (PRF)
+### Entsperren mit Passkey (PRF) { #entsperren-mit-passkey-prf }
 
 In der Web-App kann ein Passkey statt der Passphrase entsperren. Dafür nutzt Kennwort die
 **PRF-Erweiterung** von WebAuthn Level 3: Der Passkey liefert für ein zufälliges Salt einen geheimen
@@ -153,7 +153,7 @@ Wert, aus dem dein Gerät den Schlüssel ableitet, unter dem dein Kontoschlüsse
 Kontoschlüssel und die ID des Passkeys, nie den PRF-Wert. Passphrase und Geräteschlüssel funktionieren
 daneben weiter ([Konto und Entsperren](konto.md)).
 
-### Wenige, geprüfte Bausteine und strenge Tests
+### Wenige, geprüfte Bausteine und strenge Tests { #wenige-geprufte-bausteine-und-strenge-tests }
 
 - **Nur `@noble/*`** in `packages/crypto`. `@noble/ciphers`, `@noble/curves` und `@noble/hashes`
   wurden von Cure53 und anderen geprüft; Argon2 in `@noble/hashes` lag laut deren README außerhalb
@@ -167,7 +167,7 @@ daneben weiter ([Konto und Entsperren](konto.md)).
   kleine Änderung am Code, die kein Test bemerkt, lässt den Lauf scheitern.
 - **27 Angriffe als Tests**, und ein Test schlägt fehl, wenn einer im Katalog fehlt.
 
-## Im Vergleich
+## Im Vergleich { #im-vergleich }
 
 Die anderen sind ausgereifte, viel genutzte Produkte mit externen Audits; Kennwort hat noch keins.
 Der Vergleich stützt sich auf deren öffentliche Unterlagen (Stand 23.11.2026) und betrifft nur die
@@ -200,7 +200,7 @@ Kryptografie.
   OpenPGP ist alt und bewährt, aber groß und mit vielen Varianten; Kennwort nutzt wenige, moderne
   Verfahren mit festen Parametern. Passbolt ist Open Source, selbst zu hosten und extern geprüft.
 
-## Grenzen
+## Grenzen { #grenzen }
 
 - **Kein externes Audit.** Bis dahin bitte keine echten Passwörter.
 - **Die App fürs Handy ist früh.** Die Android-App baut auf einer Alpha von Tauri 3, hat noch kein

@@ -5,7 +5,7 @@ description: >-
   Agenten-Loop, Tests und Funktionsumfang 1.0.
 ---
 
-# Projektplan
+# Projektplan { #projektplan }
 
 Ein selbst gehosteter Passwortmanager für Teams in kleinen Betrieben: Web-App und Browser-Extension,
 Ende-zu-Ende-verschlüsselt, post-quanten-hybrid, sicher auch gegen einen gehackten Server. Passt in
@@ -17,7 +17,7 @@ Der Plan nennt die Schlüssel mit ihren Protokollnamen (Recovery-Kit, Secret Key
 Firmen-Recovery); wie sie in der Oberfläche heißen, steht unter
 [Namen in der Oberfläche](sicherheitsdesign.md#namen-in-der-oberflache).
 
-## Ziel und Positionierung
+## Ziel und Positionierung { #ziel-und-positionierung }
 
 Kennwort (kennwort.app) wird der Passwortmanager der Speicherstadt-Suite: für Betriebe mit 3 bis 50
 Mitarbeitern, die gemeinsame Zugänge (Banking, Lieferantenportale, WLAN, Kundengeräte) heute in
@@ -37,7 +37,7 @@ Was Kennwort anders macht als Passbolt und Bitwarden:
 Nicht das Ziel: Konkurrenz zu Bitwarden für Privatleute oder Großunternehmen (LDAP/SCIM erst
 später).
 
-## Entscheidungen
+## Entscheidungen { #entscheidungen }
 
 | Frage | Entscheidung | Warum |
 | --- | --- | --- |
@@ -172,7 +172,7 @@ später).
 | Image | Mehrstufig gebaut mit derselben Bun-Version wie `packageManager`, zur Laufzeit `gcr.io/distroless/cc-debian12:nonroot` (keine Shell, Benutzer 65532), nur `/data` beschreibbar, Healthcheck über `kennwort-server health`; der Server liefert die Web-App selbst aus. Das Release-Workflow baut die Web-App im Image mit derselben Folgenummer wie die Release-Dateien und vergleicht `release.json` und `release.sig` Byte für Byte | So wenig im Container wie möglich, und das Image trägt nachprüfbar dieselbe signierte Web-App wie das Release (K-408). Das Image baut CI nur, wenn sich `docker/` oder Start und Stopp des Servers (`main.ts`, `shutdown.ts`) ändern, und jedes Release-Tag: sonst bliebe CI nicht unter fünf Minuten |
 | Lasttest | 100 Geräte von Weber Haustechnik halten je einen Live-Stream auf „Büro“, die 67 Geräte von Jonas und Anna schreiben je fünfmal binnen je bis zu einer Sekunde, danach holt jedes Gerät den ganzen Tresor und prüft jede Signatur. Ziele: Schreiben p95 unter 250 ms, Ankunft der Änderung bei jedem anderen Gerät p95 unter 500 ms und p99 unter 1 s, Server unter 256 MiB RSS, kein Fehler und keine verlorene Änderung. Nachts und von Hand (`load.yml`), nicht in `ci.yml`; zwölf Geräte als kurzer Lauf in den Server-Tests | Hundert Geräte sind ein großer Kleinbetrieb mit Handy und Rechner je Person; die Ziele sind, was sich beim Speichern und beim Mitlesen auf einem zweiten Gerät noch sofort anfühlt, und passen auf den kleinsten VPS. Der volle Lauf braucht eine ruhige Maschine und länger, als ein CI-Lauf dauern darf (fünf Minuten) |
 
-## Stack
+## Stack { #stack }
 
 Der Stack folgt `tech-stack.md` aus firsttris/workflows; vier Abweichungen sind unten begründet,
 die Folgen für das Bauen stehen in [Entwicklung](entwicklung.md#technik).
@@ -197,7 +197,7 @@ Install-Skripte außer `trustedDependencies`. Actions und wiederverwendete Workf
 Images per Digest (`scripts/pins.ts` in `bun run lint`); Updates an Workflows mergt Renovate nicht
 selbst. Release-Images mit signierter Build-Provenance und SBOM.
 
-## Kryptografie
+## Kryptografie { #kryptografie }
 
 Bewährte, standardisierte Bausteine, modern zusammengesetzt; keine eigenen Algorithmen oder
 Protokoll-Erfindungen.
@@ -236,7 +236,7 @@ Regeln:
 - **Neues Gerät**: Freigabe von einem angemeldeten Gerät per QR-Code und Vergleichscode.
 - Login per Passkey/SSO, die Passphrase verlässt nie das Gerät; daher kein OPAQUE nötig.
 
-## Bedrohungsmodell
+## Bedrohungsmodell { #bedrohungsmodell }
 
 Der Server gilt als nicht vertrauenswürdig; die größten Risiken liegen in Extension, ausgeliefertem
 Code und Endgeräten, nicht in den Algorithmen.
@@ -259,7 +259,7 @@ Code und Endgeräten, nicht in den Algorithmen.
 | Anmeldung durchprobieren | Rate-Limits, Sperre nach Fehlversuchen je Konto und Herkunft, Mitteilung an die Person; die Passphrase kommt nie zum Server | gering |
 | Datenleck-Prüfung verrät Passwörter | nur die ersten 5 Hex-Zeichen von SHA-1 gehen über den eigenen Server hinaus, mit Polsterung; Vergleich auf dem Gerät; aus, bis die Person sie einschaltet | gering: Server und Dienst sehen, welche Präfixe ein Konto abfragt |
 
-## Projektstruktur
+## Projektstruktur { #projektstruktur }
 
 Ein Monorepo mit Bun Workspaces; die Krypto- und Datenlogik ist reines TypeScript und wird von allen
 Apps geteilt.
@@ -276,7 +276,7 @@ Apps geteilt.
 | `apps/cli` | `bun build --compile`, Secrets für Skripte und CI | `packages/*` |
 | `e2e/` | Playwright, inklusive manipuliertem Testserver für die ETH-Angriffe | dev |
 
-## Kopplung an andere Apps
+## Kopplung an andere Apps { #kopplung-an-andere-apps }
 
 Kennwort kennt weder Kontext noch Stalwart, nur Standards: eigenes Repo, eigener Container, und jede
 Verbindung läuft über eine offene Schnittstelle, die auch andere Anbieter erfüllen. So macht es schon
@@ -294,7 +294,7 @@ frei, dessen Client den Tresor-Schlüssel verpackt und signiert; Entfernen wirkt
 Server, den Schlüsselwechsel macht der nächste Verwalter-Client. So kann weder der Anbieter noch der
 Server heimlich Zugriff verschaffen.
 
-## Bauplan im Agenten-Loop
+## Bauplan im Agenten-Loop { #bauplan-im-agenten-loop }
 
 Kennwort wird als fertiges Produkt gebaut, ohne MVP: Ein Agent arbeitet die
 [Bauliste](https://github.com/Speicherstadt/kennwort/blob/main/BAULISTE.md) Punkt für Punkt ab, bis
@@ -340,7 +340,7 @@ Was nur Menschen erledigen können, alles nach dem Loop:
 - Pilotbetrieb bei einem echten Betrieb.
 - Externes Audit (z. B. Cure53) vor der Veröffentlichung; Befunde arbeitet der Loop ab.
 
-## Tests
+## Tests { #tests }
 
 Jeder Punkt gilt erst als fertig, wenn seine Tests grün sind; alles außer den menschlichen
 Prüfungen läuft in CI.
@@ -365,7 +365,7 @@ Prüfungen läuft in CI.
 | CI-Gates | erlaubte Laufzeit-Pakete, Bundle-Größe, CSP, Barrierefreiheit, reproduzierbarer Build von Web-App, Extension und Server (zweimal bauen, Hashes vergleichen) | eigene Checks, axe, `bun run reproducible` |
 | Menschen | Pilotbetrieb, externes Audit | – |
 
-## Dokumentation, Screenshots und Demo
+## Dokumentation, Screenshots und Demo { #dokumentation-screenshots-und-demo }
 
 Wie bei Kontext: Doku mit Zensical auf Deutsch, Screenshots per Workflow und eine Demo ohne Server,
 alles auf GitHub Pages.
@@ -389,7 +389,7 @@ alles auf GitHub Pages.
   Testdaten „Weber Haustechnik“, deutlicher Hinweis, keine echten Passwörter einzugeben. Niedrige
   Priorität, Bauphase 8.
 
-## Handy und Mobile-App
+## Handy und Mobile-App { #handy-und-mobile-app }
 
 Am Handy bietet Kennwort dauerhaft beides an: die PWA ohne Installation und die Tauri-3-App, die
 systemweit ausfüllt. In Firefox für Android läuft zusätzlich die Extension.
@@ -428,7 +428,7 @@ Verteilung:
 - **Lizenz**: Die App-Store-Bedingungen gelten als unvereinbar mit der AGPL; entschieden ist ein CLA
   für Beitragende (siehe Entscheidungen).
 
-## Import und Export
+## Import und Export { #import-und-export }
 
 Wer wechselt, nimmt alles mit: Einträge, Ordner, geteilte Ordner, TOTP, Notizen und eigene Felder.
 Der Import läuft komplett im Client; die Datei verlässt nie das Gerät und wird nie hochgeladen.
@@ -465,13 +465,13 @@ getestet mit echten, anonymisierten Exportdateien je Anbieter als Fixtures. KDBX
 sobald verfügbar. Exportieren dürfen nur Verwalter – Inhaber und Admins der Firma –, und es landet
 im Audit-Log.
 
-## Funktionsumfang 1.0
+## Funktionsumfang 1.0 { #funktionsumfang-10 }
 
 Die vollständige Liste mit Bauphasen und Akzeptanzkriterien steht in der
 [Bauliste](https://github.com/Speicherstadt/kennwort/blob/main/BAULISTE.md). Version 1.0 ist fertig,
 wenn dort alles abgehakt ist und die menschlichen Schritte erledigt sind.
 
-## Offene Fragen
+## Offene Fragen { #offene-fragen }
 
 - Marke: „Kennwort“ als Wort-Bild-Marke anmelden? Store-Namen prüfen (Chrome, Firefox, App Store,
   Play).
@@ -479,7 +479,7 @@ wenn dort alles abgehakt ist und die menschlichen Schritte erledigt sind.
 - Aktueller Stand von Googles Entwickler-Verifizierung für APKs außerhalb des Play Stores?
 - Bringt Tauri 3 für Mobile genug, um auf die stabile Version zu warten?
 
-## Quellen
+## Quellen { #quellen }
 
 - [iTnews: Schwachstellen in Cloud-Passwortmanagern (ETH-Studie)](https://www.itnews.com.au/news/researchers-find-critical-vulnerabilities-in-cloud-based-password-managers-623661)
 - [CyberInsider: Passwortmanager halten Zero-Knowledge nicht ein](https://cyberinsider.com/popular-password-managers-fall-short-of-zero-knowledge-claims/)

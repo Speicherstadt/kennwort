@@ -5,14 +5,14 @@ description: >-
   davor für TLS, die Einstellungen und was das Image ausmacht.
 ---
 
-# Installation
+# Installation { #installation }
 
 Kennwort ist ein kleiner Server mit einer SQLite-Datenbank. Er speichert Einträge und Tresore nur
 verschlüsselt, dazu öffentliche Schlüssel, die Namen von Firma und Mitgliedern und was er zum Anmelden braucht; entschlüsselt wird ausschließlich auf den Geräten
 ([Sicherheits-Übersicht](sicherheit.md)). Er läuft gut auf einem kleinen Server, einem NAS oder
 einer VM. Davor gehört ein Reverse Proxy mit TLS; die Dateien in `docker/` nehmen dafür Caddy.
 
-## Was du brauchst
+## Was du brauchst { #was-du-brauchst }
 
 - einen Server mit Docker und Docker Compose, oder Podman ab Version 5 mit systemd;
 - einen DNS-Namen, der auf den Server zeigt, etwa `kennwort.weber-haustechnik.de`, und die Ports
@@ -20,7 +20,7 @@ einer VM. Davor gehört ein Reverse Proxy mit TLS; die Dateien in `docker/` nehm
 - das Image `ghcr.io/speicherstadt/kennwort` (amd64 und arm64). Es kommt mit jedem Release, siehe
   [Updates](updates.md).
 
-## Mit Docker Compose
+## Mit Docker Compose { #mit-docker-compose }
 
 Aus dem Repository brauchst du `docker/compose.yaml`, `docker/Caddyfile` und
 `docker/kennwort.env.example`:
@@ -56,7 +56,7 @@ Die Logs beider Container begrenzt `compose.yaml` auf fünf Dateien zu je 10 MB 
 das behielte Docker jede Zeile, und der Server schreibt eine je Anfrage. Bei Quadlet landen sie im
 Journal, das systemd selbst begrenzt.
 
-## Mit Podman Quadlet
+## Mit Podman Quadlet { #mit-podman-quadlet }
 
 `docker/quadlet/` enthält dieselben zwei Container als systemd-Units: `kennwort.container`,
 `kennwort-caddy.container`, ein Netz und drei Volumes. Als root:
@@ -79,7 +79,7 @@ Beide Beispiele nennen eine feste Version des Images, nie `latest`: Compose übe
 `KENNWORT_VERSION` in `.env`, Quadlet im `Image=` von `kennwort.container`. Ein Update geschieht
 so erst, wenn du die Version anhebst ([Updates](updates.md)).
 
-## Caddy und die Sicherheits-Kopfzeilen
+## Caddy und die Sicherheits-Kopfzeilen { #caddy-und-die-sicherheits-kopfzeilen }
 
 Der Server liefert die Web-App selbst aus (`KENNWORT_WEB_ROOT=/app/web` im Image) und setzt jede
 Sicherheits-Kopfzeile selbst: die Content Security Policy, HSTS und die übrigen aus der Tabelle im
@@ -115,7 +115,7 @@ Kopfzeilen der Tabelle, hinter https. Ein Test vergleicht jeden Wert mit dem Cod
 `KENNWORT_WEB_ROOT` und legst den Web-Build (`/app/web` im Image oder `kennwort-web-<version>.tar.gz`
 aus dem Release) unter `/srv/kennwort-web` in den Caddy-Container.
 
-## Einstellungen
+## Einstellungen { #einstellungen }
 
 Der Server liest nur Umgebungsvariablen; das Image setzt `KENNWORT_PORT=8100`,
 `KENNWORT_DATABASE=/data/kennwort.db` und `KENNWORT_WEB_ROOT=/app/web`.
@@ -136,7 +136,7 @@ Der Server liest nur Umgebungsvariablen; das Image setzt `KENNWORT_PORT=8100`,
 | `KENNWORT_BACKUP_DIR`, `KENNWORT_BACKUP_INTERVAL_HOURS`, `KENNWORT_BACKUP_KEEP`, `KENNWORT_BACKUP_MAX_AGE_HOURS` | aus | automatische Backups und die Mitteilung bei altem Backup, siehe [Backups](backup.md#automatische-backups-einrichten) |
 | `KENNWORT_OPERATOR_TOKEN` | – | öffnet die [Betreiber-Auskunft](verwaltung.md#betreiber-auskunft), mindestens 32 Zeichen, steht nie im Log; ohne gibt es sie nicht |
 
-## Das Image
+## Das Image { #das-image }
 
 - **Mehrstufig gebaut**: Bun (dieselbe Version wie `packageManager` in `package.json`) baut den
   Server mit `bun build --compile` und die Web-App samt `release.json` und `release.sig`; zur
@@ -162,7 +162,7 @@ docker build -f docker/Dockerfile -t kennwort .
 Ohne `--build-arg SOURCE_DATE_EPOCH=<folgenummer>` bekommt die Web-App die Bauzeit als Folgenummer
 und ist mit dem Test-Schlüssel signiert: gut zum Ausprobieren, nicht für den Betrieb.
 
-## Ohne Container
+## Ohne Container { #ohne-container }
 
 Das Release enthält `kennwort-server-<version>-linux-x64` und `-linux-arm64` sowie den Web-Build
 als `kennwort-web-<version>.tar.gz`. Den Server startest du mit denselben Umgebungsvariablen,

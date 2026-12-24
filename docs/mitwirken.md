@@ -5,7 +5,7 @@ description: >-
   automatische Prüfungen, Issues, Beiträge annehmen und Review.
 ---
 
-# Mitwirken
+# Mitwirken { #mitwirken }
 
 **Programmieren musst du nicht.** Fehler melden, die Doku korrigieren und neue Versionen testen hilft genauso. Ein [Issue](#issues-schreiben) genügt. Sicherheitslücken bitte vertraulich nach [SECURITY.md](https://github.com/Speicherstadt/kennwort/blob/main/SECURITY.md), nicht als Issue.
 

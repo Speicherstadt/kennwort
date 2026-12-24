@@ -6,7 +6,7 @@ description: >-
   Bestätigung ausgeben; entsperrt wird je Befehl, nichts bleibt entsperrt.
 ---
 
-# Kommandozeile
+# Kommandozeile { #kommandozeile }
 
 `kennwort` bringt Kennwort ins Terminal: einen Rechner mit deinem Konto verbinden, Einträge suchen
 und ein Feld eines Eintrags ausgeben, für dich am Terminal oder für ein Skript. Sie entsperrt mit
@@ -14,7 +14,7 @@ demselben Code wie Web-App und Extension (`packages/client`) und prüft alles, w
 liefert, genauso: das Protokoll jedes Tresors unter dem Firmenschlüssel, jeden Eintrag gegen
 Eintrag, Tresor und Version. Was die Prüfung nicht besteht, zeigt sie nicht und warnt auf stderr.
 
-## Bauen
+## Bauen { #bauen }
 
 ```sh
 bun run --cwd apps/cli build      # dist/kennwort, eine Datei ohne Abhängigkeiten
@@ -23,7 +23,7 @@ bun run --cwd apps/cli build      # dist/kennwort, eine Datei ohne Abhängigkeit
 `bun run build` baut sie mit allen anderen Teilen. Die Datei ist ein mit `bun build --compile`
 gebautes Programm für das System, auf dem sie gebaut wurde.
 
-## Befehle
+## Befehle { #befehle }
 
 | Befehl | Was er tut |
 | --- | --- |
@@ -39,7 +39,7 @@ gebautes Programm für das System, auf dem sie gebaut wurde.
 auf Groß- und Kleinschreibung und Akzente, und rät nie aus einem Teil. Heißen zwei Einträge gleich,
 nennt `get` beide mit ihrer ID.
 
-### Optionen
+### Optionen { #optionen }
 
 | Option | Befehl | Bedeutung |
 | --- | --- | --- |
@@ -51,7 +51,7 @@ nennt `get` beide mit ihrer ID.
 
 Für ein Feld mit Einmal-Codes (TOTP) gibt `get` den Code von jetzt aus, nie den Schlüssel.
 
-### Rückgabewerte
+### Rückgabewerte { #ruckgabewerte }
 
 | Wert | Bedeutung |
 | --- | --- |
@@ -61,7 +61,7 @@ Für ein Feld mit Einmal-Codes (TOTP) gibt `get` den Code von jetzt aus, nie den
 | 3 | nicht bestätigt oder abgebrochen (Strg-C) |
 | 4 | nicht gefunden: keine Treffer, kein solcher Eintrag, zwei mit demselben Titel, kein solches Feld |
 
-## Beispiel
+## Beispiel { #beispiel }
 
 ```console
 $ kennwort login --server https://kennwort.weber-haustechnik.de
@@ -80,12 +80,12 @@ Passphrase:
 …
 ```
 
-## Sprache
+## Sprache { #sprache }
 
 Die Texte sind die der App (Deutsch und Englisch). Die Sprache kommt aus `LC_ALL`, `LC_MESSAGES`
 oder `LANG`, in dieser Reihenfolge: Deutsch, wo sie mit `de` beginnt, sonst Englisch.
 
-## Sicherheit
+## Sicherheit { #sicherheit }
 
 **Entsperrt wird je Befehl.** Jeder Befehl, der den Tresor liest, fragt nach der Passphrase,
 meldet sich an, entsperrt, lädt und prüft, und am Ende meldet er die Sitzung beim Server wieder ab

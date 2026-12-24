@@ -6,13 +6,13 @@ description: >-
   Wiederherstellung.
 ---
 
-# Backups
+# Backups { #backups }
 
 Alles, was der Server weiß, steht in einer SQLite-Datei (`/data/kennwort.db` im Image). Ein Backup
 ist eine Kopie dieser Datei; der Server macht sie selbst, während er läuft: in festen Abständen
 oder auf Befehl.
 
-## Automatische Backups einrichten
+## Automatische Backups einrichten { #automatische-backups-einrichten }
 
 Mit einem Verzeichnis für Backups sichert der Server selbst, ohne cron:
 
@@ -53,7 +53,7 @@ services:
 Volume=/mnt/backup/kennwort:/backups:Z
 ```
 
-## Die Backups auslagern
+## Die Backups auslagern { #die-backups-auslagern }
 
 Auch eine zweite Platte im selben Rechner verbrennt mit. Hol die Dateien regelmäßig vom Server;
 Einträge und Tresore stehen darin nur verschlüsselt ([Was ein Backup enthält](#was-ein-backup-enthalt)),
@@ -114,7 +114,7 @@ Sitzungsgeheimnis. Den Zeitpunkt vermerkt er in der Datenbank; die
 Einfach die Datei kopieren, während der Server läuft, ist kein Backup: Im WAL-Modus liegt ein Teil
 der Daten in `kennwort.db-wal`, und die Kopie kann mitten in einem Schreibvorgang liegen.
 
-## Ein Backup prüfen
+## Ein Backup prüfen { #ein-backup-prufen }
 
 ```sh
 docker compose exec kennwort /app/kennwort-server verify /backups/kennwort-20261211T030100Z.db
@@ -132,7 +132,7 @@ erkennt das nicht sicher. Gegen Fehler beim Übertragen hilft eine Prüfsumme: `
 nach dem Kopieren vergleichen oder `restic check --read-data`. Verfälschte verschlüsselte
 Inhalte lehnt spätestens das Gerät ab, das sie entschlüsseln will.
 
-## Was ein Backup enthält
+## Was ein Backup enthält { #was-ein-backup-enthalt }
 
 Das Backup ist so verschlüsselt wie die Datenbank selbst; der Server hat nie mehr:
 
@@ -151,7 +151,7 @@ Sitzungsgeheimnis könnte er sich bis zu sieben Tage als angemeldetes Gerät aus
 lesen. Bewahre Backups deshalb so auf wie die Datenbank: nur für Betreiber lesbar, verschlüsselt,
 wenn sie außer Haus liegen.
 
-## Wiederherstellen
+## Wiederherstellen { #wiederherstellen }
 
 Nur bei gestopptem Server. Beim Zurückspielen in einen laufenden Server gingen alle seine weiteren
 Schreibvorgänge still verloren; `restore` verweigert das deshalb (`"reason":"in-use"`).
@@ -193,7 +193,7 @@ Server wieder nur die alte: Die neue lehnt er ab, und die alte nehmen die Gerät
 von der Änderung wissen. Die Person entsperrt mit ihrem Passkey oder über **Passphrase vergessen?**
 mit dem Notfall-Blatt und wählt dabei eine neue Passphrase.
 
-## Die Wiederherstellung proben
+## Die Wiederherstellung proben { #die-wiederherstellung-proben }
 
 Ein Backup, das nie zurückgespielt wurde, ist eine Hoffnung. Zweimal im Jahr, auf einem anderen
 Rechner und ohne den echten Server anzufassen:

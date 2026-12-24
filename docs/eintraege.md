@@ -7,7 +7,7 @@ description: >-
   zeigt, und was der Server davon sieht.
 ---
 
-# Einträge
+# Einträge { #eintrage }
 
 Ein Eintrag ist etwas, das die Firma geheim halten will, etwa der Online-Banking-Login, das
 WLAN-Passwort oder die Firmenkarte. Er liegt in genau einem Tresor; wer dort Mitglied ist, sieht
@@ -17,7 +17,7 @@ Die Liste zeigt die Einträge aller Tresore oder eines einzelnen: Am Desktop wä
 Seitenleiste, am Handy mit der Auswahl **Alle Tresore** neben den Filtern; dort nennt auch jede Zeile
 ihren Tresor, bei einem mit dir geteilten Eintrag, wer ihn geteilt hat.
 
-## Arten von Einträgen
+## Arten von Einträgen { #arten-von-eintragen }
 
 Jede Art bringt ihre Felder mit:
 
@@ -44,7 +44,7 @@ und einer Art: Text, Geheim, Adresse (URL), E-Mail, mehrzeiliger Text oder Einma
 entfernst du mit dem Papierkorb daneben; ein neues Feld, dem du keinen Namen gibst, speichert
 Kennwort nicht.
 
-## Ablaufdatum
+## Ablaufdatum { #ablaufdatum }
 
 Zertifikate, Lizenzen, Domains und Zugänge mit Pflichtwechsel laufen ab. Jede Art von Eintrag hat
 dafür unter ihren Feldern **Läuft ab am**: Beim Bearbeiten wählst du den Tag, und leerst du das
@@ -63,7 +63,7 @@ etwas abläuft, und schickt dafür weder Push noch E-Mail; du siehst die Erinner
 Kennwort öffnest. Der [Import](import-export.md#formate) aus Team Password Manager und KeePass
 übernimmt das Ablaufdatum. „Gültig bis“ einer Karte bleibt ein eigenes Feld ohne Erinnerung.
 
-## Einmalcodes (TOTP)
+## Einmalcodes (TOTP) { #einmalcodes-totp }
 
 Viele Dienste verlangen beim Anmelden einen zweiten Faktor: einen sechsstelligen Code, der alle
 30 Sekunden wechselt. Kennwort erzeugt diese Codes selbst. Beim Einrichten zeigt der Dienst einen
@@ -84,7 +84,7 @@ Wer einen Eintrag lesen darf, sieht auch seine Codes. Liegen Passwort und Einmal
 Eintrag, schützt der zweite Faktor nicht mehr vor dem, der Kennwort öffnet, wohl aber vor jedem,
 der nur das Passwort kennt.
 
-## Einen Eintrag anlegen
+## Einen Eintrag anlegen { #einen-eintrag-anlegen }
 
 In der Liste der Einträge öffnet **Neu** das Formular **Neuer Eintrag** rechts neben der Liste, am
 Handy als eigener Screen. Du wählst den Tresor –
@@ -94,7 +94,7 @@ bleiben Titel, eigene Felder und Felder, die beide Arten haben (etwa das Passwor
 du in ein Feld geschrieben hast, das die neue Art nicht kennt, wird ein eigenes Feld. Kennwort
 verschlüsselt den Eintrag auf deinem Gerät und zeigt ihn danach an.
 
-## Einen Eintrag ändern
+## Einen Eintrag ändern { #einen-eintrag-andern }
 
 In einem Eintrag öffnet **Bearbeiten** dasselbe Formular an Ort und Stelle, mit den bisherigen
 Werten. Unten bleibt die Leiste mit **Abbrechen** und **Speichern** stehen; Esc bricht ab,
@@ -114,7 +114,7 @@ lesen** und sperrt **Speichern**, bis der Server wieder antwortet. Deine Eingabe
 im Formular stehen; gespeichert ist nichts, und nichts wartet im Hintergrund
 ([Ohne Verbindung](konto.md#ohne-verbindung)).
 
-### Frühere Passwörter
+### Frühere Passwörter { #fruhere-passworter }
 
 Änderst du ein Passwort oder ein anderes geheimes Feld, merkt sich der Eintrag den alten Wert mit
 dem Tag der Änderung. Im Eintrag stehen sie unter **Frühere Passwörter**, das neueste zuerst, als
@@ -131,7 +131,7 @@ Haben zwei Geräte dasselbe Feld gleichzeitig geändert, kommt der Wert, der nic
 in die früheren Werte des Eintrags; geheime Felder zeigt Kennwort davon unter
 **Frühere Passwörter**.
 
-## Einen Eintrag löschen
+## Einen Eintrag löschen { #einen-eintrag-loschen }
 
 **⋯ → Löschen …** im Eintrag fragt nach und legt ihn dann in den **Papierkorb** seines Tresors.
 Er verschwindet aus Liste, Suche, „Zum Ändern“ und Export, die Extension füllt ihn nicht mehr aus,
@@ -155,7 +155,7 @@ Wer nur liest, sieht weder **Löschen …** noch den Papierkorb, und der Server 
 an. Wer das Passwort eines gelöschten Eintrags gesehen hat, kennt es weiter: Ändere es beim Dienst,
 wenn das eine Rolle spielt.
 
-## Einen Eintrag verschieben
+## Einen Eintrag verschieben { #einen-eintrag-verschieben }
 
 **⋯ → Verschieben …** legt einen Eintrag in einen anderen Tresor, in dem du bearbeiten darfst. Er
 kommt dort mit allem an, was er hat: Feldern, früheren Passwörtern, Tags, Favorit, dem Hinweis „Zum
@@ -179,7 +179,7 @@ Löschen nicht von selbst nach. Lösche sie im alten Tresor, wenn du sie dort ni
 Ändert jemand anderes den Eintrag im alten Tresor, während du ihn verschiebst, geht diese Änderung
 mit dem Löschen verloren.
 
-### Mehrere Einträge auf einmal
+### Mehrere Einträge auf einmal { #mehrere-eintrage-auf-einmal }
 
 **Auswählen** über der Liste macht aus jeder Zeile ein Kästchen. Unter der Liste steht dann, wie
 viele gewählt sind, mit **Verschieben …** und **Löschen …** für alle zusammen, etwa um nach einem
@@ -187,7 +187,7 @@ Import aufzuräumen. Wählen lässt sich nur, was du ändern darfst; **Fertig** 
 Kommt nur ein Teil an, sagt der Dialog, wie viele Einträge im Papierkorb sind oder welche nicht
 verschoben wurden; ein zweiter Versuch schickt nur die übrigen.
 
-## Favoriten und Tags
+## Favoriten und Tags { #favoriten-und-tags }
 
 Der Stern im Eintrag macht ihn zum **Favoriten**; in der Seitenleiste (am Handy als Filter über
 der Liste) zeigt **Favoriten** nur diese Einträge. Der Favorit gehört zum Eintrag, nicht zu dir:
@@ -201,7 +201,7 @@ vergibst sie beim Bearbeiten des Eintrags unter **Tags**: einen Namen eingeben u
 Titel, und die Suche findet einen Eintrag auch über seine Tags. Groß- und Kleinschreibung zählt
 dabei nicht: „Büro“ und „büro“ sind derselbe Tag.
 
-## Suchen
+## Suchen { #suchen }
 
 Die Suche über der Liste (Taste `/`) findet Einträge über den Titel, die Art (etwa „WLAN“), die
 Tags und den Inhalt jedes Felds, das nicht geheim ist: Benutzername, Website, E-Mail, Notizen,
@@ -211,7 +211,7 @@ Einmalcodes durchsucht Kennwort nie; wer ein Passwort eintippt, erfährt so nich
 Eintrag es steht. Die Suche läuft auf deinem Gerät, der Server sieht sie nicht. Enter oder die
 Pfeiltaste nach unten öffnet aus dem Suchfeld den ersten Treffer.
 
-## Zum Ändern
+## Zum Ändern { #zum-andern }
 
 **Zum Ändern** sammelt Einträge, deren Passwort schwach ist oder in mehr als einem Eintrag steht,
 den du sehen kannst, Einträge, deren geheime Felder jemand lesen konnte, der den Tresor
@@ -254,7 +254,7 @@ jedes Mal, wenn sie sich ändern. Weder die Passwörter noch Prüfsummen davon n
 gehen an den Server oder werden gespeichert; ein anderes Mitglied sieht seine eigene Liste, je
 nachdem, welche Einträge es lesen kann.
 
-## Einen einzelnen Eintrag teilen
+## Einen einzelnen Eintrag teilen { #einen-einzelnen-eintrag-teilen }
 
 Manchmal braucht jemand aus der Firma nur einen Zugang aus einem Tresor, nicht den ganzen Tresor.
 Dann wählst du im Eintrag **Teilen**. Der Dialog zeigt, mit wem der Eintrag schon geteilt ist, und
@@ -274,7 +274,7 @@ nicht, etwa weil der Server nicht erreichbar ist, bleibt sie stehen, und du entf
 noch einmal. Was die Person vorher lesen konnte, kennt sie weiter: Ändere das Passwort, wenn das
 nicht so bleiben soll.
 
-### Mit mir geteilt
+### Mit mir geteilt { #mit-mir-geteilt }
 
 Was andere mit dir geteilt haben, steht in der Seitenleiste unter **Mit mir geteilt**, am Handy
 als eigener Filter über der Liste. Diese Einträge erscheinen nicht unter „Alle Einträge“; im
@@ -285,7 +285,7 @@ zertifiziertem Schlüssel an dich geteilt hat, dass der Schlüssel dazu passt un
 es nicht mehr. Wie das geschützt ist und wo Grenzen bleiben, steht im
 [Sicherheitsdesign](sicherheitsdesign.md#p-10-einzelnen-eintrag-teilen).
 
-## Passwörter und Passphrasen erzeugen
+## Passwörter und Passphrasen erzeugen { #passworter-und-passphrasen-erzeugen }
 
 Der **Generator** erzeugt auf deinem Gerät ein zufälliges Passwort oder eine Passphrase:
 
@@ -316,7 +316,7 @@ mit den zuletzt gewählten Einstellungen für Passwörter und zeigt es an. Darun
 und Zeichenarten wie im Generator; änderst du sie, würfelt Kennwort neu und merkt sich die
 Einstellung.
 
-## Was dein Gerät prüft
+## Was dein Gerät prüft { #was-dein-gerat-pruft }
 
 Bevor Kennwort einen Eintrag zeigt, prüft dein Gerät, dass ihn ein Mitglied mit dem Recht zu
 bearbeiten signiert hat, dass er zu diesem Tresor und dieser Stelle gehört und dass er nicht

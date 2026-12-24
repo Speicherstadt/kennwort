@@ -7,7 +7,7 @@ description: >-
   wo sie entsperrte Schlüssel ablegt und wie man sie zum Entwickeln entpackt lädt.
 ---
 
-# Browser-Extension
+# Browser-Extension { #browser-extension }
 
 Die Extension bringt Kennwort in den Browser: Zugänge für die Seite finden, auf Klick ausfüllen,
 neue Logins speichern, vor Phishing warnen und Passkeys für Websites halten. Ihre Oberfläche ist dieselbe wie die der Web-App
@@ -22,7 +22,7 @@ neue Logins speichern, vor Phishing warnen und Passkeys für Websites halten. Ih
     anderen Seite ein als der, für die es gespeichert ist, warnt sie dich. Will eine Website einen
     Passkey anlegen oder damit anmelden, bietet Kennwort an, ihn zu speichern oder zu benutzen.
 
-## Browser
+## Browser { #browser }
 
 | Browser | Build | Hinweis |
 | --- | --- | --- |
@@ -36,7 +36,7 @@ Die Mindestversionen sind die ersten, die alles können, was die Extension brauc
 verlangt, Firefox für Android erst ab 142; Safari 18 führt als erste Version ein Skript im Kontext
 der Seite aus, das die Passkeys brauchen.
 
-### Was je Browser anders ist
+### Was je Browser anders ist { #was-je-browser-anders-ist }
 
 | | Chrome, Edge | Firefox | Firefox für Android | Safari |
 | --- | --- | --- | --- | --- |
@@ -60,7 +60,7 @@ Firefox für Android und Safari auf iOS kennen keine Browserfenster für Extensi
 dort die Seite, über der du es öffnest, als aktiven Tab; **Zum Entsperren öffnen** im Inline-Menü
 öffnet das Popup, wo der Browser es nicht über die Seite legen kann, in einem eigenen Tab.
 
-## Berechtigungen
+## Berechtigungen { #berechtigungen }
 
 | Berechtigung | Wofür |
 | --- | --- |
@@ -74,7 +74,7 @@ Ihre Seiten laufen unter einer strengen Content Security Policy: Es läuft nur C
 Extension selbst steckt, nichts aus dem Netz. Websites dürfen nur zwei Seiten der Extension laden:
 die des Inline-Menüs und die der Leiste, in der das Speichern und die Phishing-Warnung erscheinen.
 
-## Verbinden und entsperren
+## Verbinden und entsperren { #verbinden-und-entsperren }
 
 Beim ersten Öffnen fragt das Popup nach dem **Server** deiner Firma (die Adresse der Web-App), deiner
 **Konto-ID** und deinem **Geräteschlüssel (Secret Key)** – alle drei stehen auf deinem Notfall-Blatt
@@ -94,7 +94,7 @@ sie wieder danach. Die Web-App merkt sich Konto-ID und Geräteschlüssel im `loc
 schreibt beide nicht auf die Festplatte (unten). Mit **Anderes Konto** vergisst sie alle drei sofort.
 Entsperren mit Passkey gibt es bisher nur in der Web-App ([Konto und Entsperren](konto.md)); in der Extension ist die Passphrase der Weg.
 
-## Das Popup
+## Das Popup { #das-popup }
 
 - **Für <Host>**: die Einträge, deren Website genau zum Host der offenen Seite passt. Genau heißt:
   `portal.weber-haustechnik.test` passt zu einem Eintrag für `portal.weber-haustechnik.test`, aber
@@ -121,7 +121,7 @@ Entsperren mit Passkey gibt es bisher nur in der Web-App ([Konto und Entsperren]
 - **Einstellungen** (Zahnrad oben rechts, neben dem Sperren): **Einmalcode nach dem Ausfüllen
   kopieren** und das Tastenkürzel (beides unten).
 
-### Tastenkürzel
+### Tastenkürzel { #tastenkurzel }
 
 **Strg+Umschalt+Y** öffnet das Popup, auf dem Mac **Befehl+Umschalt+Y**, unter Linux
 **Strg+Umschalt+U** (dort öffnet Firefox mit Strg+Umschalt+Y die Downloads). Das Kürzel öffnet nur das Popup: Ausgefüllt
@@ -139,7 +139,7 @@ Was das Popup zeigt, lädt es mit demselben Code wie die Web-App (`packages/clie
 gegen den gemerkten Firmen-Schlüssel geprüft, jeder Eintrag gegen sein Log. Einträge, die jemand
 einzeln mit dir geteilt hat („Mit mir geteilt“), zeigt das Popup noch nicht.
 
-## Inline-Menü und Ausfüllen
+## Inline-Menü und Ausfüllen { #inline-menu-und-ausfullen }
 
 Klickst du in ein Feld für Benutzername oder Passwort, legt die Extension ein kleines Menü darunter:
 oben das Logo und der Host der Seite, darunter die Einträge, deren Website genau zu diesem Host
@@ -148,7 +148,7 @@ dann ↑↓ und Enter füllt Benutzername und Passwort ein; Esc oder ein Klick d
 Ist Kennwort gesperrt, bietet das Menü **Zum Entsperren öffnen** an und öffnet das Popup; danach
 zeigt es die Einträge von selbst.
 
-### Einmalcodes
+### Einmalcodes { #einmalcodes }
 
 Viele Anmeldungen fragen in einem zweiten Schritt nach einem Einmalcode. Hat der Eintrag einen
 Schlüssel dafür ([Einträge](eintraege.md)), hilft die Extension in beiden Schritten:
@@ -205,7 +205,7 @@ IntersectionObserver v2); dort zeigt das Menü die Einträge und ihre Einmalcode
 aus, kopiert nicht und verweist aufs Kopieren im Popup. Wie die Prüfungen genau laufen, steht im
 [Sicherheitsdesign](sicherheitsdesign.md#p-17-ausfullen).
 
-## Logins speichern und aktualisieren
+## Logins speichern und aktualisieren { #logins-speichern-und-aktualisieren }
 
 Meldest du dich auf einer Seite an, merkt die Extension das und fragt oben rechts in einer kleinen
 Leiste nach:
@@ -263,7 +263,7 @@ die Extension fragt nicht. Meldest du dich in einem Frame derselben Herkunft an,
 wenn die Seite drumherum neu lädt. In Firefox und Safari kann die Leiste wie das Menü nicht
 prüfen, ob sie sichtbar ist; dort speichert sie nicht und verweist auf die Web-App.
 
-## Phishing-Warnung
+## Phishing-Warnung { #phishing-warnung }
 
 Tippst du das gespeicherte Passwort eines Eintrags auf einer Seite ein, die nicht genau zu seiner
 Website passt – etwa `portal-weber-haustechnik.test` statt `portal.weber-haustechnik.test` –, warnt
@@ -310,7 +310,7 @@ Wie in der Leiste zum Speichern können Firefox und Safari nicht bestätigen, da
 bleibt sie stehen, bis du die Seite verlässt. Wie die Hashes genau gebildet werden und was sie
 verraten, steht im [Sicherheitsdesign](sicherheitsdesign.md#p-17-ausfullen).
 
-## Passkeys
+## Passkeys { #passkeys }
 
 Will eine Website einen Passkey anlegen („Mit Passkey registrieren“) oder dich damit anmelden,
 fragt Kennwort oben rechts in derselben Leiste wie beim Speichern:
@@ -366,7 +366,7 @@ ES256 annehmen. In Firefox und Safari kann die Leiste wie beim Speichern nicht p
 signiert sie nicht und verweist auf ein anderes Gerät. Wie die Prüfungen genau laufen, steht im
 [Sicherheitsdesign](sicherheitsdesign.md#p-17-ausfullen).
 
-## Wo die Schlüssel liegen
+## Wo die Schlüssel liegen { #wo-die-schlussel-liegen }
 
 Entsperrte Schlüssel liegen nur in `chrome.storage.session`: im Arbeitsspeicher des Browsers, weg,
 sobald der Browser schließt, und für Skripte auf Websites nicht erreichbar. Dort liegt Folgendes:
@@ -424,7 +424,7 @@ Sprache sowie Hell und Dunkel folgen darum Browser und System; eine eigene Wahl 
 Extension nicht. Ihre Einstellungen (bisher eine, oben) liegen in `chrome.storage.session` und
 gelten nur bis zum Schließen des Browsers.
 
-## Entpackt laden
+## Entpackt laden { #entpackt-laden }
 
 Zum Entwickeln baust du die Extension und lädst den Ordner direkt in den Browser:
 
@@ -505,7 +505,7 @@ an; eine ähnlich aussehende Domain, die die rpId des Portals beansprucht, bekom
 ein fremdes iFrame, „Anderes Gerät verwenden“ und ein gesperrtes Kennwort gehen an einen virtuellen
 Authenticator des Browsers, und eine verdeckte Leiste signiert nichts.
 
-## Tests in Firefox und Safari
+## Tests in Firefox und Safari { #tests-in-firefox-und-safari }
 
 Playwright lädt Extensions nur in Chromium. Die Tests unter `e2e/engines`
 (`bun run e2e:engines`, Konfiguration `playwright.engines.config.ts`) laufen darum in

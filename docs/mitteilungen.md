@@ -6,13 +6,13 @@ description: >-
   sehen. Für Betreiber: VAPID und die Einstellungen des Servers.
 ---
 
-# Mitteilungen
+# Mitteilungen { #mitteilungen }
 
 Kennwort sagt dir Bescheid, wenn jemand auf dich wartet: Anna bittet um Zugriff auf einen Tresor,
 eine Einladung wurde angenommen, jemand möchte Notfallzugriff auf dein Konto oder einer deiner
 Einmal-Links wurde abgerufen.
 
-## In der App
+## In der App { #in-der-app }
 
 Die **Glocke** steht am Rechner in der Leiste links, am Handy als fünfter Reiter unten. Die Zahl an
 ihr sagt, wie viele Mitteilungen du noch nicht gelesen hast. Neue kommen sofort, solange die App
@@ -51,7 +51,7 @@ Kennt sie jemanden noch nicht, steht dort „Jemand“.
 Eine Mitteilung ist ein Hinweis, kein Beweis: Kennwort prüft, was sie nennt, erst dort, wo du es
 öffnest – genau wie ohne Mitteilung.
 
-## Push-Mitteilungen
+## Push-Mitteilungen { #push-mitteilungen }
 
 Unter **Mitteilungen → Push-Mitteilungen auf diesem Gerät** schaltest du Push für das Gerät ein, das
 du gerade benutzt. Erst dann fragt der Browser, ob Kennwort dir Mitteilungen schicken darf. Am
@@ -63,7 +63,7 @@ der App erscheinen immer alle.
 
 **Ausschalten** geht dort ebenso; beim Abmelden eines Geräts endet sein Push von selbst.
 
-## Was Server und Push-Dienste sehen
+## Was Server und Push-Dienste sehen { #was-server-und-push-dienste-sehen }
 
 - **Der Server** speichert je Mitteilung die Art, IDs (Tresor, Eintrag, Konto, Link), die Zeit und
   ob du sie gelesen hast – keine Namen von Tresoren oder Einträgen, die kennt er ohnehin nicht.
@@ -73,12 +73,12 @@ der App erscheinen immer alle.
 
 Einzelheiten stehen im [Sicherheitsdesign, P-24](sicherheitsdesign.md#p-24-mitteilungen-und-web-push).
 
-## Mail
+## Mail { #mail }
 
 Mitteilungen per Mail gibt es noch nicht. Kennwort kennt keine Mail-Adressen; sie kämen als neue
 persönliche Daten dazu. Das ist für später vorgemerkt.
 
-## Für Betreiber
+## Für Betreiber { #fur-betreiber }
 
 Push braucht nichts weiter: Beim ersten Start erzeugt der Server seinen **VAPID-Schlüssel**
 (RFC 8292) und legt ihn in seiner Datenbank ab. Er sagt den Push-Diensten, welcher Server schickt;

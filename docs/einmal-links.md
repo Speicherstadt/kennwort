@@ -6,7 +6,7 @@ description: >-
   Server davon sieht.
 ---
 
-# Einmal-Links
+# Einmal-Links { #einmal-links }
 
 Manchmal braucht jemand außerhalb der Firma ein Geheimnis: der Elektriker das WLAN der Baustelle,
 die Steuerberaterin den Zugang zum Firmenkonto, der neue Dienstleister den Code der Alarmanlage.
@@ -14,7 +14,7 @@ Ein **Einmal-Link** bringt es dorthin, ohne dass die Person ein Konto braucht un
 Klartext in einer Mail oder einem Chat liegen bleibt. Der Link läuft ab und lässt sich nur so oft
 öffnen, wie du wählst.
 
-## Einen Link erstellen
+## Einen Link erstellen { #einen-link-erstellen }
 
 **Aus einem Eintrag:** Öffne den Eintrag und tippe auf **Einmal-Link**. Der Dialog nennt die
 Felder, die in den Link kommen: jedes Feld mit einem Wert, außer dem Schlüssel eines Einmalcodes
@@ -40,7 +40,7 @@ Dann wählst du:
 **Link kopieren**. Kennwort zeigt ihn nur dieses eine Mal: Der Schlüssel im Link steht nirgends
 sonst, auch nicht auf dem Server. Hast du ihn verloren, erstelle einen neuen.
 
-## Was die Person sieht
+## Was die Person sieht { #was-die-person-sieht }
 
 Der Link führt auf eine Seite von Kennwort, die ohne Konto funktioniert, auf Deutsch oder Englisch
 nach der Sprache des Browsers. Sie zeigt zuerst nur einen Hinweis und **Anzeigen**. Erst dieser
@@ -59,7 +59,7 @@ Adresszeile und dem Verlauf des Browsers. Wer die Seite nach dem Abruf neu lädt
 deshalb nicht noch einmal; die Seite sagt dann, dass der Link hier schon geöffnet wurde und der
 Abruf gezählt hat. Dafür merkt sich der Tab nur die Kennung des Links, nie den Schlüssel. Die Seite sendet keine Statistiken und keinen Referrer.
 
-## Deine Links
+## Deine Links { #deine-links }
 
 Unter **Einmal-Links** in der Navigation (unter dem Generator) stehen deine Links, die noch gelten, mit dem Tag, an dem du
 sie erstellt hast, wie viele Abrufe übrig sind und bis wann sie gelten. **Widerrufen** löscht einen
@@ -70,7 +70,7 @@ der abläuft oder dessen letzter Abruf vorbei ist, verschwindet von selbst. Jede
 Erstellen, jeder Abruf und jeder Widerruf stehen im [Protokoll](verwaltung.md#protokoll) der Firma, mit der öffentlichen ID
 des Links, nie mit dem Inhalt oder dem Link selbst.
 
-## Was der Server sieht
+## Was der Server sieht { #was-der-server-sieht }
 
 Der Server speichert den verschlüsselten Inhalt, wann der Link abläuft und wie viele Abrufe übrig
 sind, dazu wer ihn erstellt hat. Den Schlüssel bekommt er nie: Browser schicken den Teil hinter dem

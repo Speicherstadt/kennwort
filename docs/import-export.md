@@ -7,7 +7,7 @@ description: >-
   dem Gerät bleibt; und wie Inhaber und Admins als verschlüsseltes JSON, KDBX oder CSV exportieren.
 ---
 
-# Import und Export
+# Import und Export { #import-und-export }
 
 Wer zu Kennwort wechselt, nimmt seine Zugänge mit: Logins, Notizen, Karten, Identitäten, WLAN und
 SSH-Schlüssel, dazu Einmalcodes, mehrere Adressen, eigene Felder, Ordner, Favoriten und, wo die
@@ -16,7 +16,7 @@ Datei sie hat, frühere Passwörter.
 Die Exportdatei liest Kennwort nur auf deinem Gerät. Sie wird nie hochgeladen; der Server bekommt
 wie immer nur die fertig verschlüsselten Einträge.
 
-## So importierst du
+## So importierst du { #so-importierst-du }
 
 Unter **Einstellungen → Importieren**:
 
@@ -59,7 +59,7 @@ Der Klartext der Datei bleibt nur so lange im Speicher, wie Zuordnung und Vorsch
 Nach dem Import oder wenn du die Seite verlässt, ist er weg, die gelesenen Bytes überschreibt
 Kennwort mit Nullen.
 
-## Formate
+## Formate { #formate }
 
 | Von | Datei | Was mitkommt |
 | --- | --- | --- |
@@ -103,7 +103,7 @@ Noch nicht dabei und als eigene Teile geplant:
   Diensten neu ein – in den Sicherheitseinstellungen des Kontos, mit dem QR-Code, den der Dienst
   dann zeigt (siehe [Einträge](eintraege.md)). Bietet Microsoft einen Export an, liest Kennwort ihn.
 
-## Team Password Manager
+## Team Password Manager { #team-password-manager }
 
 Als Admin exportierst du in Team Password Manager unter **Passwörter → Exportieren** alle
 Passwörter, als IT-Nutzer die, auf die du Zugriff hast; im Projekt exportiert **Exportieren** nur
@@ -130,7 +130,7 @@ hält Kennwort alle geheim. Ein Eintrag nur mit Notizen wird eine Notiz. Projekt
 eigenen Tresore: Alle Einträge kommen in den Tresor, den du in der Vorschau wählst. Willst du je
 Projekt einen Tresor, exportiere die Projekte einzeln und importiere jedes in seinen Tresor.
 
-## FIDO Credential Exchange (CXF)
+## FIDO Credential Exchange (CXF) { #fido-credential-exchange-cxf }
 
 Das Credential Exchange Format der FIDO Alliance ist ein gemeinsames Format, mit dem
 Passwortmanager Zugangsdaten samt Passkeys weitergeben. Es ist seit dem 14. August 2025 ein
@@ -173,7 +173,7 @@ Eine Datei mit einer neueren Hauptversion als 1 endet mit einer Meldung; Felder 
 Kennwort nicht kennt, überliest es, wie die Spezifikation es verlangt. Wie die Datei bleibt auch
 der private Schlüssel eines Passkeys auf dem Gerät, bis er im verschlüsselten Eintrag liegt.
 
-## Authenticator-Apps
+## Authenticator-Apps { #authenticator-apps }
 
 Aus Google Authenticator, Aegis und 2FAS nimmst du deine Einmalcodes mit. Jedes Konto wird ein
 Login: Titel ist der Dienst (der Aussteller), Benutzername das Konto, und der Einmalcode steht als
@@ -201,7 +201,7 @@ Protocol-Buffers-Datensatz (`MigrationPayload`, wie ihn Aegis dokumentiert), den
 in einem Durchgang ohne Rekursion entschlüsselt und der jede Länge prüft. Wie die Exportdatei
 bleiben auch die QR-Codes und Links auf dem Gerät; lösche danach die Screenshots.
 
-### Codes dem passenden Login zuordnen
+### Codes dem passenden Login zuordnen { #codes-dem-passenden-login-zuordnen }
 
 Hast du für einen Dienst schon einen Login in Kennwort, gehört der Einmalcode meist dorthin und
 nicht in einen zweiten Login. Die Vorschau sucht deshalb zu jedem Code aus Google Authenticator,
@@ -240,7 +240,7 @@ anderen Code, bleibt er, wie er ist, und der Code zählt als nicht gespeichert. 
 der Datei in denselben Login, kommt nur der erste hinein; der zweite bekommt einen eigenen Login. Die Vorschau zeigt nie einen Schlüssel, und sie sagt, wie viele
 Codes in vorhandene Logins kommen.
 
-## Was aus einem Eintrag wird
+## Was aus einem Eintrag wird { #was-aus-einem-eintrag-wird }
 
 - **Felder**: Benutzername, Passwort, Adresse und Einmalcode landen in den Feldern der Art, eine
   Kartennummer in „Kartennummer“, ein SSH-Schlüssel in „Privater Schlüssel“. Was die Art nicht
@@ -256,7 +256,7 @@ Codes in vorhandene Logins kommen.
   Eintrags, je Feld die zehn neuesten.
 - Leere Felder lässt Kennwort weg, Zeilenumbrüche aus Windows-Dateien werden einheitlich.
 
-## Kaputte Dateien
+## Kaputte Dateien { #kaputte-dateien }
 
 Eine Datei, die nicht passt, bricht den Import mit einer klaren Meldung ab: kein Text (kein
 UTF-8), ein Anführungszeichen ohne Ende, kein gültiges JSON oder XML, andere Spalten als beim
@@ -268,7 +268,7 @@ das Export-Passwort nicht passt oder der verändert wurde. Absturz oder Hänger 
 arbeiten in einem Durchgang ohne Rekursion, lehnen XML mit Dokumenttyp ab, damit keine Entität
 wachsen kann, und werden mit zufälligen und zufällig beschädigten Dateien getestet.
 
-### ZIP-Dateien
+### ZIP-Dateien { #zip-dateien }
 
 Die ZIP-Dateien entpackt Kennwort selbst, mit dem `DecompressionStream` des Browsers und ohne
 weitere Bibliothek, nach PKWAREs Spezifikation (APPNOTE.TXT). Entpackt werden nur die Dateien, die
@@ -286,7 +286,7 @@ der Anbieter braucht – Anhänge nie. Kennwort traut keiner Zahl im ZIP:
   seinem Ordner führt (`..`, `/` am Anfang, `\`, ein Laufwerksbuchstabe), oder mit einem Namen
   zweimal lehnt Kennwort trotzdem ab.
 
-### KeePass-Datenbanken (KDBX)
+### KeePass-Datenbanken (KDBX) { #keepass-datenbanken-kdbx }
 
 Die Datenbank von KeePass 2 und KeePassXC – und den KDBX-Export von Passbolt – liest Kennwort
 direkt, ohne Umweg über den XML-Export. Du wählst die `.kdbx`-Datei, gibst das Master-Passwort ein
@@ -327,7 +327,7 @@ KeePassXC. Getestet wird mit Datenbanken aus KeePassXC 2.7.6 und pykeepass für 
 aus Verschlüsselung, Schlüsselableitung und Schlüsseldatei, mit falschen Passwörtern, geänderten
 Bytes und zufällig beschädigten Dateien.
 
-### Bitwardens verschlüsselter Export
+### Bitwardens verschlüsselter Export { #bitwardens-verschlusselter-export }
 
 Bitwarden exportiert als „.json (Verschlüsselt)“ auf zwei Arten, und Kennwort erkennt beide an der
 Datei selbst; du wählst einfach „Bitwarden (JSON)“:
@@ -364,7 +364,7 @@ Bitwardens eigenen Testvektoren, mit Exporten, die ein unabhängiges Skript nach
 Verfahren schreibt (PBKDF2 und Argon2id), mit Bitwardens eigenen Beispieldateien beider Arten, mit
 falschen Passwörtern, geänderten Bytes und zufällig beschädigten Dateien.
 
-## Export
+## Export { #export }
 
 Unter **Einstellungen → Exportieren** nimmst du einen Tresor oder alle Tresore, die dein Gerät
 öffnet, aus Kennwort mit – zum Sichern, für einen Umzug oder für einen Prüfer.
@@ -382,7 +382,7 @@ Unter **Einstellungen → Exportieren** nimmst du einen Tresor oder alle Tresore
   mindestens 12 Zeichen, die du zweimal eingibst. Kennwort merkt sie sich nicht; die Felder sind
   leer, sobald du „Exportieren“ wählst. Ohne sie öffnet niemand die Datei, auch Kennwort nicht.
 
-### Formate des Exports
+### Formate des Exports { #formate-des-exports }
 
 | Format | Für | Was drin ist | Schutz |
 | --- | --- | --- | --- |
@@ -404,7 +404,7 @@ privater Schlüssel) oder mit `: ` im Wert kommt deshalb mit seinem Namen in die
 keine Favoriten und einen Verlauf nur für das Passwort. Passkeys trägt nur das verschlüsselte
 JSON. Für einen Umzug zu einer anderen Kennwort-Installation nimm deshalb immer das JSON.
 
-### Wieder importieren
+### Wieder importieren { #wieder-importieren }
 
 Das verschlüsselte JSON ist ein Format wie jedes andere unter **Importieren**: „Kennwort (JSON)“
 wählen, die Datei und ihre Passphrase. Jeder Eintrag kommt so zurück, wie er war, mit allen

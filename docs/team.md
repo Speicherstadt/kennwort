@@ -5,13 +5,13 @@ description: >-
   verwalten – alles unterschrieben auf deinem Gerät.
 ---
 
-# Team
+# Team { #team }
 
 Unter **Team** in der Seitenleiste verwaltest du, wer zur Firma gehört und wer was sehen darf. Die
 Seite hat zwei Reiter: **Mitglieder** und **Tresore**. Jede Änderung unterschreibt dein Gerät; der
 Server speichert sie nur und kann niemandem heimlich Zugriff geben.
 
-## Mitglieder
+## Mitglieder { #mitglieder }
 
 Hier stehen alle Personen der Firma mit ihrer Rolle (Inhaber, Admin, Mitarbeiter).
 
@@ -37,7 +37,7 @@ Hier stehen alle Personen der Firma mit ihrer Rolle (Inhaber, Admin, Mitarbeiter
 - **Firmen-Richtlinien**: die Zeit bis zum automatischen Sperren und die Wiederherstellung durch die Firma. Siehe
   [Verwaltung](verwaltung.md#firmen-richtlinien).
 
-## Tresore
+## Tresore { #tresore }
 
 Der Reiter zeigt links die geteilten Tresore der Firma mit der Zahl ihrer Mitglieder (und einem
 Zähler für offene Anfragen) sowie deinen persönlichen Tresor, und rechts die Mitglieder des
@@ -48,7 +48,7 @@ Zugriffsanfragen, änderst Rollen und nimmst Personen wieder heraus. Danach wech
 Tresor-Schlüssel und markiert, was die Person lesen konnte, als „Zum Ändern“. Mehr unter
 [Tresore](tresore.md).
 
-## In der Demo
+## In der Demo { #in-der-demo }
 
 Die [Demo](https://kennwort.app/demo/) zeigt die Firma „Weber Haustechnik“ mit Jonas, Anna, Sandra,
 Max, Tim und Lea. Mitglieder lassen sich dort in Tresore aufnehmen, befristen und entfernen; was

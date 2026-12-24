@@ -5,13 +5,13 @@ description: >-
   Sicherheitsbericht, die Grenzen des Servers und sein Betrieb.
 ---
 
-# Verwaltung
+# Verwaltung { #verwaltung }
 
 Diese Seite ist der Überblick für Inhaber und Admins: was es zu verwalten gibt und wo es steht.
 Jede Änderung an Mitgliedschaften unterschreibt ein Gerät; der Server speichert sie nur und kann
 niemandem heimlich Zugriff geben.
 
-## Mitglieder und Rollen
+## Mitglieder und Rollen { #mitglieder-und-rollen }
 
 | Aufgabe | Wer | Wo |
 | --- | --- | --- |
@@ -21,21 +21,21 @@ niemandem heimlich Zugriff geben.
 | Neuen Firmenschlüssel anlegen | Inhaber, Admin | [Neuer Firmenschlüssel](konto.md#neuer-firmenschlussel) |
 | Neue Personen über den Anmeldedienst aufnehmen | Inhaber, Admin | [Anmeldedienst](anmeldedienst.md#neue-personen-aufnehmen) |
 
-## Firmen-Richtlinien
+## Firmen-Richtlinien { #firmen-richtlinien }
 
 Unter **Team → Mitglieder → Firmen-Richtlinien** legt ein Inhaber fest, was für alle gilt:
 die Zeit bis zum automatischen Sperren ([Automatisch sperren](konto.md#automatisch-sperren)) und
 die Wiederherstellung durch die Firma ([Wiederherstellung durch die Firma](konto.md#firmen-recovery)). Die
 Richtlinien sind mit dem Firmenschlüssel unterschrieben; der Server kann sie nicht ändern.
 
-## Tresore
+## Tresore { #tresore }
 
 Tresore ordnen die Zugänge. Wer einen Tresor verwaltet, gibt Personen direkt Zugriff – auch
 mehreren auf einmal oder auf Zeit –, beantwortet Zugriffsanfragen und nimmt Personen wieder heraus;
 danach wechselt Kennwort den Tresor-Schlüssel und setzt alles, was die Person lesen konnte, auf
 „Zum Ändern“. Mehr unter [Tresore](tresore.md) und [Team](team.md).
 
-## Nachvollziehen und prüfen
+## Nachvollziehen und prüfen { #nachvollziehen-und-prufen }
 
 - **Protokoll**: wer wann was getan hat, als Hash-Kette, die sich nicht stellenweise ändern lässt, zu
   lesen unter [Protokoll](#protokoll);
@@ -48,7 +48,7 @@ danach wechselt Kennwort den Tresor-Schlüssel und setzt alles, was die Person l
 - **Export**: Inhaber und Admins exportieren Tresore verschlüsselt, als KeePass-Datei oder CSV
   ([Import und Export](import-export.md)).
 
-## Protokoll
+## Protokoll { #protokoll }
 
 **Einstellungen → Firma → Protokoll** zeigt Inhabern und Admins das Protokoll der Firma (auch Audit-Log genannt): Zeit,
 Person, Aktion und worum es ging, das Neueste zuerst. Mitglieder sehen den Punkt nicht, und der
@@ -65,7 +65,7 @@ darin.
   unterschrieben, steht „(Name unbestätigt)“ dabei. Konten und Tresore, die dein Gerät nicht kennt,
   stehen mit dem Anfang ihrer ID da.
 
-### Was dein Gerät prüft
+### Was dein Gerät prüft { #was-dein-gerat-pruft }
 
 Dein Gerät rechnet die Hash-Kette über alles Geladene selbst nach, auch von einer Seite zur nächsten,
 und sagt unter **Prüfung**, wie weit es gekommen ist: „Alle … Ereignisse geprüft“ erst, wenn das erste
@@ -74,7 +74,7 @@ Unterschrift nicht, steht dort rot **„Das Protokoll stimmt nicht.“** mit der
 sich dein Konto, wie lang das Protokoll war und womit es endete. Ist es beim nächsten Mal kürzer oder
 anders, meldet die Seite auch das, zusätzlich zu allem, was sie in der Kette findet.
 
-### Neuen Stand annehmen
+### Neuen Stand annehmen { #neuen-stand-annehmen }
 
 Wurde der Server aus einem [Backup](backup.md#wiederherstellen) wiederhergestellt, ist das Protokoll
 kürzer oder anders, als dein Konto es kennt. Die Meldung bleibt, bis du **Neuen Stand annehmen** wählst.
@@ -89,7 +89,7 @@ Den Knopf gibt es nur, wenn die Kette selbst bis zum ersten Ereignis stimmt. Er 
 allen Geräten; andere Inhaber und Admins entscheiden selbst. Wird das Protokoll danach wieder kürzer,
 meldet die Seite es neu.
 
-### Was die Prüfung nicht beweist
+### Was die Prüfung nicht beweist { #was-die-prufung-nicht-beweist }
 
 Auch wenn alles grün ist, weißt du nicht,
 
@@ -106,7 +106,7 @@ bestätigt sind oder jemand sie zweimal erneuert hat, bevor sie bestätigt waren
 sie das war. Unter **Prüfung** steht, wie viele es sind, und grün wird sie dann nicht. Kann der Schlüssel
 an dieser Stelle nur ein anderer gewesen sein, meldet die Seite die Zeile als falsch.
 
-### Protokoll exportieren
+### Protokoll exportieren { #protokoll-exportieren }
 
 **Als CSV** und **Als JSON** schreiben genau die Ereignisse der gefilterten Ansicht in eine Datei, auch
 die noch nicht angezeigten, das älteste zuerst. Davor lädt und prüft dein Gerät das ganze Protokoll. Der
@@ -124,7 +124,7 @@ JSON nennt beides. In der CSV sagt die Spalte `signature_check` je Zeile `checke
 (nicht prüfbar), `wrong` (falsch), `unknown` (die Prüfung kam nicht bis dorthin) oder `none` (vom Server
 geschrieben, ohne Unterschrift). Ob die Kette stimmt, steht nur im JSON. Sperrst du Kennwort, während der Export läuft, entsteht keine Datei.
 
-## Grenzen
+## Grenzen { #grenzen }
 
 Der Server nimmt und speichert nicht beliebig viel. So kann ein einzelnes Konto, oder wer eine
 Sitzung gestohlen hat, weder den Arbeitsspeicher noch die Platte für alle Firmen des Servers füllen.
@@ -178,7 +178,7 @@ Der Speicher gilt für die Firma als Ganzes: Ein einzelnes Mitglied mit Schreibr
 dessen Sitzung gestohlen hat, kann ihn ausschöpfen. Danach speichert in der Firma niemand mehr, bis
 Einträge endgültig gelöscht werden oder du die Grenze anhebst.
 
-## Den Server betreiben
+## Den Server betreiben { #den-server-betreiben }
 
 [Installation](installation.md), [Backups](backup.md) und [Updates](updates.md) beschreiben den
 Betrieb. Erscheint ein neues Release, bekommen Inhaber und Admins eine Mitteilung in der App.

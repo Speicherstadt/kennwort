@@ -6,14 +6,14 @@ description: >-
   App installiert und was ohne Verbindung geht.
 ---
 
-# Konto und Entsperren
+# Konto und Entsperren { #konto-und-entsperren }
 
 Alle Schlüssel entstehen auf deinem Gerät. Einträge und Tresore bekommt der Server nur
 verschlüsselt; lesen kann er unter anderem die Namen von Firma und Mitgliedern
 ([Datenschutz](datenschutz.md)). Deine Passphrase verlässt das Gerät nie. Wie das im Einzelnen geschützt ist, steht im
 [Sicherheitsdesign](sicherheitsdesign.md#p-01-konto-anlegen).
 
-## Firma anlegen
+## Firma anlegen { #firma-anlegen }
 
 Wer einen Kennwort-Server betreibt, setzt in seinen Einstellungen einen Einrichtungs-Code
 (`KENNWORT_SETUP_CODE`, mindestens 16 Zeichen). Mit ihm legt der erste Inhaber eine Firma an:
@@ -33,7 +33,7 @@ einem anderen Passwortmanager [importieren](import-export.md) und das
 Ein IT-Dienstleister legt mit demselben Code weitere Firmen auf seinem Server an. Eine bestehende
 Firma öffnet der Code nicht: In eine Firma kommt man nur mit einer Einladung.
 
-## Firmenname und Dein Name
+## Firmenname und Dein Name { #firmenname-und-dein-name }
 
 - **Firmenname**: **Einstellungen → Firma → Firmenname → Ändern**, nur für Inhaber. Er steht in der
   Seitenleiste, in den Einstellungen und auf jedem neuen Notfall-Blatt. Die Geräte der anderen zeigen
@@ -50,7 +50,7 @@ Inhaber einen Namen einträgt. Bring vorher Browser-Extension und Apps auf den n
 Versionen erkennen die Firmen-Richtlinie mit Namen nicht als gültig an und bleiben bei der letzten
 Sperrzeit, die sie kennen.
 
-## Mitglieder einladen
+## Mitglieder einladen { #mitglieder-einladen }
 
 Unter **Team → Mitglieder** stehen alle Konten deiner Firma mit ihrer Rolle. **Bestätigt**
 heißt: Dein Gerät hat geprüft, dass der Firmenschlüssel genau diese Schlüssel für genau dieses Konto
@@ -78,7 +78,7 @@ ihn schon jemand hat. **Link kopieren** gibt es nur auf dem Gerät, das eingelad
 sperrt oder die Seite neu lädt: Der Server kennt den Link nicht. Fehlt er, nimm die Einladung zurück
 und lade neu ein.
 
-## Rollen
+## Rollen { #rollen }
 
 Es gibt drei Rollen: **Inhaber**, **Admin** und **Mitarbeiter**. Inhaber und Admins laden ein und
 bestätigen; nur Inhaber vergeben Rollen. Als Inhaber wählst du in der Mitgliederliste bei einem
@@ -92,7 +92,7 @@ Konto; sein Gerät nimmt ihn beim nächsten Öffnen der Mitglieder an, wenn er z
     Gerät schon hat, bleibt dort; darum legt dein Gerät gleich einen neuen Firmenschlüssel an
     (siehe [Neuer Firmenschlüssel](#neuer-firmenschlussel)).
 
-## Austritt aus der Firma
+## Austritt aus der Firma { #austritt-aus-der-firma }
 
 Verlässt jemand die Firma, wählt ein Inhaber (bei Mitarbeitern auch ein Admin) unter **Einstellungen
 → Mitglieder** neben der Person **Aus der Firma entfernen** und bestätigt. Inhaber können jeden
@@ -121,7 +121,7 @@ Server sieht den Bericht nie.
 
 Wer das eigene Konto löschen will, findet das unter [Datenschutz](datenschutz.md#konto-loschen).
 
-## Neuer Firmenschlüssel
+## Neuer Firmenschlüssel { #neuer-firmenschlussel }
 
 Wer als Inhaber oder Admin geht oder zum Mitarbeiter wird, hat den alten Firmenschlüssel noch. Darum
 legt das Gerät des Inhabers, der ihn entfernt oder herabstuft, sofort einen neuen an, bestätigt
@@ -144,7 +144,7 @@ mehr bestätigen. Einen zweiten Wechsel vom alten Schlüssel nimmt Kennwort nie 
 einen, meldet die Seite einen Angriff. Die Einzelheiten stehen im
 [Sicherheitsdesign](sicherheitsdesign.md#p-07-firmen-wurzelschlussel-und-zertifikate).
 
-## Einladung annehmen
+## Einladung annehmen { #einladung-annehmen }
 
 Ein Inhaber oder Admin schickt dir einen Einladungslink. Er gilt sieben Tage und nur einmal. Öffne
 ihn, wähle eine Passphrase und sichere dein Notfall-Blatt. Deinen Namen trägst du nicht selbst ein:
@@ -194,7 +194,7 @@ Der QR-Code öffnet auf einem neuen Gerät die Entsperr-Seite deines Servers und
 Geräteschlüssel aus; die Passphrase gibst du selbst ein. Der Wiederherstellungsschlüssel steht nicht im Code, ein Foto
 davon öffnet dein Konto also nicht.
 
-## Entsperren
+## Entsperren { #entsperren }
 
 Dein Gerät merkt sich Konto-ID und Geräteschlüssel, nie die Passphrase. Zum Entsperren reicht deshalb
 die Passphrase. Auf einem neuen Gerät wählst du **Anderes Konto** und gibst Konto-ID, Geräteschlüssel und
@@ -206,7 +206,7 @@ richtiger Passphrase, sie stimme nicht, wurden deine Schlüssel wohl auf einem a
 [erneuert](#schlussel-erneuern). Scanne dann mit diesem Gerät den QR-Code auf dem neuen Notfall-Blatt.
 Ohne Kamera öffne die Adresse deines Servers mit `/pair` dahinter und verbinde es mit einem anderen Gerät.
 
-### Mit Passkey entsperren
+### Mit Passkey entsperren { #mit-passkey-entsperren }
 
 Statt der Passphrase kann ein Passkey dein Konto entsperren, etwa mit Fingerabdruck oder
 Gesichtserkennung deines Laptops oder Handys.
@@ -227,7 +227,7 @@ und entfernst ihn mit **Entfernen**. Der Server bekommt dabei nie etwas, mit dem
 könnte: nur deinen Kontoschlüssel, verschlüsselt mit dem Passkey. Erneuerst du deine Schlüssel,
 werden alle Passkeys entfernt; richte sie danach neu ein.
 
-## Neues Gerät verbinden
+## Neues Gerät verbinden { #neues-gerat-verbinden }
 
 Ohne Konto-ID und Geräteschlüssel abzutippen: Wähle auf dem neuen Gerät **Mit einem anderen Gerät
 verbinden**. Es zeigt einen QR-Code, darunter denselben Link und einen sechsstelligen
@@ -252,7 +252,7 @@ verbinden**. Es zeigt einen QR-Code, darunter denselben Link und einen sechsstel
 Der Link enthält ein Geheimnis, das der Server nie sieht; ohne es kann er dem neuen Gerät kein
 falsches Konto unterschieben. Eine Verbindung gilt zehn Minuten.
 
-## Geräte
+## Geräte { #gerate }
 
 Unter **Einstellungen → Angemeldete Geräte** stehen alle Geräte, auf denen du angemeldet bist, mit
 Browser, System und wann sie zuletzt aktiv waren; dein aktuelles ist als **Dieses Gerät** markiert.
@@ -271,7 +271,7 @@ Browser, System und wann sie zuletzt aktiv waren; dein aktuelles ist als **Diese
   Danach zeigt es wieder die Begrüßung; zum Entsperren brauchst du das Notfall-Blatt oder ein anderes
   Gerät.
 
-## Passphrase ändern
+## Passphrase ändern { #passphrase-andern }
 
 Hat dir jemand beim Tippen zugesehen, oder willst du eine neue: **Einstellungen → Konto →
 Passphrase ändern**. Gib die aktuelle Passphrase ein und die neue zweimal. Das geht nur mit
@@ -310,7 +310,7 @@ Liefert der Server später wieder den abgelösten Stand aus, damit die alte Pass
 sagt, dass die Passphrase abgelöst wurde. Entsperre mit der neuen und sag dem Betreiber Bescheid. Wie das geschützt ist, steht im
 [Sicherheitsdesign](sicherheitsdesign.md#p-03-entsperren).
 
-## Passphrase vergessen
+## Passphrase vergessen { #passphrase-vergessen }
 
 Auf der Entsperr-Seite führt **Passphrase vergessen?** zum Wiederherstellungsschlüssel: Konto-ID (auf einem
 bekannten Gerät schon ausgefüllt) und Wiederherstellungsschlüssel vom Notfall-Blatt eingeben, eine neue
@@ -327,7 +327,7 @@ Auf deinem bekannten Gerät bleibt der Geräteschlüssel gleich, deine anderen G
 der neuen Passphrase weiter. Auf einem fremden Gerät bekommst du einen neuen Geräteschlüssel; deine
 anderen Geräte brauchen ihn dann zusammen mit der neuen Passphrase.
 
-## Schlüssel erneuern
+## Schlüssel erneuern { #schlussel-erneuern }
 
 Ist dein Notfall-Blatt in fremde Hände geraten, erneuerst du unter **Einstellungen → Schlüssel
 erneuern** alle Schlüssel deines Kontos. Danach öffnen das alte Blatt, dein alter Wiederherstellungsschlüssel und
@@ -401,7 +401,7 @@ Inhaber oder nimmt ihm die Rolle, legt Kennwort sofort einen neuen an, und alle
 hinterlegen beim nächsten Entsperren neu. Von Hand geht das mit **Neuen Schlüssel dafür
 anlegen**. Was der Gehende schon öffnen konnte, schützt erst [neue Schlüssel für dein Konto](#schlussel-erneuern).
 
-## Notfallzugriff
+## Notfallzugriff { #notfallzugriff }
 
 Wenn dir etwas zustößt, kann eine Person deines Vertrauens aus der Firma nach einer Wartezeit an
 deine Einträge, ähnlich wie beim Notfallzugriff von Bitwarden. Unter **Einstellungen →
@@ -438,7 +438,7 @@ im [Protokoll](verwaltung.md#protokoll) der Firma.
       schon geöffnet hat, hilft erst ein neuer Kontoschlüssel.
     - Verlässt du oder die Person die Firma, endet der Notfallzugriff.
 
-## Automatisch sperren
+## Automatisch sperren { #automatisch-sperren }
 
 Kennwort sperrt sich nach zehn Minuten ohne Tastendruck oder Klick, und sofort mit **Sperren**: am
 Desktop unten in der linken Leiste (oder Strg+L), am Handy mit dem Schloss oben rechts auf jeder
@@ -449,7 +449,7 @@ Server kann sie nicht ändern. Beim Sperren löscht Kennwort die Schlüssel aus 
 nach dem Entsperren bist du wieder auf derselben Seite. Auch ein Neuladen der Seite sperrt, denn die
 Schlüssel liegen nur im Arbeitsspeicher.
 
-## Als App installieren
+## Als App installieren { #als-app-installieren }
 
 Kennwort lässt sich aus dem Browser wie eine App installieren und startet dann in einem eigenen
 Fenster, am Handy vom Startbildschirm:
@@ -464,7 +464,7 @@ aktiv. Ist eine geprüfte neue Version bereit, zeigt Kennwort **Neue Version ber
 **Neu laden**; bis dahin läuft die bisherige weiter. Was das schützt und was nicht, steht im
 [Sicherheitsdesign](sicherheitsdesign.md#signierte-releases-der-pwa).
 
-## Ohne Verbindung
+## Ohne Verbindung { #ohne-verbindung }
 
 Kennwort hält auf jedem Gerät, auf dem du entsperrt hast, eine verschlüsselte Kopie deines Kontos
 und deiner Tresore. Ist der Server nicht erreichbar – im Keller ohne Netz, im Flugzeug, bei einer
