@@ -61,6 +61,7 @@ describe("literal", () => {
     // ó is WinAnsi and stays, Ł and ź are not
     expect(literal("Kowalczyk-Łódź")).toBe("(Kowalczyk-L\\363dz)");
     expect(literal("Yıldız İnşaat Đuro đł Ệ")).toBe("(Yildiz Insaat Duro dl E)");
+    expect(literal("GROẞMANN")).toBe("(GRO\\337MANN)");
     // The same letters typed as base letter and accent
     expect(literal("Şahin Müller".normalize("NFD"))).toBe("(Sahin M\\374ller)");
     expect(literal("Иван й 建 🔑")).toBe("(???? ? ? ?)");

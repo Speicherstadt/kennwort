@@ -69,7 +69,7 @@ describe("SetupPage", () => {
     const p = page();
     p.type(0, "weber-setup");
     p.type(1, "Fliesen\u202eKrüger");
-    expect(await p.submit()).toMatch(/^Der Firmenname hat /);
+    expect(await p.submit()).toMatch(/^Der Firmenname darf /);
   });
 
   // #178: both names get signed, so they follow the rule of every signed name (#190)
@@ -80,10 +80,10 @@ describe("SetupPage", () => {
     p.type(2, "Mia Krüger");
     p.type(3, LONG);
     p.type(4, LONG);
-    expect(await p.submit()).toMatch(/^Der Firmenname hat .*keine unsichtbaren Zeichen/);
+    expect(await p.submit()).toMatch(/^Der Firmenname darf .*keine unsichtbaren Zeichen/);
     p.type(1, "  Fliesen Krüger ");
     p.type(2, "Mia\u200bKrüger");
-    expect(await p.submit()).toMatch(/^Dein Name hat .*keine unsichtbaren Zeichen/);
+    expect(await p.submit()).toMatch(/^Dein Name darf .*keine unsichtbaren Zeichen/);
     expect(p.setUp).not.toHaveBeenCalled();
     p.type(2, " Mia Krüger ");
     await p.submit();

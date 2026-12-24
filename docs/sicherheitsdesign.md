@@ -2060,7 +2060,7 @@ Restrisiken:
 ### P-12 Recovery-Kit
 
 Ein Recovery Key (256 Bit) verschlüsselt AK (F-01, Weg `recovery`). Das Kit ist ein PDF zum
-Ausdrucken mit Firmenname (F-07 v2, ohne ihn „Eigene Firma“), Server-Adresse, Konto, Secret Key und Recovery Key und QR-Code. Der Recovery Key
+Ausdrucken mit Firmenname (F-07 v2, ohne ihn „Eigene Firma“; die Zeile fehlt, solange das Gerät die Richtlinie nicht geprüft hat), Server-Adresse, Konto, Secret Key und Recovery Key und QR-Code. Der Recovery Key
 steht als `R1-` und 52 Zeichen Crockford-Base32 in Fünfergruppen mit einem Prüfzeichen (mod 37) da,
 das jeden einzelnen Tippfehler erkennt. Es wird auf dem Gerät erzeugt und nie hochgeladen. Wer das Kit nutzt,
 legt danach einen neuen Recovery Key an.

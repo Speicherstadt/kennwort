@@ -43,7 +43,7 @@ const WIN_ANSI: Record<number, number> = {
 };
 
 /** Letters that Unicode does not take apart into a base letter and an accent */
-const BASE_LETTERS: Record<string, string> = { Ł: "L", ł: "l", ı: "i", Đ: "D", đ: "d" };
+const BASE_LETTERS: Record<string, string> = { Ł: "L", ł: "l", ı: "i", Đ: "D", đ: "d", ẞ: "ß" };
 
 const winAnsiCode = (char: string): number | undefined => {
   const code = char.codePointAt(0) ?? 63;

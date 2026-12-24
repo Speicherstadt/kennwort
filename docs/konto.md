@@ -8,8 +8,9 @@ description: >-
 
 # Konto und Entsperren
 
-Alle Schlüssel entstehen auf deinem Gerät. Der Server bekommt nur Geheimtexte und öffentliche
-Schlüssel; deine Passphrase verlässt das Gerät nie. Wie das im Einzelnen geschützt ist, steht im
+Alle Schlüssel entstehen auf deinem Gerät. Einträge und Tresore bekommt der Server nur
+verschlüsselt; lesen kann er unter anderem die Namen von Firma und Mitgliedern
+([Datenschutz](datenschutz.md)). Deine Passphrase verlässt das Gerät nie. Wie das im Einzelnen geschützt ist, steht im
 [Sicherheitsdesign](sicherheitsdesign.md#p-01-konto-anlegen).
 
 ## Firma anlegen
@@ -170,7 +171,7 @@ Nach dem Anlegen zeigt Kennwort einmal den Namen der Firma und drei Angaben:
 
 Mit **Als PDF speichern** bekommst du ein Blatt zum Ausdrucken mit dem Firmennamen, allen drei
 Angaben, der Adresse des Servers und einem QR-Code. Das PDF entsteht auf deinem Gerät; nichts davon geht an den Server.
-Die Schrift im PDF kennt die Buchstaben westeuropäischer Sprachen. Andere lateinische Buchstaben druckt
+Die Schrift im PDF kennt die Buchstaben westeuropäischer Sprachen. Die meisten anderen lateinischen Buchstaben druckt
 sie ohne Zusatz, aus „Şahin Bau“ wird „Sahin Bau“; andere Schriften wie Kyrillisch erscheinen als „?“.
 Auf der Seite steht der Name genau so, wie er eingetragen ist. Nach einer Einladung oder der ersten
 Anmeldung über den Anmeldedienst fehlt der Firmenname, solange Kennwort ihn nicht prüfen konnte.
