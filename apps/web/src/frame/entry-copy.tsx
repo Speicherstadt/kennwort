@@ -275,9 +275,9 @@ export const CopyList = (props: {
       }}
       onPointerLeave={() => setActive(undefined)}
     >
-      <div ref={text.setLines} aria-hidden="true" class="invisible absolute grid">
-        <span class="text-[13px] font-medium">&nbsp;</span>
-        <span class="text-xs">&nbsp;</span>
+      <div ref={text.setLines} aria-hidden="true" class="invisible absolute grid whitespace-pre">
+        <span class="text-[13px] font-medium"> </span>
+        <span class="text-xs"> </span>
       </div>
       {/* The option under a button is not hovered: its row is lit from below */}
       <Show when={mouse() && onButton() && active() !== undefined}>
