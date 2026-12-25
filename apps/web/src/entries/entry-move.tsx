@@ -36,7 +36,7 @@ export const moveAll = async (
   to: string,
 ): Promise<MoveOutcome> => {
   const elsewhere = entries.filter((entry) => entry.vault !== to);
-  const all: MoveOutcome = { moved: [], notMoved: [], notDeleted: [], gone: [], goneKept: [] };
+  const all: MoveOutcome = { moved: [], notMoved: [], notDeleted: [], gone: [] };
   for (const [from, inVault] of Map.groupBy(elsewhere, (entry) => entry.vault)) {
     const ids = inVault.map((entry) => entry.id);
     const done = await deps.moveEntries(from, ids, to);
@@ -49,7 +49,6 @@ export const moveAll = async (
     all.notMoved.push(...done.value.notMoved);
     all.notDeleted.push(...done.value.notDeleted);
     all.gone.push(...done.value.gone);
-    all.goneKept.push(...done.value.goneKept);
   }
   return all;
 };
@@ -77,9 +76,6 @@ const MoveReport = (props: {
       </Show>
       <Show when={props.outcome.gone.length > 0}>
         <p>{m.move_gone({ titles: titlesOf(props.entries, props.outcome.gone) })}</p>
-      </Show>
-      <Show when={props.outcome.goneKept.length > 0}>
-        <p>{m.move_gone_kept({ titles: titlesOf(props.entries, props.outcome.goneKept) })}</p>
       </Show>
     </div>
     <DialogFooter>
@@ -141,9 +137,9 @@ const MoveDialog = (props: {
     setError(undefined);
     const done = await moveAll(props.deps, props.entries, to);
     setBusy(false);
-    const { moved, notMoved, notDeleted, gone, goneKept } = done;
-    if (moved.length + gone.length === 0) return setError(done.error ?? "not-saved");
-    const whole = notMoved.length + notDeleted.length + gone.length + goneKept.length === 0;
+    const { notMoved, notDeleted, gone } = done;
+    if (done.moved.length === 0) return setError(done.error ?? "not-saved");
+    const whole = notMoved.length + notDeleted.length + gone.length === 0;
     if (!whole) return setPartly({ to, value: done });
     props.onClose({ to, value: done });
   };

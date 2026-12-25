@@ -104,7 +104,7 @@ describe("moving entries to another vault", () => {
     expect(await w.store.moveEntries(w.buero, ["nope", "AAAAAAAAAAAAAAAAAAAAAA"], w.books)).toEqual(
       {
         ok: true,
-        value: { moved: [], notMoved: [], notDeleted: [], gone: [], goneKept: [] },
+        value: { moved: [], notMoved: [], notDeleted: [], gone: [] },
       },
     );
     expect(w.byVault.get(w.books)?.pull() ?? []).toEqual([]);
@@ -135,7 +135,7 @@ describe("moving entries to another vault", () => {
     const moved = await w.store.moveEntries(w.buero, [w.telekom, w.key], w.books);
     expect(moved).toEqual({
       ok: true,
-      value: { moved: [], notMoved: [w.telekom, w.key], notDeleted: [], gone: [], goneKept: [] },
+      value: { moved: [], notMoved: [w.telekom, w.key], notDeleted: [], gone: [] },
     });
     expect(w.inVault(w.store, w.buero)).toEqual(["Großhandel Portal", "Telekom"]);
     expect(w.byVault.get(w.buero)?.pull().filter(isTombstone).length).toBe(1);

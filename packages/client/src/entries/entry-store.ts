@@ -23,7 +23,6 @@ import {
   pull,
   type Refused,
   recordOpener,
-  type Settled,
   type SyncContext,
   type SyncServer,
   sync,
@@ -78,7 +77,7 @@ export type SyncChange = (
 ) => Promise<{ ok: true; value: Device } | { ok: false; error: SaveError }>;
 /**
  * Queues a change to several entries in one sync; gives the device, the entries still queued, those
- * whose change ended without a write (Settled) and the limit of the server that kept one of them
+ * whose change ended without a write of this device and the limit of the server that kept one of them
  * queued, if any (#181)
  */
 export type SyncEntries = (
@@ -91,7 +90,7 @@ export type SyncEntries = (
       value: {
         device: Device;
         unsaved: Uint8Array[];
-        settled: readonly Settled[];
+        settled: readonly Uint8Array[];
         limit?: PushRefusal;
       };
     }

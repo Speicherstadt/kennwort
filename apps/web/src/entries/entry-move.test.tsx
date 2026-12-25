@@ -41,7 +41,6 @@ const setup = (route: Route = { page: "entries", filter: { kind: "all" }, entry:
       notMoved: [] as string[],
       notDeleted: [] as string[],
       gone: [] as string[],
-      goneKept: [] as string[],
     },
   }));
   const deps = { targets: () => vaults, moveEntries } satisfies MoveDeps;
@@ -90,12 +89,11 @@ describe("where entries can move to", () => {
     const s = setup();
     const none = { moved: [], notMoved: [], notDeleted: [] };
     s.deps.moveEntries
-      .mockResolvedValueOnce({ ok: true, value: { ...none, gone: ["e1"], goneKept: ["e2"] } })
-      .mockResolvedValueOnce({ ok: true, value: { ...none, gone: ["e3"], goneKept: [] } });
+      .mockResolvedValueOnce({ ok: true, value: { ...none, gone: ["e1"] } })
+      .mockResolvedValueOnce({ ok: true, value: { ...none, gone: ["e3"] } });
     expect(await moveAll(s.deps, [bank, telekom, datev], "v3")).toEqual({
       ...none,
       gone: ["e1", "e3"],
-      goneKept: ["e2"],
     });
   });
 
@@ -107,7 +105,6 @@ describe("where entries can move to", () => {
       notMoved: ["e1", "e2"],
       notDeleted: [],
       gone: [],
-      goneKept: [],
       error: "read-only",
     });
     expect(s.deps.moveEntries).toHaveBeenCalledTimes(2);
@@ -165,7 +162,6 @@ describe("„Verschieben …“", () => {
         notMoved: [],
         notDeleted: ["e1"],
         gone: [],
-        goneKept: [],
       },
     });
     s.move.start([bank]);
@@ -187,7 +183,6 @@ describe("„Verschieben …“", () => {
         notMoved: ["e2"],
         notDeleted: [],
         gone: [],
-        goneKept: [],
       },
     });
     s.move.start([bank, telekom]);
@@ -204,7 +199,7 @@ describe("„Verschieben …“", () => {
     const s = setup();
     s.deps.moveEntries.mockResolvedValueOnce({
       ok: true,
-      value: { moved: [], notMoved: ["e1"], notDeleted: [], gone: [], goneKept: [] },
+      value: { moved: [], notMoved: ["e1"], notDeleted: [], gone: [] },
     });
     s.move.start([bank]);
     flush();
@@ -221,43 +216,24 @@ describe("„Verschieben …“", () => {
   });
 });
 
-describe("what was gone in the old vault meanwhile", () => {
-  it("says what someone else moved or deleted meanwhile, also when nothing else moved", async () => {
+describe("what was gone in the old vault already", () => {
+  it("says so, names the copy that stays in the target and follows it", async () => {
     const s = setup();
+    const moved = [
+      { from: "e1", to: "neu" },
+      { from: "e2", to: "neu2" },
+    ];
     s.deps.moveEntries.mockResolvedValueOnce({
       ok: true,
-      value: { moved: [], notMoved: [], notDeleted: [], gone: ["e1"], goneKept: [] },
-    });
-    s.move.start([bank]);
-    flush();
-    await s.click("Verschieben");
-    const status = document.querySelector('[role="status"]')?.textContent ?? "";
-    expect(status).toContain("Nicht verschoben: „Sparkasse“");
-    expect(status).toContain("im alten Tresor endgültig gelöscht oder");
-    expect(status).not.toContain("Vielleicht");
-    await s.click("Schließen");
-    expect(s.went).toEqual([]);
-  });
-
-  it("says when a copy stayed in the target of what is gone in the old vault, and follows it", async () => {
-    const s = setup();
-    s.deps.moveEntries.mockResolvedValueOnce({
-      ok: true,
-      value: {
-        moved: [{ from: "e1", to: "neu" }],
-        notMoved: [],
-        notDeleted: [],
-        gone: ["e2"],
-        goneKept: ["e1"],
-      },
+      value: { moved, notMoved: [], notDeleted: [], gone: ["e1"] },
     });
     s.move.start([bank, telekom]);
     flush();
     await s.click("Verschieben");
     const lines = [...document.querySelectorAll('[role="status"] p')].map((p) => p.textContent);
-    expect(lines).toHaveLength(2);
-    expect(lines[0]).toContain("Nicht verschoben: „Telekom“");
-    expect(lines[1]).toContain("im alten Tresor nicht mehr da: „Sparkasse“");
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("im alten Tresor nicht mehr da: „Sparkasse“");
+    expect(lines[0]).toContain("Die Kopie im Ziel-Tresor bleibt");
     await s.click("Schließen");
     expect(s.went).toEqual(["/vaults/v2/neu"]);
   });

@@ -14,7 +14,6 @@ import {
   moveIn,
   pastExposures,
   purge,
-  purgeVersion,
   trash,
 } from "@kennwort/core";
 import { randomBytes } from "@kennwort/crypto";
@@ -24,17 +23,15 @@ import type { SaveError, SyncEntries, VaultState } from "./entry-store.ts";
 /**
  * moved: in the target now, from the old ID to the new. notMoved: not taken by the target, still
  * only where it was. notDeleted: moved, but the old vault did not take the tombstone, so the entry
- * is in both; nothing waits on the device to delete it later, the person was told. gone: someone else,
- * or another device, moved it or deleted it for good meanwhile, so it was not moved and the copy is
- * taken back from the target. goneKept: moved, and the old entry is gone, but the copy could not be
- * taken back, or the tombstone may be this device's own, and then the copy is the only one left
+ * is in both; nothing waits on the device to delete it later, the person was told. gone: moved,
+ * and the old entry was gone already: moved or deleted for good by someone else, on another device,
+ * or by this one when an earlier answer was lost. The copy stays, it may be the only one left
  */
 export type Moved = {
   moved: { from: string; to: string }[];
   notMoved: string[];
   notDeleted: string[];
   gone: string[];
-  goneKept: string[];
 };
 type Synced = Extract<Awaited<ReturnType<SyncEntries>>, { ok: true }>["value"];
 type Saved<T> = { ok: true; value: T } | { ok: false; error: SaveError };
@@ -76,76 +73,28 @@ const writeNow = async (
   return synced;
 };
 
-/** How the entry in the old vault ended; foreign and unsure: under a tombstone found, not written */
-type Ending = "ended" | "kept" | "foreign" | "unsure";
-type Arrived = { entryId: Uint8Array; to: Uint8Array };
+/** How the entry in the old vault ended; gone: under a tombstone found there, not written now */
+type Ending = "ended" | "kept" | "gone";
 
 const isGone = (device: Device | undefined, entryId: Uint8Array) =>
   device?.known.get(idKey(entryId))?.gone === true;
 
 /**
- * Ends the moved entries in the old vault and says how each ended. A tombstone found there before
- * this device sent its own is someone else's, or another device's. One found after a push the
- * server did not confirm may be its own: the copy in the target may then be all that is left.
+ * Ends the moved entries in the old vault and says how each ended. Whose tombstone one is that was
+ * there already cannot be told for sure: this account's devices sign alike, a rotation signs anew,
+ * and an answer lost before a restart is forgotten. So the copy in the target is never taken back.
  */
 const endOld = async (deps: StoreAccess, fromIdText: string, ids: readonly Uint8Array[]) => {
   const already = deps.current(fromIdText)?.device;
   const removed = await writeNow(deps, fromIdText, ids, (device) => ids.reduce(purge, device));
   const unsaved = new Set((removed.ok ? removed.value.unsaved : ids).map(idKey));
-  const settled = new Map(
-    (removed.ok ? removed.value.settled : []).map((one) => [idKey(one.entryId), one]),
-  );
+  const settled = new Set((removed.ok ? removed.value.settled : []).map(idKey));
   return (entryId: Uint8Array): Ending => {
-    if (isGone(already, entryId)) return "foreign";
+    if (isGone(already, entryId)) return "gone";
     if (!removed.ok || unsaved.has(idKey(entryId))) return "kept";
-    const found = settled.get(idKey(entryId));
-    if (!found) return "ended";
+    if (!settled.has(idKey(entryId))) return "ended";
     // Settled and not gone: someone took it out of the trash meanwhile, so it stays
-    if (!isGone(removed.value.device, entryId)) return "kept";
-    return found.tried ? "unsure" : "foreign";
-  };
-};
-
-/**
- * Deletes the copies this device just wrote to the target, each only while nobody else wrote to it.
- * Gives those that may still be there.
- */
-const takeBack = async (
-  deps: StoreAccess,
-  toIdText: string,
-  copies: readonly Arrived[],
-  versionOf: (to: Uint8Array) => number,
-) => {
-  if (copies.length === 0) return [];
-  const ids = copies.map((copy) => copy.to);
-  const synced = await writeNow(deps, toIdText, ids, (device) =>
-    ids.reduce((d, id) => purgeVersion(d, id, versionOf(id)), device),
-  );
-  return copies.filter((copy) => !synced.ok || !isGone(synced.value.device, copy.to));
-};
-
-/** Ends the entries that arrived in their old vault; what was gone there leaves the target again */
-const endArrived = async (
-  deps: StoreAccess,
-  fromIdText: string,
-  toIdText: string,
-  arrived: readonly Arrived[],
-  versionOf: (to: Uint8Array) => number,
-): Promise<Omit<Moved, "notMoved">> => {
-  const ids = arrived.map((one) => one.entryId);
-  const ending = await endOld(deps, fromIdText, ids);
-  const by = Object.groupBy(arrived, (one) => ending(one.entryId));
-  const { kept = [], foreign = [], unsure = [] } = by;
-  const left = await takeBack(deps, toIdText, foreign, versionOf);
-  const gone = foreign.filter((one) => !left.includes(one));
-  const olds = (all: readonly Arrived[]) => all.map((one) => encodeBytes(one.entryId));
-  return {
-    moved: arrived
-      .filter((one) => !gone.includes(one))
-      .map((one) => ({ from: encodeBytes(one.entryId), to: encodeBytes(one.to) })),
-    notDeleted: olds(kept),
-    gone: olds(gone),
-    goneKept: olds([...unsure, ...left]),
+    return isGone(removed.value.device, entryId) ? "gone" : "kept";
   };
 };
 
@@ -178,11 +127,18 @@ export const entryMove = (deps: StoreAccess) => ({
     if (!added.ok) return added;
     const left = new Set(notTaken.map(idKey));
     const arrived = moving.filter((m) => !left.has(idKey(m.to)));
-    // The version the target took: above it someone else wrote, and the copy is no longer only ours
-    const versionOf = (to: Uint8Array) => added.value.device.known.get(idKey(to))?.version ?? 0;
-    const ended = await endArrived(deps, fromIdText, toIdText, arrived, versionOf);
-    const notMoved = moving.filter((m) => left.has(idKey(m.to))).map((m) => encodeBytes(m.entryId));
-    return { ok: true, value: { ...ended, notMoved } };
+    const ids = arrived.map((m) => m.entryId);
+    const ending = await endOld(deps, fromIdText, ids);
+    const endedAs = (as: Ending) => ids.filter((id) => ending(id) === as).map(encodeBytes);
+    return {
+      ok: true,
+      value: {
+        moved: arrived.map((m) => ({ from: encodeBytes(m.entryId), to: encodeBytes(m.to) })),
+        notMoved: moving.filter((m) => left.has(idKey(m.to))).map((m) => encodeBytes(m.entryId)),
+        notDeleted: endedAs("kept"),
+        gone: endedAs("gone"),
+      },
+    };
   },
 
   /** Moves the entries the vault has among these to its trash, in one sync */

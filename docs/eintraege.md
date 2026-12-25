@@ -193,9 +193,8 @@ the deletion by itself. Delete them in the old vault if you no longer need them 
 
 If someone else changes the entry in the old vault while you are moving it, that change
 is lost with the deletion. If someone else, or you on another device, deletes the entry there for good or
-moves it to another vault at that moment, Kennwort takes your copy back out of the new vault and the dialog
-says so. If it cannot take the copy back for certain, it leaves the copy there and names it: check
-whether you want to keep it.
+moves it to another vault at that moment, the dialog names it. Your copy stays in the new vault, as it could
+be the only one left: check whether you need it, or have it twice.
 
 ### Several entries at once { #mehrere-eintrage-auf-einmal }
 

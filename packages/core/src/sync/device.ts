@@ -40,8 +40,7 @@ export type Exposure = { account: string; at: number; epochs: readonly number[] 
  * A change; base is the version it started from, absent for a new entry. rekey seals it under a
  * new entry key, whatever key a pull brings meanwhile: revoking a share (P-10). exposedTo marks the
  * secrets of the version it replaces "to change" if that version lay in an epoch the person who
- * left could read (P-11). gone writes a tombstone instead of content (P-09). exact ends the
- * version in base and no other: once the entry moved on, the tombstone is not written
+ * left could read (P-11). gone writes a tombstone instead of content (P-09)
  */
 export type Pending = {
   entryId: Uint8Array;
@@ -49,7 +48,6 @@ export type Pending = {
   content: EntryContent;
   rekey?: true;
   gone?: true;
-  exact?: true;
   exposedTo?: Exposure;
 };
 export type Device = { known: ReadonlyMap<string, Known>; queue: readonly Pending[] };
@@ -167,11 +165,6 @@ export const rekey = (device: Device, entryId: Uint8Array): Device => {
 };
 
 /**
- * A change that ended without a version of this device: the entry was gone or had moved on. tried:
- * only after a push the server did not confirm, so a tombstone found then may be this device's own
- */
-export type Settled = { entryId: Uint8Array; tried: boolean };
-/**
  * Takes every record newer than what the device knows, if it passes the checks of P-09. blocked
  * says why nothing was pushed: the key in hand is not the current epoch's, or someone left and
  * the rotation is still due, so whoever left holds the current key (P-11, E-26)
@@ -182,7 +175,11 @@ export type Pulled = {
   blocked?: "stale-key" | "rotation-due";
   /** A limit of the server kept a change queued (#181): the first one it named */
   limit?: PushRefusal;
-  settled?: readonly Settled[];
+  /**
+   * Entries whose change ended without a version the server confirmed to this device: a tombstone
+   * found there may be anyone's, this device's own too if an earlier answer was lost
+   */
+  settled?: readonly Uint8Array[];
 };
 
 /** The key a record of this epoch was sealed under, if the device holds it; else the current one */
@@ -303,14 +300,13 @@ const refusedAbove = (refused: readonly Refused[], entryId: Uint8Array) =>
 /**
  * Whether a change has nothing left to write. A tombstone: the device does not know the entry,
  * someone else deleted it meanwhile, or took it back out of the trash it was deleted from. Anything
- * else: the entry is gone, and a late change does not bring it back (P-09). An exact
- * tombstone: someone wrote a newer version.
+ * else: the entry is gone, and a late change does not bring it back (P-09).
  */
 const isSettled = (op: Pending, current: Known | undefined) => {
   if (!op.gone) return current?.gone === true;
   if (!current) return true;
   const newer = current.version > (op.base?.version ?? 0);
-  if (current.gone || op.exact) return newer;
+  if (current.gone) return newer;
   // Out of the trash since, in a version this device had not seen when the person deleted: also
   // when it lies there again, since that is another deletion with thirty days of its own
   const deletedAt = op.base?.content.trashedAt;
@@ -347,8 +343,7 @@ const pushChange = async (
   let state = start;
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     const current = state.device.known.get(idKey(op.entryId));
-    if (isSettled(op, current))
-      return { state, done: true, settled: { entryId: op.entryId, tried: attempt > 0 } };
+    if (isSettled(op, current)) return { state, done: true, settled: true };
     const version = Math.max(current?.version ?? 0, refusedAbove(state.refused, op.entryId)) + 1;
     const next = nextVersion(op, ctx, current, version);
     const pushed = await server.push(next.record);
@@ -378,13 +373,13 @@ export const sync = async (
   const seen = [state.refused];
   const left: Pending[] = [];
   const limits: PushRefusal[] = [];
-  const settled: Settled[] = [];
+  const settled: Uint8Array[] = [];
   for (const op of state.device.queue) {
     const result = await pushChange(state, op, server, ctx, seen);
     state = result.state;
     if (!result.done) left.push(op);
     if (result.limit) limits.push(result.limit);
-    if (result.settled) settled.push(result.settled);
+    if (result.settled) settled.push(op.entryId);
   }
   const [limit] = limits;
   return {
