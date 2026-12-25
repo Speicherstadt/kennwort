@@ -27,13 +27,14 @@ const visibleLink = (page: Page, name: string | RegExp) =>
 const option = (page: Page, title: string) => page.getByRole("option", { name: new RegExp(title) });
 const rows = (page: Page) => page.getByRole("list", { name: "Einträge in der Datei" });
 
-/** Settings, then „Importieren“, then the vendor and the file */
-const importFile = async (page: Page, vendor: string, file: string) => {
+/** Settings, then „Importieren“, then the vendor, its format where it has several, and the file */
+const importFile = async (page: Page, vendor: string, file: string, format?: string) => {
   await visibleLink(page, "Einstellungen").click();
   await page.getByRole("tab", { name: "Daten" }).click();
   await page.getByRole("button", { name: "Importieren" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Importieren" })).toBeVisible();
   await page.getByRole("button", { name: vendor, exact: true }).click();
+  if (format) await page.getByLabel("Format").selectOption({ label: format });
   await expect(page.getByText("So kommst du an die Exportdatei")).toBeVisible();
   await page.getByLabel("Exportdatei wählen").setInputFiles(file);
 };
@@ -168,7 +169,7 @@ test.describe("import", { tag: "@phone" }, () => {
   }) => {
     await setUpCompany(page);
     const sent = recordRequests(page);
-    await importFile(page, "1Password (1PUX)", coreFixture("onepassword.1pux"));
+    await importFile(page, "1Password", coreFixture("onepassword.1pux"));
     await expect(page.getByText("12 Einträge in der Datei")).toBeVisible();
     await expect(rows(page)).toContainText("Großhandel-Portal");
     await expect(rows(page)).not.toContainText("Sommer2026!Heizung");
@@ -322,7 +323,7 @@ test.describe("import", { tag: "@phone" }, () => {
 
   test("Jonas imports a 2FAS backup; an encrypted one says so", async ({ page }) => {
     await setUpCompany(page);
-    await importFile(page, "2FAS (.2fas)", coreFixture("twofas-encrypted.2fas"));
+    await importFile(page, "2FAS", coreFixture("twofas-encrypted.2fas"));
     await expect(page.getByRole("alert")).toHaveText(
       "Diese Datei ist verschlüsselt – exportiere unverschlüsselt.",
     );
@@ -346,7 +347,7 @@ test.describe("import", { tag: "@phone" }, () => {
     });
     // Sandra's portal login has a code already, another one than the backup's
     const portal = await addLoginWithCode(page, "Großhandel-Portal", "sandra.becker", DATEV_KEY);
-    await importFile(page, "2FAS (.2fas)", coreFixture("twofas.2fas"));
+    await importFile(page, "2FAS", coreFixture("twofas.2fas"));
     const into = page.getByRole("radio", {
       name: "Zu »DATEV« (jonas@weber-haustechnik.example) hinzufügen",
     });
@@ -377,7 +378,7 @@ test.describe("import", { tag: "@phone" }, () => {
 
   test("a loose CSV chosen as a ZIP says it is not one", async ({ page }) => {
     await setUpCompany(page);
-    await importFile(page, "Dashlane (ZIP)", fixture("import-chrome.csv"));
+    await importFile(page, "Dashlane", fixture("import-chrome.csv"));
     await expect(page.getByRole("alert")).toHaveText(
       "Das ist keine lesbare ZIP-Datei, oder sie ist beschädigt. Lade den Export neu herunter und wähle ihn, ohne ihn zu entpacken.",
     );

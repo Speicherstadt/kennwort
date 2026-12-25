@@ -154,7 +154,8 @@ test.describe("export with files", { tag: "@phone" }, () => {
       { name: "attachments/Bank/Vollmacht.txt", data: "wessen?" },
     ]);
     await openData(page, "Importieren");
-    await page.getByRole("button", { name: "Bitwarden (ZIP)", exact: true }).click();
+    await page.getByRole("button", { name: "Bitwarden", exact: true }).click();
+    await page.getByLabel("Format").selectOption({ label: "Bitwarden (ZIP)" });
     await page.getByLabel("Exportdatei wählen").setInputFiles({
       name: "bitwarden_export.zip",
       mimeType: "application/zip",
