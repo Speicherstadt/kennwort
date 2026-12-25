@@ -166,7 +166,10 @@ versions of all entries of the company. The personal vault of each member counts
 
 The server can already store attached files, the apps do not offer them yet. They count apart from the
 entries, with their padded length (at most 6.25 % more than the file, at least 4 KiB), from the moment an upload is announced.
-A file removed from an entry counts until the server deletes it 30 days later; deleting the entry permanently
+Uploads that no entry names yet can reserve at most a quarter of this storage per account, but always one
+file of the largest size, and at most 20 at a time; a cancelled upload gives its room back at once, one that broke off after 24 hours.
+A file removed from an entry counts until the server deletes it 30 days later. If someone saves the entry in the meantime with an
+older app that does not know files yet, the file stays until an up-to-date app saves the entry again, and then for another 30 days. Deleting the entry permanently
 deletes its files at once. The apps attach at most 25 MiB, even if you set the limit higher.
 
 The database file does not shrink when files or entries are deleted: SQLite uses the free space again for new

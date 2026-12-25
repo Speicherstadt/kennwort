@@ -2,7 +2,7 @@
 // much a company and an account may upload, also at the same time, what deletes files and when, and
 // what a member who left can still reach
 import { describe, expect, it } from "bun:test";
-import { encodeBytes, removeAndRotate, toWire } from "@kennwort/core";
+import { encodeBytes, recordToWire, removeAndRotate, toWire } from "@kennwort/core";
 import { anna, jonas, log, max, trust, vaultId } from "@kennwort/core/testing";
 import {
   bueroWithFiles,
@@ -17,6 +17,7 @@ import {
   naming,
   notFound,
   read,
+  recordOf,
   records,
   type Sealed,
   sealed,
@@ -110,6 +111,52 @@ describe("how much is attached (#195)", () => {
   });
 });
 
+describe("how much one account may hold open (#195)", () => {
+  const setup = async (limits: Parameters<typeof attachmentSetup>[0]) => {
+    const { t, openBuero } = attachmentSetup(limits);
+    await openBuero();
+    return (token: string, byte: number, length: number) =>
+      call(t, token, "POST", filesOf(), announcement(byte, length));
+  };
+
+  it("lets it reserve a quarter of the company's room, so two cannot lock out the others", async () => {
+    const announce = await setup({
+      limits: { attachmentBytes: MIB, companyAttachmentBytes: 16 * MIB },
+    });
+    for (const [token, first] of [
+      ["t-jonas", 10],
+      ["t-anna", 20],
+    ] as const) {
+      for (const byte of [0, 1, 2, 3])
+        expect(await announce(token, first + byte, MIB)).toEqual([201, { next: 0 }]);
+      expect(await announce(token, first + 4, 4096)).toEqual(limit("open-attachments"));
+    }
+  });
+
+  it("always lets it reserve one file of the largest size", async () => {
+    const most = attachmentLength(MIB);
+    const announce = await setup({
+      limits: { attachmentBytes: MIB, companyAttachmentBytes: 2 * MIB },
+    });
+    expect(await announce("t-jonas", 1, most)).toEqual([201, { next: 0 }]);
+    expect(await announce("t-jonas", 2, 4096)).toEqual(limit("open-attachments"));
+  });
+
+  it("counts neither named files nor cancelled uploads", async () => {
+    const { t } = attachmentSetup({
+      limits: { attachmentBytes: MIB, companyAttachmentBytes: 4 * MIB },
+    });
+    await bueroWithFiles(t, sealed(MIB));
+    const announce = (byte: number) =>
+      call(t, "t-jonas", "POST", filesOf(), announcement(byte, MIB));
+    expect(await announce(1)).toEqual([201, { next: 0 }]);
+    expect(await announce(2)).toEqual(limit("open-attachments"));
+    const first = `${filesOf()}/${announcement(1).id}`;
+    expect(await call(t, "t-jonas", "DELETE", first)).toEqual([200, { cancelled: true }]);
+    expect(await announce(2)).toEqual([201, { next: 0 }]);
+  });
+});
+
 describe("files nobody needs any more (#195)", () => {
   it("deletes an upload 24 hours after its announcement, unless an entry claimed it", async () => {
     const { t, db, held, openBuero } = attachmentSetup();
@@ -144,6 +191,17 @@ describe("files nobody needs any more (#195)", () => {
     expect(held()).toEqual({ files: [], chunks: 0 });
     // Too late to bring back: the version that names it is refused, so nothing points nowhere
     expect((await call(t, "t-jonas", "PUT", records, version(jonas, 4, [file])))[0]).toBe(409);
+  });
+
+  it("keeps a file for good that an old client's version brings back", async () => {
+    const { t, db, held } = attachmentSetup();
+    const file = sealed(10);
+    await bueroWithFiles(t, file);
+    expect(await call(t, "t-jonas", "PUT", records, version(jonas, 2, []))).toEqual(stored);
+    const old = recordToWire(recordOf(anna, 3, [file]));
+    expect(await call(t, "t-anna", "PUT", records, old)).toEqual(stored);
+    expect(sweepAttachments(db, 1_800_000_000_000 + 2 * RELEASED_MS)).toBe(0);
+    expect(held()).toEqual({ files: [idOf(file)], chunks: 1 });
   });
 
   it("claims a file or finds it gone, whichever of saving and sweeping comes first", async () => {

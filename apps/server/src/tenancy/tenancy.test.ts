@@ -840,6 +840,10 @@ const cases: Record<string, () => Promise<void>> = {
     expect((await jonasSends("POST", muellerFiles, { id, length: 4096 })).status).toBe(404);
     expect(app.db.select().from(attachments).all()).toHaveLength(1);
   },
+  "DELETE /api/vaults/:vaultId/entries/:entryId/attachments/:id": async () => {
+    expect((await jonasSends("DELETE", `${muellerFiles}/max-file`, undefined)).status).toBe(404);
+    expect(app.db.select().from(attachments).all()).toHaveLength(1);
+  },
   "PUT /api/vaults/:vaultId/entries/:entryId/attachments/:id/chunks/:index": async () => {
     expect((await jonasSends("PUT", `${muellerFiles}/max-file/chunks/0`, {})).status).toBe(404);
     expect(app.db.select().from(attachmentChunks).all()).toHaveLength(1);

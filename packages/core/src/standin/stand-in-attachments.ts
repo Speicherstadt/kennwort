@@ -37,14 +37,14 @@ const parsedAnnouncement = (body: Uint8Array) =>
     .object({ ok: z.literal(true), value: AttachmentAnnouncement })
     .safeParse(parseJson(new TextDecoder().decode(body)));
 const isEntryId = (text: string) => bytes(16).safeParse(text).success;
-/** Below a vault: an entry's files, or one chunk of one of them */
-const IN_VAULT = /^\/entries\/([^/]+)\/attachments(?:\/([^/]+)\/chunks\/([^/]+))?$/;
+/** Below a vault: an entry's files, one of them, or one of its chunks */
+const IN_VAULT = /^\/entries\/([^/]+)\/attachments(?:\/([^/]+)(?:\/chunks\/([^/]+))?)?$/;
 const SHARED = /^\/api\/shared\/([^/]+)\/([^/]+)\/attachments\/([^/]+)\/chunks\/(.+)/;
 
 /** Whether a request is over the size of a chunk: the server answers so before it looks at a vault */
 export const isOverChunk = (method: string, path: string, body: Uint8Array) =>
   method === "PUT" &&
-  IN_VAULT.test(path) &&
+  path.match(IN_VAULT)?.[3] !== undefined &&
   body.length > ATTACHMENT_CHUNK_LENGTH + ATTACHMENT_CHUNK_OVERHEAD;
 
 /** A chunk of an open upload: only the next one, or one it has already once more */
@@ -120,7 +120,11 @@ const attachmentStore = (isGone: Deps["isGone"]) => {
       drop(own);
       return undefined;
     }
-    if (!named) return undefined;
+    if (!named) {
+      // Perhaps an earlier version brought back, which names a removed file again
+      for (const [, file] of own) if (file.state === "released") file.state = "claimed";
+      return undefined;
+    }
     const whole = new Set(
       own.filter(([, file]) => file.chunks.length === chunkTotal(file.length)).map(([id]) => id),
     );
@@ -132,15 +136,24 @@ const attachmentStore = (isGone: Deps["isGone"]) => {
     return undefined;
   };
 
+  /** Ends an account's own upload, unless a version has named it */
+  const cancel = (session: Session, vaultId: string, entryId: string, id: string) => {
+    const file = inEntry(vaultId, entryId, id);
+    if (file?.createdBy !== session.accountId) return notFound();
+    if (file.state !== "open") return json({ error: "claimed" }, 409);
+    files.delete(id);
+    return json({ cancelled: true });
+  };
+
   /** Drops every file of a vault a manager deleted (P-06) */
   const dropVault = (vaultId: string) =>
     drop([...files].filter(([, file]) => file.vaultId === vaultId));
 
-  return { inEntry, announce, settle, dropVault };
+  return { inEntry, announce, cancel, settle, dropVault };
 };
 
 export const standInAttachments = ({ isGone, isSharedWith }: Deps) => {
-  const { inEntry, announce, settle, dropVault } = attachmentStore(isGone);
+  const { inEntry, announce, cancel, settle, dropVault } = attachmentStore(isGone);
 
   /**
    * …/entries/:entryId/attachments… of a vault the session is a current member of, with its role;
@@ -156,13 +169,15 @@ export const standInAttachments = ({ isGone, isSharedWith }: Deps) => {
   ) => {
     const match = rest.match(IN_VAULT);
     if (!match) return undefined;
-    const [, entryId, id, index] = match as unknown as [string, string, string, string?];
+    const [, entryId, id, index] = match as unknown as [string, string, string?, string?];
     const mayWrite = role === "edit" || role === "manage";
-    if (index === undefined) {
+    if (id === undefined) {
       if (method !== "POST") return undefined;
       if (!mayWrite) return json({ error: "forbidden" }, 403);
       return isEntryId(entryId) ? announce(session, vaultId, entryId, body) : notFound();
     }
+    if (index === undefined)
+      return method === "DELETE" ? cancel(session, vaultId, entryId, id) : undefined;
     const file = inEntry(vaultId, entryId, id);
     if (method === "GET") return serve(file, chunkIndex(index));
     if (method !== "PUT") return undefined;

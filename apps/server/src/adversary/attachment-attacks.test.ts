@@ -2,9 +2,15 @@
 // stolen session that wants others' files, more than its share of the disk or an entry that points
 // to nothing, and whoever reads the server's database
 import { afterAll, describe, expect, it } from "bun:test";
-import { downloadAttachment, encodeBytes, readAttachment } from "@kennwort/core";
+import {
+  changeAccess,
+  downloadAttachment,
+  encodeBytes,
+  readAttachment,
+  toWire,
+} from "@kennwort/core";
 import type { Target } from "@kennwort/core/contract";
-import { anna, jonas, vaultId } from "@kennwort/core/testing";
+import { anna, jonas, log, vaultId } from "@kennwort/core/testing";
 import {
   bueroWithFiles,
   call,
@@ -21,11 +27,17 @@ import {
   sealed,
   stored,
   upload,
+  vault,
   version,
 } from "@kennwort/core/testing/attachments";
 import { type AttachmentSecret, openAttachment } from "@kennwort/crypto";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
+import { createApp } from "../app.ts";
+import { accounts, authSession, authUser } from "../db/schema.ts";
+import { createLog } from "../log.ts";
 import { attachmentSetup } from "../testing/attachment-setup.ts";
+import { heldRequest } from "../testing/held-request.ts";
+import { ids } from "../testing/sync-setup.ts";
 
 const servers: ReturnType<typeof Bun.serve>[] = [];
 afterAll(() => {
@@ -166,6 +178,113 @@ describe("attack: a member or a stolen session", () => {
       `${filesOf(e1)}/%27%20OR%201=1--/chunks/0`,
     ])
       expect([path, (await call(t, "t-max", "GET", path))[0]]).toEqual([path, 404]);
+  });
+});
+
+describe("attack: a body held back until the right to send it is gone", () => {
+  const file = sealed(10);
+  const announcement = { id: idOf(file), length: file.length };
+  /** Büro with Anna signed in by a session of the server's own, which can end */
+  const annaSignedIn = async () => {
+    const setup = attachmentSetup();
+    const { db, t } = setup;
+    await setup.openBuero();
+    const at = new Date();
+    const user = { name: "", email: "anna@x.invalid", emailVerified: false, companyId: "weber" };
+    db.insert(authUser)
+      .values({ id: ids.anna, ...user, createdAt: at, updatedAt: at })
+      .run();
+    const expiresAt = new Date(at.getTime() + 3_600_000);
+    db.insert(authSession)
+      .values({ id: "s", token: "s", userId: ids.anna, expiresAt, createdAt: at, updatedAt: at })
+      .run();
+    const app = createApp({
+      db,
+      log: createLog("error", () => {}),
+      now: () => 1_800_000_050_000,
+      authenticate: async () => ({ accountId: ids.anna, companyId: "weber", sessionId: "s" }),
+    });
+    const announce = () =>
+      heldRequest(app, filesOf(), { method: "POST", token: "t-anna", body: announcement });
+    const put = () =>
+      heldRequest(app, chunkOf(file.id, 0), {
+        method: "PUT",
+        token: "t-anna",
+        body: chunkAt(file, 0),
+      });
+    const leave = () =>
+      db.update(accounts).set({ leftAt: 5 }).where(eq(accounts.id, ids.anna)).run();
+    const signOut = () => db.delete(authSession).run();
+    const runOut = () =>
+      db
+        .update(authSession)
+        .set({ expiresAt: new Date(1000) })
+        .run();
+    const open = () => call(t, "t-anna", "POST", filesOf(), announcement);
+    return { ...setup, announce, put, open, ends: { leave, signOut, runOut } };
+  };
+  const demote = async (t: Target) => {
+    const signer = { accountId: jonas.id, edSecretKey: jonas.ed.secretKey };
+    const reader = { role: "read", validUntil: 0 } as const;
+    const entry = toWire(changeAccess(signer, log, vaultId, anna.id, reader, 1_800_000_030));
+    expect((await call(t, "t-jonas", "POST", `/api/vaults/${vault}/log`, { entry }))[0]).toBe(201);
+  };
+
+  it("reserves nothing and stores no chunk for someone who became a reader", async () => {
+    const { t, announce, held } = await annaSignedIn();
+    expect((await announce().after(() => demote(t))).status).toBe(403);
+    expect(held().files).toEqual([]);
+    const again = await annaSignedIn();
+    await again.open();
+    expect((await again.put().after(() => demote(again.t))).status).toBe(403);
+    expect(again.held().chunks).toBe(0);
+  });
+
+  it.each(["leave", "signOut", "runOut"] as const)(
+    "reserves nothing and stores no chunk once the session is gone: %s",
+    async (end) => {
+      const first = await annaSignedIn();
+      expect((await first.announce().after(first.ends[end])).status).toBe(401);
+      expect(first.held().files).toEqual([]);
+      const second = await annaSignedIn();
+      await second.open();
+      expect((await second.put().after(second.ends[end])).status).toBe(401);
+      expect(second.held().chunks).toBe(0);
+    },
+  );
+
+  it("stores no chunk of an upload cancelled meanwhile", async () => {
+    const { t, put, open, held } = await annaSignedIn();
+    await open();
+    const cancel = () => call(t, "t-anna", "DELETE", `${filesOf()}/${announcement.id}`);
+    expect((await put().after(cancel)).status).toBe(404);
+    expect(held()).toEqual({ files: [], chunks: 0 });
+  });
+
+  it("refuses who may not write, and a chunk of another's upload, without waiting for it", async () => {
+    const setup = attachmentSetup();
+    await setup.openBuero();
+    const { t } = setup;
+    await call(t, "t-anna", "POST", filesOf(), announcement);
+    for (const [token, method, status] of [
+      ["t-petra", "POST", 404],
+      ["t-sandra", "POST", 404],
+      ["t-max", "POST", 403],
+      ["t-petra", "PUT", 404],
+      ["t-max", "PUT", 403],
+      ["t-jonas", "PUT", 404],
+    ] as const) {
+      const [path, body] =
+        method === "POST" ? [filesOf(), announcement] : [chunkOf(file.id, 0), chunkAt(file, 0)];
+      const { answer, release } = heldRequest(setup.app, path, { method, token, body });
+      const waited = Bun.sleep(1000).then(() => ({ status: "waits" }));
+      expect([token, method, (await Promise.race([answer, waited])).status]).toEqual([
+        token,
+        method,
+        status,
+      ]);
+      release();
+    }
   });
 });
 

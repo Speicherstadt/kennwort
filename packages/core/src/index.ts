@@ -274,6 +274,7 @@ export {
   readAttachment,
 } from "./sync/attachment.ts";
 export {
+  cancelAttachment,
   downloadAttachment,
   type UploadRefusal,
   uploadAttachment,

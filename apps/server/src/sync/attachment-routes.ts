@@ -17,6 +17,7 @@ import {
 import { type Context, Hono } from "hono";
 import type { Db } from "../db/database.ts";
 import { type Limits, limitChunk, limitReached } from "../limits/limits.ts";
+import { afterBody, afterBytes } from "../tenancy/after-body.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
 import type { Entry } from "./attachment-scope.ts";
 import { roleIn } from "./routes.ts";
@@ -34,49 +35,79 @@ const entryOf = (c: Env): Entry => ({
 });
 const isEntryId = (text: string) => bytes(16).safeParse(text).success;
 
-const announce = (deps: Deps) => async (c: Env) => {
-  // The body first: whoever may write is asked at the moment of writing, not before a slow upload
-  const body: unknown = await c.req.json().catch(() => undefined);
-  const entry = entryOf(c);
-  const role = roleIn(deps.db, c, entry.vaultId, deps.now());
+/** Refuses who may not write in the vault now */
+const notWriting = ({ db, now }: Deps, c: Env) => {
+  const role = roleIn(db, c, entryOf(c).vaultId, now());
   if (!role) return c.json(notFound, 404);
-  if (!mayWrite(role)) return c.json({ error: "forbidden" }, 403);
-  if (!isEntryId(entry.entryId)) return c.json(notFound, 404);
-  const parsed = AttachmentAnnouncement.safeParse(body);
-  if (!parsed.success) return c.json(invalid, 400);
-  const { scope, session } = c.var;
-  const file = {
-    ...entry,
-    id: encodeBytes(parsed.data.id),
-    length: parsed.data.length,
-    createdBy: session.accountId,
-  };
-  // Deleted for good: no version will ever claim a file for it (P-09)
-  const newest = scope.newest(entry.vaultId, entry.entryId);
-  if (newest && isTombstone(newest)) return c.json({ error: "deleted" }, 409);
-  const result = scope.announceAttachment(file, deps.now(), deps.limits);
-  if (result === "taken") return c.json({ error: "taken" }, 409);
-  if (result === "announced") return c.json({ next: 0 }, 201);
-  if ("limit" in result) return c.json(limitReached(result.limit), 403);
-  return c.json({ next: result.next });
+  return mayWrite(role) ? undefined : c.json({ error: "forbidden" }, 403);
 };
 
-const storeChunk = (deps: Deps) => async (c: Env) => {
-  const chunk = new Uint8Array(await c.req.arrayBuffer());
-  const entry = entryOf(c);
-  const role = roleIn(deps.db, c, entry.vaultId, deps.now());
-  if (!role) return c.json(notFound, 404);
-  if (!mayWrite(role)) return c.json({ error: "forbidden" }, 403);
-  const { scope, session } = c.var;
-  const file = scope.attachment(entry, c.req.param("id") ?? "");
+const announce = (deps: Deps) =>
+  afterBody(
+    (c, body) => {
+      const refused = notWriting(deps, c);
+      if (refused) return refused;
+      const entry = entryOf(c);
+      if (!isEntryId(entry.entryId)) return c.json(notFound, 404);
+      const parsed = AttachmentAnnouncement.safeParse(body);
+      if (!parsed.success) return c.json(invalid, 400);
+      const { scope, session } = c.var;
+      const file = {
+        ...entry,
+        id: encodeBytes(parsed.data.id),
+        length: parsed.data.length,
+        createdBy: session.accountId,
+      };
+      // Deleted for good: no version will ever claim a file for it (P-09)
+      const newest = scope.newest(entry.vaultId, entry.entryId);
+      if (newest && isTombstone(newest)) return c.json({ error: "deleted" }, 409);
+      const result = scope.announceAttachment(file, deps.now(), deps.limits);
+      if (result === "taken") return c.json({ error: "taken" }, 409);
+      if (result === "announced") return c.json({ next: 0 }, 201);
+      if ("limit" in result) return c.json(limitReached(result.limit), 403);
+      return c.json({ next: result.next });
+    },
+    (c) => notWriting(deps, c),
+  );
+
+/** The open upload in the path, the session's own, or the answer why it takes no chunk */
+const ownUpload = (deps: Deps, c: Env) => {
+  const refused = notWriting(deps, c);
+  if (refused) return { refused };
+  const file = c.var.scope.attachment(entryOf(c), c.req.param("id") ?? "");
   // An upload is the announcer's alone
-  if (file?.createdBy !== session.accountId) return c.json(notFound, 404);
-  if (file.claimedAt !== null) return c.json({ error: "claimed" }, 409);
-  const index = chunkIndex(c.req.param("index") ?? "");
-  if (chunkLength(file.length, index) !== chunk.length) return c.json(invalid, 400);
-  const stored = scope.storeChunk(file.id, index, chunk);
-  return c.json(stored, "error" in stored ? 409 : 200);
+  if (file?.createdBy !== c.var.session.accountId) return { refused: c.json(notFound, 404) };
+  if (file.claimedAt !== null) return { refused: c.json({ error: "claimed" }, 409) };
+  return { file };
 };
+
+const storeChunk = (deps: Deps) =>
+  afterBytes(
+    (c, chunk) => {
+      const { file, refused } = ownUpload(deps, c);
+      if (refused) return refused;
+      const index = chunkIndex(c.req.param("index") ?? "");
+      if (chunkLength(file.length, index) !== chunk.length) return c.json(invalid, 400);
+      const stored = c.var.scope.storeChunk(file.id, index, chunk);
+      return c.json(stored, "error" in stored ? 409 : 200);
+    },
+    (c) => ownUpload(deps, c).refused,
+  );
+
+/** Ends one's own upload; whoever may no longer write may still give back the room it takes */
+const cancel =
+  ({ db, now }: Deps) =>
+  (c: Env) => {
+    const entry = entryOf(c);
+    const { scope, session } = c.var;
+    const file = roleIn(db, c, entry.vaultId, now())
+      ? scope.attachment(entry, c.req.param("id") ?? "")
+      : undefined;
+    if (file?.createdBy !== session.accountId) return c.json(notFound, 404);
+    return scope.cancelAttachment(file.id)
+      ? c.json({ cancelled: true })
+      : c.json({ error: "claimed" }, 409);
+  };
 
 /** The chunk in the path, of a file some version of the entry has claimed */
 const serveChunk = (c: Env, entry: Entry, withReleased: boolean) => {
@@ -96,6 +127,7 @@ export const attachmentRoutes = (deps: Deps) => {
   const { db, now } = deps;
   return new Hono<TenantEnv>()
     .post("/vaults/:vaultId/entries/:entryId/attachments", announce(deps))
+    .delete("/vaults/:vaultId/entries/:entryId/attachments/:id", cancel(deps))
     .put(
       "/vaults/:vaultId/entries/:entryId/attachments/:id/chunks/:index",
       limitChunk,

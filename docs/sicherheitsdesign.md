@@ -3650,6 +3650,7 @@ Over HTTP (all routes need a session and see only vaults of the account's own co
 | `GET /api/vaults/:id/events` | SSE: `ready`, then for each new version `record` with entry and version |
 | `POST /api/vaults/:id/entries/:entry/attachments` | announce a file with ID and padded length ([P-29](#p-29-anhange)); the answer names the chunk that comes `next` |
 | `PUT …/attachments/:file/chunks/:number` | store the next chunk of one's own upload, exactly as long as it must be |
+| `DELETE …/attachments/:file` | cancel one's own upload; `409` once a version has named the file |
 | `GET …/attachments/:file/chunks/:number` | one chunk of a file an entry has named |
 | `GET /api/shared/:id/:entry/attachments/:file/chunks/:number` | the same through a valid share, only for files the newest version names |
 
@@ -4289,7 +4290,8 @@ size, key and digest. So it is encrypted, signed, versioned and merged like ever
    together pass a limit.
 2. **Upload**: Only the account that announced it sends the chunks, one after the other, each exactly as long as the length
    demands. The same chunk again is accepted, a different one in its place is not. After an interruption the same
-   announcement says which chunk comes next. Until an entry names the file, nobody can read it.
+   announcement says which chunk comes next. Until an entry names the file, nobody can read it, and the account can
+   cancel the upload, which deletes it and frees its room at once.
 3. **Claim**: The client pushes the version of the entry with the IDs of all files it names beside it (`attachments`). In
    the same transaction in which the server stores the version it checks that each of them belongs to this entry and is
    whole; otherwise it stores nothing (409 `attachments` with the missing IDs). So no version of a client that
@@ -4301,8 +4303,10 @@ size, key and digest. So it is encrypted, signed, versioned and merged like ever
 The server cannot read which files the content names; it believes the list beside it. That is why it accepts the list only with
 the author's signature on the version, as with a tombstone: a stolen session alone takes no file away. The signature
 does not cover the list itself, so an editor's client can name fewer files than the content does. That is no more
-than deleting the entry, which an editor may do as well, and for 30 days any version can take the file back. A version without the list, from a client that knows nothing of files, changes
-nothing about them.
+than deleting the entry, which an editor may do as well, and for 30 days any version can take the file back. A version without the list comes from a client that knows nothing of files. It claims and
+releases nothing, but it may be an earlier version brought back, which names a removed file again, and the server cannot tell.
+When in doubt it keeps files: such a version takes back every removed file of the entry that is still there. The price: after it, a file removed
+before stays until 30 days after the next version of a client that knows files and leaves it out, and counts toward the storage.
 
 **Why an ordinary secret field.** Clients of older versions parse the content with a schema that drops keys it
 does not know (`toChange` is lost there in this way, [P-11](#p-11-austritt-und-schlusselwechsel)): with a list
@@ -4335,8 +4339,8 @@ subtitle. Tests hold this for the sync, the web app's editor and the extension's
   vaults (P-09), and nothing is gone.
 - **Earlier versions** of an entry keep their references. A removed file is therefore not deleted at once, but
   only 30 days after the version that dropped it; after that an earlier version names a file that is no longer there,
-  and the client says so (to be built). A client from before attachments that brings back such an earlier version does not
-  take the file back; it still goes when its 30 days are over.
+  and the client says so (to be built). If a client from before attachments brings back such an earlier version within the
+  30 days, the file stays, and moving the entry with that client does not delete it either.
 - **Deleting for good** (tombstone) also deletes the entry's chunks, those of removed files and open uploads included, and no upload
   begins for the entry any more. As with entries, nothing enforces this
   against a malicious server.
@@ -4356,7 +4360,9 @@ Residual risks:
 - The server can withhold or delete chunks; the client notices (`wrong-size`), but the file is gone.
 - The server sees the class of sizes of each file and who fetches it when ([P-15](#p-15-was-der-server-sieht)).
 - An editor, or whoever stole such a session, can fill the company's storage for files. An announcement reserves room without
-  sending anything, but an account can have only 20 open at a time, and they expire after 24 hours.
+  sending anything, but an account can have only 20 open at a time, which together reserve at most a quarter of the company's
+  storage for files (always one file of the largest size), and they expire after 24 hours. So it takes several accounts
+  to lock out the others with announcements alone; files that entries name count toward the company's limit only.
 - Emergency access ([P-14](#p-14-notfallzugriff)) has no route to the chunks: the person sees the entry, but does not get its files.
 - Someone using a client from before attachments can edit the reference by hand like any secret field, and such a client
   still puts it into one-time links, plaintext exports and the output of `kennwort get`. The key in it opens nothing without the chunks, which the server gives only to those with access.

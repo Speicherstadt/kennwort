@@ -59,6 +59,24 @@ export const uploadAttachment = async (
 };
 
 /**
+ * Ends one's own upload that no version of the entry names, so that it takes no room any more. True
+ * once it is gone, also when it was before; false when a version has named it meanwhile
+ */
+export const cancelAttachment = async (
+  connection: Connection,
+  place: AttachmentPlace,
+  id: Uint8Array,
+): Promise<boolean> => {
+  const response = await connection.fetch(
+    `${attachmentsUrl(connection, place)}/${encodeBytes(id)}`,
+    { method: "DELETE", headers: authorization(connection) },
+  );
+  if (response.status === 409) return false;
+  if (!response.ok && response.status !== 404) throw unexpected("cancel", response.status);
+  return true;
+};
+
+/**
  * The sealed chunks of a file, for openAttachment to check; undefined when the server has them no
  * more, or not for this account. shared: read through a share of the entry (P-10).
  */

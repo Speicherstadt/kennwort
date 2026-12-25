@@ -88,6 +88,7 @@ const FOR_ANYONE = [
 ];
 /** They read no body: what they check and what they write is one step */
 const WITHOUT_BODY = [
+  "DELETE /api/vaults/:vaultId/entries/:entryId/attachments/:id",
   "DELETE /api/account/unlock-passkeys/:credentialId",
   "DELETE /api/devices/:id",
   "DELETE /api/invitations/:id",

@@ -319,6 +319,7 @@ const chunkLimitIsForChunks = async (t: Target) => {
   // Before any vault is looked up, as the limit of a record; Petra learns nothing from it
   expect(await send("t-petra", "PUT", chunk)).toEqual([413, { error: "too-large" }]);
   expect(await send("t-jonas", "POST", filesOf())).toEqual(invalid);
+  expect(await send("t-jonas", "POST", chunk)).toEqual(notFound);
   for (const path of [`${chunk}/more`, chunk.replace("/entries", "/x/entries")])
     expect(await send("t-jonas", "PUT", path)).toEqual(notFound);
   // Through a share nothing is written

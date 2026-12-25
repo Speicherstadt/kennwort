@@ -1,7 +1,7 @@
 // Uploading and downloading a file's chunks (#195, P-29): what goes over the wire, in which order,
 // and what the client makes of answers it does not expect. The contract runs both against a server.
 import { describe, expect, it } from "vitest";
-import { downloadAttachment, uploadAttachment } from "./attachment-transfer.ts";
+import { cancelAttachment, downloadAttachment, uploadAttachment } from "./attachment-transfer.ts";
 import { encodeBytes } from "./bytes.ts";
 import { id, vaultId } from "./test/fixtures.ts";
 
@@ -95,6 +95,30 @@ describe("uploading (P-29)", () => {
     );
     await expect(uploadAttachment(connection, place, file)).rejects.toThrow("upload");
     expect(asked).toHaveLength(2);
+  });
+});
+
+describe("cancelling (P-29)", () => {
+  it("deletes the upload, and is done when the server has it no more", async () => {
+    const { asked, connection } = answering(
+      json({ cancelled: true }),
+      json({ error: "not-found" }, 404),
+    );
+    expect(await cancelAttachment(connection, place, file.id)).toBe(true);
+    expect(await cancelAttachment(connection, place, file.id)).toBe(true);
+    const init = { method: "DELETE", headers: { authorization: "Bearer t" } };
+    const url = `${files}/${encodeBytes(file.id)}`;
+    expect(asked).toEqual([
+      { url, init },
+      { url, init },
+    ]);
+  });
+
+  it("says when a version names the file, and throws at any other refusal", async () => {
+    const claimed = answering(json({ error: "claimed" }, 409));
+    expect(await cancelAttachment(claimed.connection, place, file.id)).toBe(false);
+    const broken = answering(json({}, 500));
+    await expect(cancelAttachment(broken.connection, place, file.id)).rejects.toThrow("cancel");
   });
 });
 

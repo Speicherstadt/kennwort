@@ -3,7 +3,11 @@
  * and per company and account what one member, or whoever stole a session, can store. Without
  * them one account could fill the disk for every company on the server.
  */
-import { ATTACHMENT_CHUNK_LENGTH, ATTACHMENT_CHUNK_OVERHEAD } from "@kennwort/crypto";
+import {
+  ATTACHMENT_CHUNK_LENGTH,
+  ATTACHMENT_CHUNK_OVERHEAD,
+  attachmentLength,
+} from "@kennwort/crypto";
 import type { MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 
@@ -51,6 +55,14 @@ export const AUDIT_EVENTS_PER_DAY = 1000;
  * room, so without this ceiling one account could hold all of the company's without sending a byte
  */
 export const OPEN_ATTACHMENTS = 20;
+
+/**
+ * The bytes these uploads may reserve together: a quarter of the company's room, so that two
+ * accounts cannot keep everyone else out, but always one file of the largest size
+ */
+export const openAttachmentBytes = (
+  limits: Pick<Limits, "attachmentBytes" | "companyAttachmentBytes">,
+) => Math.max(limits.companyAttachmentBytes / 4, attachmentLength(limits.attachmentBytes));
 
 /** Which limit kept a request out; the clients name it to the person */
 export type LimitName =
