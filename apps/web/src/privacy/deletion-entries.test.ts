@@ -43,15 +43,12 @@ const annaDeletesHerAccount = async (w: World) => {
       await w.members.api.leave("t", account.accountId);
       return { ok: true, company: false };
     },
-    appendLog: w.deps.api.appendLog,
   };
   const home = {
     accountId: account.accountId,
     token: "t-anna",
     secretKey: account.secretKey,
-    edSecretKey: account.keyBlock.ed.secretKey,
     linked: {},
-    loaded: await w.reload(),
   };
   expect(await deleteAccount({ api, derive }, home, "Anna Heizung Bad Fliese")).toEqual({
     ok: true,
@@ -69,6 +66,13 @@ const annaIsOut = (w: World, loaded: World["loaded"]) =>
   !w.vaultOf(loaded).log.members.has(idKey(w.anna.account.accountId));
 
 describe("a manager deletes her account (#320)", () => {
+  it("leaves the vault's log as it is: a removal of her own would take her entries along", async () => {
+    const w = await annaManages();
+    const before = w.vaultOf(await w.reload()).entries.length;
+    await annaDeletesHerAccount(w);
+    expect(w.vaultServer.vaults.get(w.vault.idText)?.entries.length).toBe(before);
+  });
+
   it("keeps her entries when Jonas opens Kennwort only afterwards", async () => {
     const w = await annaManages();
     await annaDeletesHerAccount(w);

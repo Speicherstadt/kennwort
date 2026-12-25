@@ -1,6 +1,6 @@
 /**
- * Leaving a vault (K-307 part b, P-11), without any interface: a manager's client signs `remove`
- * for each person and `rotate` right after, with the new vault key wrapped to every member the log
+ * Leaving a vault (K-307 part b, P-11), without any interface: a manager's client signs the entries
+ * the person wrote last anew, then `remove` for each person and `rotate` right after, with the new vault key wrapped to every member the log
  * still names (rotateVaultKey); then it writes every entry again under the new key, marked "to
  * change" for what the person could read, and makes the entries' shares again under their new
  * entry keys, as a revoke does (P-10). After unlock it catches up on what its vaults still owe:
@@ -30,7 +30,7 @@ import {
   type WrappedKey,
 } from "@kennwort/core";
 import type { Session } from "../session/session.ts";
-import { changeRole, type DemoteStores } from "./demote.ts";
+import { changeRole, type DemoteStores, mayEdit } from "./demote.ts";
 import { catchUpRenewals } from "./renewals.ts";
 import { type ChangeError, fromIdKey } from "./vault-members.ts";
 
@@ -167,11 +167,11 @@ const nameAgain = async (
 };
 
 /**
- * Takes these people out of the vault and rotates its key (P-11); with nobody to remove, only the
- * rotation a removal still owes. Each entry goes to the server in turn: a refused one leaves the
- * rest unsent, and a removal without its rotation is caught up later.
+ * The removals and the rotation, then the entries under the new key. Each log entry goes to the
+ * server in turn: a refused one leaves the rest unsent, and a removal without its rotation is
+ * caught up later.
  */
-export const exitVault = async (
+const removeAndRewrite = async (
   deps: ExitDeps,
   stores: ExitStores,
   vault: Vault,
@@ -191,6 +191,50 @@ export const exitVault = async (
   const loaded = await stores.reload();
   if (!loaded) return { ok: false, error: "unreachable" };
   return rewrite(deps, stores, loaded, vault.idText);
+};
+
+/**
+ * Before the removal: what these people wrote last, signed anew by this device (#320). A device
+ * that starts anew afterwards refuses every version of theirs, so without this an exit that breaks
+ * off would lose them. Only a server out of reach stops the exit: a limit, or someone who keeps
+ * writing, must not hold up the removal, and the rotation writes those entries beyond the limits
+ */
+const resaveAll = async (
+  stores: ExitStores,
+  vault: Vault,
+  remove: readonly Uint8Array[],
+): Promise<"done" | "rotation-due" | "unreachable" | "locked"> => {
+  for (const accountId of remove) {
+    if (!mayEdit(vault.log.members.get(idKey(accountId))?.role)) continue;
+    const saved = await stores.resave(vault.idText, accountId);
+    if (saved.ok) continue;
+    const { error } = saved;
+    if (error === "rotation-due" || error === "unreachable" || error === "locked") return error;
+  }
+  return "done";
+};
+
+/**
+ * Takes these people out of the vault and rotates its key (P-11); with nobody to remove, only the
+ * rotation a removal still owes. If that is due and one of these people wrote entries last, the
+ * rotation comes first: it signs those anew, which nothing else may while it is due.
+ */
+export const exitVault = async (
+  deps: ExitDeps,
+  stores: ExitStores,
+  vault: Vault,
+  trust: Trust,
+  remove: readonly Uint8Array[],
+): Promise<Done> => {
+  const resaved = await resaveAll(stores, vault, remove);
+  if (resaved === "done") return removeAndRewrite(deps, stores, vault, trust, remove);
+  if (resaved !== "rotation-due") return { ok: false, error: resaved };
+  const rotated = await removeAndRewrite(deps, stores, vault, trust, []);
+  if (!rotated.ok) return rotated;
+  const loaded = await stores.reload();
+  const next = loaded?.vaults.find((v) => v.idText === vault.idText);
+  if (!loaded || !next) return { ok: false, error: "unreachable" };
+  return exitVault(deps, stores, next, loaded.trust, remove);
 };
 
 /** The vaults this account manages that owe a removal or a rotation */
