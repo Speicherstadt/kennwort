@@ -45,6 +45,24 @@ describe("the mark of a login", () => {
     expect(login(title)).toBe("B");
   });
 
+  it.each([
+    ["German quotes", "„Bank“", "B"],
+    ["English quotes", "“bank”", "B"],
+    ["French quotes with a space", "« banque »", "B"],
+    ["straight quotes", "\"'Bank'\"", "B"],
+    ["brackets", "(alt) Bank", "A"],
+    ["several, with a mark of direction between", "[\u200e„Bank“]", "B"],
+    ["an accent left after a quote", "„\u0301Bank“", "B"],
+  ])("skips %s before the first letter", (_, title, mark) => {
+    expect(login(title)).toBe(mark);
+  });
+
+  it("shows a quote or bracket where nothing else stands", () => {
+    expect(login("„“")).toBe("„");
+    expect(login(" (")).toBe("(");
+    expect(login("\u200e„".repeat(50_000))).toBe("„");
+  });
+
   // Upper case only where Unicode has it as one character and titles use it: ß would be SS, ŉ two
   // letters, the ligature ﬁ FI, and Georgian titles stay in Mkhedruli
   it.each(["ßeta", "ŉ", "ﬁnanz", "ქართული"])("leaves the first letter of %s as it is", (title) => {

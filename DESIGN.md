@@ -57,8 +57,8 @@ einziges Merkmal: dazu immer Text oder Icon.
   rund nur für Avatare und den Zähler an der Glocke; Badges und Filter-Chips 6 px (`rounded-md`, wie shadcn).
 - Icons: lucide (die Daten aus `lucide`, gezeichnet von `Icon` in `packages/ui`, weil `lucide-solid` Solid 1 braucht), 16 px am Desktop, 18–22 px am Handy, Strich 2; neue Icons kommen über `@kennwort/ui/icons`.
 - **Zeichen eines Eintrags** (`entryMark`, `Mark`): Ein Login zeigt den ersten sichtbaren Buchstaben seines Titels
-  (auch Ziffer, Emoji oder andere Schrift, groß, wo ein Zeichen daraus wird), jede andere Art ihr Icon, ein Login ohne
-  lesbaren Titel den Schlüssel. Gleich in Liste, Eintrag, Editor und Popup; halbfett in `--foreground` im selben
+  (auch Ziffer, Emoji oder andere Schrift, groß, wo ein Zeichen daraus wird; Anführungszeichen und Klammern davor
+  zählen nicht), jede andere Art ihr Icon, ein Login ohne lesbaren Titel den Schlüssel. Gleich in Liste, Eintrag, Editor und Popup; halbfett in `--foreground` im selben
   Rahmen wie die Icons, 14 px in der Liste (16 px am Handy), 18 px im Kopf des Eintrags (22 px am Handy). Reine
   Zierde (`aria-hidden`), keine Farbe je Eintrag, nie das Logo der Website: Es zu laden, verriete, wo jemand Konten hat.
 

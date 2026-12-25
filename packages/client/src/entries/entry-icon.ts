@@ -50,7 +50,17 @@ const capital = (character: string) => {
     : character;
 };
 
+/**
+ * The same with the quotes and brackets that open a title: „Bank“ and (alt) Bank are found by their
+ * first letter
+ */
+const BEFORE_LETTER =
+  /^[\p{White_Space}\p{Cc}\p{Default_Ignorable_Code_Point}\p{Cs}\p{M}\u2800\ufff9-\ufffb\p{Ps}\p{Pi}\p{Pf}"']+/u;
+
+/** The first character that stands for a title; a quote or bracket only where nothing else does */
+const firstOf = (title: string) =>
+  firstCharacter(title.replace(BEFORE_LETTER, "") || title.replace(UNSEEN, ""));
+
 /** The character or the icon that stands for an entry; decorative, its title says the same */
 export const entryMark = (entry: { type: EntryType; title: string }): string | IconNode =>
-  (entry.type === "login" && capital(firstCharacter(entry.title.replace(UNSEEN, "")))) ||
-  entryIcon[entry.type];
+  (entry.type === "login" && capital(firstOf(entry.title))) || entryIcon[entry.type];

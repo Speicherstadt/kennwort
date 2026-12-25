@@ -25,7 +25,7 @@ export const Mark = (props: MarkProps) => (
       aria-hidden="true"
       translate="no"
       class={cn(
-        "grid size-full place-items-center overflow-hidden leading-none font-semibold whitespace-nowrap select-none",
+        "grid size-full place-content-center overflow-hidden leading-none font-semibold whitespace-nowrap select-none",
         props.class ?? "text-base md:text-sm",
       )}
     >
