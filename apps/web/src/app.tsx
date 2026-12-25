@@ -21,6 +21,7 @@ import { renewPage } from "./account/renew-route.tsx";
 import { SetupPage } from "./account/setup-page.tsx";
 import { readDeviceLink, UnlockPage, WelcomePage } from "./account/unlock-page.tsx";
 import {
+  auditPage,
   devicesFor,
   emergencyPage,
   importPage,
@@ -51,7 +52,7 @@ import { OfflineNotice } from "./offline/offline-notice.tsx";
 import { createOfflineView } from "./offline/offline-view.ts";
 import { OidcPage } from "./oidc/oidc-page.tsx";
 import { createOidcName } from "./oidc/sign-in-button.tsx";
-import { AuditSection, ExportPage } from "./parts/parts.ts";
+import { ExportPage } from "./parts/parts.ts";
 import { ApplyPolicy } from "./policy/policy-section.tsx";
 import { privacyPage } from "./privacy/privacy-wiring.tsx";
 import { createAccountQueries } from "./queries.ts";
@@ -162,14 +163,7 @@ const OpenedFrame = (props: {
         importPage={importPage(props.nav, store, allEntries, () => online(entries.saveImport))}
         exportPage={() => <ExportPage deps={exporting} />}
         canExport={exporting.allowed()}
-        auditPage={() => (
-          <AuditSection
-            api={props.api}
-            session={props.session}
-            store={store}
-            allowed={exporting.allowed}
-          />
-        )}
+        auditPage={auditPage(props, store, exporting.allowed)}
         privacyPage={privacyPage(props, store, exporting.allowed)}
         emergencyPage={emergencyPage(props, shownVaults)}
         renewPage={renewPage(props, store, reload)}
