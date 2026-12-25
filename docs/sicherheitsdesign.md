@@ -1582,6 +1582,8 @@ has let through.
       certificate that is not later than the one it holds, and one signed by a root key that was replaced
       meanwhile (409, `stale`): otherwise the account would be invalid on every device that has seen the
       first one. The second owner's client then loads the members anew and says that someone else was first.
+      A first confirmation, too, counts only when the root key of now signed it: one by a replaced root key would
+      be valid nowhere and block the next one.
     - The client that gives a role or a name, or confirms renewed keys or someone who came through the
       identity provider, remembers the new certificate as soon as the server has taken it, not before: if the
       upload fails or another owner was first, the server rightly serves another one. If only the answer is
