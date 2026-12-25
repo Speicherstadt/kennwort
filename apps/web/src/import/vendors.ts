@@ -94,7 +94,8 @@ const choiceOf = (format: ImportFormat): VendorChoice => ({
       file: FILE_NAMED[format.file]?.() ?? format.file,
     }),
   howTo: HOW_TO[format.id] ?? (() => m.import_howto_other()),
-  accept: ACCEPT[format.file] ?? "",
+  // Kennwort's own export is no JSON any more once it brings the attached files along (#195)
+  accept: format.id === "kennwort-json" ? `${ACCEPT.JSON},.kennwort` : (ACCEPT[format.file] ?? ""),
   format,
 });
 

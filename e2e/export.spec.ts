@@ -86,14 +86,14 @@ test.describe("export", { tag: "@phone" }, () => {
     await settings(page);
     await page.getByRole("button", { name: "Importieren" }).click();
     await page.getByRole("button", { name: "Kennwort (JSON)", exact: true }).click();
-    await page.getByLabel("Exportdatei (.json) wählen").setInputFiles(file);
+    await page.getByLabel("Exportdatei (.json oder .kennwort) wählen").setInputFiles(file);
     await page.getByLabel("Passphrase des Exports").fill("falsch");
     await page.getByRole("button", { name: "Export öffnen" }).click();
     await expect(page.getByRole("alert")).toHaveText(
       "Die Passphrase passt nicht zu diesem Export.",
       { timeout: 20_000 },
     );
-    await page.getByLabel("Exportdatei (.json) wählen").setInputFiles(file);
+    await page.getByLabel("Exportdatei (.json oder .kennwort) wählen").setInputFiles(file);
     await page.getByLabel("Passphrase des Exports").fill(PASSPHRASE);
     await page.getByRole("button", { name: "Export öffnen" }).click();
     await expect(page.getByText("1 Eintrag in der Datei")).toBeVisible({ timeout: 20_000 });

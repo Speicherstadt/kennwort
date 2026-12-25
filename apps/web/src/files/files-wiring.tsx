@@ -59,7 +59,12 @@ export const createFiles = (
     shared: () => readonly Stored[];
     offline: () => boolean;
   },
-): { view: FilesView; carrier: (watch: MoveWatch) => FileCarrier } => {
+): {
+  view: FilesView;
+  carrier: (watch: MoveWatch) => FileCarrier;
+  /** For the export and the import, which take files along too */
+  transfer: Pick<FileDeps, "connection" | "addFile">;
+} => {
   const locked = new AbortController();
   const host: FilesHost = {
     deps: {
@@ -85,5 +90,6 @@ export const createFiles = (
       <FilesCard entry={entry} host={host} offline={stores.offline()} toasts={toasts} />
     </Show>
   );
-  return { view, carrier: createCarrier(host.deps.connection, locked.signal) };
+  const carrier = createCarrier(host.deps.connection, locked.signal);
+  return { view, transfer: host.deps, carrier };
 };

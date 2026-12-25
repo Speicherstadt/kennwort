@@ -47,6 +47,7 @@ const deps = (over: Partial<ImportDeps> = {}) => {
     vaults: () => VAULTS,
     existing: () => [],
     save: () => save,
+    files: { connection: () => undefined, addFile: async () => ({ ok: false }) },
     ...over,
   };
   return { deps: all, written };
@@ -513,7 +514,7 @@ describe("ImportPage with Kennwort's own export (K-504)", () => {
     expect(root.textContent).toContain("„Einstellungen“ → „Exportieren“");
     expect(root.querySelector('input[name="key-file"]')).toBeNull();
     expect(root.querySelector<HTMLInputElement>('input[name="database"]')?.accept).toBe(
-      ".json,application/json",
+      ".json,application/json,.kennwort",
     );
     const field = await open(root, "Weber-Haustechnik-2026");
     await until(() => root.querySelector("h2")?.textContent === "Vorschau");

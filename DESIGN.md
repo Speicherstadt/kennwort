@@ -99,6 +99,10 @@ reiner Text in Geist Mono; nie eine Seite, kein PDF. Löschen fragt (`sm`, `dest
 darunter unter „Frühere Dateien“, mit Datum und ohne Löschen. Kannte jemand, der gegangen ist, eine Datei, sagt ihre
 Zeile „zum Ändern“ und bekommt einen Haken zum Abhaken. Am Handy rücken mehr als zwei Knöpfe unter den Namen.
 
+**Export und Import mit Dateien:** unter dem Format steht beim verschlüsselten Export ein Haken „… angehängte Dateien
+mitnehmen“ mit der Gesamtgröße, an. Solange Dateien unterwegs sind, zeigt die Karte Balken, Namen der Datei und
+„Abbrechen“. Was fehlt, steht danach als Liste in einem Kasten in `--danger`, nach dem Grund geordnet: Datei und Eintrag.
+
 **Eintrag löschen**: „Löschen …“ fragt in einem Dialog `sm` (`destructive`, „Abbrechen“ hat den
 Fokus) und legt den Eintrag in den Papierkorb seines Tresors. Unter der Liste eines Tresors und
 unter „Alle Einträge“ steht dann, als Ghost-Knopf in `--muted-foreground` mit Papierkorb-Icon,
