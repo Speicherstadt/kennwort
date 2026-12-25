@@ -156,12 +156,12 @@ does not exist.
 | E-09 | `packages/core/src/adversary/catalog.test.ts`, `apps/web/src/pairing/pairing.test.ts`, `apps/server/src/auth/pairing.test.ts`, `apps/server/src/adversary/pairing-attacks.test.ts`, `apps/web/src/account/add-device-page.test.tsx`, `apps/web/src/recovery/recovery.test.ts` | a device of the server gets no AK: the fingerprint from the QR code does not match, the package does not open without the pairing secret. A device whose link someone sends does not get one either: wrong device code, wrong passphrase, no package before the confirmation. Kennwort has no device keys that anything would be shared to; sharing goes only to certified account keys (E-05) |
 | E-10 | `packages/core/src/adversary/eth.test.ts`, `apps/server/src/adversary/root-attacks.test.ts`, `packages/core/src/membership/root-change.test.ts`, `packages/core/src/membership/verify-log.root.test.ts`, `apps/server/src/account/root.test.ts` | uncertified signer, fork, replaced root key |
 | E-11 | `packages/core/src/adversary/catalog.test.ts` | wrong signature: all fields are in one ciphertext, there is no field to swap |
-| E-12 | `packages/core/src/adversary/eth.test.ts`, `apps/server/src/adversary/http-attacks.test.ts` | wrong signature, different vault |
-| E-13 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/tombstone.test.ts`, `apps/server/src/adversary/http-attacks.test.ts`, `apps/web/src/entries/entry-store-offline.test.ts`, `apps/web/src/entries/entry-store-trash.test.ts`, `packages/client/src/entries/device-merge.test.ts`, `packages/core/src/sync/share.test.ts`, `apps/extension/src/account/popup-restart.test.ts` | rollback; a deleted entry that the server replays: rollback or `deleted` |
+| E-12 | `packages/core/src/adversary/eth.test.ts`, `apps/server/src/adversary/http-attacks.test.ts`, `packages/crypto/src/attachment.test.ts`, `packages/core/src/sync/attachment.test.ts` | wrong signature, different vault |
+| E-13 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/tombstone.test.ts`, `apps/server/src/adversary/http-attacks.test.ts`, `apps/web/src/entries/entry-store-offline.test.ts`, `apps/web/src/entries/entry-store-trash.test.ts`, `packages/client/src/entries/device-merge.test.ts`, `packages/core/src/sync/share.test.ts`, `apps/extension/src/account/popup-restart.test.ts`, `packages/crypto/src/attachment.test.ts` | rollback; a deleted entry that the server replays: rollback or `deleted` |
 | E-14 | `packages/core/src/adversary/catalog.test.ts`, `packages/client/src/autofill/matches.test.ts`, `packages/client/src/autofill/choose.test.ts` | on the wire no title, no URL, no name; a changed URL: wrong signature; filling goes only by the URL from the decrypted content |
-| E-15 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/tombstone.test.ts`, `apps/server/src/adversary/http-attacks.test.ts`, `apps/web/src/entries/entry-store-offline.test.ts`, `apps/web/src/entries/entry-store-trash.test.ts` | missing; also a withheld tombstone, an invented one: wrong signature, not an editor |
-| E-16 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/exit.test.ts`, `packages/core/src/adversary/emergency.test.ts`, `packages/core/src/membership/emergency-open.test.ts` | wrong signature, commitment does not match, not in the log |
-| E-17 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/import/bitwarden-protected.test.ts` | wrong signature with a different version byte; Bitwarden EncString without HMAC: not supported |
+| E-15 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/tombstone.test.ts`, `apps/server/src/adversary/http-attacks.test.ts`, `apps/web/src/entries/entry-store-offline.test.ts`, `apps/web/src/entries/entry-store-trash.test.ts`, `packages/crypto/src/attachment.test.ts` | missing; also a withheld tombstone, an invented one: wrong signature, not an editor |
+| E-16 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/exit.test.ts`, `packages/core/src/adversary/emergency.test.ts`, `packages/core/src/membership/emergency-open.test.ts`, `packages/crypto/src/attachment.test.ts` | wrong signature, commitment does not match, not in the log |
+| E-17 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/import/bitwarden-protected.test.ts`, `packages/crypto/src/attachment.test.ts`, `packages/core/src/sync/attachment.test.ts` | wrong signature with a different version byte; Bitwarden EncString without HMAC: not supported |
 | E-18 | `packages/core/src/adversary/catalog.test.ts`, `packages/crypto/src/passphrase.test.ts` | – the parameters belong to the format version; the client does not read what the server says about them |
 | E-19 | `packages/core/src/adversary/eth.test.ts` | wrong signature |
 | E-20 | `apps/server/src/adversary/link-attacks.test.ts`, `packages/crypto/src/one-time-link.test.ts`, `apps/server/src/links/links.test.ts` | key and content never at the server; does not match; delivered more often, it still opens – residual risk, see [P-18](#p-18-einmal-links) |
@@ -557,6 +557,52 @@ the test vectors in `packages/crypto/vectors/one-time-link-v1.json` are made wit
 they check (Argon2id and HKDF from `node:crypto`, AEAD from libsodium,
 `generate-one-time-link.ts`).
 
+### F-16 Attachment v1 { #f-16-anhang-v1 }
+
+```text
+key       = 32 random bytes, new for each file
+id        = 16 random bytes, new for each file
+n         = max(1, ⌈size / 1,048,576⌉)
+partᵢ     = the file's bytes from i · 1,048,576, at most 1,048,576 of them           (fixed in v1)
+chunkᵢ    = F-01(key, partᵢ, purpose "attachment",
+                 context 1, vault ID, entry ID, id, i, last)                         i = 0 … n − 1
+last      = 1 for i = n − 1, otherwise 0
+digest    = SHA-512/256(enc("kennwort/attachment/v1", SHA-512/256(chunk₀), …, SHA-512/256(chunkₙ₋₁)))
+reference = JSON {version 1, id, key, digest, type, size, chunks: n}, bytes as base64url
+field     = {id: "attachment:" ‖ base64url(id), name: file name, value: reference, kind: "secret"}
+```
+
+A file attached to an entry ([P-29](#p-29-anhange), #195). The chunks follow the STREAM construction
+(Hoang, Reyhanitabar, Rogaway, Vizár: “Online Authenticated-Encryption and its Nonce-Reuse
+Misuse-Resistance”, CRYPTO 2015) as the payload of
+[age](https://github.com/C2SP/C2SP/blob/main/age.md#payload) uses it: Every chunk is bound to its number
+and to whether it is the last, and the last chunk is empty only if the whole file is; libsodium's
+`secretstream` marks the end with `TAG_FINAL` for the same reason. Two things differ from age. Number
+and last mark are in the AAD, and the nonce is random, because a chunk is thus an ordinary F-01 ciphertext
+and needs no second way to encrypt. And a chunk is 1 MiB instead of 64 KiB, because each one is stored
+and transferred on its own: 25 MiB are 25 chunks, and one with its 41 extra bytes fits into a request
+(2 MiB, [P-21](#p-21-sync)).
+
+- **Version**: it is only in the reference, and as the `1` in the AAD of every chunk. The server does not
+  state a version, so it cannot lower one (E-17); a client opens no reference of a version it does not know.
+- **Digest**: the AEAD alone does not say *who* sealed a chunk. A member who may only read, the recipient
+  of a share or someone who left knows the file's key and could, together with the server, put another
+  file in its place. The digest of all chunks is in the entry, which only an editor signs, so
+  every such chunk is refused, as with the fields themselves (P-09).
+- **Order of the checks**: number and length of the chunks against `size`, then the digest, then every chunk's tag.
+  Memory for the plaintext is taken only once the chunks at hand really have the stated size, so a huge number in
+  the reference costs nothing. `openAttachment` returns the whole file or an error, never a part of it. Whoever
+  decrypts chunk by chunk one day for larger files must treat everything as unchecked until the last chunk and the
+  digest have passed.
+- **Limit**: a client attaches at most 25 MiB (`MAX_ATTACHMENT_SIZE`); this is a setting, not part of the format.
+- **A key seals once**: ID and key are drawn inside the sealing function. A file never changes in place;
+  a new state of it is a new attachment.
+
+Implemented in `packages/crypto/src/attachment.ts`, reference and field in
+`packages/core/src/sync/attachment.ts`; the test vectors in `packages/crypto/vectors/attachment-v1.json`
+are made without the code they check (AEAD from libsodium, SHA-512/256 from `node:crypto`,
+`generate-attachment.ts`).
+
 ## Key hierarchy { #schlusselhierarchie }
 
 ```text
@@ -568,6 +614,8 @@ Company recovery (F-02) ────┘        ├─► the user's X-Wing key
 Vault key VKₑ (per epoch e) ◄── wrapped for each member to their X-Wing key (F-02)
       │  encrypts (F-01)
 Entry key EK ─► entry (all fields in one ciphertext, F-01)
+      │  contains
+File key ─► chunks of an attached file (F-16)
 ```
 
 | Key | Created | Stored encrypted | Context (AAD) |
@@ -577,6 +625,8 @@ Entry key EK ─► entry (all fields in one ciphertext, F-01)
 | VKₑ | randomly at creation and at every key change | wrapped to each member; its commitment is in the signed log | vault ID, epoch, account ID of the member |
 | EK | randomly per entry and anew at every key change | under VKₑ | vault ID, entry ID, epoch |
 | Content | – | under EK | vault ID, entry ID, version |
+| File key | randomly per attached file | in the content of the entry | – |
+| Chunk of an attached file | – | under the file key | format version, vault ID, entry ID, attachment ID, number, last or not ([F-16](#f-16-anhang-v1)) |
 
 Implemented in `packages/crypto/src/account.ts` (AK, key block, ways to unlock),
 `vault.ts` (vault and entry keys, content with padding to 256 bytes),
@@ -2509,6 +2559,7 @@ Residual risks:
 | Vault IDs, members, roles (in the signed log) | Vault names and descriptions (encrypted with VKₑ) |
 | Entry IDs, versions, sizes, times, author; that an entry was deleted for good (tombstone, [P-09](#p-09-eintrage-speichern-und-lesen)) | Titles, URLs, usernames, passwords, TOTP, notes, tags, favorites; whether an entry is in the trash |
 | Public keys, certificates with the names of the members, company policy with the name of the company, fingerprints | Recovery Key, invitation secret, keys of one-time links |
+| Attached files ([P-29](#p-29-anhange)), once the server stores them: attachment ID, exact size, number of chunks, vault and entry, who uploaded and fetched them and when | Their content, name, type and key |
 | Audit events (who, what, when) | Contents of the events that concern entries |
 | With OpenID Connect: issuer, `sub` and the person's name at the identity provider ([P-25](#p-25-anmeldung-uber-openid-connect)) | The identity provider's tokens (not stored); the identity provider never gives a key |
 | Notifications: kind, IDs, time, read; push addresses of the devices ([P-24](#p-24-mitteilungen-und-web-push)) | Names of vaults and entries in notifications; there is no content in pushes |
@@ -2523,7 +2574,8 @@ company. The separation protects against mistakes and curious employees of other
 malicious server, as everywhere, only the check in the client protects.
 
 The size of the ciphertexts reveals the approximate length of an entry; contents are padded to a
-multiple of 256 bytes before encryption.
+multiple of 256 bytes before encryption. An attached file is not padded: its exact size can give away
+a file that is publicly known.
 
 **Defends against:** E-14, E-24.
 
@@ -4158,3 +4210,59 @@ Implemented in `packages/core/src/membership/account-deletion.ts` (mutation test
 `apps/server/src/tenancy/linked-accounts.test.ts` and `e2e/privacy.spec.ts`.
 
 **Defends against:** E-06, E-07, E-24.
+
+### P-29 Attachments { #p-29-anhange }
+
+!!! note "Only the format so far"
+    The format and its checks exist (#195, part 1). No client offers attachments yet and no server stores them;
+    what is marked “to be built” below is what those parts have to keep to.
+
+Everything about a file that the server must not see is a **field of the entry** ([F-16](#f-16-anhang-v1)): name, type,
+size, number of chunks, key and digest. So it is encrypted, signed, versioned and merged like every field
+([P-09](#p-09-eintrage-speichern-und-lesen)). The server gets the chunks, which nobody opens without the entry.
+
+**Why an ordinary secret field.** Clients of older versions parse the content with a schema that drops keys it
+does not know (`toChange` is lost there in this way, [P-11](#p-11-austritt-und-schlusselwechsel)): with a list
+`attachments` beside the fields, one changed password on an old phone would lose every file. A new
+kind of field would make the whole entry unreadable there, password included. A field of a known kind they keep, as with the
+expiry date. The kind is `secret`, because old clients then mask the value and leave it out of search and
+subtitle. Tests hold this for the sync, the web app's editor and the extension's save prompt.
+
+- **Two devices** attach a file each at the same time: Each is a field with its own ID, and the merge
+  ([P-21](#p-21-sync)) keeps both. If both rename the same file, the entry names it twice; what counts
+  is the ID in the value, not that of the field.
+- **Leaving and key change** ([P-11](#p-11-austritt-und-schlusselwechsel)): The entry is re-encrypted, the
+  file is not. The person who left knew the file's key and could have kept the file itself; new
+  encryption would take nothing from them, just as a password is not changed by it. The file is
+  marked “To change” like a password; the mark goes when the file is replaced or removed. Files attached
+  after the change are under keys they never learn. The limit: If they kept the key but not the file, a
+  malicious server or a stolen database can still give them the chunks later, as it can the entry's old
+  versions. They cannot change the file unnoticed (digest).
+- **Shares** ([P-10](#p-10-einzelnen-eintrag-teilen)): Whoever can open the entry can open its files. After a
+  revocation the same holds as after leaving; the server must then stop delivering the chunks (to be built).
+- **Moving and copying** to another vault: The AAD binds the chunks to vault and entry, so the client has to open the
+  file and seal it anew for the target, with a new ID and key: first the chunks, then the entry
+  there, then the tombstone here (to be built). The same goes for a handover ([P-27](#p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten))
+  and for an export (P-19): today both would carry only the reference. Keeping the old place in the reference would be cheaper, but the
+  readers of the target would then need access to the old vault, and the old vault's former members would know the key.
+- **Old clients that move an entry** take the reference along, not the file; the file still opens only under its old
+  vault and entry. So that it is not lost, the server must refuse a tombstone for an entry with files from a client that does not
+  say it has dealt with them (to be built). The old client then reports that the entry is in both
+  vaults (P-09), and nothing is gone.
+- **Earlier versions** of an entry keep their references. A removed file is therefore not deleted at once, but
+  only when its period has expired (to be built); after that an earlier version names a file that is no longer there,
+  and the client says so.
+- **Deleting for good** (tombstone) also deletes the entry's chunks (to be built). As with entries, nothing enforces this
+  against a malicious server.
+- **Opening**: name and type come from whoever attached the file. The interface must clean the name for
+  downloads and show a file only in a sandbox with an opaque origin
+  ([P-16](#csp-und-sicherheits-kopfzeilen)) (to be built).
+
+Residual risks:
+
+- The server can withhold or delete chunks; the client notices (`wrong-size`), but the file is gone.
+- The server sees the exact size of each file and who fetches it when ([P-15](#p-15-was-der-server-sieht)).
+- Someone using an old client can edit the reference by hand like any secret field, or put it into a one-time link or an export
+  in plaintext. The key in it opens nothing without the chunks, which the server gives only to those with access.
+
+**Defends against:** E-12, E-13, E-15, E-16, E-17.
