@@ -13,6 +13,7 @@ import {
   newerCertificates,
   trustedRoot,
 } from "@kennwort/core";
+import { constantTimeEqual } from "@kennwort/crypto";
 import type { Opened, UpdateState } from "../session/open-account.ts";
 import type { StateDeps } from "../session/state-sync.ts";
 
@@ -55,4 +56,29 @@ export const rememberCertificates = async (
       withCertificates(state, newerCertificates(root, views, state.certificates)),
     { seen: true },
   );
+};
+
+/**
+ * Remembers a certificate this account issued, once the server took it. Not before: were the upload
+ * lost or another owner first, the account's devices would take the certificate the server rightly
+ * serves for one played back (#352, #353). Not once another device replaced the root that signed it:
+ * its own certificates count now (P-07). False when the account state could not be written: then only
+ * this device knows the certificate
+ */
+export const rememberTaken = async (
+  api: StateDeps,
+  opened: Opened,
+  updateState: UpdateState,
+  certificate: Certificate,
+) => {
+  const { rootFingerprint } = opened.state;
+  const remembered = await updateState(
+    api,
+    (state) =>
+      constantTimeEqual(state.rootFingerprint, rootFingerprint)
+        ? withCertificates(state, [certificate])
+        : state,
+    { seen: true },
+  );
+  return remembered.ok;
 };

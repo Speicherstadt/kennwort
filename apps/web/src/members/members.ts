@@ -7,7 +7,7 @@
 
 import { loadPolicy } from "@kennwort/client/policy/policy.ts";
 import { makeRecoveryKey, ownRecoveryKey } from "@kennwort/client/policy/recovery.ts";
-import { rememberCertificates, withCertificates } from "@kennwort/client/root/certificates.ts";
+import { rememberCertificates, rememberTaken } from "@kennwort/client/root/certificates.ts";
 import { replaceRoot } from "@kennwort/client/root/root-change.ts";
 import type { MembersApi, RoleAnswer } from "@kennwort/client/session/members-api.ts";
 import type { UpdateState } from "@kennwort/client/session/open-account.ts";
@@ -194,10 +194,8 @@ const recoveryGrantFor = async (api: MembersDeps, opened: Opened, certificate: C
 
 /**
  * An owner gives another certified member a new role (root-grant.ts). The new certificate is
- * remembered once the server took it, so the old role never counts again on this account's devices.
- * Not before: were the upload lost or refused, they would take the certificate the server still
- * holds for one played back (#352). "failed" also when the account state could not be written: then
- * only this device knows the new certificate
+ * remembered once the server took it, so the old role never counts again on this account's devices
+ * (rememberTaken); "failed" also when the account state could not be written
  */
 export const setRole = async (
   api: MembersDeps,
@@ -216,21 +214,13 @@ export const setRole = async (
   // the list loads anew under that root, instead of asking this owner to compare its code
   if (saved === "stale") await session.updateState(api, (state) => state);
   if (saved !== "ok") return saved;
-  // Not once another device replaced the root that signed it: its own certificates count now (P-07)
-  const remembered = await session.updateState(
-    api,
-    (state) =>
-      same(state.rootFingerprint, opened.state.rootFingerprint)
-        ? withCertificates(state, [certificate])
-        : state,
-    { seen: true },
-  );
+  const remembered = await rememberTaken(api, opened, session.updateState, certificate);
   // Whoever loses the root with the new role still has a copy of it (P-07)
   if (view.role !== "member" && role === "member" && !(await afterManagerLeft(api, session)))
     return "failed";
   if (view.role === "owner" && role !== "owner" && !(await afterOwnerLeft(api, session)))
     return "failed";
-  return remembered.ok ? "ok" : "failed";
+  return remembered ? "ok" : "failed";
 };
 
 /** Who invites and to which company, as the link says it (#326): each only when it is signed */
