@@ -84,6 +84,24 @@ describe("ExportPage", () => {
     expect(root.querySelector("form")).toBeNull();
   });
 
+  it("still shows the chosen vault when the vaults load anew", () => {
+    const loaded = () => [
+      { idText: "buero", name: "Büro", entries: [entry] },
+      { idText: "technik", name: "Technik", entries: [entry] },
+    ];
+    const [vaults, setVaults] = createSignal(loaded());
+    const root = show(deps({ vaults }).deps);
+    const select = () => root.querySelector("select");
+    const before = select();
+    if (!before) throw new Error("no select");
+    before.value = "technik";
+    before.dispatchEvent(new Event("change", { bubbles: true }));
+    flush();
+    setVaults(loaded());
+    flush();
+    expect(select()?.value).toBe("technik");
+  });
+
   it("says before and after the export how many attached files stay behind", async () => {
     const file = {
       id: "attachment:AAAA",

@@ -78,10 +78,10 @@ const ShareForm = (props: {
         onChange={(event) => setChosen(event.currentTarget.value)}
       >
         <option value="">{m.vault_members_choose()}</option>
-        <For each={props.people}>
+        <For each={props.people} keyed={(person) => idKey(person.accountId)}>
           {(person) => (
-            <option value={idKey(person.accountId)}>
-              {personLabel(person) ?? m.share_unnamed()}
+            <option value={idKey(person().accountId)}>
+              {personLabel(person()) ?? m.share_unnamed()}
             </option>
           )}
         </For>

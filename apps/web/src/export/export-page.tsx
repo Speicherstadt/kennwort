@@ -203,8 +203,8 @@ const ExportForm = (props: {
           onChange={(event) => setScope(event.currentTarget.value)}
         >
           <option value={ALL}>{m.export_scope_all()}</option>
-          <For each={props.deps.vaults()}>
-            {(vault) => <option value={vault.idText}>{vault.name}</option>}
+          <For each={props.deps.vaults()} keyed={(vault) => vault.idText}>
+            {(vault) => <option value={vault().idText}>{vault().name}</option>}
           </For>
         </select>
       </div>

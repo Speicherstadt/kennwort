@@ -4,7 +4,7 @@
  * role the installer keeps. In between the device switches companies; the contents stay in memory.
  */
 import type { Vault } from "@kennwort/client/vaults/vaults.ts";
-import type { Certificate, MemberView } from "@kennwort/core";
+import { type Certificate, idKey, type MemberView } from "@kennwort/core";
 import { Button, Dialog, DialogFooter, Icon, m } from "@kennwort/ui";
 import { Building2, User } from "@kennwort/ui/icons";
 import { createSignal, For, Show } from "solid-js";
@@ -121,16 +121,16 @@ export const HandoverFinish = (props: {
         >
           <fieldset class="grid gap-2">
             <legend class="mb-2 text-xs font-medium">{m.handover_customer()}</legend>
-            <For each={chosen()}>
+            <For each={chosen()} keyed={(person) => idKey(person.accountId)}>
               {(person) => (
                 <label class={choiceCardClass}>
                   <input
                     type="radio"
                     name="handover-customer"
-                    onChange={() => setCustomer(person.certificate)}
+                    onChange={() => setCustomer(person().certificate)}
                   />
                   <Icon icon={User} class="text-muted-foreground" />
-                  {personLabel(person) ?? m.members_unnamed()}
+                  {personLabel(person()) ?? m.members_unnamed()}
                 </label>
               )}
             </For>
