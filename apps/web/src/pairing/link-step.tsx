@@ -4,12 +4,13 @@
  * that wraps anything (issue 175).
  */
 import { m } from "@kennwort/ui";
+import { ownPage } from "../own-server.ts";
 import { pairingLink } from "./link.ts";
 import { entryCode, type NewDevicePairing } from "./pairing.ts";
 import { QrCode } from "./qr-code.tsx";
 
 export const LinkStep = (props: { text: string; pairing: NewDevicePairing }) => {
-  const link = () => pairingLink(props.pairing.link, location.origin);
+  const link = () => pairingLink(props.pairing.link, ownPage());
   const code = () => entryCode(props.pairing);
   return (
     <>
