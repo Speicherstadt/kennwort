@@ -111,7 +111,7 @@ create or change anything there. Reading continues to work, even without a conne
 
 ## Request access { #zugriff-anfragen }
 
-If someone sends you the link to a vault you are not a member of, Kennwort shows **No
+If someone sends you the link to a vault you are not a member of, or to its members, Kennwort shows **No
 access** and nothing of the vault. With **Request access** your request goes to its
 managers: a counter appears next to the vault in the list, and above the members are the open
 **Requests** to **Grant** (initially with the role **Read**; the role can then be changed with

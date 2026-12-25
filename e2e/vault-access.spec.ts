@@ -4,7 +4,7 @@
  */
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
-import { setUpCompany, test } from "./account.ts";
+import { setUpCompany, test, unlock } from "./account.ts";
 import { addVaultMembers, annaJoins, createVault, openVaults, selectVault } from "./company.ts";
 import { goInApp, unique } from "./entries.ts";
 
@@ -115,6 +115,42 @@ test.describe("a vault's entries and its people", { tag: "@phone" }, () => {
     await expect(vaultHeading(page, second)).toBeVisible();
     await expect(toEntries(page)).toBeFocused();
     await axe(page);
+  });
+
+  test("a vault one has no access to says so, as its entries do, and nothing else shows first", async ({
+    page,
+    browser,
+  }) => {
+    await setUpCompany(page);
+    const anna = await annaJoins(page, browser);
+    await openVaults(page);
+    const link = await createVault(page, "Büro");
+    // Notes the list of vaults, also when it shows only for a moment
+    await anna.addInitScript(() => {
+      new MutationObserver(() => {
+        if (document.querySelector('nav[aria-label="Tresore"]'))
+          document.documentElement.dataset.listed = "yes";
+      }).observe(document, { childList: true, subtree: true });
+    });
+    const unknown = `${new URL(link).origin}/vaults/${"A".repeat(22)}`;
+    for (const address of [
+      `${link}/access`,
+      `${unknown}/access`,
+      `${new URL(link).origin}/vaults/x/access`,
+    ]) {
+      await anna.goto(address);
+      await unlock(anna, "Anna Heizung Bad Fliese");
+      await expect(listHeading(anna, "Kein Zugriff")).toBeVisible();
+      await expect(anna.locator("html"), address).not.toHaveAttribute("data-listed");
+    }
+    // The observer does see the list where it belongs
+    await openVaults(anna);
+    await expect(anna.locator("html")).toHaveAttribute("data-listed", "yes");
+    await anna.goto(`${link}/access`);
+    await unlock(anna, "Anna Heizung Bad Fliese");
+    await anna.getByRole("button", { name: "Zugriff anfragen" }).click();
+    await expect(anna.getByRole("main").getByRole("status")).toContainText("bei den Verwaltern");
+    await axe(anna);
   });
 
   test("the back button closes what is open for the vault it leaves", async ({ page, open }) => {

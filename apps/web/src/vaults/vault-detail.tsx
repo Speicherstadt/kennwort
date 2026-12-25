@@ -194,6 +194,9 @@ const VaultMenu = (props: {
   </div>
 );
 
+const peopleText = (count: number) =>
+  count === 1 ? m.vault_access_people_one() : m.vault_access_people_many({ count: String(count) });
+
 export const VaultDetail = (props: {
   nav: Navigation;
   vault: Vault;
@@ -246,11 +249,7 @@ export const VaultDetail = (props: {
               {vaultName()}
             </h2>
             <div class="flex flex-wrap items-center gap-1.5">
-              <Badge variant="secondary">
-                {members().length === 1
-                  ? m.vault_access_people_one()
-                  : m.vault_access_people_many({ count: String(members().length) })}
-              </Badge>
+              <Badge variant="secondary">{peopleText(members().length)}</Badge>
               <VaultEntriesLink
                 nav={props.nav}
                 vaultId={props.vault.idText}

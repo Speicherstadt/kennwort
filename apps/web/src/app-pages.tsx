@@ -96,7 +96,10 @@ export const membersPage =
     />
   );
 
-/** The vaults; handing one over shows only where it is possible */
+/**
+ * The vaults; handing one over shows only where it is possible. The address of a vault this account
+ * cannot open says so, like the address of its entries (#274)
+ */
 export const vaultsPage =
   (
     props: Pick<VaultsProps, "nav" | "api" | "session">,
@@ -104,15 +107,26 @@ export const vaultsPage =
     handover: { possible: () => boolean; open: NonNullable<VaultsProps["onHandOver"]> },
   ) =>
   () => (
-    <VaultsPage
-      nav={props.nav}
-      store={stores.store}
-      api={props.api}
-      session={props.session}
-      exits={stores.exits}
-      entries={stores.entries}
-      onHandOver={handover.possible() ? handover.open : undefined}
-    />
+    <Show
+      when={(() => {
+        const route = props.nav.route();
+        const vault = route.page === "vaults" ? route.vault : undefined;
+        return vault === undefined ? undefined : noAccessFor(props, stores.store)(vault);
+      })()}
+      fallback={
+        <VaultsPage
+          nav={props.nav}
+          store={stores.store}
+          api={props.api}
+          session={props.session}
+          exits={stores.exits}
+          entries={stores.entries}
+          onHandOver={handover.possible() ? handover.open : undefined}
+        />
+      }
+    >
+      {(noAccess) => <>{noAccess()}</>}
+    </Show>
   );
 
 /** Konto → Notfallzugriff (K-307 part d) with the vaults it may grant and the frame's toasts */
@@ -132,9 +146,14 @@ export const noAccessFor =
       shown.vaults.some((v) => v.idText === vaultId) ||
       shown.deleted.some((d) => d.idText === vaultId) ||
       shown.refused.some((r) => r.idText === vaultId && r.error !== "expired");
+    if (known) return undefined;
+    // An address that names no vault at all: there is nobody to ask
     const id = vaultIdOf(vaultId);
-    if (known || !id) return undefined;
-    return <NoAccess onRequest={() => requestAccess(props.api, props.session, id)} />;
+    return (
+      <NoAccess
+        onRequest={async () => (id ? requestAccess(props.api, props.session, id) : false)}
+      />
+    );
   };
 
 /** A deep link of another app (K-604): replaced at once by the page it names, IDs only */

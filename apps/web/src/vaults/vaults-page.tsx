@@ -176,7 +176,7 @@ const createDialogs = () => {
 
 const VaultsReady = (
   props: VaultPaneProps & {
-    onLeaveVault: () => void;
+    onClearJustAdded: () => void;
     onCreate: () => void;
     removing: VaultMember | undefined;
     limiting: VaultMember | undefined;
@@ -187,7 +187,10 @@ const VaultsReady = (
   const pick = createVaultPick(props);
   // The back button leaves a vault too, also with a dialog open: what belongs to it must not go on
   // to act on the next one
-  createEffect(pick.screen, () => props.onLeaveVault());
+  createEffect(pick.screen, () => {
+    props.onClearJustAdded();
+    props.onCloseDialogs();
+  });
 
   return (
     <>
@@ -244,6 +247,11 @@ const VaultsReady = (
   );
 };
 
+const failedOf = (store: VaultStore) => {
+  const shown = store.shown();
+  return shown.state === "failed" ? shown : undefined;
+};
+
 export const VaultsPage = (props: {
   nav: Navigation;
   store: VaultStore;
@@ -297,12 +305,7 @@ export const VaultsPage = (props: {
         <Match when={props.store.shown().state === "loading"}>
           <p class="p-6 text-muted-foreground">{m.vaults_loading()}</p>
         </Match>
-        <Match
-          when={(() => {
-            const s = props.store.shown();
-            return s.state === "failed" ? s : undefined;
-          })()}
-        >
+        <Match when={failedOf(props.store)}>
           {(failed) => (
             <p class={alertClass} role="alert">
               {failed().error === "untrusted" ? m.vaults_untrusted() : m.vaults_unreachable()}
@@ -323,10 +326,7 @@ export const VaultsPage = (props: {
               flashed={fb.flashed()}
               justAdded={fb.justAdded()}
               actions={actions}
-              onLeaveVault={() => {
-                fb.clearJustAdded();
-                closeDialogs();
-              }}
+              onClearJustAdded={fb.clearJustAdded}
               onAskRemove={setRemoving}
               onAskLimit={setLimiting}
               onCreate={() => setCreating(true)}
