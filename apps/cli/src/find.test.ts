@@ -1,6 +1,6 @@
 import type { ShownEntry, ShownField } from "@kennwort/client/entries/entries.ts";
 import { describe, expect, it } from "vitest";
-import { findEntry, pickField, readField, searchEntries } from "./find.ts";
+import { findEntry, findVault, pickField, readField, searchEntries } from "./find.ts";
 
 const field = (id: string, kind: ShownField["kind"], value: string): ShownField => ({
   id,
@@ -91,6 +91,31 @@ describe("which entry get means", () => {
   });
 });
 
+describe("which vault a reference means", () => {
+  const vaults = new Map([
+    ["v1", "Büro"],
+    ["v2", "Baustelle"],
+    ["v3", "baustelle"],
+    ["v4", undefined],
+    ["v5", "v1"],
+  ]);
+
+  it("is the one with this ID, else the one with this whole name", () => {
+    expect(findVault(vaults, "v1")).toEqual({ ok: true, value: "v1" });
+    expect(findVault(vaults, "buro")).toEqual({ ok: true, value: "v1" });
+    expect(findVault(vaults, "v4")).toEqual({ ok: true, value: "v4" });
+  });
+
+  it("is none for a part of a name, and never picked between two", () => {
+    expect(findVault(vaults, "Bü")).toEqual({ ok: false, error: "vault-not-found" });
+    expect(findVault(vaults, "Baustelle")).toEqual({
+      ok: false,
+      error: "vault-ambiguous",
+      candidates: ["v2", "v3"],
+    });
+  });
+});
+
 describe("which field get prints", () => {
   it("is the password without --field", () => {
     expect(pickField(datev, undefined)).toEqual({ ok: true, value: datev.fields[1] });
@@ -118,6 +143,22 @@ describe("which field get prints", () => {
     const picked = pickField(lexware, "password");
     expect(picked).toEqual({ ok: false, error: "no-field", fields: ["username"] });
     expect(JSON.stringify(pickField(datev, "pin"))).not.toContain("Kupfer");
+  });
+
+  it("never picks between two fields of the same name; the ID decides", () => {
+    const twins = {
+      ...datev,
+      fields: [
+        { ...field("a", "secret", "1"), label: "PIN" },
+        { ...field("b", "secret", "2"), label: "pin" },
+      ],
+    };
+    expect(pickField(twins, "PIN")).toEqual({
+      ok: false,
+      error: "ambiguous-field",
+      fields: ["a", "b"],
+    });
+    expect(pickField(twins, "b")).toEqual({ ok: true, value: twins.fields[1] });
   });
 
   it("gives the current one-time code for a TOTP field, never its key", () => {
