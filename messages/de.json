@@ -1748,7 +1748,7 @@
   "audit_accept_failed": "Der neue Stand ließ sich nicht speichern. Prüfe die Verbindung und versuche es noch einmal.",
   "audit_accept_changed": "Ein anderes Gerät deines Kontos hat inzwischen einen anderen Stand gespeichert. Lies noch einmal, was oben steht, bevor du annimmst.",
   "audit_unchecked_help": "Das kommt vor, wenn ein Konto oder seine neuen Schlüssel noch nicht bestätigt sind oder jemand sie zweimal erneuert hat, bevor sie bestätigt waren. Es kann aber auch eine Fälschung sein: Frag die Person, ob sie das war.",
-  "limit_attachments": "Eine angehängte Datei liegt nicht vollständig auf dem Server. Die Änderung ist nicht gespeichert. Lade die Datei noch einmal hoch.",
+  "limit_missing_file": "Eine angehängte Datei liegt nicht vollständig auf dem Server. Die Änderung ist nicht gespeichert. Lade die Datei noch einmal hoch.",
   "file_unnamed": "Datei ohne Namen",
   "file_title": "Dateien",
   "file_add": "Datei hinzufügen",
@@ -1790,7 +1790,8 @@
   "file_preview_none_app": "Für diese Datei gibt es keine Vorschau: Ihr Inhalt ist kein Bild und kein reiner Text, den Kennwort anzeigt.",
   "file_app_no_save": "Speichern geht im Browser: In der App zeigt Kennwort Bilder und Texte nur an.",
   "file_emergency": "Über den Notfallzugriff nicht erreichbar: Er öffnet Einträge, keine Dateien.",
-  "file_editor_hint": "Dateien hängst du im geöffneten Eintrag an, nicht hier.",
+  "file_editor_hint": "Dateien hängst du nach dem Speichern im Eintrag selbst an.",
   "move_files": "Einträge mit Dateien lassen sich noch nicht verschieben: {titles}. Lade die Dateien herunter und lege den Eintrag im anderen Tresor neu an.",
-  "handover_files": "Angehängte Dateien gehen nicht mit: Lade sie herunter und gib sie selbst weiter."
+  "handover_files": "Angehängte Dateien gehen nicht mit: Lade sie herunter und gib sie selbst weiter.",
+  "file_preview_image": "Bild {name}"
 }

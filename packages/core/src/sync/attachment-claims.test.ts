@@ -69,12 +69,12 @@ describe("naming the files of a version (P-29)", () => {
       server,
       ctx,
     );
-    expect(second.limit).toBe("attachments");
+    expect(second.limit).toBe("missing-file");
     expect(second.device.queue).toHaveLength(1);
     expect((await server.pull())[0]?.version).toBe(1);
     expect(named).toHaveLength(2);
     const created = await sync(edit(emptyDevice(), id(0xe2), withFiles(b.field)), server, ctx);
-    expect(created.limit).toBe("attachments");
+    expect(created.limit).toBe("missing-file");
   });
 
   it("still changes an entry one of whose files got lost before, and claims the others", async () => {
@@ -90,7 +90,7 @@ describe("naming the files of a version (P-29)", () => {
     expect(named.slice(1)).toEqual([[encodeBytes(a.id), encodeBytes(b.id)], [encodeBytes(b.id)]]);
     // Not even a lost file lets a new one through that is not there
     const more = edit(second.device, entryId, withFiles(a.field, b.field, file("c").field));
-    expect((await sync(more, server, ctx)).limit).toBe("attachments");
+    expect((await sync(more, server, ctx)).limit).toBe("missing-file");
   });
 
   it("gives up on a server that misses files it was not asked for", async () => {
@@ -109,9 +109,9 @@ describe("naming the files of a version (P-29)", () => {
     const known = await sync(edit(emptyDevice(), entryId, withFiles(a.field)), honest, ctx);
     const lying: SyncServer = { ...memory, push: () => answers.shift() as PushResult };
     const change = edit(known.device, entryId, { ...withFiles(a.field), title: "neu" });
-    expect((await sync(change, lying, ctx)).limit).toBe("attachments");
+    expect((await sync(change, lying, ctx)).limit).toBe("missing-file");
     expect(answers).toHaveLength(2);
-    expect((await sync(change, lying, ctx)).limit).toBe("attachments");
+    expect((await sync(change, lying, ctx)).limit).toBe("missing-file");
     expect(answers).toHaveLength(0);
   });
 

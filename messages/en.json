@@ -1748,7 +1748,7 @@
   "audit_accept_failed": "The new state could not be saved. Check the connection and try again.",
   "audit_accept_changed": "Another device of your account has saved a different state meanwhile. Read again what it says above before you accept.",
   "audit_unchecked_help": "That happens when an account or its new keys are not confirmed yet, or when someone renewed them twice before they were confirmed. It can also be a forgery: ask the person whether it was them.",
-  "limit_attachments": "An attached file is not on the server completely. The change was not saved. Upload the file again.",
+  "limit_missing_file": "An attached file is not on the server completely. The change was not saved. Upload the file again.",
   "file_unnamed": "Unnamed file",
   "file_title": "Files",
   "file_add": "Add file",
@@ -1790,7 +1790,8 @@
   "file_preview_none_app": "There is no preview for this file: its content is no image and no plain text Kennwort shows.",
   "file_app_no_save": "Saving works in the browser: in the app Kennwort only shows images and texts.",
   "file_emergency": "Not reachable through emergency access: it opens entries, not files.",
-  "file_editor_hint": "You attach files in the opened entry, not here.",
+  "file_editor_hint": "You attach files in the entry itself, after saving.",
   "move_files": "Entries with files cannot be moved yet: {titles}. Download the files and create the entry anew in the other vault.",
-  "handover_files": "Attached files do not come along: download them and pass them on yourself."
+  "handover_files": "Attached files do not come along: download them and pass them on yourself.",
+  "file_preview_image": "Image {name}"
 }

@@ -61,7 +61,7 @@ export type VaultState = {
 };
 /**
  * rotation-due: someone left and the vault key is not rotated yet, so nothing is written (P-11).
- * too-large, versions, storage: the server's limits (#181); attachments: a file the change adds is
+ * too-large, versions, storage: the server's limits (#181); missing-file: a file the change adds is
  * not on the server (P-29); the change stays queued
  */
 export type SaveError =

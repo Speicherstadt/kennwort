@@ -22,7 +22,17 @@ export const officeServer = (accountId: Uint8Array) => {
     isGone: (vaultId, entryId) => gone.has(`${vaultId}/${entryId}`),
     isSharedWith: () => true,
   });
-  const state = { down: false, asked: [] as string[] };
+  const state = {
+    down: false,
+    asked: [] as string[],
+    /** What a server that means harm hands out for a chunk instead; nothing for a file it dropped */
+    lie: undefined as ((path: string, chunk: Uint8Array) => Uint8Array | undefined) | undefined,
+  };
+  const lied = async (path: string, answer: Response) => {
+    if (!state.lie || !answer.ok) return answer;
+    const chunk = state.lie(path, new Uint8Array(await answer.arrayBuffer()));
+    return new Response((chunk as BodyInit) ?? null, { status: chunk ? 200 : 404 });
+  };
   const answering = () => {
     if (state.down) throw new TypeError("Failed to fetch");
   };
@@ -56,13 +66,23 @@ export const officeServer = (accountId: Uint8Array) => {
     state.asked.push(`${method} ${path.replace(/^\/api\/(vaults|shared)\//, "")}`);
     const body = new Uint8Array(await new Response(init.body ?? null).arrayBuffer());
     const [, vaultId = "", rest = ""] = path.match(/^\/api\/vaults\/([^/]+)(\/.+)/) ?? [];
-    return (
+    const answer =
       files.shared(session, method, path) ??
       files.inVault(session, vaultId, "manage", method, rest, body) ??
-      new Response(null, { status: 404 })
-    );
+      new Response(null, { status: 404 });
+    return method === "GET" ? lied(path, answer) : answer;
   }) as unknown as typeof globalThis.fetch;
-  return { serverFor, fetch, state, files };
+  /** Drops an upload nothing names, as the server does after a day */
+  const sweep = (vaultId: string, entryId: string, id: string) =>
+    files.inVault(
+      session,
+      vaultId,
+      "manage",
+      "DELETE",
+      `/entries/${entryId}/attachments/${id}`,
+      new Uint8Array(),
+    );
+  return { serverFor, fetch, state, files, sweep };
 };
 
 /** Jonas with both vaults open and the router's login in Büro */

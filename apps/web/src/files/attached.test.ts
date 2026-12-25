@@ -49,7 +49,7 @@ describe("files in an entry", () => {
     const lost = attachFile({ name: "x", type: "", bytes: new Uint8Array(1) }, place);
     if (!lost.ok) throw new Error(lost.error);
     const added = await o.store.addFile(o.buero, o.entryId, lost.value.field);
-    expect(added).toEqual({ ok: false, error: "attachments" });
+    expect(added).toEqual({ ok: false, error: "missing-file" });
     await o.store.trashEntry(o.buero, o.entryId);
     await o.store.restoreEntry(o.buero, o.entryId);
     expect(filesNow(await o.open(), o.entryId)).toEqual([]);

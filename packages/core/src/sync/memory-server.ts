@@ -11,7 +11,7 @@ import { type EntryRecord, isTombstone } from "./record.ts";
  * Why the server takes no such record however often it is sent: its size, a limit (#181), or a file
  * it newly names is not there whole (P-29)
  */
-export type PushRefusal = "too-large" | "versions" | "storage" | "attachments";
+export type PushRefusal = "too-large" | "versions" | "storage" | "missing-file";
 export type PushResult =
   | { ok: true }
   | { ok: false; current: EntryRecord | undefined }

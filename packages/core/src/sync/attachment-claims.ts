@@ -11,7 +11,7 @@ import type { PushResult, SyncServer } from "./memory-server.ts";
 import type { EntryRecord } from "./record.ts";
 
 /** The refusal of a version whose files are not all there */
-const refused = { ok: false, refused: "attachments" } as const;
+const refused = { ok: false, refused: "missing-file" } as const;
 
 /**
  * Pushes a version with the files its content names. One the server does not have is no reason to
