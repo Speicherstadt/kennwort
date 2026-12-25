@@ -6,7 +6,7 @@
 import type { LoginInput, ShownEntry } from "@kennwort/client/entries/entries.ts";
 import type { LinkApi } from "@kennwort/client/session/links-api.ts";
 import { exitReport } from "@kennwort/core";
-import { getLocale, type Locale, setLocale } from "@kennwort/ui";
+import { createToasts, getLocale, type Locale, setLocale } from "@kennwort/ui";
 import type { JSX } from "@solidjs/web";
 import { QueryClientProvider } from "@tanstack/solid-query";
 import { createMemo, createSignal, Match, onSettled, Show, Switch, untrack } from "solid-js";
@@ -123,13 +123,16 @@ const OpenedFrame = (props: {
   });
   const files = createFiles(props, { entries, shared: sharing.stored, offline });
   const labels = createLabels();
-  const actions = createEntryActions(entries, store, vaultName, props.nav, files.carrier);
+  // Gone with this frame at the lock and the switch of the company, and „Rückgängig“ in them too
+  const toasts = createToasts();
+  const actions = createEntryActions(entries, store, vaultName, props.nav, toasts, files.carrier);
   // The links of the invitations made since unlocking: gone with this frame at the lock (P-08)
   const invitationLinks = createInvitationLinks();
   return (
     <QueryClientProvider client={queries}>
       <Frame
         nav={props.nav}
+        toasts={toasts}
         onLock={() => props.session.lock()}
         onLocale={props.onLocale}
         onAddDevice={() => props.nav.go("/link")}
