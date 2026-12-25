@@ -2941,291 +2941,237 @@ checks under “Dependencies” above and an audit help against that.
 
 ### P-17 Filling in { #p-17-ausfullen }
 
-- Only after a click or Enter on an entry in the inline menu, never when a page loads and never
-  on an event that a script of the page creates (`isTrusted`).
-- Only when the host matches exactly: The frame's address is normalized with the URL parser and read
-  with `tldts` against the Public Suffix List; it must be exactly the host of one of the entry's
-  saved addresses, without parent domains or subdomains, and a public suffix (`co.uk`,
-  `github.io`) is never a website. A password saved for https does not go into a page
-  that arrives over http. The addresses come from the encrypted entry, not from the server
-  (E-14). Popup, menu and service worker use the same function.
-- Never into a frame of another origin: Only the topmost frame is filled, or a frame
-  of the same origin as every frame above it. For this, the service worker reads the browser's frame
-  tree (`webNavigation`) on every request, not what a page or message claims, and
-  checks the frame's address at the moment of filling in. The password goes only to the one checked
-  document (`frameId`, `documentId`); a frame that has navigated in the meantime gets nothing.
-- The inline menu is an iframe of the extension in an element of its own with a closed shadow
-  root, in the top layer. The page can neither look inside nor read the menu's address. The
-  menu page is the only page of the extension that websites may load, in Chrome only under
-  an address that changes with every browser session (`use_dynamic_url`); Firefox and Safari
-  do not know this (below, “Per browser”). Every menu carries a
-  random nonce (128 bits) that only the content script and its menu frame know; the service
-  worker has exactly one content script confirm that it opened the menu with this nonce,
-  and the content script fills only for its own nonce.
-- Clickjacking (DOM-based clickjacking of extension menus, Marek Tóth, DEF CON 33, 2025): A
-  click counts only if the browser has reported the menu as visible for 500 ms without interruption
+Menu, bar and content script share a few checks, named here once:
+
+- **Allowed frame:** only the topmost frame, or a frame of the same origin as every frame above it. The
+  service worker reads this from the browser's frame tree (`webNavigation`) on every request, not from what a
+  page or message claims, and takes the frame's address and host from there. What it sends goes only to the
+  one checked document (`frameId`, `documentId`); a frame that has navigated in the meantime gets nothing.
+- **Shown field:** displayed, not `visibility: hidden`, with all opacities up to the root together at least
+  0.2, at least 4 × 4 pixels in size and not to the left of or above the page.
+- **Real click:** a click or Enter that the browser delivers (`isTrusted`, never an event that a script of the
+  page creates) while the guard against clickjacking (below) holds.
+
+**Filling in:**
+
+- Only after a real click on an entry in the inline menu, never when a page loads.
+- Only when the host matches exactly: The frame's address, as it is at the moment of filling in, is normalized
+  with the URL parser and read with `tldts` against the Public Suffix List. It must be exactly the host of one
+  of the entry's saved addresses, without parent domains or subdomains, and a public suffix (`co.uk`,
+  `github.io`) is never a website. A password saved for https does not go into a page that arrives over http.
+  The addresses come from the encrypted entry, not from the server (E-14). Popup, menu and service worker use
+  the same function.
+- Only into an allowed frame, never into one of another origin.
+- Only into shown fields: The menu opens only on a shown login field, and fields that are no longer shown when
+  filling in stay empty. Otherwise the page's script could read a password from a hidden field that the user
+  never saw go in.
+- The inline menu is an iframe of the extension in an element of its own with a closed shadow root, in the top
+  layer. The page can neither look inside nor read the menu's address. Websites may load only the pages of
+  menu and bar, in Chrome only under an address that changes with every browser session (`use_dynamic_url`;
+  other browsers: “Per browser” below). Every menu carries a random nonce (128 bits) that only the content
+  script and its menu frame know; the service worker has exactly one content script confirm that it opened the
+  menu with this nonce, and the content script fills only for its own nonce.
+- The menu opens the account that the popup unlocked, but never postpones the lock time: Otherwise a page
+  would keep the extension open by focusing a login field again and again. The content script holds no secrets
+  and reads no storage area.
+- The extension's popup (K-402) shows entries by the same rule and copies only on a click; it cannot fill in.
+  It sees the tab's address only through `activeTab`, that is, after a click on the icon.
+- The keyboard shortcut (`commands`, `_execute_action`) only opens the popup. A command of its own that fills
+  in does not exist, and the build rule does not allow it.
+
+**Guard against clickjacking** (DOM-based clickjacking of extension menus, Marek Tóth, DEF CON 33, 2025):
+
+- A click counts only if the browser has reported the menu as visible for 500 ms without interruption
   (IntersectionObserver v2, `trackVisibility`: not covered, fully in view) and still does 300 ms after the
-  click. Before writing, the content script checks from the page's side: menu open in the top
-  layer and fully in view, neither the element nor an ancestor transparent, filtered, clipped
-  or masked, no element has entered the top layer after the menu (only there can something lie
-  above it, even with `pointer-events: none`), and the page's hit test meets the menu in the
-  middle and near every corner. Chromium's v2 detects covers, but no opacity that the page
-  sets; the content script's check detects it. Residual risk: a cover that lies there only for less
-  than about 100 ms around the click, and covers in a closed shadow root of the page
-  with `pointer-events: none`, which v2 reports only after its delay. Firefox and Safari
-  do not know v2; there the menu does not fill in and says so.
-- Only into fields that the page shows: The menu opens only on a visible login field, and
-  only fields that are still visible when filling in are filled, that is, displayed, not
-  `visibility: hidden`, with all opacities up to the root together at least 0.2, at least
-  4 × 4 pixels in size and not to the left of or above the page. A hidden password field behind
-  a visible username field gets nothing; otherwise the page's script would read a password
-  that the user never saw go in.
-- The menu opens the account that the popup unlocked, but never postpones the lock time: Otherwise
-  a page would keep the extension open by focusing a login field again and again. The
-  content script holds no secrets and reads no storage area.
-- The extension's popup (K-402) shows entries by the same rule and copies only on a click;
-  it cannot fill in. It sees the tab's address only through `activeTab`, that is, after a
-  click on the icon.
-- The one-time code (TOTP) is treated like the password. Popup and menu compute it on the device
-  from the key in the decrypted entry, with the same function as the web app and the CLI
-  (RFC 6238); the key leaves these pages in no message, only the code of the
-  moment does. It is filled in by the same path with the same checks as the password
-  (click or Enter with `isTrusted` while the menu is visible, exact host by the frame tree at the moment of
-  filling in, never a frame of another origin, only the one document, nonce, menu uncovered, field
-  visible), but in a message of its own that carries only six to eight digits: A code never
-  travels with the login, and the content script writes nothing else into a field for the code.
-  Only what the page itself marks with `autocomplete="one-time-code"` counts as a field for the
-  code; there is no guessing. “Copy” in the menu counts only with the same checks against
-  clickjacking as filling in, so that a page cannot make anyone click into a covered menu;
-  after filling in, the menu copies the code only if the user has switched this on (off by
-  default), and only after the service worker and the content script have accepted the filling in.
-  For this, the menu's iframe may write to the clipboard (`allow="clipboard-write *"`,
-  with `*`, because Chrome loads the menu under the changing address and the document's origin
-  is a different one); this gives a document in this frame nothing that the page does not have
-  itself, and the menu cannot read the clipboard. Residual risk: A code copied in the menu stays
-  on the clipboard until something else is copied (the menu closes before it could clear
-  it); it is valid for one step, usually 30 seconds (RFC 6238), and for as long
-  beyond that as the service tolerates.
-  The setting is in `chrome.storage.session` (`kennwort-settings`) and is not a secret.
-- The keyboard shortcut (`commands`, `_execute_action`) only opens the popup. A command of its own that
-  fills in does not exist, and the build rule does not allow it: Filling in still happens only after
-  an entry is chosen in the menu.
-- On the phone, Kennwort copies only on a tap; the app clears the clipboard after 30 seconds and
-  marks it as sensitive. The web app never reads the clipboard (`clipboard-read=()`,
-  [P-16](#p-16-ausgelieferter-code)) and may not write to it without a user gesture. It therefore
-  clears without comparing: after 30 seconds if a gesture is still valid, otherwise with the next
-  click or key press in Kennwort, unless something else has been copied from Kennwort in the same window
-  since. This also hits something copied elsewhere in the meantime; without a return to Kennwort
-  the copy stays there. Only the time is remembered (`sessionStorage`, in the extension
-  only in memory), never the value ([Phone and app](handy.md#zwischenablage-und-bildschirmschutz)).
+  click.
+- Before writing, the content script checks from the page's side: menu open in the top layer and fully in
+  view; neither the element nor an ancestor transparent, filtered, clipped or masked; no element has entered
+  the top layer after the menu (only there can something lie above it, even with `pointer-events: none`); the
+  page's hit test meets the menu in the middle and near every corner. Chromium's v2 detects covers, but no
+  opacity that the page sets; this check does.
+- Firefox and Safari do not know v2; there menu and bar do not fill in, save or sign, and say so (“Per
+  browser” below).
+- Residual risk: a cover that lies there only for less than about 100 ms around the click, and covers in a
+  closed shadow root of the page with `pointer-events: none`, which v2 reports only after its delay.
 
-**Saving and updating (K-404).** After a sign-in, the extension offers to save a new
-login or to update a changed password:
+**One-time codes (TOTP)** are treated like the password, with the same path and the same checks:
 
-- Only a submission is captured that the browser delivers (`isTrusted`) and that comes at most one
-  second after a real click or key press of the user on the login itself: in its
-  form or on a button of this form, on the button of a login without a form, in the
-  field in which Enter was pressed. `form.submit()` (without an event) and `requestSubmit()` of a script
-  capture nothing, not even directly after a click of the user elsewhere (such as on a
-  cookie banner) or on a label that the page ties to the form's button.
-  Only fields that the page shows are read (the same rule as for filling in), only in the
-  topmost frame or a frame of the same origin as every frame above it.
-- The content script hands username and password to the service worker by message at once and
-  keeps nothing; the password never enters the page's DOM. The service worker checks the frame against the
-  browser's frame tree (`webNavigation`, `frameId`, `documentId`), takes the host from there, not
-  from the message, and holds the login only in memory, in no storage area, per tab
-  the newest one. It offers it once to the topmost frame of the tab that asks for it within 30 seconds,
-  and gives it once to the bar whose nonce this frame confirms; after that and
-  after one minute at the latest it no longer has it, likewise if the browser terminates it.
-- Like the menu, the bar is a page of the extension in an element of its own with a closed
-  shadow root in the top layer, with its own nonce and under `use_dynamic_url`; it opens
-  invisibly, opens the account that the popup unlocked (without postponing the lock time),
-  compares with the entries for the exact host and appears only if there is something to offer.
-  Decrypted entries thus exist only in pages of the extension, never in the service worker or content
-  script.
-- Saving, updating and “Never for this site” count only with the same checks against clickjacking as
-  filling in: click delivered by the browser, bar visible for 500 ms according to
-  IntersectionObserver v2 and still visible 300 ms later, and the content script finds its
-  element open, uncovered and opaque immediately before the writing. In Firefox the
-  bar therefore does not save.
-- Writing goes through the web app's entry store (P-09): encrypted, signed, bound to
-  entry, vault and version; readers and vaults with an outstanding key change (P-11)
-  write nothing. When updating, the old password goes into the entry's history.
-- “Never for this site” is stored as a list of exact hosts in the account state (`neverSave`), encrypted
-  under AK; two devices merge their lists (union). The list applies only after
-  unlocking: While locked, the bar offers “Unlock and save” and closes after
-  unlocking if the host is on the list.
-- Residual risk: A failed sign-in after which the site loads a new page offers the
-  wrong password; when updating, the right one then stays in the history.
+- Popup and menu compute the code on the device from the key in the decrypted entry, with the same function as
+  the web app and the CLI (RFC 6238). The key leaves these pages in no message, only the code of the moment
+  does, in a message of its own that carries only six to eight digits, never with the login.
+- Only what the page itself marks with `autocomplete="one-time-code"` counts as a field for the code; there is
+  no guessing, and nothing else is written into it.
+- “Copy” in the menu needs a real click too. After filling in, the menu copies the code only if the user has
+  switched this on (off by default), and only after service worker and content script have accepted the
+  filling in. The setting is in `chrome.storage.session` (`kennwort-settings`) and is not a secret.
+- For copying, the menu's iframe may write to the clipboard (`allow="clipboard-write *"`; `*`, because Chrome
+  loads the menu under the changing address and the document's origin is a different one). This gives a
+  document in this frame nothing that the page does not have itself, and the menu cannot read the clipboard.
+- Residual risk: A code copied in the menu stays on the clipboard until something else is copied (the menu
+  closes before it could clear it); it is valid for one step, usually 30 seconds, and for as long beyond that
+  as the service tolerates.
 
-**Phishing warning (K-405).** If someone types a saved password on a page whose host
-matches no entry with this password, the extension warns. The model is Google's Password Alert
-(`google/password-alert`: a salted SHA-1 of which 37 bits remain); unlike there,
-the content script sends no keystrokes to the service worker. According to their security whitepapers,
-1Password and Bitwarden protect by matching the address when filling in, like K-403 here; the
-warning covers the case in which someone types or pastes the password themselves.
+**Clipboard:** On the phone, Kennwort copies only on a tap; the app clears the clipboard after 30 seconds and
+marks it as sensitive. The web app never reads the clipboard (`clipboard-read=()`,
+[P-16](#p-16-ausgelieferter-code)) and may write only in a user gesture. It therefore clears without
+comparing: after 30 seconds if a gesture is still valid, otherwise with the next click or key press in
+Kennwort, unless something else has been copied in the same window since. This also hits something copied
+elsewhere; without a return to Kennwort the copy stays. Only the time is remembered (`sessionStorage`, in the
+extension only in memory), never the value ([Phone and app](handy.md#zwischenablage-und-bildschirmschutz)).
 
-- Pages of the extension that have decrypted the entries (popup, inline menu, bar) create
-  the alert list: for each entry with password and website, the F-10 tag of the password and the
-  host tags of its websites, under a salt that is new with every unlock. It is only in
-  `chrome.storage.session` (`kennwort-alert`) and only as long as keys are there: Whoever writes it
-  checks this before and after; locking, the alarm of the lock time and the service worker
-  on every request remove it when there are no keys. Neither service worker nor content script sees
-  a saved password.
-- The content script counts only a value that the user entered themselves, in a
-  password field that the page shows (the same rule as for filling in), only in the topmost frame or
-  a frame of the same origin as every frame above it. `isTrusted` alone is not enough for this:
-  In Chromium, `document.execCommand("insertText")` triggers a trusted `input` without any
-  action of the user (review of K-405). Typing, pasting and dragging announce their change
-  beforehand with a trusted `beforeinput`, `execCommand` does not; an `input` therefore counts only
-  directly after a `beforeinput` in the same field whose dispatch has ended (not written from inside
-  the page's handler) and which the page did not cancel. The value is checked
-  directly after this input and only as long as the field still holds it: If the page changes it
-  afterwards, nothing is checked. Only when the user leaves the field, presses Enter or submits the
-  form does the content script compute the tag with the salt (fetched on focus, so that a submission that
-  navigates away is still checked) and send only the four bytes. Until then it holds the value in memory, like the
-  field itself, and after the check no longer; after that the same field checks again only after new
-  input.
-- The service worker checks the frame against the browser's frame tree (`webNavigation`, `frameId`,
-  `documentId`), takes the host from there (even one that is itself a public suffix, such as
-  `s3.amazonaws.com`, or only one label: no entry is saved for it, so a phishing page in
-  a bucket there triggers the warning), compares the tag with the list and the page's host tag
-  with the host tags of the matching entries. A warning only if the tag matches and none of these
-  entries is saved for exactly this host; once per tab, host and password, as long as
-  unlocked. It holds the warning (host, address, IDs of the entries, no secret) in memory like a login
-  to be saved and offers it to the bar of the topmost frame; the bar loads
-  the entries, checks the exact host once more and only then appears. The login that was submitted on
-  a page with a warning is not offered for saving.
-- The bar with the warning keeps itself on top: If something of the page lies above it in the top layer, or if the
-  page has closed the popover or restyled its element, the content script brings it back to the top
-  every 250 ms and resets its style. “Continue anyway” and × count only with the same
-  checks against clickjacking as saving. The page stays usable.
-- **What the tags reveal**: Four bytes separate a typed password from a few hundred
-  saved ones well enough (a false alarm about once in ten million checks, and even then only
-  on another site), but leave about 2^(entropy − 32) passwords for each tag: A
-  tag alone confirms no guessed password, and a generated password with 60 bits and more stays
-  entirely open. A weak password from a dictionary with fewer than 2^32 entries could be
-  narrowed down with list and salt; Argon2id costs 1 MiB and a few milliseconds per attempt, and whoever
-  can read the session area has the account key there anyway. To the page, the warning reveals only
-  that the typed password is stored in Kennwort for another website; the password itself it
-  already has. A page cannot try out passwords: Values that it inserts itself or changes after the
-  user's input are not checked by the extension, and for each input of the user there is at most
-  one check. A page that intercepts a key press of the user and rewrites the value in its own `beforeinput`
-  handler before the browser inserts the key gets in this way at most one guessed
-  value per key press.
-- Residual risk: A page that targets Kennwort can take the warning's element out of the DOM
-  (it cannot read or forge it), or cover it again and again so that the
-  warning flickers; “continue anyway” does not count then. A password that someone types
-  and submits so fast that the alert list has not been created yet (right after unlocking)
-  is not checked. The warning does not cover earlier passwords and entries without a website, nor
-  forms in a foreign frame. As long as the warning is kept on top, the
-  inline menu does not fill in on this page (it reports that it is covered). In Firefox the
-  warning cannot be clicked away, because visibility cannot be checked; it goes away with the page.
+**Saving and updating (K-404).** After a sign-in, the extension offers to save a new login or to update a
+changed password:
 
-**Passkeys (K-406).** The extension is a WebAuthn authenticator for websites: It creates passkeys
-as entries (F-12) and signs in with them. The model is Bitwarden's extension
-(`bitwarden/clients`, `apps/browser/src/autofill/fido2`), which replaces `navigator.credentials` in the page
-and otherwise hands over to the browser; the code is Kennwort's own.
+- **What counts as a submission:** one that the browser delivers (`isTrusted`), at most one second after a
+  real click or key press of the user on the login itself: in its form or on a button of this form, on the
+  button of a login without a form, in the field in which Enter was pressed. `form.submit()` (without an
+  event) and `requestSubmit()` of a script capture nothing, not even directly after a click elsewhere (such as
+  on a cookie banner) or on a label that the page ties to the form's button. Only shown fields in an allowed
+  frame are read.
+- **Where the login is:** The content script hands username and password to the service worker at once and
+  keeps nothing; the password never enters the page's DOM. The service worker holds the login only in memory,
+  in no storage area, per tab the newest one. It offers it once to the topmost frame of the tab that asks for
+  it within 30 seconds, and gives it once to the bar whose nonce this frame confirms; after that and after one
+  minute at the latest it no longer has it, likewise if the browser terminates it.
+- **The bar** is a page of the extension, embedded like the menu, with its own nonce. It opens invisibly,
+  opens the account that the popup unlocked (without postponing the lock time), compares with the entries for
+  the exact host and appears only if there is something to offer. Decrypted entries thus exist only in pages
+  of the extension, never in the service worker or content script.
+- **Saving, updating and “Never for this site”** take a real click. Logins are written through the web app's
+  entry store (P-09): readers and vaults with an outstanding key change (P-11) write nothing. When updating,
+  the old password goes into the entry's history.
+- **“Never for this site”** is a list of exact hosts in the account state (`neverSave`), encrypted under AK;
+  two devices merge their lists (union). It applies only after unlocking: While locked, the bar offers “Unlock
+  and save” and closes after unlocking if the host is on the list.
+- **Residual risk:** A failed sign-in after which the site loads a new page offers the wrong password; when
+  updating, the right one then stays in the history.
 
-- A script in the page's main world (`world: "MAIN"`, `document_start`, in every http(s) frame)
-  steps in front of `navigator.credentials.create` and `get`. It takes only `publicKey` ceremonies without
-  `mediation: "conditional"`, sends them with a new `MessageChannel` to its own window,
-  where only the content script of the same frame accepts them (`event.source`), and builds
-  a `PublicKeyCredential` from the answer. What this script can do, the page can do too: It decides nothing,
-  holds nothing and does not reach the extension itself. A page that sends the message itself
-  gets as far as with `navigator.credentials` and no further.
-- The content script checks form and sizes (`user.id` at most 64 bytes, at most 64
-  credential IDs, timeout at most ten minutes) and gives the ceremony to the service worker.
-  The service worker accepts it only from a frame that, according to the browser's frame tree (`webNavigation`), is the
-  topmost or has the same origin as every frame above it, the same rule as for filling in,
-  and only for the document that asked (`documentId`). It takes the origin from the frame tree,
-  not from the message, and where the browser names the document's own origin (Chrome:
-  `sender.origin`), it must be the same: A document in a sandbox (`<iframe sandbox>` or
-  CSP `sandbox`, the way websites show attachments) has an opaque origin under the same address, and
-  the browser's WebAuthn rejects it. The content script checks the same against `window.origin`.
-  The rpId must be the frame's host or a registrable suffix
-  of it, read with `tldts` against the Public Suffix List including its private part: `portal.example.test`
-  may claim `example.test`, but never `test`, `co.uk`, `github.io` or the domain of
-  another website; otherwise the ceremony ends in `SecurityError` without anything appearing. A
-  foreign frame, a page without a secure context (https, http only on `localhost`), an IP address
-  and a registration without ES256 go to the browser's WebAuthn, which itself checks the permissions policy
-  (`publickey-credentials-get`/`-create`) for foreign frames.
-- The service worker holds the checked ceremony only in memory, one per tab; a new one
-  ends the older one with `NotAllowedError`. It has the topmost frame open the bar from K-404
-  (new nonce, closed shadow DOM, `use_dynamic_url`) and gives it the ceremony once.
-  If no bar takes it within ten seconds, the browser takes over; after the page's timeout
-  (otherwise five minutes) it ends with `NotAllowedError`, an abort by the page (`AbortSignal`)
-  ends it at once. The page gets an answer only once the bar has answered.
-- The bar opens the account that the popup unlocked (without postponing the lock time) and
-  loads the entries. If locked or without loaded entries, it hands over to the browser invisibly;
-  the page thus learns only that Kennwort is locked. Otherwise it offers “Save passkey” with
-  the choice of vault or “Sign in as …” for each passkey for exactly this rpId (with
-  `allowCredentials` only among the allowed credential IDs), and always “Use another
-  device” (browser) and × (`NotAllowedError`). If no passkey matches, it appears anyway and
-  says so: The page sees whether the bar appears and how big its frame is, and would otherwise learn
-  before any consent whether Kennwort holds a passkey for a credential ID that it is trying out
-  (WebAuthn Level 3, §14.5.2). For this reason the bar also always has the same height and scrolls what does not
-  fit. If a passkey from `excludeCredentials` is already
-  in Kennwort, it says so and offers only “Use another device”.
-- Saving and signing in count only with the same checks against clickjacking as saving
-  a login: click delivered by the browser, bar visible for 500 ms according to IntersectionObserver v2
-  and still visible 300 ms later, and the content script finds its element open, uncovered and opaque
-  immediately before. User verified (UV) therefore means: unlocked and this
-  click; `userVerification` of every level is satisfied with it. In Firefox, which does not know v2,
-  the bar does not sign and points to another device.
-- When saving, key and credential ID are created in the bar; the passkey goes through the
-  entry store of P-09 into the chosen vault (readers and vaults with an outstanding
-  key change write nothing), and only after that does the page get the registration. When
-  signing in, the bar checks the entry's rpId once more, signs with the key from the
-  decrypted entry and overwrites its copy. The counter stays 0, so signing in writes
-  nothing. No private key gets into the service worker, the content script, the page
-  or a storage area.
-- Residual risk: A page can call the browser's functions through `CredentialsContainer.prototype`
-  itself and so bypass Kennwort; this only costs it the passkey from Kennwort. A page can start a ceremony without the user having done
-  anything; the bar then appears, but signs nothing without a click. `excludeCredentials` detects only
-  passkeys in vaults that the user can read.
+**Phishing warning (K-405).** If someone types or pastes a saved password on a page whose host matches no
+entry with this password, the extension warns; matching the address when filling in does not cover this case.
+The model is Google's Password Alert (`google/password-alert`: a salted SHA-1 of which 37 bits remain); unlike
+there, the content script sends no keystrokes to the service worker.
 
-Tested with Playwright and the loaded extension against test pages (`e2e/extension-fill.spec.ts`):
-filling in on the exact host by click and by Enter; a phishing domain (hyphen instead of
-dot) gets no matches, and even a forced request of the menu is rejected by the service worker;
-a foreign iframe on a matching page gets no menu and no data and cannot embed the
-menu page itself; a covered menu (opaque or with
-`pointer-events: none`) and an almost transparent one (on the element or on the whole page) fill
-nothing in, while the same click without a trick does; a password field that the page hides outside the page,
-transparent or one pixel in size stays empty. On one-time codes
-(`e2e/extension-totp.spec.ts`): a sign-in in two steps is filled in, the code matches
-RFC 6238; a page that focuses the code field itself and fakes clicks and keys
-gets nothing, a hidden code field gets no menu; a similar-looking domain,
-a subdomain and the parent domain get no matches, and a forced request
-is rejected by the service worker; a foreign iframe and the own page in a foreign frame
-get no menu and no code; a transparent menu fills nothing in; the clipboard
-stays untouched after filling in as long as the setting is off. The keyboard shortcut opens the popup on
-a real key press and fills nothing in (`e2e/extension-shortcut.spec.ts`). On saving (`e2e/extension-save.spec.ts`):
-a new login is offered, saved and shown in the popup, a changed password is
-updated and the old one is in the history; the same password, a hidden password field,
-`form.submit()` and `requestSubmit()` of a script, even after a click of the user on a
-cookie banner or a label next to it, a page on the “Never for this site” list
-and a covered bar save nothing, and neither `chrome.storage.local` nor the
-session area contains password or host in plaintext. On the phishing warning
-(`e2e/extension-alert.spec.ts`): The portal's password, typed on a similar-looking
-domain, triggers a warning; on the portal itself, with another password, in a hidden field, for
-a value that the page inserts itself (also through `execCommand`) or swaps after the typing,
-and while locked, nothing warns; a page under `s3.amazonaws.com` triggers a warning; a warning that is covered or
-made transparent comes back to the top, and “continue anyway” does not count while
-covered; the session area holds neither password nor host in plaintext and loses the alert list
-when locking. On passkeys (`e2e/extension-passkey.spec.ts`), against a test relying party that checks every registration
-and sign-in with SimpleWebAuthn's server: A passkey is saved after the click in the bar
-and signs in; a similar-looking domain that claims the portal's rpId
-gets `SecurityError` and no bar; a foreign frame, “Use another device” and a
-locked Kennwort go to the browser's WebAuthn (a virtual authenticator); a
-covered bar signs nothing, and no storage area holds anything of the passkey. The rules themselves
-are checked by Vitest tests next to the code (`apps/extension/src/fill`, `save`, `alert`, `content`, `menu`,
-`prompt`, `page`, `passkey`, the matching in `packages/client/src/autofill`) and the test vectors of F-10 and F-12.
+- **The alert list** is created by the pages of the extension that have decrypted the entries (popup, inline
+  menu, bar): for each entry with password and website, the F-10 tag of the password and the host tags of its
+  websites, under a salt that is new with every unlock. It is only in `chrome.storage.session`
+  (`kennwort-alert`) and only as long as keys are there: Whoever writes it checks this before and after;
+  locking, the alarm of the lock time and the service worker on every request remove it when there are no
+  keys. Neither service worker nor content script sees a saved password.
+- **What counts as input:** only a value that the user entered themselves, in a shown password field in an
+  allowed frame. `isTrusted` alone is not enough: In Chromium, `document.execCommand("insertText")` triggers a
+  trusted `input` without any action of the user. Typing, pasting and dragging announce their change with a
+  trusted `beforeinput`, `execCommand` does not. An `input` therefore counts only directly after a
+  `beforeinput` in the same field whose dispatch has ended (not written from inside the page's handler) and
+  which the page did not cancel. If the page changes the value afterwards, nothing is checked.
+- **When it is checked:** Only when the user leaves the field, presses Enter or submits the form does the
+  content script compute the tag and send only its four bytes. It fetches the salt on focus, so that a
+  submission that navigates away is still checked. Until then it holds the value in memory, like the field
+  itself, and afterwards no longer; the same field checks again only after new input.
+- **When it warns:** The service worker takes the host from the frame tree, even one that is itself a public
+  suffix, such as `s3.amazonaws.com`, or only one label: no entry is saved for it, so a phishing page in a
+  bucket there triggers the warning. It warns only if the tag matches and none of the matching entries is
+  saved for exactly this host; once per tab, host and password, as long as unlocked. It holds the warning
+  (host, address, IDs of the entries, no secret) in memory and offers it to the bar of the topmost frame; the
+  bar checks the exact host once more and only then appears. The login submitted on a page with a warning is
+  not offered for saving.
+- **Staying on top:** If something of the page lies above the bar in the top layer, or if the page has closed
+  the popover or restyled its element, the content script brings it back to the top every 250 ms and resets
+  its style. “Continue anyway” and × need a real click. The page stays usable.
+- **What the tags reveal:** Four bytes separate a typed password from a few hundred saved ones well enough (a
+  false alarm about once in ten million checks, and even then only on another site), but leave about
+  2^(entropy − 32) passwords for each tag: A tag alone confirms no guessed password, and a generated password
+  with 60 bits and more stays entirely open. A weak password from a dictionary with fewer than 2^32 entries
+  could be narrowed down with list and salt; Argon2id costs 1 MiB and a few milliseconds per attempt, and
+  whoever can read the session area has the account key there anyway.
+- **What the page learns:** only that the typed password, which it already has, is stored in Kennwort for
+  another website. It cannot try out passwords: values that it inserts or changes itself are not checked, and
+  for each input of the user there is at most one check. A page that intercepts a key press and rewrites the
+  value in its own `beforeinput` handler, before the browser inserts the key, gets in this way at most one
+  guessed value per key press.
 
-**Per browser (K-407):** One manifest from `apps/extension/src/manifest.ts` for three builds
-(`dist/chrome` for Chrome and Edge, `dist/firefox` for Firefox on the desktop and Android,
-`dist/safari` for Safari on macOS and iOS). Every property above holds in every browser or is
-replaced by something equivalent; where not, the residual risk is stated here.
+Residual risk of the warning:
+
+- A page that targets Kennwort can take the warning's element out of the DOM (it cannot read or forge it), or
+  cover it again and again so that the warning flickers; “continue anyway” does not count then.
+- A password that someone types and submits before the alert list has been created (right after unlocking) is
+  not checked.
+- It does not cover earlier passwords and entries without a website, nor forms in a foreign frame.
+- As long as it is kept on top, the inline menu does not fill in on this page (it reports that it is covered).
+- In browsers without v2 it cannot be clicked away; it goes away with the page.
+
+**Passkeys (K-406).** The extension is a WebAuthn authenticator for websites: It creates passkeys as entries
+(F-12) and signs in with them. The model is Bitwarden's extension (`bitwarden/clients`,
+`apps/browser/src/autofill/fido2`), which replaces `navigator.credentials` in the page and otherwise hands
+over to the browser; the code is Kennwort's own.
+
+1. **Page script:** A script in the page's main world (`world: "MAIN"`, `document_start`, in every http(s)
+   frame) steps in front of `navigator.credentials.create` and `get`. It takes only `publicKey` ceremonies
+   without `mediation: "conditional"` and sends them with a new `MessageChannel` to its own window, where only
+   the content script of the same frame accepts them (`event.source`). What this script can do, the page can
+   do too: It decides nothing, holds nothing and does not reach the extension itself. A page that sends the
+   message itself gets as far as with `navigator.credentials` and no further.
+2. **Content script:** It checks form and sizes (`user.id` at most 64 bytes, at most 64 credential IDs,
+   timeout at most ten minutes).
+3. **Service worker, origin:** It accepts a ceremony only from an allowed frame and takes the origin from the
+   frame tree. Where the browser names the document's own origin (Chrome: `sender.origin`), it must be the
+   same: A document in a sandbox (`<iframe sandbox>` or CSP `sandbox`, the way websites show attachments) has
+   an opaque origin under the same address, and the browser's WebAuthn rejects it. The content script checks
+   the same against `window.origin`.
+4. **Service worker, rpId:** It must be the frame's host or a registrable suffix of it, read with `tldts`
+   against the Public Suffix List including its private part: `portal.example.test` may claim `example.test`,
+   but never `test`, `co.uk`, `github.io` or the domain of another website; otherwise the ceremony ends in
+   `SecurityError` without anything appearing.
+5. **Left to the browser's WebAuthn** are a foreign frame, a page without a secure context (https, http only
+   on `localhost`), an IP address and a registration without ES256. For foreign frames the browser itself
+   checks the permissions policy (`publickey-credentials-get`/`-create`).
+6. **Waiting:** The service worker holds the checked ceremony only in memory, one per tab; a new one ends the
+   older one with `NotAllowedError`. It has the topmost frame open the bar with a new nonce and gives it the
+   ceremony once. If no bar takes it within ten seconds, the browser takes over; after the page's timeout
+   (otherwise five minutes) it ends with `NotAllowedError`, an abort by the page (`AbortSignal`) ends it at
+   once. The page gets an answer only once the bar has answered.
+7. **The bar:** If locked or without loaded entries, it hands over to the browser invisibly; the page thus
+   learns only that Kennwort is locked. Otherwise it offers “Save passkey” with the choice of vault or “Sign
+   in as …” for each passkey for exactly this rpId (with `allowCredentials` only among the allowed credential
+   IDs), and always “Use another device” (browser) and × (`NotAllowedError`). If a passkey from
+   `excludeCredentials` is already in Kennwort, it says so and offers only “Use another device”.
+8. **Saving and signing in** take a real click. User verified (UV) therefore means: unlocked and this click;
+   `userVerification` of every level is satisfied with it.
+    - When saving, key and credential ID are created in the bar; the passkey goes through the entry store of
+      P-09 into the chosen vault (with the same limits as a login), and only after that does the page get the
+      registration.
+    - When signing in, the bar checks the entry's rpId once more, signs with the key from the decrypted entry
+      and overwrites its copy. The counter stays 0, so signing in writes nothing.
+    - No private key gets into the service worker, the content script, the page or a storage area.
+
+If no passkey matches, the bar appears anyway and says so: The page sees whether the bar appears and how big
+its frame is, and would otherwise learn before any consent whether Kennwort holds a passkey for a credential
+ID that it is trying out (WebAuthn Level 3, §14.5.2). For this reason the bar also always has the same height
+and scrolls what does not fit.
+
+Residual risk: A page can call the browser's functions through `CredentialsContainer.prototype` itself and so
+bypass Kennwort; this only costs it the passkey from Kennwort. A page can start a ceremony without the user
+having done anything; the bar then appears, but signs nothing without a click. `excludeCredentials` detects
+only passkeys in vaults that the user can read.
+
+**Tested** with Playwright and the loaded extension against test pages:
+
+| File | Works | Does nothing |
+| --- | --- | --- |
+| `e2e/extension-fill.spec.ts` | the exact host, by click and by Enter | phishing domain (hyphen instead of dot), forced request of the menu, foreign iframe, menu page embedded by a page, covered menu (opaque or `pointer-events: none`), almost transparent menu or page (the same click without a trick fills), password field outside the page, transparent or one pixel in size |
+| `e2e/extension-totp.spec.ts` | sign-in in two steps, code as in RFC 6238 | page that focuses the field and fakes clicks and keys, hidden field, similar-looking domain, subdomain, parent domain, forced request, foreign iframe, own page in a foreign frame, transparent menu; clipboard untouched while the setting is off |
+| `e2e/extension-shortcut.spec.ts` | a real key press opens the popup | filling in |
+| `e2e/extension-save.spec.ts` | saving a new login, updating a changed password with the old one in the history | same password, hidden field, `form.submit()` and `requestSubmit()` (also after a click on a cookie banner or label), “Never for this site”, covered bar; no password or host in plaintext in `chrome.storage.local` or the session area |
+| `e2e/extension-alert.spec.ts` | warning on a similar-looking domain and under `s3.amazonaws.com`; it comes back to the top when covered or transparent | the portal itself, another password, hidden field, value that the page inserts (also through `execCommand`) or swaps, while locked; “continue anyway” while covered; no password or host in plaintext in the session area, no alert list after locking |
+| `e2e/extension-passkey.spec.ts` | saving and signing in, checked by SimpleWebAuthn's server; foreign frame, “Use another device” and locked go to the browser's WebAuthn (a virtual authenticator) | similar-looking domain with the portal's rpId (`SecurityError`, no bar), covered bar; nothing of the passkey in any storage area |
+
+Vitest tests next to the code check the rules themselves (`apps/extension/src/fill`, `save`, `alert`,
+`content`, `menu`, `prompt`, `page`, `passkey`, the matching in `packages/client/src/autofill`), along with
+the test vectors of F-10 and F-12.
+
+**Per browser (K-407):** One manifest from `apps/extension/src/manifest.ts` for three builds (`dist/chrome`
+for Chrome and Edge, `dist/firefox` for Firefox on the desktop and Android, `dist/safari` for Safari on macOS
+and iOS). Every property above holds in every browser or is replaced by something equivalent; where not, the
+residual risk is stated here.
 
 | Property | Chrome, Edge | Firefox (desktop, Android) | Safari (macOS, iOS) |
 | --- | --- | --- | --- |
@@ -3239,105 +3185,88 @@ replaced by something equivalent; where not, the residual risk is stated here.
 | Only one document (`documentId`) | yes | from Firefox 153, before that only `frameId` | from Safari 18.4, before that only `frameId` |
 | Keyboard shortcut only opens the popup (`_execute_action`) | yes | yes; Firefox for Android knows no commands | yes |
 
-- **No filling in without v2.** Without the browser's confirmation that menu or bar are visible,
-  the content script's check alone (opacity, top layer, hit test) is the only
-  defense against clickjacking; it misses covers in a closed shadow root of the page
-  with `pointer-events: none` (above). Therefore menu and bar in Firefox and Safari do not fill in,
-  do not save and sign no passkey; the popup copies, the phishing warning appears
-  and just cannot be clicked away. The checks of content script and service worker run
-  in both engines all the same and are tested there (`e2e/engines/fill.spec.ts`): They stand
-  between a page and a login as soon as a browser adds v2.
-- **Fixed address in Firefox.** Firefox does not read `use_dynamic_url`; it gives every installation
-  a random UUID (`moz-extension://<uuid>`) that only a reinstallation changes. Residual risk:
-  If a page knows this address, it can embed the menu or bar page itself and
-  detects that Kennwort is installed. Such a frame cannot fill in, save or sign
-  anything: Without the nonce of a content script the service worker answers none of its
-  messages (`unknown-frame`), and in Firefox the menu does not fill in anyway. The pages load
-  nothing from websites; only the company's server sees the address as the origin of their requests.
-- **One document only from Firefox 153 and Safari 18.4.** Before that, the frame tree reports no
-  `documentId`; the service worker then sends to `frameId` and checks the frame's address immediately
-  beforehand as usual. Residual risk: a frame that navigates to another page exactly between check and
-  delivery; but its new document has no menu with this nonce and writes
-  nothing.
-- **Server and origin.** The server answers CORS for `chrome-extension://<id>`,
-  `moz-extension://<uuid>` and `safari-web-extension://<uuid>` (the UUID in any
-  letter case, Safari writes it in upper case), as for the others only on `/api` and the
-  login key and never with cookies: Every request carries its token itself, so a foreign
-  extension gets nothing that it would not already have. The service worker accepts messages of its
-  own menu and bar page under all three schemes, always only with its own
-  extension ID.
-- **Without windows.** Firefox for Android and Safari on iOS have no `windows` API: The popup
-  finds the page as the active tab of the last used window, and “Open to unlock”
-  opens it in a tab where `action.openPopup` does not work. Neither changes anything about what the
-  extension may read (`activeTab` after a click).
-- **Check per build.** Every build checks its finished manifest
-  (`apps/extension/build/manifest-rules.ts`): the same four permissions in every browser, no
-  optional permissions, no hosts, no `<all_urls>`, no popup page that websites can load,
-  `use_dynamic_url` only in Chrome, `gecko` and `gecko_android` only in Firefox, Safari's
-  minimum version only in Safari. The Firefox build is additionally checked by Mozilla's `addons-linter`.
-  What only a real browser shows – Firefox on an Android device, Safari on the Mac – is checked
-  by a person before a release.
+- **No filling in without v2.** The content script's check alone misses covers in a closed shadow root of the
+  page with `pointer-events: none`. Therefore menu and bar in Firefox and Safari do not fill in, do not save
+  and sign no passkey (the bar points to another device); the popup copies, and the phishing warning appears.
+  The checks of content script and service worker run in both engines all the same and are tested there
+  (`e2e/engines/fill.spec.ts`), for the day a browser adds v2.
+- **Fixed address in Firefox.** Firefox does not read `use_dynamic_url`; it gives every installation a random
+  UUID (`moz-extension://<uuid>`) that only a reinstallation changes. Residual risk: If a page knows this
+  address, it can embed the menu or bar page itself and detects that Kennwort is installed. Such a frame
+  cannot fill in, save or sign anything: Without the nonce of a content script the service worker answers none
+  of its messages (`unknown-frame`). The pages load nothing from websites; only the company's server sees the
+  address as the origin of their requests.
+- **One document only from Firefox 153 and Safari 18.4.** Before that, the frame tree reports no `documentId`;
+  the service worker then sends to `frameId` and checks the frame's address immediately beforehand. Residual
+  risk: a frame that navigates to another page exactly between check and delivery; but its new document has no
+  menu with this nonce and writes nothing.
+- **Server and origin.** The server answers CORS for `chrome-extension://<id>`, `moz-extension://<uuid>` and
+  `safari-web-extension://<uuid>` (the UUID in any letter case, Safari writes it in upper case), only on
+  `/api` and the login key and never with cookies: Every request carries its token itself, so a foreign
+  extension gets nothing that it would not already have. The service worker accepts messages of its own menu
+  and bar page under all three schemes, always only with its own extension ID.
+- **Without windows.** Firefox for Android and Safari on iOS have no `windows` API: The popup finds the page
+  as the active tab of the last used window, and “Open to unlock” opens it in a tab where `action.openPopup`
+  does not work. Neither changes what the extension may read (`activeTab` after a click).
+- **Check per build.** Every build checks its finished manifest (`apps/extension/build/manifest-rules.ts`):
+  the same four permissions in every browser, no optional permissions, no hosts, no `<all_urls>`, no popup
+  page that websites can load, `use_dynamic_url` only in Chrome, `gecko` and `gecko_android` only in Firefox,
+  Safari's minimum version only in Safari. Mozilla's `addons-linter` also checks the Firefox build. What only
+  a real browser shows – Firefox on an Android device, Safari on the Mac – is checked by a person before a
+  release.
 
 **In the app on Android (K-802):** The app's autofill service (`KennwortAutofillService`,
 `apps/mobile/src-tauri/gen/android`, package `app.kennwort.autofill`) keeps to the same rules:
 
-- Only after an action of the person: The service gives Android a single suggestion
-  (“Fill with Kennwort”) that carries no value, only an authentication activity. Android fills in only
-  when this activity returns a dataset, and it does that only on the app's answer for
-  exactly the open request (a random UUID per request, `PendingFills.kt`); another answer,
-  an older request or a cancellation fills nothing in. The app lists the entries only in the opened
-  account, that is, after the normal unlocking, and fills in only after a tap on an entry.
-- Only when the target matches exactly: The service recognizes a website by the web domain that a
-  known browser reports (`FillTarget.kt`), and only if the app is signed with this browser's
-  certificate (SHA-256 of the signing certificates from the `PackageManager`, `Signers.kt`,
-  against the list in `FillTarget.kt`); every other app gets its own package as the target,
-  even if it writes a web domain on its views, because any app can do that. The app matches the host
-  with the same function as the extension (`packages/client/src/autofill`),
-  an app through `android://packagename` in an address field of the entry, only exactly this package.
-  A page that the browser reports as http gets nothing; if it reports no scheme (before Android
-  9), only the domain counts.
-- Never into a foreign frame: If a recognized field is in a document other than the topmost
-  (a frame of another domain or another scheme, such as an http frame on an
-  https page), the service fills nothing in at all.
-- Only the requested fields: The answer carries only username and password, as far as requested;
-  Kotlin checks this a second time (`BridgeJson.kt`). The service never fills in one-time codes.
-- Saving: If the person confirms Android's “Save to Kennwort?”, the service holds the data in
-  memory and opens the app's editor prefilled; it is saved only there.
-- Keys: The service holds no key and no secret on the device and does not use biometrics itself. A tap on
-  the suggestion opens the app, and the app unlocks as always: with the passphrase or, if the person
-  turned it on, with fingerprint or face ([P-30](#p-30-entsperren-mit-biometrie)). Filling gains the
-  shorter unlocking without a way of its own to AK; choosing the entry stays.
-- An app under the package name of a known browser but signed with another certificate
-  does not count as a browser: It gets its package as the target, never a web domain.
-  Residual risk: If a browser vendor signs with a new certificate, Kennwort fills nothing in in this
+- **Only after an action of the person:** The service gives Android a single suggestion (“Fill with Kennwort”)
+  that carries no value, only an authentication activity. Android fills in only when this activity returns a
+  dataset, and it does that only on the app's answer for exactly the open request (a random UUID per request,
+  `PendingFills.kt`); another answer, an older request or a cancellation fills nothing in. The app lists the
+  entries only in the opened account and fills in only after a tap on an entry.
+- **Only when the target matches exactly:** The service recognizes a website by the web domain that a known
+  browser reports (`FillTarget.kt`), and only if the app is signed with this browser's certificate (SHA-256 of
+  the signing certificates from the `PackageManager`, `Signers.kt`, against the list in `FillTarget.kt`).
+  Every other app gets its own package as the target, even with a web domain on its views, because any app can
+  do that, or under a browser's package name. The app matches the host with the same function as the extension
+  (`packages/client/src/autofill`), an app through `android://packagename` in an address field of the entry,
+  only exactly this package. A page that the browser reports as http gets nothing; if it reports no scheme
+  (before Android 9), only the domain counts.
+- **Never into a foreign frame:** If a recognized field is in a document other than the topmost (a frame of
+  another domain or another scheme, such as an http frame on an https page), the service fills nothing in at
+  all.
+- **Only the requested fields:** The answer carries only username and password, as far as requested; Kotlin
+  checks this a second time (`BridgeJson.kt`). The service never fills in one-time codes.
+- **Saving:** If the person confirms Android's “Save to Kennwort?”, the service holds the data in memory and
+  opens the app's editor prefilled; it is saved only there.
+- **Keys:** The service holds no key and no secret on the device and does not use biometrics itself. A tap on
+  the suggestion opens the app, and the app unlocks as always, also with fingerprint or face if turned on
+  ([P-30](#p-30-entsperren-mit-biometrie)); the service has no way of its own to AK, and choosing the entry
+  stays.
+- **Residual risk:** If a browser vendor signs with a new certificate, Kennwort fills nothing in in this
   browser until the list has been updated.
 
-**In the app on iOS:** The AutoFill extension (credential provider,
-`apps/mobile/plugins/autofill/ios`) keeps to the same rules; it is built by a person on
-a Mac and until then has not been compiled.
+**In the app on iOS:** The AutoFill extension (credential provider, `apps/mobile/plugins/autofill/ios`) keeps
+to the same rules; it is built by a person on a Mac and until then has not been compiled.
 
-- Only after an action of the person: iOS opens the extension only when the person chooses Kennwort in the
-  password menu. `provideCredentialWithoutUserInteraction` always refuses with
-  `userInteractionRequired`, and Kennwort registers no logins in the `ASCredentialIdentityStore`
-  (it would hold hosts and usernames unencrypted on the device).
-- Handover: An extension cannot open its app. It therefore places a request without a
-  secret in the shared app group (a file, protection class “complete”, not in the backup),
-  along with the public part of an X25519 key that it generates for exactly this request and
-  holds only in memory. The person switches to Kennwort, unlocks as usual and chooses an
-  entry; in doing so the app takes the request out of the file (read means deleted, discarded after three
-  minutes), checks the answer against it and puts it back sealed with HPKE (RFC 9180,
-  DHKEM(X25519, HKDF-SHA256), HKDF-SHA256, ChaCha20-Poly1305 from CryptoKit; `info`
-  `kennwort/ios-autofill-handover/v1`, AAD the request ID). No password is on disk in
-  plaintext, and an answer for an extension that has ended can no longer be opened by anyone.
-- Only when the target matches exactly: iOS names a page by its URL, an app by a domain
-  of its associated domains, which Apple checks against the website. The extension accepts only
-  https addresses and domains; if iOS names several different hosts, it fills nothing in. The app matches the
-  host with the same function as extension and Android.
-- Only the requested fields: Swift checks the answer in the app and once more in the
-  extension (version, request ID, only username and password, at most 4096 characters per value);
-  anything else fills nothing in.
-- Keys: none in the keychain, none behind biometrics (P-03). The handover key
-  lives only in the extension's memory, as long as it waits.
+- **Only after an action of the person:** iOS opens the extension only when the person chooses Kennwort in the
+  password menu. `provideCredentialWithoutUserInteraction` always refuses with `userInteractionRequired`, and
+  Kennwort registers no logins in the `ASCredentialIdentityStore` (it would hold hosts and usernames
+  unencrypted on the device).
+- **Handover:** An extension cannot open its app. It therefore places a request without a secret in the shared
+  app group (a file, protection class “complete”, not in the backup), along with the public part of an X25519
+  key that it generates for exactly this request and holds only in memory, as long as it waits. The person
+  switches to Kennwort, unlocks as usual and chooses an entry. The app takes the request out of the file (read
+  means deleted, discarded after three minutes), checks the answer against it and puts it back sealed with
+  HPKE (RFC 9180, DHKEM(X25519, HKDF-SHA256), HKDF-SHA256, ChaCha20-Poly1305 from CryptoKit; `info`
+  `kennwort/ios-autofill-handover/v1`, AAD the request ID). No password is on disk in plaintext, and an answer
+  for an extension that has ended can no longer be opened by anyone.
+- **Only when the target matches exactly:** iOS names a page by its URL, an app by a domain of its associated
+  domains, which Apple checks against the website. The extension accepts only https addresses and domains; if
+  iOS names several different hosts, it fills nothing in. The app matches the host with the same function as
+  extension and Android.
+- **Only the requested fields:** Swift checks the answer in the app and once more in the extension (version,
+  request ID, only username and password, at most 4096 characters per value); anything else fills nothing in.
+- **Keys:** none in the keychain, none behind biometrics.
 
 **Defends against:** E-14.
 
