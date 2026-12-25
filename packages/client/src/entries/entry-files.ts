@@ -16,7 +16,7 @@ import {
   MAX_ATTACHMENT_SIZE,
   readAttachment,
 } from "@kennwort/core";
-import { m } from "@kennwort/ui";
+import { m } from "@kennwort/ui/messages";
 import { queuedAsBefore } from "./entry-import.ts";
 import type { SaveError, SyncChange, VaultState } from "./entry-store.ts";
 import { safeFileName } from "./file-name.ts";
