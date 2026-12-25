@@ -4276,7 +4276,7 @@ subtitle. Tests hold this for the sync, the web app's editor and the extension's
 - **Deleting for good** (tombstone) also deletes the entry's chunks (to be built). As with entries, nothing enforces this
   against a malicious server.
 - **Leaving Kennwort as text**: The field's value holds the file's key, so nothing that hands out fields as text may
-  take it along. One-time links, the CSV and KDBX export, `kennwort get` (with and without `--field`) and the line under
+  take it along. One-time links, the CSV and KDBX export, `kennwort get` (with and without `--field`), the search and the line under
   an entry's title leave out every field that `isAttachment` recognizes by its ID. Copying in the list, filling in and
   the checks for weak, reused and leaked passwords read only fields with fixed IDs. Kennwort's own
   encrypted export ([F-13](#f-13-verschlusselter-export-v1)) still carries the reference, without the file (to be
@@ -4292,5 +4292,8 @@ Residual risks:
 - The server sees the class of sizes of each file and who fetches it when ([P-15](#p-15-was-der-server-sieht)).
 - Someone using a client from before attachments can edit the reference by hand like any secret field, and such a client
   still puts it into one-time links, plaintext exports and the output of `kennwort get`. The key in it opens nothing without the chunks, which the server gives only to those with access.
+- A field counts as a file by its ID alone. Someone who may edit can, with a client of their own, put any secret into a field
+  `attachment:…`; it is then missing from plaintext exports, one-time links and `kennwort get`. The entry's page and
+  the mark “To change” still show it. The interface should name a reference it cannot read (to be built).
 
 **Defends against:** E-12, E-13, E-15, E-16, E-17.
