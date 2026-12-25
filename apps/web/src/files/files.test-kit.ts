@@ -9,7 +9,7 @@ import { jonasWithVaults } from "../vaults/vaults.test-kit.ts";
 
 const names = { username: "Benutzername", password: "Passwort", website: "Website" };
 export const router = loginContent(
-  { title: "Router Lager", username: "admin", password: "Kupfer-17!", website: "" },
+  { title: "Router Lager", username: "admin", password: "Kupfer-17!", website: "" }, // i18n-ignore: sample data
   names,
 );
 
