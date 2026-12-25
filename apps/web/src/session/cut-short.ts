@@ -19,8 +19,9 @@ export const createCutShort = () => {
     keep: (account: string, cut: Cut) => {
       setKept({ ...cut, account });
     },
-    clear: () => {
-      setKept(undefined);
+    /** Of this account only: another one's page may be left first (several companies) */
+    clear: (account: string) => {
+      setKept((cut) => (cut?.account === account ? undefined : cut));
     },
   };
 };

@@ -85,6 +85,10 @@ describe("what the automatic lock cut short", () => {
     session.cutShort.keep("someone else", { kind: "import", finished: 1, total: 2 });
     flush();
     expect(last.told.cut("import")).toBeUndefined();
+    // Nor does leaving this account's page forget it
+    last.told.clear();
+    flush();
+    expect(session.cutShort.of("someone else", "import")).toMatchObject({ finished: 1 });
     dispose();
   });
 });

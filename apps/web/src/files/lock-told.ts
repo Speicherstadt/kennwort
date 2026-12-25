@@ -28,7 +28,7 @@ export const lockTold = (session: Pick<Session, "opened" | "lockAfter" | "cutSho
   return {
     minutes: () => Math.round(session.lockAfter() / 60_000),
     cut: (kind) => session.cutShort.of(own, kind),
-    clear: () => session.cutShort.clear(),
+    clear: () => session.cutShort.clear(own),
     locked: () => untrack(accountOf) === undefined,
     keep: (cut) => session.cutShort.keep(own, cut),
   };
