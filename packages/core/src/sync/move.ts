@@ -33,16 +33,22 @@ export const leaving = (
 };
 
 /**
- * Queues the content as the next version of an entry that is only arriving, new or still in the
- * trash: a move with many files builds it up there, version by version, as the server takes only so
- * many files at a time that no entry names yet (P-29). Like moveIn it keeps the marks the content has.
+ * Queues the content as the next version of an entry that is only arriving, above the version this
+ * device wrote last (0 before the first), and above no other: a move with many files builds the
+ * entry up in the trash, as the server takes only so many files at a time that no entry names yet
+ * (P-29), and whatever someone else does to it there ends the move. Like moveIn it keeps the marks.
  */
-export const moveOn = (device: Device, entryId: Uint8Array, content: EntryContent): Device => {
+export const moveOn = (
+  device: Device,
+  entryId: Uint8Array,
+  content: EntryContent,
+  version: number,
+): Device => {
   const known = device.known.get(idKey(entryId));
-  if (known && known.content.trashedAt === undefined) return device;
+  if ((known?.version ?? 0) !== version || known?.gone) return device;
   const base = known && { version: known.version, content: known.content };
   const others = device.queue.filter((op) => idKey(op.entryId) !== idKey(entryId));
-  return { ...device, queue: [...others, { entryId, base, content }] };
+  return { ...device, queue: [...others, { entryId, base, content, exact: true }] };
 };
 
 /** Queues the arriving entry as a new entry of this vault, under an ID the vault does not have */

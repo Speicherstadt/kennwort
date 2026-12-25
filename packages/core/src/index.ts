@@ -369,7 +369,7 @@ export {
 } from "./sync/share.ts";
 export { parseSse, type SseEvent } from "./sync/sse.ts";
 export { tickOff } from "./sync/tick-off.ts";
-export { purge, restore, trash } from "./sync/trash.ts";
+export { purge, purgeVersion, restore, trash } from "./sync/trash.ts";
 export {
   CertificateWire,
   LogEntryWire,
