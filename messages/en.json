@@ -1797,7 +1797,17 @@
   "file_app_no_save": "Saving works in the browser: in the app Kennwort only shows images and texts.",
   "file_emergency": "Not reachable through emergency access: it opens entries, not files.",
   "file_editor_hint": "You attach files in the entry itself, after saving.",
-  "move_files": "Entries with files cannot be moved yet: {titles}. Download the files and create the entry anew in the other vault.",
+  "move_files_unreachable": "Not moved because the server did not answer: {titles}. In the old vault everything is as it was, files included; try again.",
+  "move_files_no_room": "Not moved because the server has no room for the files right now: {titles}. During a move every file is there twice for a moment. Delete files you no longer need, or ask whoever runs your server.",
+  "move_files_unreadable": "Not moved because an attached file cannot be opened: {titles}. Open the files in the entry one by one to see which it is. Delete it there if it is lost.",
+  "move_files_changed": "Not moved because someone changed the entry meanwhile: {titles}. Try again.",
+  "move_file_progress": "Taking “{name}” along: opened, encrypted anew and uploaded. Keep Kennwort open until then.",
   "handover_files": "Attached files do not come along: download them and pass them on yourself.",
-  "file_preview_image": "Image {name}"
+  "file_preview_image": "Image {name}",
+  "file_earlier": "Earlier files",
+  "file_removed_at": "deleted on {date}, can be opened until {until}",
+  "file_to_change": "to change: replace it or tick it off",
+  "file_tick_off": "Tick off {name}: it stays as it is",
+  "file_tick_off_short": "Tick off",
+  "file_ticked_off": "{name} is ticked off."
 }

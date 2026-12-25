@@ -2,13 +2,17 @@ import { type ShownEntry, shown } from "@kennwort/client/entries/entries.ts";
 import { setLocale } from "@kennwort/ui";
 import { render } from "@solidjs/web";
 import { createSignal, flush } from "solid-js";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Navigation } from "../navigation.ts";
+import { MoveDialog } from "../parts/parts.ts";
 import type { Route } from "../routes.ts";
-import { createMove, type MoveDeps, moveAll, targetsFor } from "./entry-move.tsx";
+import { type MoveDeps, moveAll, targetsFor } from "./entry-move.tsx";
+import { createMove } from "./move-wiring.tsx";
 
 // Issue 176: „Verschieben …“ asks for a vault this account may write in and moves the entries there
 
+// The dialog has a file of its own, which the open app loads once it is idle
+beforeAll(async () => void (await MoveDialog.preload()));
 let dispose = () => {};
 afterEach(() => {
   dispose();
@@ -112,7 +116,7 @@ describe("„Verschieben …“", () => {
     document.querySelector("form")?.requestSubmit();
     await new Promise((resolve) => setTimeout(resolve, 0));
     flush();
-    expect(s.deps.moveEntries).toHaveBeenCalledWith("v1", ["e1"], "v3");
+    expect(s.deps.moveEntries).toHaveBeenCalledWith("v1", ["e1"], "v3", expect.anything());
     expect(document.querySelector("dialog")).toBeNull();
     expect(s.went).toEqual(["/vaults/v3/e1-neu"]);
   });
@@ -123,7 +127,7 @@ describe("„Verschieben …“", () => {
     flush();
     expect(s.dialog()).toContain("2 Einträge verschieben");
     await s.click("Verschieben");
-    expect(s.deps.moveEntries).toHaveBeenCalledWith("v1", ["e1", "e2"], "v2");
+    expect(s.deps.moveEntries).toHaveBeenCalledWith("v1", ["e1", "e2"], "v2", expect.anything());
     expect(s.went).toEqual([]);
   });
 
@@ -189,6 +193,69 @@ describe("„Verschieben …“", () => {
     expect(alert).toContain("Im alten Tresor wurde nichts gelöscht");
     expect(alert).not.toContain("Nichts wurde geändert");
     expect(document.querySelector("dialog")).not.toBeNull();
+  });
+});
+
+describe("moving entries with files (#195)", () => {
+  /** A move that waits on its first file until the test, or the person, ends it */
+  const carrying = () => {
+    const s = setup();
+    const { promise, resolve } =
+      Promise.withResolvers<Awaited<ReturnType<MoveDeps["moveEntries"]>>>();
+    s.deps.moveEntries.mockImplementationOnce(((_from, ids, _to, watch) => {
+      watch?.onFile("Netzplan.pdf");
+      const filesLeft = [{ id: ids[0] ?? "", error: "stopped" as const }];
+      const value = { moved: [], notMoved: ids, notDeleted: [], filesLeft };
+      watch?.signal.addEventListener("abort", () => resolve({ ok: true, value }));
+      return promise;
+    }) satisfies MoveDeps["moveEntries"] as never);
+    return s;
+  };
+
+  it("names the file on its way, and ends it on „Abbrechen“", async () => {
+    const s = carrying();
+    s.move.start([bank]);
+    flush();
+    await s.click("Verschieben");
+    expect(document.querySelector('[role="status"]')?.textContent).toContain("„Netzplan.pdf“");
+    await s.click("Abbrechen");
+    expect(document.querySelector("dialog")).toBeNull();
+    expect(s.went).toEqual([]);
+  });
+
+  it("ends it when the dialog goes away, and leaves one opened since alone", async () => {
+    const s = carrying();
+    s.move.start([bank]);
+    flush();
+    await s.click("Verschieben");
+    s.move.start([telekom]);
+    flush();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    flush();
+    expect(s.dialog()).toContain("„Telekom“ verschieben");
+  });
+
+  it("says for each entry why it stayed", async () => {
+    const s = setup();
+    s.deps.moveEntries.mockResolvedValueOnce({
+      ok: true,
+      value: {
+        moved: [],
+        notMoved: ["e1", "e2"],
+        notDeleted: [],
+        filesLeft: [
+          { id: "e1", error: "unreadable" },
+          { id: "e2", error: "no-room" },
+        ],
+      },
+    } as never);
+    s.move.start([bank, telekom]);
+    flush();
+    await s.click("Verschieben");
+    const lines = [...document.querySelectorAll('[role="status"] p')].map((p) => p.textContent);
+    expect(lines.length).toBe(2);
+    expect(lines[0]).toContain("nicht öffnen lässt: „Sparkasse“");
+    expect(lines[1]).toContain("kein Platz für die Dateien ist: „Telekom“");
   });
 });
 

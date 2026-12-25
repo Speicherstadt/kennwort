@@ -4,17 +4,17 @@
  * its content: fields, earlier passwords, tags, favorite, change marks, a passkey's key. Only once
  * the target took it does a tombstone end it in the vault it came from. An entry's ID does not come
  * back after its tombstone, so a move never reuses one: an entry may move back later. An entry with
- * attached files stays where it is: they are sealed for it (F-16, #195).
+ * attached files goes on its own, after its files (move-files.ts).
  */
 import {
   attachmentIds,
   bytes,
   type Device,
-  type EntryContent,
   encodeBytes,
   idKey,
   leaving,
   moveIn,
+  type Pulled,
   pastExposures,
   purge,
   trash,
@@ -22,19 +22,19 @@ import {
 import { randomBytes } from "@kennwort/crypto";
 import { queuedAsBefore } from "./entry-import.ts";
 import type { SaveError, SyncEntries, VaultState } from "./entry-store.ts";
-
-/** Whether files are attached to the entry: the tombstone of a move would delete them (P-29) */
-const holdsFiles = (content: EntryContent) => attachmentIds(content).length > 0;
+import type { FileCarrier, FileMoveError, MovingEntry } from "./move-files.ts";
 
 /**
  * moved: in the target now, from the old ID to the new. notMoved: not taken by the target, still
  * only where it was. notDeleted: moved, but the old vault did not take the tombstone, so the entry
- * is in both; nothing waits on the device to delete it later, the person was told
+ * is in both; nothing waits on the device to delete it later, the person was told. filesLeft: why an
+ * entry of notMoved could not take its files along
  */
 export type Moved = {
   moved: { from: string; to: string }[];
   notMoved: string[];
   notDeleted: string[];
+  filesLeft?: { id: string; error: FileMoveError }[];
 };
 type Saved<T> = { ok: true; value: T } | { ok: false; error: SaveError };
 
@@ -71,17 +71,67 @@ const writeNow = async (
   return synced.ok ? { ok: true, value: unsaved } : synced;
 };
 
-export const entryMove = (
-  syncEntries: SyncEntries,
-  current: (vaultIdText: string) => VaultState | undefined,
-  update: (vaultIdText: string, change: (state: VaultState) => VaultState) => void,
-) => ({
-  /** Moves the entries the vault has among these to another vault this account may edit in */
+type MoveDeps = {
+  syncEntries: SyncEntries;
+  current: (vaultIdText: string) => VaultState | undefined;
+  update: (vaultIdText: string, change: (state: VaultState) => VaultState) => void;
+  pullNow: (state: VaultState) => Promise<Pulled | undefined>;
+};
+
+/** Moves entries with files one after the other, each ended in its old vault once it arrived */
+const moveWithFiles = async (
+  deps: MoveDeps,
+  files: FileCarrier | undefined,
+  fromIdText: string,
+  toIdText: string,
+  entries: readonly MovingEntry[],
+) => {
+  // Without a way to take the files along the entry stays: its tombstone would delete them
+  const arrive = async (entry: MovingEntry): Promise<FileMoveError | undefined> => {
+    if (!files) return "not-saved";
+    const loaded = await import("./move-files.ts").catch(() => undefined);
+    if (!loaded) return "unreachable";
+    return loaded.arriveWithFiles(deps, files, fromIdText, toIdText, entry);
+  };
+  const arrived: MovingEntry[] = [];
+  const kept: Uint8Array[] = [];
+  const left: { id: string; error: FileMoveError }[] = [];
+  for (const entry of entries) {
+    const error = await arrive(entry);
+    if (error) {
+      left.push({ id: encodeBytes(entry.entryId), error });
+      continue;
+    }
+    arrived.push(entry);
+    kept.push(...(await endEntries(deps, fromIdText, [entry.entryId])));
+  }
+  return { arrived, kept, left };
+};
+
+/** Tombstones in the old vault; gives the entries it did not take one for */
+const endEntries = async (
+  { syncEntries, current, update }: MoveDeps,
+  fromIdText: string,
+  ended: readonly Uint8Array[],
+) => {
+  const removed = await writeNow(syncEntries, current, update, fromIdText, ended, (device) =>
+    ended.reduce(purge, device),
+  );
+  return removed.ok ? removed.value : ended;
+};
+
+export const entryMove = (deps: MoveDeps) => ({
+  /**
+   * Moves the entries the vault has among these to another vault this account may edit in; `files`
+   * takes attached files along
+   */
   moveEntries: async (
     fromIdText: string,
     entryIdTexts: readonly string[],
     toIdText: string,
+    files?: FileCarrier,
   ): Promise<Saved<Moved>> => {
+    const { syncEntries, current, update } = deps;
     const from = current(fromIdText);
     if (!from || !current(toIdText)) return { ok: false, error: "unreachable" };
     if (fromIdText === toIdText) return { ok: false, error: "not-saved" };
@@ -93,8 +143,8 @@ export const entryMove = (
       const content = leaving(from.device, entryId, exposures);
       return content ? [{ entryId, to: randomBytes(16), content }] : [];
     });
-    const { staying = [], moving = [] } = Object.groupBy(found, (m) =>
-      holdsFiles(m.content) ? "staying" : "moving",
+    const { holding = [], moving = [] } = Object.groupBy(found, (m) =>
+      attachmentIds(m.content).length > 0 ? "holding" : "moving",
     );
     const targets = moving.map((m) => m.to);
     const added = await syncEntries(toIdText, targets, (device) =>
@@ -106,19 +156,23 @@ export const entryMove = (
     if (!added.ok) return added;
     const left = new Set(notTaken.map(idKey));
     const arrived = moving.filter((m) => !left.has(idKey(m.to)));
-    const ended = arrived.map((m) => m.entryId);
-    const removed = await writeNow(syncEntries, current, update, fromIdText, ended, (device) =>
-      ended.reduce(purge, device),
+    const kept = await endEntries(
+      deps,
+      fromIdText,
+      arrived.map((m) => m.entryId),
     );
-    const kept = new Set((removed.ok ? removed.value : ended).map(idKey));
+    const withFiles = await moveWithFiles(deps, files, fromIdText, toIdText, holding);
+    const notMoved = moving.filter((m) => left.has(idKey(m.to))).map((m) => encodeBytes(m.entryId));
     return {
       ok: true,
       value: {
-        moved: arrived.map((m) => ({ from: encodeBytes(m.entryId), to: encodeBytes(m.to) })),
-        notMoved: [...staying, ...moving.filter((m) => left.has(idKey(m.to)))].map((m) =>
-          encodeBytes(m.entryId),
-        ),
-        notDeleted: ended.filter((id) => kept.has(idKey(id))).map(encodeBytes),
+        moved: [...arrived, ...withFiles.arrived].map((m) => ({
+          from: encodeBytes(m.entryId),
+          to: encodeBytes(m.to),
+        })),
+        notMoved: [...notMoved, ...withFiles.left.map((one) => one.id)],
+        notDeleted: [...kept, ...withFiles.kept].map(encodeBytes),
+        ...(withFiles.left.length > 0 && { filesLeft: withFiles.left }),
       },
     };
   },
@@ -128,6 +182,7 @@ export const entryMove = (
     vaultIdText: string,
     entryIdTexts: readonly string[],
   ): Promise<Saved<{ done: string[]; left: string[] }>> => {
+    const { syncEntries, current, update } = deps;
     const now = Math.floor(Date.now() / 1000);
     const state = current(vaultIdText);
     const ids = parsed(entryIdTexts).filter((id) => {

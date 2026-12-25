@@ -1797,7 +1797,17 @@
   "file_app_no_save": "Speichern geht im Browser: In der App zeigt Kennwort Bilder und Texte nur an.",
   "file_emergency": "Über den Notfallzugriff nicht erreichbar: Er öffnet Einträge, keine Dateien.",
   "file_editor_hint": "Dateien hängst du nach dem Speichern im Eintrag selbst an.",
-  "move_files": "Einträge mit Dateien lassen sich noch nicht verschieben: {titles}. Lade die Dateien herunter und lege den Eintrag im anderen Tresor neu an.",
+  "move_files_unreachable": "Nicht verschoben, weil der Server nicht geantwortet hat: {titles}. Im alten Tresor ist mit allen Dateien alles, wie es war; versuch es noch einmal.",
+  "move_files_no_room": "Nicht verschoben, weil auf dem Server gerade kein Platz für die Dateien ist: {titles}. Beim Verschieben liegt jede Datei kurz doppelt dort. Lösche Dateien, die ihr nicht mehr braucht, oder frag, wer euren Server betreibt.",
+  "move_files_unreadable": "Nicht verschoben, weil sich eine angehängte Datei nicht öffnen lässt: {titles}. Öffne die Dateien im Eintrag einzeln, dann siehst du, welche es ist. Lösche sie dort, wenn sie verloren ist.",
+  "move_files_changed": "Nicht verschoben, weil jemand den Eintrag währenddessen geändert hat: {titles}. Versuch es noch einmal.",
+  "move_file_progress": "„{name}“ wird mitgenommen: geöffnet, neu verschlüsselt und hochgeladen. Lass Kennwort so lange offen.",
   "handover_files": "Angehängte Dateien gehen nicht mit: Lade sie herunter und gib sie selbst weiter.",
-  "file_preview_image": "Bild {name}"
+  "file_preview_image": "Bild {name}",
+  "file_earlier": "Frühere Dateien",
+  "file_removed_at": "gelöscht am {date}, bis {until} noch zu öffnen",
+  "file_to_change": "zum Ändern: ersetzen oder abhaken",
+  "file_tick_off": "{name} abhaken: bleibt, wie sie ist",
+  "file_tick_off_short": "Abhaken",
+  "file_ticked_off": "{name} ist abgehakt."
 }

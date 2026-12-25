@@ -25,6 +25,10 @@ export const officeServer = (accountId: Uint8Array) => {
   const state = {
     down: false,
     asked: [] as string[],
+    /** Told before every request, of records and files alike */
+    before: undefined as (() => void) | undefined,
+    /** Uploads no entry names yet: the server takes 20 at a time from an account (P-29) */
+    open: new Set<string>(),
     /** What a server that means harm hands out for a chunk instead; nothing for a file it dropped */
     lie: undefined as ((path: string, chunk: Uint8Array) => Uint8Array | undefined) | undefined,
   };
@@ -34,6 +38,7 @@ export const officeServer = (accountId: Uint8Array) => {
     return new Response((chunk as BodyInit) ?? null, { status: chunk ? 200 : 404 });
   };
   const answering = () => {
+    state.before?.();
     if (state.down) throw new TypeError("Failed to fetch");
   };
   const serverFor: ServerFor = (_token, vaultId) => {
@@ -50,6 +55,7 @@ export const officeServer = (accountId: Uint8Array) => {
         const entryId = encodeBytes(record.entryId);
         const ended = isTombstone(record);
         const missing = files.settle(key, entryId, attachments?.map(encodeBytes), ended);
+        for (const id of attachments ?? []) state.open.delete(encodeBytes(id));
         if (missing) return { ok: false, missing: missing.map((m) => Buffer.from(m, "base64url")) };
         if (ended) gone.add(`${key}/${entryId}`);
         return memory.push(record);
@@ -65,6 +71,13 @@ export const officeServer = (accountId: Uint8Array) => {
     const path = new URL(input, "https://kennwort.test").pathname;
     state.asked.push(`${method} ${path.replace(/^\/api\/(vaults|shared)\//, "")}`);
     const body = new Uint8Array(await new Response(init.body ?? null).arrayBuffer());
+    const upload = path.match(/\/attachments\/([\w-]{22})$/)?.[1];
+    if (method === "DELETE" && upload) state.open.delete(upload);
+    if (method === "POST") {
+      if (state.open.size >= 20)
+        return Response.json({ error: "limit", limit: "open-attachments" }, { status: 409 });
+      state.open.add((JSON.parse(new TextDecoder().decode(body)) as { id: string }).id);
+    }
     const [, vaultId = "", rest = ""] = path.match(/^\/api\/vaults\/([^/]+)(\/.+)/) ?? [];
     const answer =
       files.shared(session, method, path) ??
