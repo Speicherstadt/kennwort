@@ -7,6 +7,7 @@
  */
 import type { ShownEntry } from "@kennwort/client/entries/entries.ts";
 import type { EntryStore, SaveError } from "@kennwort/client/entries/entry-store.ts";
+import { newTries, saveTry } from "@kennwort/client/entries/save-tries.ts";
 import { limitText, m } from "@kennwort/ui";
 import { createSignal } from "solid-js";
 import type { PopupAccount } from "../account/popup-account.ts";
@@ -38,6 +39,8 @@ export type PromptActionDeps = {
 
 export const createPromptActions = (deps: PromptActionDeps) => {
   const [busy, setBusy] = createSignal(false);
+  /** What this prompt saves, however often it takes until the server answers */
+  const tries = newTries();
   let running = false;
 
   /** Runs a write after a click that counts; says why not otherwise */
@@ -60,16 +63,19 @@ export const createPromptActions = (deps: PromptActionDeps) => {
     busy,
     saveNew: (event: Event, vaultIdText: string) =>
       act(event, async () => {
-        const saved = await deps.store?.save(vaultIdText, newLogin(deps.capture));
-        if (saved?.ok) return deps.onDone(m.save_prompt_saved());
-        deps.onNote(errorText(saved?.ok === false ? saved.error : "not-saved"));
+        if (!deps.store) return deps.onNote(m.save_prompt_failed());
+        const make = () => newLogin(deps.capture);
+        const { saved } = await saveTry(deps.store, tries, vaultIdText, undefined, make);
+        if (saved.ok) return deps.onDone(m.save_prompt_saved());
+        deps.onNote(errorText(saved.error));
       }),
     update: (event: Event, entry: ShownEntry) =>
       act(event, async () => {
         const stored = deps.store?.entries().find((e) => e.idText === entry.id);
         if (!deps.store || !stored) return deps.onNote(m.save_prompt_failed());
-        const content = withPassword(stored.content, deps.capture.password, Date.now());
-        const saved = await deps.store.save(stored.vaultIdText, content, stored.idText);
+        const make = (from = stored.content) =>
+          withPassword(from, deps.capture.password, Date.now());
+        const { saved } = await saveTry(deps.store, tries, stored.vaultIdText, stored, make);
         if (saved.ok) return deps.onDone(m.save_prompt_updated());
         deps.onNote(errorText(saved.error));
       }),

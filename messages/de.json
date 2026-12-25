@@ -353,7 +353,7 @@
   "entry_editor_generated_options": "So wird {field} erzeugt",
   "limit_too_large": "Der Eintrag ist zu groß: Ein Eintrag darf höchstens 1 MiB haben. Kürze ihn, dann lässt er sich speichern.",
   "limit_versions": "Dieser Eintrag hat so viele Versionen, wie der Server je Eintrag aufbewahrt, und lässt sich nicht mehr ändern. Lege ihn neu an oder frag, wer euren Server betreibt.",
-  "limit_storage": "Der Speicher eurer Firma auf dem Server ist voll. Der Eintrag wartet auf diesem Gerät, bis wieder Platz ist. Frag, wer euren Server betreibt.",
+  "limit_storage": "Der Speicher eurer Firma auf dem Server ist voll. Die Änderung ist nicht gespeichert. Frag, wer euren Server betreibt.",
   "type_login": "Login",
   "type_note": "Notiz",
   "type_wifi": "WLAN",

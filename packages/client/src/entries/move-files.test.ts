@@ -57,9 +57,8 @@ it("brings everything, the marks under the files' new IDs, and no files removed 
   const arrival = await moveWithFiles(
     {
       current: stateOf,
-      update: () => {},
       pullNow: async (state) => ({ device: state.device, refused: [] }),
-      syncEntries: async (vault, _ids, change) => {
+      writeNow: async (vault, _ids, change) => {
         const { known, queue } = change(stateOf(vault).device);
         written.push(...queue.map((op) => op.content));
         const stored = queue.map(

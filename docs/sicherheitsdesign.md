@@ -1915,7 +1915,7 @@ signature = F-03(author, "entry", vault ID, entry ID, version, epoch, SHA-512/25
   and demoting to “read” rewrite it like every entry.
 - **Moving** to another vault is a new entry there and a tombstone here, in
   this order (`packages/client/src/entries/entry-move.ts`): the client seals the
-  content that the next sync would write in the old vault (a waiting change, otherwise the
+  content that the next sync would write in the old vault (a change on its way, otherwise the
   known version; `leaving` in `packages/core/src/sync/move.ts`) under a new EK and the
   VKₑ of the target, with a **new entry ID** (an ID does not come back after its tombstone,
   so otherwise an entry could never move back), and writes the tombstone in the old vault only when the
@@ -2021,7 +2021,7 @@ this order (`revokeShare` in `apps/web/src/shares/shares.ts`):
 4. It rewraps the new EK to the remaining recipients (`reshare` in
    `packages/core/src/sync/share.ts`), with the same validity.
 5. Only then does the server delete the share. If the new version fails, the share remains
-   in place and listed, and the waiting change loses its claim to a new EK: the
+   in place and listed, and nothing of the attempt waits on the device: the
    revocation has not happened and can be repeated as a whole, even after locking; a
    later change does not complete it halfway, without rewrapping the remaining shares.
 
@@ -2124,7 +2124,7 @@ afterwards, and the change marks make sure that what they could read gets change
    old EKs; with them they read no later version, nor the changed password.
 4. **Change marks**: if the new version replaces one from an epoch whose key
    the person had, the client marks every secret field (kind `secret` or `totp` with a value) that
-   still has the value of that version “To change”; a password that a waiting change sets
+   still has the value of that version “To change”; a password that a change on its way sets
    anew the person has never seen. The mark is in the content of the entry (P-09), so it is encrypted, signed with every
    version and visible to all members; the server cannot remove it
    unnoticed:
@@ -2194,8 +2194,8 @@ who may edit, bound to vault, entry, version and epoch –, but the
 person who left can read it with the old key, and it does not carry the marks of the
 change. Without the rule it would displace the re-encrypted version together with its
 mark on sync; now the version of the newer epoch stays, the sync reports the attack and
-writes nothing on top of it. What a member changed offline before learning of the change waits
-in the queue as content, not as ciphertext: it is sealed only on sync, under
+writes nothing on top of it. What a member changes before learning of the change is on
+its way as content, not as ciphertext: it is sealed only on sync, under
 the key of the epoch that the checked log then names, merged with the
 re-encrypted version and marked. An already sealed record is never re-encrypted
 and carried over. An older version of the same epoch stays readable as long as no newer epoch of the
@@ -2235,7 +2235,7 @@ left. The server stand-in answers the same (contract `sync/test/rotation-contrac
    without a change is caught up on later by the manager's client. After that it seals the name of the vault
    under VKₑ₊₁; until then every client reads a name with the key of the name's own epoch.
 2. It reloads the vault, fetches the entries from the server and rewrites every one that is still in an
-   earlier epoch, and every waiting change (`rotateEntries`); what is already in the
+   earlier epoch, and every change on its way (`rotateEntries`); what is already in the
    current epoch gets no new version.
 3. It rewraps the shares of the rewritten entries (P-10), but none from or to
    anyone who has left the vault or the company, even if the server still lists them.
@@ -2255,7 +2255,7 @@ left. The server stand-in answers the same (contract `sync/test/rotation-contrac
    rotating device thus gets its mark as soon as someone writes it (test
    against the lying server in `packages/core/src/adversary/exit.test.ts`).
 6. **As long as a key change is due** (`rotationDue`), no client writes: the sync aborts
-   (`rotation-due`), the web app does not even take a change into the queue, offers
+   (`rotation-due`), the web app does not even start a change, offers
    neither creating nor editing and shows the notice that a key change is due in the
    vault. Reading remains possible, also from the offline copy.
 7. The marks are under **To change** with the person's name, the day and the fields;
@@ -3681,7 +3681,8 @@ mutation tests with a threshold of 100%), `apps/web/src/audit/` (the page) and `
 For each entry, the server stores the ciphertexts with a version; clients load changes by SSE and
 write with the version they started from. The client resolves conflicts: Both states are
 kept, fields are merged, and in a contradiction neither wins silently. A
-queue holds changes as long as the device is offline. Every answer of the server is checked according to
+change is saved at once or not at all: if the server does not take it, the app says so, and nothing
+waits on the device to go out later (`packages/client/src/entries/write-now.ts`). Every answer of the server is checked according to
 [P-06](#p-06-mitgliedschafts-log) and [P-09](#p-09-eintrage-speichern-und-lesen) before it
 changes the local state.
 
@@ -3760,7 +3761,7 @@ store has upper limits ([Limits](verwaltung.md#grenzen)): vaults per company and
 per entry, the storage of all the company's entries, the size of an attached file and the storage of all of them. Above an upper limit the server answers with
 `403` and `{"error": "limit", "limit": …}` (`vaults`, `account-vaults`, `versions`, `storage`; for files
 `attachment-size`, `attachments`, `open-attachments`); the
-client leaves the change in the queue and tells the person the limit. Security comes before
+client does not save the change and tells the person the limit. Security comes before
 quota: The first version of an entry in a newer epoch, that is, the rewriting after
 a key change (P-11), is accepted by the server beyond both limits, once per entry and
 epoch, and counted. Otherwise an entry would stay readable with the key that a

@@ -353,7 +353,7 @@
   "entry_editor_generated_options": "How {field} is generated",
   "limit_too_large": "The entry is too large: an entry may be at most 1 MiB. Shorten it and it can be saved.",
   "limit_versions": "This entry has as many versions as the server keeps per entry and can no longer be changed. Create it anew or ask whoever runs your server.",
-  "limit_storage": "Your company's storage on the server is full. The entry waits on this device until there is room again. Ask whoever runs your server.",
+  "limit_storage": "Your company's storage on the server is full. The change was not saved. Ask whoever runs your server.",
   "type_login": "Login",
   "type_note": "Note",
   "type_wifi": "Wi-Fi",

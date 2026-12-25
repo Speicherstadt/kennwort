@@ -34,7 +34,7 @@ describe("merging into the device as it is now", () => {
 
   it("and against a sync's", () => {
     const now = device(rotated);
-    expect(withSynced(now, now, device(forked), 0).known.get("e1")).toBe(rotated);
+    expect(withSynced(now, now, device(forked)).known.get("e1")).toBe(rotated);
   });
 
   it("still takes a newer version of the same or a later epoch", () => {
@@ -66,7 +66,7 @@ describe("merging into a device that holds a tombstone", () => {
 
   it("and against a sync's", () => {
     const now = device(tombstone);
-    expect(withSynced(now, now, device(playedBack), 0).known.get("e1")).toBe(tombstone);
+    expect(withSynced(now, now, device(playedBack)).known.get("e1")).toBe(tombstone);
   });
 
   it("still takes a newer tombstone, and a tombstone above an entry", () => {

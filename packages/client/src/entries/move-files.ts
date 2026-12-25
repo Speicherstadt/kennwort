@@ -23,7 +23,8 @@ import {
 } from "@kennwort/core";
 import { randomBytes } from "@kennwort/crypto";
 import { fileLabel } from "./entry-files.ts";
-import type { SaveError, SyncEntries, VaultState } from "./entry-store.ts";
+import type { SaveError, VaultState } from "./entry-store.ts";
+import type { WriteNow } from "./write-now.ts";
 
 /**
  * unreachable: no answer, also when the app locked. no-room: the company's storage for files, or
@@ -69,13 +70,12 @@ export type FileCarrier = {
  */
 const OPEN_UPLOADS = 10;
 
-/** The entry as the device knew it when the move began: its version and the change that waited */
+/** The entry as the device knew it when the move began: its version and the change on its way then */
 export type Seen = { version: number; queued: Pending | undefined };
 export type MovingEntry = { entryId: Uint8Array; to: Uint8Array; content: EntryContent } & Seen;
 type Deps = {
-  syncEntries: SyncEntries;
+  writeNow: WriteNow;
   current: (vaultIdText: string) => VaultState | undefined;
-  update: (vaultIdText: string, change: (state: VaultState) => VaultState) => void;
   pullNow: (state: VaultState) => Promise<Pulled | undefined>;
   /** Ends the old entry if it is still the one that was moved; changed: it certainly is not */
   end: (entry: MovingEntry) => Promise<"ended" | "changed" | "gone" | "open">;
@@ -156,15 +156,7 @@ const targetEntry = (deps: Deps, vault: string, to: Uint8Array) => {
   const written = { version: 0 };
   const sent: EntryContent[] = [];
   const known = () => knownOf(deps.current(vault), to);
-  /** Nothing of a move waits on the device: the person hears that it was not done */
-  const sync = async (change: Parameters<SyncEntries>[2]) => {
-    const synced = await deps.syncEntries(vault, [to], change);
-    deps.update(vault, (s) => {
-      const queue = s.device.queue.filter((op) => idKey(op.entryId) !== idKey(to));
-      return { ...s, device: { ...s.device, queue } };
-    });
-    return synced;
-  };
+  const sync = (change: Parameters<WriteNow>[2]) => deps.writeNow(vault, [to], change);
   const holds = (content: EntryContent) => {
     const now = known();
     return now !== undefined && !now.gone && same(now.content, content);
