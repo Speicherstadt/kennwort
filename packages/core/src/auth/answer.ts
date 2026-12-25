@@ -8,7 +8,7 @@
 import { sign, verify } from "@kennwort/crypto";
 import { z } from "zod";
 
-export type AnswerWay = "passphrase" | "recovery" | "delete" | "enrol";
+export type AnswerWay = "passphrase" | "recovery" | "delete" | "enrol" | "keys";
 
 /**
  * What a server that checks the address says with its challenge. A client signs for no other: the
@@ -22,6 +22,7 @@ export const ANSWER_PURPOSE: Record<AnswerWay, string> = {
   recovery: "server-login-recovery",
   delete: "server-delete-account",
   enrol: "server-enrol",
+  keys: "server-account-keys",
 };
 
 /**
@@ -58,6 +59,18 @@ export const signEnrolment = (
   server: string,
   accountId: string,
 ) => answerChallenge("enrol", keys.secretKey, server, accountId, keys.publicKey);
+
+/**
+ * The proof with an account's own keys (first upload, renewal): the sign-in key alone does not do,
+ * since a foreign server can enrol the account with one of its own and then pass these keys on. So
+ * the new Ed25519 key signs for the server and names the sign-in key the account is to have
+ */
+export const signAccountKeys = (
+  edSecretKey: Uint8Array,
+  server: string,
+  accountId: string,
+  loginPublicKey: Uint8Array,
+) => answerChallenge("keys", edSecretKey, server, accountId, loginPublicKey);
 
 export type Answered = {
   way: AnswerWay;

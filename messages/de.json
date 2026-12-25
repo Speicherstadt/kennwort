@@ -171,7 +171,7 @@
   "add_stakes": "Das andere Gerät bekommt damit dein ganzes Konto mit allen Tresoren und muss jetzt vor dir liegen; hat dir jemand den Link oder den Code geschickt, brich ab.",
   "add_code": "Gerätecode vom neuen Gerät",
   "add_scan_intro": "Halte den QR-Code auf dem neuen Gerät vor die Kamera, oder wähle einen Screenshot davon.",
-  "add_code_hint": "Zwölf Zeichen, sie stehen dort unter dem QR-Code.",
+  "add_code_hint": "Zwölf Zeichen, sie stehen dort unter dem QR-Code. Zeigt sie ein Browser, muss seine Adresszeile mit {server}/ beginnen; sonst brich ab.",
   "add_passphrase": "Deine Passphrase",
   "add_passphrase_hint": "Ohne sie sendet Kennwort nichts: Wer dir Link und Code schickt, hat sie nicht.",
   "add_code_question": "Zeigt das neue Gerät denselben Code? Nur dann hinzufügen.",

@@ -171,7 +171,7 @@
   "add_stakes": "The other device gets your whole account with every vault and must be in front of you now; if someone sent you the link or the code, cancel.",
   "add_code": "Device code from the new device",
   "add_scan_intro": "Hold the QR code on the new device in front of the camera, or choose a screenshot of it.",
-  "add_code_hint": "Twelve characters, shown there below the QR code.",
+  "add_code_hint": "Twelve characters, shown there below the QR code. If a browser shows them, its address bar must start with {server}/; if not, cancel.",
   "add_passphrase": "Your passphrase",
   "add_passphrase_hint": "Without it Kennwort sends nothing: whoever sends you link and code does not have it.",
   "add_code_question": "Does the new device show the same code? Only then add it.",

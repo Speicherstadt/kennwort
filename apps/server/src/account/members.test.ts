@@ -11,12 +11,13 @@ import {
   encodeBytes,
   invitationMac,
   isCertified,
+  keysProof,
   newInvitation,
   openRootGrant,
   toWire,
 } from "@kennwort/core";
 import { ownerWithKeys, quick } from "../testing/owner-with-keys.ts";
-import { enrolmentBody } from "../testing/sign-in-setup.ts";
+import { enrolmentBody, SERVER_ORIGIN } from "../testing/sign-in-setup.ts";
 
 const CODE = "setup-code-of-weber-haustechnik";
 const PASSPHRASE = "Heizung-Wasser-Licht-Kupfer";
@@ -44,6 +45,7 @@ const keysOf = (account: ReturnType<typeof createAccount>, inviteMac?: Uint8Arra
       recovery: encodeBytes(u.unlock.recovery),
     },
     recoveryLoginPublicKey: encodeBytes(u.recoveryLoginPublicKey),
+    ...keysProof(u, SERVER_ORIGIN),
     state: encodeBytes(u.state),
     stateCounter: 0,
     ...(inviteMac ? { inviteMac: encodeBytes(inviteMac) } : {}),

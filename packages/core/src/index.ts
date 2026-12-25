@@ -83,6 +83,7 @@ export {
   type Current,
   derivedPersonalVault,
   isRenewedAccount,
+  keysProof,
   type RekeyDeps,
   type Rekeyed,
   type RekeyUpload,

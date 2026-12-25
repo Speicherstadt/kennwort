@@ -19,8 +19,9 @@ import {
 } from "@kennwort/core";
 import { verify } from "@kennwort/crypto";
 import { and, eq } from "drizzle-orm";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { z } from "zod";
+import { enrolmentProof, type KeysProofDeps, keysRefusal } from "../auth/enrolment-proof.ts";
 import type { Db } from "../db/database.ts";
 import { accountKeys, accounts, invitations, loginKeys } from "../db/schema.ts";
 import { afterBody } from "../tenancy/after-body.ts";
@@ -40,6 +41,7 @@ const KeysUpload = z.object({
   certificate: CertificateWire.optional(),
   /** An invited member's MAC over its bundle (P-08), for the inviting admin's client to check */
   inviteMac: bytes(64).optional(),
+  ...enrolmentProof,
 });
 const UnlockUpdate = z.object({
   accountSalt: bytes(16),
@@ -164,7 +166,28 @@ const putState = (db: Db, now: () => number) =>
       : c.json({ error: "not-found" }, 404);
   });
 
-export const accountRoutes = ({ db, now }: { db: Db; now: () => number }) =>
+type AccountDeps = { db: Db; now: () => number; own: KeysProofDeps };
+
+/** Why the uploaded keys are not this account's at this server (enrolment-proof.ts) */
+const refusedKeys = (
+  c: Context<TenantEnv>,
+  { db, own }: AccountDeps,
+  { edPublicKey, server, signature }: z.infer<typeof KeysUpload>,
+) => {
+  const { accountId } = c.var.session;
+  const login = db.select().from(loginKeys).where(eq(loginKeys.accountId, accountId)).get();
+  const loginPublicKey = bytes(32).safeParse(login?.publicKey);
+  if (!loginPublicKey.success) return c.json({ error: "invalid" }, 400);
+  return keysRefusal(c, own, {
+    accountId,
+    edPublicKey,
+    loginPublicKey: loginPublicKey.data,
+    server,
+    signature,
+  });
+};
+
+export const accountRoutes = ({ db, now, own }: AccountDeps) =>
   new Hono<TenantEnv>()
     .get("/account/keys", (c) => {
       const { accountId } = c.var.session;
@@ -208,6 +231,8 @@ export const accountRoutes = ({ db, now }: { db: Db; now: () => number }) =>
             !same(certificate.edPublicKey, upload.edPublicKey))
         )
           return c.json({ error: "invalid" }, 400);
+        const refused = refusedKeys(c, { db, now, own }, upload);
+        if (refused) return refused;
         const inserted = storeKeys(db, now(), session.accountId, upload);
         return inserted ? c.json({ stored: true }, 201) : c.json({ error: "exists" }, 409);
       }),

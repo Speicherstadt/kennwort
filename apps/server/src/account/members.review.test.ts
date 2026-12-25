@@ -6,12 +6,13 @@ import {
   emptyState,
   encodeBytes,
   invitationMac,
+  keysProof,
   newInvitation,
   toWire,
 } from "@kennwort/core";
 import { ed25519KeyPair } from "@kennwort/crypto";
 import { ownerWithKeys, quick } from "../testing/owner-with-keys.ts";
-import { enrolmentBody } from "../testing/sign-in-setup.ts";
+import { enrolmentBody, SERVER_ORIGIN } from "../testing/sign-in-setup.ts";
 
 const CODE = "setup-code-of-weber-haustechnik";
 const PASSPHRASE = "Heizung-Wasser-Licht-Kupfer";
@@ -67,6 +68,7 @@ describe("members (review of K-304 part 1)", () => {
           recovery: encodeBytes(u.unlock.recovery),
         },
         recoveryLoginPublicKey: encodeBytes(u.recoveryLoginPublicKey),
+        ...keysProof(u, SERVER_ORIGIN),
         state: encodeBytes(u.state),
         stateCounter: 0,
         certificate: toWire(fake),

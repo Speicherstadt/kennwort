@@ -316,6 +316,20 @@ describe("creating and unlocking an account", () => {
       });
   });
 
+  it("opens no account the server knows under other public keys", () => {
+    const { enrolAt: _, keysAt: __, ...sent } = account.upload;
+    const served = { ...sent, accountId: account.accountId };
+    expect(unlockWithRecoveryKey(served, account.recoveryKey).ok).toBe(true);
+    const damaged = { ok: false, error: "damaged" };
+    const xwingPublicKey = new Uint8Array(1216).fill(1);
+    const edPublicKey = new Uint8Array(32).fill(1);
+    for (const other of [{ xwingPublicKey }, { edPublicKey }])
+      expect(unlockWithRecoveryKey({ ...served, ...other }, account.recoveryKey)).toEqual(damaged);
+    // A copy kept on the device from before names none
+    const before = { ...served, xwingPublicKey: undefined, edPublicKey: undefined };
+    expect(unlockWithRecoveryKey(before, account.recoveryKey).ok).toBe(true);
+  });
+
   it("uploads only IDs, salt, public keys and ciphertexts", () => {
     const { upload } = account;
     expect(Object.keys(upload).sort()).toEqual(
@@ -326,6 +340,7 @@ describe("creating and unlocking an account", () => {
         // Not sent itself: makes the proof for the server's address (P-01)
         "enrolAt",
         "keyBlock",
+        "keysAt",
         "loginPublicKey",
         "recoveryLoginPublicKey",
         "state",
@@ -350,6 +365,15 @@ describe("creating and unlocking an account", () => {
       checkAnswer(upload.loginPublicKey, server, {
         way: "enrol",
         signature: upload.enrolAt(server),
+        signedFor: server,
+        accountId,
+        challenge: upload.loginPublicKey,
+      }),
+    ).toBe("ok");
+    expect(
+      checkAnswer(upload.edPublicKey, server, {
+        way: "keys",
+        signature: upload.keysAt(server),
         signedFor: server,
         accountId,
         challenge: upload.loginPublicKey,

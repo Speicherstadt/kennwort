@@ -7,6 +7,7 @@ import {
   createCompany,
   emptyState,
   encodeBytes,
+  keysProof,
   postTo,
   type Stored,
   sealState,
@@ -39,6 +40,7 @@ const keysOf = (upload: ReturnType<typeof createAccount>["upload"]) => ({
     recovery: encodeBytes(upload.unlock.recovery),
   },
   recoveryLoginPublicKey: encodeBytes(upload.recoveryLoginPublicKey),
+  ...keysProof(upload, SERVER_ORIGIN),
   state: encodeBytes(upload.state),
   stateCounter: 0,
 });

@@ -18,7 +18,7 @@ import {
   sealAccountKey,
   sealKeyBlock,
 } from "@kennwort/crypto";
-import { signEnrolment } from "../auth/answer.ts";
+import { signAccountKeys, signEnrolment } from "../auth/answer.ts";
 import { type Certificate, certify } from "../membership/certificate.ts";
 import { type Policy, signPolicy, standardPolicy } from "../membership/policy.ts";
 import { encodeBytes } from "../sync/bytes.ts";
@@ -44,6 +44,8 @@ export type AccountUpload = {
   unlock: { passphrase: Uint8Array; recovery: Uint8Array };
   /** Proves the sign-in key to the server at this address, which the device is connected to (answer.ts) */
   enrolAt: (server: string) => Uint8Array;
+  /** Proves the account's own keys to that server, with the sign-in key they belong to */
+  keysAt: (server: string) => Uint8Array;
 };
 
 export type NewAccount = {
@@ -93,6 +95,8 @@ export const createAccount = (
         recovery: sealAccountKey(recoveryKey, accountKey, accountId, { kind: "recovery" }),
       },
       enrolAt: (server) => signEnrolment(login, server, encodeBytes(accountId)),
+      keysAt: (server) =>
+        signAccountKeys(keyBlock.ed.secretKey, server, encodeBytes(accountId), login.publicKey),
     },
   };
 };

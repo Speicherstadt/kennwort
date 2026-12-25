@@ -102,6 +102,8 @@ const ScanButton = (props: { onFound: (link: string) => void }) => {
 /** The link, whose device it is, the code off that device and the passphrase */
 const ConnectForm = (props: {
   link: string | undefined;
+  /** The address this device is connected to: a page elsewhere is no new device (P-04) */
+  server: string;
   members: MemberView[];
   busy: boolean;
   onConnect: (typed: Typed) => void;
@@ -146,7 +148,7 @@ const ConnectForm = (props: {
         </Show>
         <Input
           label={m.add_code()}
-          hint={m.add_code_hint()}
+          hint={m.add_code_hint({ server: props.server })}
           value={code()}
           autocomplete="off"
           {...verbatim}
@@ -264,6 +266,7 @@ export const AddDevicePage = (props: {
         </Match>
         <Match when={true}>
           <ConnectForm
+            server={props.api.server}
             link={props.link}
             members={members()}
             busy={busy()}

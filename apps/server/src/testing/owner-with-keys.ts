@@ -1,6 +1,6 @@
 // An owner who set up a company and (unless told otherwise) uploaded the keys, with a post() for
 // the sign-in helpers of packages/core; for the account tests of K-303
-import { createCompany, encodeBytes, postTo, toWire } from "@kennwort/core";
+import { createCompany, encodeBytes, keysProof, postTo, toWire } from "@kennwort/core";
 import { passphraseKeysWith } from "@kennwort/crypto";
 import { enrolmentBody, SERVER_ORIGIN, signInSetup } from "./sign-in-setup.ts";
 
@@ -41,6 +41,7 @@ export const ownerWithKeys = async (
           recovery: encodeBytes(u.unlock.recovery),
         },
         recoveryLoginPublicKey: encodeBytes(u.recoveryLoginPublicKey),
+        ...keysProof(u, more.origin ?? SERVER_ORIGIN),
         state: encodeBytes(u.state),
         stateCounter: 0,
         certificate: toWire(company.certificate),

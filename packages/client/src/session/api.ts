@@ -9,6 +9,7 @@ import {
   type Certificate,
   type Derive,
   encodeBytes,
+  keysProof,
   OtherAddressWire,
   type Policy,
   type Post,
@@ -66,7 +67,13 @@ const enrolment = (upload: AccountUpload) => ({
   accountSalt: encodeBytes(upload.accountSalt),
 });
 
-const keysBody = (upload: AccountUpload, certificate?: Certificate, inviteMac?: Uint8Array) => ({
+const keysBody = (
+  upload: AccountUpload,
+  server: string,
+  certificate?: Certificate,
+  inviteMac?: Uint8Array,
+) => ({
+  ...keysProof(upload, server),
   xwingPublicKey: encodeBytes(upload.xwingPublicKey),
   edPublicKey: encodeBytes(upload.edPublicKey),
   keyBlock: encodeBytes(upload.keyBlock),
@@ -130,6 +137,31 @@ const session = (answer: { status: number; json: unknown }): Answer<string> => {
     : { ok: false, error: errorOf(answer.status, answer.json) };
 };
 
+/** The account's own keys and ciphertexts: uploaded once, signed for the server (P-01), and read */
+const keysCalls = (call: Call, server: string) => ({
+  /** The owner's keys come with a certificate, an invitee's with the invitation MAC (P-08) */
+  uploadKeys: async (
+    token: string,
+    upload: AccountUpload,
+    certificate?: Certificate,
+    inviteMac?: Uint8Array,
+  ) =>
+    (
+      await call(
+        "PUT",
+        "/api/account/keys",
+        keysBody(upload, server, certificate, inviteMac),
+        token,
+      )
+    ).status === 201,
+  keys: async (token: string): Promise<Stored | undefined> => {
+    const parsed = StoredWire.safeParse(
+      (await call("GET", "/api/account/keys", undefined, token)).json,
+    );
+    return parsed.success ? parsed.data : undefined;
+  },
+});
+
 const signInCalls = (post: Post) => ({
   signIn: (accountId: Uint8Array, passphrase: string, secretKey: Uint8Array, derive?: Derive) =>
     signInWithPassphrase(post, accountId, passphrase, secretKey, derive),
@@ -168,7 +200,7 @@ export const createApi = (send: typeof fetch, server: string, identity?: DeviceI
     ...requestCalls(call),
     ...shareCalls(call),
     ...emergencyCalls(call),
-    ...renewalCalls(call),
+    ...renewalCalls(call, server),
     ...passphraseCalls(call),
     ...linkCalls(call),
     ...notificationCalls(call),
@@ -200,21 +232,7 @@ export const createApi = (send: typeof fetch, server: string, identity?: DeviceI
           ...signedEnrolment(upload, server),
         }),
       ),
-    /** The owner's keys come with a certificate, an invitee's with the invitation MAC (P-08) */
-    uploadKeys: async (
-      token: string,
-      upload: AccountUpload,
-      certificate?: Certificate,
-      inviteMac?: Uint8Array,
-    ) =>
-      (await call("PUT", "/api/account/keys", keysBody(upload, certificate, inviteMac), token))
-        .status === 201,
-    keys: async (token: string): Promise<Stored | undefined> => {
-      const parsed = StoredWire.safeParse(
-        (await call("GET", "/api/account/keys", undefined, token)).json,
-      );
-      return parsed.success ? parsed.data : undefined;
-    },
+    ...keysCalls(call, server),
     ...signInCalls(post),
     /** New passphrase and Recovery Key after the old Recovery Key was used */
     replaceUnlock: async (token: string, upload: UnlockUpload) =>

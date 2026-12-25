@@ -288,13 +288,14 @@ signature = 0x01 ‖ Ed25519.Sign(sk, enc("kennwort/sig/v1", purpose, field₁, 
 Every signature names its purpose; a signature for a log entry never counts as a certificate or
 vice versa. Verification is strict per RFC 8032 (canonical S, no point of small order).
 
-The answer to a server's challenge (P-02, P-12, P-28) and the proof with a new account (P-01, P-08) also
-name the server they are for:
+The answer to a server's challenge (P-02, P-12, P-28) and the proofs with a new account and with new
+account keys (P-01, P-08, P-12) also name the server they are for:
 
 ```text
 answer  = F-03(sign-in key, purpose, server address, account ID (Base64url text), challenge (32 bytes))
 purpose = "server-login" | "server-login-recovery" | "server-delete-account"
 proof   = F-03(sign-in key, "server-enrol", server address, account ID, public sign-in key (32 bytes))
+          F-03(new Ed25519 key, "server-account-keys", server address, account ID, public sign-in key)
 ```
 
 The server address is an origin as the URL standard serializes it: scheme, host in lower case and as
@@ -769,14 +770,28 @@ remains.
 5. The server gives the new account a session at once, so the device signs it for the address it is
    connected to ([F-03](#f-03-signatur-v1), `server-enrol`). A server with another address
    (`KENNWORT_PUBLIC_URL`) takes neither a new company nor an accepted invitation, answers
-   `other-address` and uses up nothing; without the signature it answers `client-outdated`. So a
-   foreign server cannot pass a new account on and keep the session.
+   `other-address` and uses up nothing; without the signature it answers `client-outdated`.
+6. That alone does not stop a foreign server: it can enrol the account with a sign-in key of its own,
+   sign for it itself and then pass the person's keys on. So wherever an account gets an Ed25519 key,
+   with the first keys (`PUT /api/account/keys`) and with a renewal ([P-12](#p-12-recovery-kit)),
+   the new key signs the server's address, the account ID and the sign-in key that goes with it
+   (`server-account-keys`). The server checks this before it stores anything, the first time against the
+   sign-in key it holds.
+7. When unlocking, the device refuses an account that the server knows under other public keys than
+   those in the opened key block. Otherwise a foreign server could put the person's sealed boxes around
+   keys of its own, later give the account their sign-in key and stay signed in.
+
+So a session that a foreign server got when enrolling never belongs to an account with the person's keys.
+A later change of the sign-in key (new passphrase, Recovery Key, company recovery) needs no proof of
+its own: it changes no Ed25519 key, and needs a session at the genuine server, which a device connected to a foreign one
+does not get ([P-02](#p-02-anmelden), [P-04](#p-04-neues-gerat)).
 
 What remains: a foreign server to which someone types the setup code or gives an invitation's token
-knows it and can use it for an account of its own. With the code it gets a company of its own, no
+knows it and can use it for an account with keys of its own, also in the app, where a further company
+is joined or created at the connected server ([P-27](#p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten)). With the code it gets a company of its own, no
 existing one, until the operator changes the code; with the token a member without a certificate,
 because the MAC needs the secret that never goes to a server (P-08). Joining through an identity
-provider needs no proof: the ticket reaches only the page at the genuine server's address (P-25).
+provider needs no proof when enrolling: the ticket reaches only the page at the genuine server's address (P-25).
 
 The first owner creates the company: with the setup code that the operator sets in the
 server's settings (`KENNWORT_SETUP_CODE`, at least 16 characters, never in the log). The code
@@ -1272,8 +1287,10 @@ Six digits in the code were enough only as long as nobody but the two devices kn
 the other side's random value would keep them, but costs further round trips and does not protect
 the consent below, for which the person types the code in anyway.
 
-What remains: a browser on a page of the foreign server is not a new device but that server; whoever types
-its device code and their passphrase gives it the account, as below. A link without a server comes from an older version
+What remains: a page of the foreign server in a browser is not a new device but that server, and it can show the link and
+device code of a pairing it announced at the genuine one. Whoever types that code and their passphrase into the genuine
+dialog and confirms gives it the account, as below: both codes match, because the pairing is real. The dialog
+therefore names, at the field for the device code, the address that a browser showing it must have. A link without a server comes from an older version
 and is refused with a message to update; an older unlocked device expects six digits and says that
 the device code is wrong.
 

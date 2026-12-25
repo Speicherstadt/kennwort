@@ -26,6 +26,8 @@ const cases = [
   { way: "delete", purpose: "server-delete-account", server: "http://localhost:8100", start: 0x80 },
   // A new account has no challenge: its own public key stands there (P-01, P-08)
   { way: "enrol", purpose: "server-enrol", server: "https://kennwort.example.de", start: 0xb0 },
+  // The new Ed25519 key signs; the sign-in key it belongs to stands there
+  { way: "keys", purpose: "server-account-keys", server: "http://localhost:8100", start: 0xd0 },
 ];
 
 const vectors = cases.map(({ way, purpose, server, start }) => {

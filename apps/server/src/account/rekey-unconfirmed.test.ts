@@ -8,13 +8,14 @@ import {
   emptyState,
   encodeBytes,
   invitationMac,
+  keysProof,
   MembersWire,
   newInvitation,
   rekeyAccount,
   rekeyToWire,
 } from "@kennwort/core";
 import { ownerWithKeys, quick } from "../testing/owner-with-keys.ts";
-import { enrolmentBody } from "../testing/sign-in-setup.ts";
+import { enrolmentBody, SERVER_ORIGIN } from "../testing/sign-in-setup.ts";
 
 const setup = async () => {
   const o = await ownerWithKeys("setup-code-of-weber-haustechnik", "Heizung-Wasser-Licht-Kupfer");
@@ -55,6 +56,7 @@ const setup = async () => {
         recovery: encodeBytes(u.unlock.recovery),
       },
       recoveryLoginPublicKey: encodeBytes(u.recoveryLoginPublicKey),
+      ...keysProof(u, SERVER_ORIGIN),
       state: encodeBytes(u.state),
       stateCounter: 0,
       inviteMac: encodeBytes(invitationMac(invitation.secret, invitation.id, bundle)),
@@ -73,7 +75,7 @@ const setup = async () => {
     return o.setup.request("/api/account/rekey", {
       method: "PUT",
       token: session.token,
-      body: rekeyToWire(next.upload),
+      body: rekeyToWire(next.upload, SERVER_ORIGIN),
     });
   };
   return { o, seenByOwner, renew };

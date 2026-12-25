@@ -13,6 +13,7 @@ import { isSignedRekey } from "@kennwort/crypto";
 import { and, asc, eq, inArray, ne, or } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
+import { enrolmentProof, type KeysProofDeps, keysRefusal } from "../auth/enrolment-proof.ts";
 import type { Db } from "../db/database.ts";
 import {
   accountKeys,
@@ -55,6 +56,7 @@ const RekeyBody = z.object({
     }),
   ),
   proof: bytes(65),
+  ...enrolmentProof,
 });
 type Rekey = z.infer<typeof RekeyBody>;
 type KeysRow = typeof accountKeys.$inferSelect;
@@ -77,7 +79,7 @@ const fitsHeld = (db: Db, accountId: string, rekey: Rekey) => {
 
 /** The previous Ed25519 key signed exactly these values (F-11) */
 const proven = (keys: KeysRow, accountId: string, rekey: Rekey) => {
-  const { proof, ...statement } = rekey;
+  const { proof, server: _, signature: __, ...statement } = rekey;
   const account = bytes(16).safeParse(accountId);
   return (
     account.success &&
@@ -165,8 +167,10 @@ const replace = (
     return { stale: undefined };
   });
 
+type RekeyDeps = { db: Db; now: () => number; notify?: Notify; own: KeysProofDeps };
+
 /** PUT /api/account/rekey */
-const rekeyAccount = (db: Db, now: () => number, notify: Notify) =>
+const rekeyAccount = ({ db, now, notify = noNotify, own }: RekeyDeps) =>
   afterBody((c, body) => {
     const parsed = RekeyBody.safeParse(body);
     if (!parsed.success) return c.json({ error: "invalid" }, 400);
@@ -174,6 +178,9 @@ const rekeyAccount = (db: Db, now: () => number, notify: Notify) =>
     const keys = db.select().from(accountKeys).where(eq(accountKeys.accountId, accountId)).get();
     if (!keys) return c.json({ error: "not-found" }, 404);
     if (!proven(keys, accountId, parsed.data)) return c.json({ error: "not-proven" }, 403);
+    // Whoever set the account up with keys of its own must not put someone else's in their place
+    const refused = keysRefusal(c, own, { ...parsed.data, accountId });
+    if (refused) return refused;
     // Nobody confirmed the first keys yet: the invitation's MAC names them (P-08), and without it
     // nobody could confirm the account any more
     if (!keys.certificate && !supersededOf(db, [accountId]).has(accountId))
@@ -209,12 +216,5 @@ export const supersededOf = (db: Db, accountIds: readonly string[]) => {
   return byAccount;
 };
 
-export const rekeyRoutes = ({
-  db,
-  now,
-  notify = noNotify,
-}: {
-  db: Db;
-  now: () => number;
-  notify?: Notify;
-}) => new Hono<TenantEnv>().put("/account/rekey", rekeyAccount(db, now, notify));
+export const rekeyRoutes = (deps: RekeyDeps) =>
+  new Hono<TenantEnv>().put("/account/rekey", rekeyAccount(deps));

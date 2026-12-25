@@ -249,7 +249,8 @@ device**. It shows a QR code, below it the same link and a
 !!! warning "Only a device that is in front of you"
     The new device gets your whole account with all vaults. Connect only a device that you
     are holding yourself. If someone sends you a link to connect or a device code,
-    for example by email or chat, cancel: no colleague and no support team needs that. That is why
+    for example by email or chat, cancel: no colleague and no support team needs that. If a browser shows the code,
+    its address bar must show your own server. That is why
     one click is not enough, and why Kennwort asks for the device code and passphrase before it
     sends anything.
 

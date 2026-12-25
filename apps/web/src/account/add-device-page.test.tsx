@@ -118,6 +118,10 @@ describe("the add-device page", () => {
     expect(root.querySelector("[role=note]")?.textContent).toBe(
       "Das andere Gerät bekommt damit dein ganzes Konto mit allen Tresoren und muss jetzt vor dir liegen; hat dir jemand den Link oder den Code geschickt, brich ab.",
     );
+    // A foreign server's page can look like a new device: the person can tell it by its address
+    expect(root.textContent).toContain(
+      "Zeigt sie ein Browser, muss seine Adresszeile mit https://kennwort.example/ beginnen; sonst brich ab.",
+    );
     type(field(root, "Link vom neuen Gerät"), text);
     // The member only clicks Connect
     await submit(root, () => !!alert(root));

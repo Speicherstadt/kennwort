@@ -35,6 +35,15 @@
       "accountId": "sbKztLW2t7i5uru8vb6_wA",
       "challenge": "74fca2a3b389fb1a64d9bf52cc0dd4c2964f3804c0cf7c755e8513c6db8198dc",
       "signature": "0156e4ad14ac4fb53d9578c764c19754c17ac1841a5d2e17f0b0c18c7e8712707ddc5c61ce0d688a9044a57a01d26d36cc69fd33c5e4d7e39b18b78423427a7001"
+    },
+    {
+      "way": "keys",
+      "server": "http://localhost:8100",
+      "seed": "d0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeef",
+      "publicKey": "6f0f0eeb3fbff925c66d03e19dce48d5edc9ffee51cd26ae71dd39e56f7fdda2",
+      "accountId": "0dLT1NXW19jZ2tvc3d7f4A",
+      "challenge": "d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1",
+      "signature": "019cb34495960cd3a2c29df79a4f59da765af1f03375b50bad70cab4b9aeaa40a1394949ddaed2c86940364788dedf22c1c5d5422c9f7b337b98f65eecb14b270a"
     }
   ]
 }
