@@ -68,11 +68,8 @@ const leavingNow = (state: VaultState, entryId: Uint8Array): MovingEntry | undef
   const content = leaving(state.device, entryId, pastExposures(state.vault.entries));
   const version = state.device.known.get(idKey(entryId))?.version;
   if (!content || version === undefined) return undefined;
-  const queued = queuedFor(state, entryId);
-  return { entryId, to: randomBytes(16), content, version, queued };
+  return { entryId, to: randomBytes(16), content, version };
 };
-const queuedFor = (state: VaultState | undefined, entryId: Uint8Array) =>
-  state?.device.queue.find((op) => idKey(op.entryId) === idKey(entryId));
 
 /** How the entry in the old vault ended; gone: under a tombstone found there, not written now */
 type Ending = "ended" | "kept" | "gone";
@@ -82,16 +79,14 @@ const isGone = (device: Device | undefined, entryId: Uint8Array) =>
 
 /**
  * Tombstones in the old vault, each for the very version that moved: what someone wrote to an entry
- * since stays there, and so does a change on its way. Says how each ended. Whose tombstone one
- * is that was there already cannot be told for sure: this account's devices sign alike, a rotation
+ * since stays there; a change that comes after finds the entry gone, and its person is told. Says how
+ * each ended. Whose tombstone one is that was there already cannot be told for sure: this account's devices sign alike, a rotation
  * signs anew, and an answer lost before a restart is forgotten. So the copy is never taken back.
  */
 const endOld = async (deps: StoreAccess, fromIdText: string, moved: readonly MovingEntry[]) => {
   const already = deps.current(fromIdText);
   const due = moved.filter(
-    (one) =>
-      already?.device.known.get(idKey(one.entryId))?.version === one.version &&
-      queuedFor(already, one.entryId) === one.queued,
+    (one) => already?.device.known.get(idKey(one.entryId))?.version === one.version,
   );
   const ids = due.map((one) => one.entryId);
   const removed = await deps.writeNow(fromIdText, ids, (device) =>

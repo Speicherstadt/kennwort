@@ -91,11 +91,10 @@ export const fileField = (content: EntryContent, fieldId: string): Field | undef
 
 type Saved = { ok: true; value: string } | { ok: false; error: SaveError };
 
-/** The content as the next sync would write it; none for an entry that is gone or about to be */
+/** The content the device knows; none for an entry that is gone */
 const contentNow = (device: Device, entryId: Uint8Array) => {
   const known = device.known.get(idKey(entryId));
-  const queued = device.queue.find((op) => idKey(op.entryId) === idKey(entryId));
-  return known?.gone || queued?.gone ? undefined : (queued?.content ?? known?.content);
+  return known?.gone ? undefined : known?.content;
 };
 
 export const entryFiles = (writeEntry: WriteEntry) => {

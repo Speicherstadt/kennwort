@@ -15,7 +15,6 @@ import {
   isAttachment,
   marksOf,
   moveOn,
-  type Pending,
   type Pulled,
   purgeVersion,
   withMarks,
@@ -70,9 +69,13 @@ export type FileCarrier = {
  */
 const OPEN_UPLOADS = 10;
 
-/** The entry as the device knew it when the move began: its version and the change on its way then */
-export type Seen = { version: number; queued: Pending | undefined };
-export type MovingEntry = { entryId: Uint8Array; to: Uint8Array; content: EntryContent } & Seen;
+/** The entry as the device knew it when the move began */
+export type MovingEntry = {
+  entryId: Uint8Array;
+  to: Uint8Array;
+  content: EntryContent;
+  version: number;
+};
 type Deps = {
   writeNow: WriteNow;
   current: (vaultIdText: string) => VaultState | undefined;
@@ -93,8 +96,6 @@ export type Arrival =
 
 const knownOf = (state: VaultState | undefined, entryId: Uint8Array) =>
   state?.device.known.get(idKey(entryId));
-const queuedOf = (state: VaultState | undefined, entryId: Uint8Array) =>
-  state?.device.queue.find((op) => idKey(op.entryId) === idKey(entryId));
 
 /** All an entry says but its marks, which any write may add to (P-11), whatever order its parts are in */
 const said = ({ toChange: _, ...content }: EntryContent) =>
@@ -145,10 +146,7 @@ const checkSource = async (deps: Deps, from: string, entry: MovingEntry) => {
   if (!before || !(await deps.pullNow(before))) return "unreachable";
   const now = deps.current(from);
   if (knownOf(now, entry.entryId)?.gone) return "gone";
-  return knownOf(now, entry.entryId)?.version === entry.version &&
-    queuedOf(now, entry.entryId) === entry.queued
-    ? undefined
-    : "changed";
+  return knownOf(now, entry.entryId)?.version === entry.version ? undefined : "changed";
 };
 
 /** The entry in the target: written version by version by this device alone, or not at all */

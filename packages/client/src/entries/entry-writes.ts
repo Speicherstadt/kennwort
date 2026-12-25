@@ -97,7 +97,7 @@ export const entryWrites = (
      * The entry written anew under a new entry key, to revoke a share (P-10); gives that key and the
      * version, which the remaining shares are made again with. If it could not be stored,
      * the revoke is not done and is asked again as a whole, never finished later by another save
-     * without making the other shares again (withoutRekey in write-now.ts).
+     * without making the other shares again.
      */
     rekey: async (vaultIdText: string, entryIdText: string): Promise<Saved<Rekeyed>> => {
       const entryId = bytes(16).safeParse(entryIdText);

@@ -99,7 +99,7 @@ describe("an entry another device moved or deleted before", () => {
     expect(await w.found(w.buero)).toEqual([]);
   });
 
-  it("attack: keeps a change that was on its way from this device alone", async () => {
+  it("tells a change on its way that both moves were first", async () => {
     const w = await ready();
     const push = w.holdNextPush(w.buero);
     const change = w.store.save(w.buero, login("Sparkasse neu"), w.bank);
@@ -108,7 +108,7 @@ describe("an entry another device moved or deleted before", () => {
     expect(await w.moved([w.bank])).toMatchObject({ gone: [w.bank] });
     push.release();
     expect(await change).toEqual({ ok: false, error: "gone" });
-    expect(await w.found(w.books)).toEqual(["Sparkasse", "Sparkasse neu"]);
+    expect(await w.found(w.books)).toEqual(["Sparkasse", "Sparkasse"]);
   });
 });
 

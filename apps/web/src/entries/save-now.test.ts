@@ -1,7 +1,8 @@
 import { loginOf } from "@kennwort/client/entries/entries.ts";
 import { newTries, saveTry } from "@kennwort/client/entries/save-tries.ts";
 import type { EntryContent } from "@kennwort/core";
-import { expect, it } from "vitest";
+import { flush } from "solid-js";
+import { expect, it, vi } from "vitest";
 import { login, twoVaults } from "./entry-store-move.test-kit.ts";
 
 // A save happens now or not at all (docs/plan.md, “Readable offline”: no queue): what was reported
@@ -79,4 +80,93 @@ it("a new password whose answer was lost, tried again, is no conflict with itsel
   const now = (await w.onServer()).find((e) => e.idText === w.bank)?.content;
   expect(now && loginOf(now).password).toBe("Neu-2028!");
   expect(now?.history.map((h) => h.value)).toEqual(["Neu-2027!"]);
+});
+
+/** Each push to Büro waits until it is told how it ends: it arrives, or it never does */
+const heldPushes = (w: Awaited<ReturnType<typeof setup>>) => {
+  const server = w.byVault.get(w.buero);
+  if (!server) throw new Error("no server");
+  const { push } = server;
+  const gates: PromiseWithResolvers<"ok" | "fail">[] = [];
+  server.push = (async (record: Parameters<typeof push>[0]) => {
+    const gate = Promise.withResolvers<"ok" | "fail">();
+    gates.push(gate);
+    if ((await gate.promise) === "fail") throw new TypeError("Failed to fetch");
+    return push(record);
+  }) as unknown as typeof push;
+  const sent = (count: number) => vi.waitFor(() => expect(gates.length).toBe(count));
+  const end = (index: number, how: "ok" | "fail") => gates[index]?.resolve(how);
+  const release = () => {
+    server.push = push;
+    for (const gate of gates) gate.resolve("ok");
+  };
+  return { sent, end, release };
+};
+
+it.each(["fail", "ok"] as const)(
+  "a form's save beside a favorite that ends with %s",
+  async (how) => {
+    const w = await setup();
+    const opened = w.store.entries().find((e) => e.idText === w.bank);
+    const pushes = heldPushes(w);
+    const favorite = w.store.save(w.buero, { ...login("Sparkasse"), favorite: false }, w.bank);
+    await pushes.sent(1);
+    const form = w.store.save(w.buero, login("Neu"), w.bank, opened);
+    await pushes.sent(2);
+    pushes.end(0, how);
+    expect((await favorite).ok).toBe(how === "ok");
+    pushes.release();
+    expect((await form).ok).toBe(true);
+    // Only what was told as saved is there: the failed favorite did not go along with the form
+    const now = (await w.onServer()).find((e) => e.idText === w.bank)?.content;
+    expect([now?.title, now?.favorite]).toEqual(["Neu", how === "fail"]);
+  },
+);
+
+it("a write that never ends holds back no other one, of the same entry neither", async () => {
+  const w = await setup();
+  const pushes = heldPushes(w);
+  void w.store.save(w.buero, { ...login("Sparkasse"), favorite: false }, w.bank);
+  await pushes.sent(1);
+  const form = w.store.save(w.buero, login("Neu"), w.bank);
+  await pushes.sent(2);
+  pushes.end(1, "ok");
+  expect((await form).ok).toBe(true);
+});
+
+it("a change that fails while its entry moves leaves it in the new vault only", async () => {
+  const w = await setup();
+  const pushes = heldPushes(w);
+  const change = w.store.save(w.buero, login("Neu"), w.bank);
+  await pushes.sent(1);
+  await w.store.pullVault(w.books);
+  const target = w.holdNextPush(w.books);
+  const moving = w.store.moveEntries(w.buero, [w.bank], w.books);
+  await target.sent;
+  pushes.end(0, "fail");
+  expect((await change).ok).toBe(false);
+  pushes.release();
+  target.release();
+  expect(await moving).toMatchObject({ ok: true, value: { notDeleted: [], gone: [] } });
+  const fresh = await w.open();
+  expect(w.inVault(fresh, w.books)).toEqual(["Sparkasse"]);
+  expect(w.inVault(fresh, w.buero)).toEqual(["Großhandel Portal", "Telekom"]);
+});
+
+it("a colleague's new password stays, the own one is kept, and saved anew it counts", async () => {
+  const w = await setup();
+  const colleague = await w.open();
+  const stored = () => w.store.entries().find((e) => e.idText === w.bank);
+  const opened = stored();
+  const anna = withNew("Anna-2028!", { count: 0 })(opened?.content);
+  expect((await colleague.save(w.buero, anna, w.bank)).ok).toBe(true);
+  const make = withNew("Jonas-2028!", { count: 1 });
+  const first = await saveTry(w.store, newTries(), w.buero, opened, make);
+  expect(first.saved.ok && loginOf(first.saved.content).password).toBe("Anna-2028!");
+  expect(first.saved.ok && first.saved.content.history.map((h) => h.value)).toContain(
+    "Jonas-2028!",
+  );
+  flush();
+  const second = await saveTry(w.store, newTries(), w.buero, stored(), make);
+  expect(second.saved.ok && loginOf(second.saved.content).password).toBe("Jonas-2028!");
 });

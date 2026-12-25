@@ -7,8 +7,7 @@ import type { EditBase, EntryContent, EntryRecord, SyncServer } from "@kennwort/
 import { constantTimeEqual } from "@kennwort/crypto";
 
 /**
- * The record a save sent last, and what the form held then: without others' changes, and without a
- * change to the entry that was on its way from this device at the same time
+ * The record a save sent last, and what the form held then: without others' changes
  */
 export type Unanswered = { record: EntryRecord; content: EntryContent };
 

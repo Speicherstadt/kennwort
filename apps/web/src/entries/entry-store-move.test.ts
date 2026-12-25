@@ -176,7 +176,7 @@ describe("moving entries to another vault", () => {
     expect(w.byVault.get(w.buero)?.pull().some(isTombstone)).toBe(false);
   });
 
-  it("moves the change that is on its way, not the version the server has", async () => {
+  it("moves the version the server has, and tells a change still on its way that the entry is gone", async () => {
     const w = await twoVaults();
     const changed = { ...login("Sparkasse"), favorite: false, tags: ["Neu"] };
     const push = w.holdNextPush(w.buero);
@@ -187,7 +187,7 @@ describe("moving entries to another vault", () => {
     expect(await change).toEqual({ ok: false, error: "gone" });
     if (!moved.ok) throw new Error(moved.error);
     const there = w.store.entries().find((e) => e.idText === moved.value.moved[0]?.to);
-    expect(there?.content).toEqual(changed);
+    expect(there?.content).toEqual(login("Sparkasse"));
     expect(w.inVault(w.store, w.buero)).toEqual(["Großhandel Portal", "Telekom"]);
   });
 });

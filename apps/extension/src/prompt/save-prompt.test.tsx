@@ -35,12 +35,17 @@ vi.mock("@kennwort/client/entries/entry-store.ts", () => ({
         ok: true,
         value: opened,
       }),
-      save: async (vaultIdText: string, content: StoredEntry["content"], idText?: string) => {
-        const saved = await loaded.save(vaultIdText, content, idText);
+      save: async (
+        vaultIdText: string,
+        content: StoredEntry["content"],
+        idText?: string,
+        from?: unknown,
+      ) => {
+        const saved = { content, ...(await loaded.save(vaultIdText, content, idText, from)) };
         if (saved.ok)
           setEntries([
             ...entries().filter((e) => e.idText !== idText),
-            { idText: saved.value, vaultIdText, role: "edit", version: 1, content },
+            { idText: saved.value, vaultIdText, role: "edit", version: 1, content: saved.content },
           ]);
         return saved;
       },
@@ -227,6 +232,24 @@ describe("the save prompt", () => {
     expect(content.history).toEqual([
       expect.objectContaining({ fieldId: "password", value: "Kupfer-Rohr-17!" }),
     ]);
+    expect(document.body.textContent).toContain("Aktualisiert.");
+  });
+
+  it("says when someone else's new password stays, and puts this one in place on another click", async () => {
+    loaded.entries = [stored("buero", "Kupfer-Rohr-17!")];
+    const { types } = await show();
+    const theirs = stored("buero", "Anna-2028!").content;
+    loaded.save = vi.fn(async () => ({ ok: true, value: "portal", content: theirs }));
+    await click("Aktualisieren");
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain("Jemand anderes");
+    expect(document.body.textContent).not.toContain("Aktualisiert.");
+    expect(types()).not.toContain("prompt-close");
+    loaded.save.mockImplementation(async () => ({ ok: true, value: "portal" }));
+    await click("Aktualisieren");
+    // From the entry as it is now, so the sync does not take theirs for a conflict again
+    const [, content, , from] = loaded.save.mock.calls[1] as unknown as StoredEntry["content"][];
+    expect(from).toMatchObject({ content: theirs });
+    expect(content?.history).toContainEqual(expect.objectContaining({ value: "Anna-2028!" }));
     expect(document.body.textContent).toContain("Aktualisiert.");
   });
 

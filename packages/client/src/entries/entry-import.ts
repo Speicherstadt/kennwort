@@ -3,7 +3,7 @@
  * entry (encrypted, signed and bound to entry, vault and version, P-09), but in one sync. A code
  * from an authenticator app can instead go into the field „Einmalcode“ of a login already there
  * (K-503 Teil 2): a new version of that login, built from the content as the device has it at that
- * moment, so a change on its way stays in, and refused when the login has another code by then. What
+ * moment, and refused when the login has another code by then. What
  * the server did not take is not written later either (write-now.ts): an import that stopped must not
  * finish behind the person's back with entries they were told were not imported. The files the content
  * names do not come along: they are sealed for the entry they lay in (F-16, #195). An import that
@@ -35,7 +35,7 @@ export type ImportWrite =
   | { kind: "new"; content: EntryContent; withFiles?: NewWithFiles | undefined }
   | { kind: "code"; entryIdText: string; totp: string };
 
-/** The content an entry has on the device now: its change on its way, or what was synced */
+/** The content the login has, with what an earlier write of the same import makes of it */
 const contentNow = (device: Device, entryId: Uint8Array) =>
   device.queue.find((op) => idKey(op.entryId) === idKey(entryId))?.content ??
   device.known.get(idKey(entryId))?.content;

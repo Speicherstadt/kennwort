@@ -30,7 +30,7 @@ import {
 import { createSignal } from "solid-js";
 import { type Writing, writing } from "../session/closing.ts";
 import type { Vault } from "../vaults/vaults.ts";
-import { withPulled, withSynced } from "./device-merge.ts";
+import { withPulled } from "./device-merge.ts";
 import { entryFiles } from "./entry-files.ts";
 import { entryImport } from "./entry-import.ts";
 import { entryLive } from "./entry-live.ts";
@@ -105,15 +105,12 @@ const contextOf = (session: Session, vault: Vault, trust: Trust): SyncContext | 
   };
 };
 
-/**
- * Syncs the device a change makes of the vault's state; why not, or what was sent and came back.
- * `only`: the entries whose changes go, while those of other writes on their way go with theirs
- */
+/** Syncs what a change makes of the vault's device; why not, or what came back */
 export type SyncDevice = (
   state: VaultState,
   change: (device: Device) => Device,
-  options?: { sending?: Sending | undefined; only?: ReadonlySet<string> },
-) => Promise<"locked" | "unreachable" | { queued: Device; synced: Pulled }>;
+  sending?: Sending,
+) => Promise<"locked" | "unreachable" | Pulled>;
 
 /** Pulling and syncing one vault under its context as things are now; nothing while locked */
 const vaultSync = (deps: {
@@ -150,37 +147,28 @@ const vaultSync = (deps: {
   };
 
   /**
-   * Syncs the device a change makes of the vault's state and keeps what it then knows. While it runs
-   * the change is in the device's queue, for another write to build on; after it nothing waits,
-   * stored or not. A lock meanwhile leaves it two seconds (closing.ts)
+   * Syncs what a change makes of the vault's device and keeps what the device then knows. The change
+   * itself is never in the vault's state: stored or not, nothing of it waits. A lock meanwhile leaves
+   * it two seconds (closing.ts)
    */
-  const syncDevice: SyncDevice = async (state, change, options = {}) => {
+  const syncDevice: SyncDevice = async (state, change, sending) => {
     const opened = session.opened();
-    return opened ? writing(opened, (write) => syncWhile(write, state, change, options)) : "locked";
-  };
-  const syncWhile = async (
-    write: Writing,
-    state: VaultState,
-    change: (device: Device) => Device,
-    { sending, only }: NonNullable<Parameters<SyncDevice>[2]>,
-  ): ReturnType<SyncDevice> => {
-    const open = openOf(state, write);
-    if (!open) return "locked";
-    const { ctx, server } = open;
-    const changed = change(state.device);
-    update(state.vault.idText, (s) => ({ ...s, device: changed }));
-    const queue = changed.queue.filter((op) => !only || only.has(idKey(op.entryId)));
-    const queued = { ...changed, queue };
-    const synced = await sync(queued, telling(server, sending), ctx, write.ended).catch(
-      () => undefined,
-    );
-    update(state.vault.idText, (s) => ({
-      ...s,
-      device: withSynced(s.device, queued, synced?.device),
-      answered: s.answered || synced !== undefined,
-    }));
-    if (!synced) return write.ended() ? "locked" : "unreachable";
-    return { queued, synced };
+    if (!opened) return "locked";
+    return writing(opened, async (write) => {
+      const open = openOf(state, write);
+      if (!open) return "locked";
+      const server = telling(open.server, sending);
+      const synced = await sync(change(state.device), server, open.ctx, write.ended).catch(
+        () => undefined,
+      );
+      if (!synced) return write.ended() ? "locked" : "unreachable";
+      update(state.vault.idText, (s) => ({
+        ...s,
+        device: withPulled(s.device, synced.device),
+        answered: true,
+      }));
+      return synced;
+    });
   };
   return { pullNow, syncDevice, serverNow: openOf };
 };

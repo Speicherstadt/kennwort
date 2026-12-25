@@ -74,7 +74,7 @@ it("brings everything, the marks under the files' new IDs, and no files removed 
     files,
     from,
     target,
-    { entryId, to, content, version: 3, queued: undefined },
+    { entryId, to, content, version: 3 },
   );
   expect(arrival).toBe("ended");
   expect(written).toEqual([

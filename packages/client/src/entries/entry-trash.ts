@@ -38,22 +38,6 @@ type Deps = {
   serverNow: (state: VaultState) => { server: SyncServer } | undefined;
 };
 
-/**
- * A tombstone for the entry only while it is still the version found due: whoever took it out of
- * the trash while the server was asked keeps it, also while that change waits to be sent
- */
-const purgeDue = (device: Device, { entryId, version }: Known) => {
-  const waiting = device.queue.find((op) => idKey(op.entryId) === idKey(entryId));
-  return waiting && !waiting.gone ? device : purgeVersion(device, entryId, version);
-};
-
-/** The device without tombstones on their way for these entries: a restore must not send one too */
-const withoutTombstones = (device: Device, entryIds: readonly Uint8Array[]): Device => {
-  const ids = new Set(entryIds.map(idKey));
-  const queue = device.queue.filter((op) => !(op.gone && ids.has(idKey(op.entryId))));
-  return queue.length === device.queue.length ? device : { ...device, queue };
-};
-
 export const entryTrash = ({ writeEntry, writeNow, states, serverNow }: Deps) => {
   /**
    * Queues what `change` makes of the entry and syncs it. Not saved when there was nothing to
@@ -102,7 +86,7 @@ export const entryTrash = ({ writeEntry, writeNow, states, serverNow }: Deps) =>
       write(vaultIdText, entryIdText, (d, id) => trash(d, id, seconds()), false),
     /** Takes the entry out of the trash */
     restoreEntry: (vaultIdText: string, entryIdText: string) =>
-      write(vaultIdText, entryIdText, (d, id) => restore(withoutTombstones(d, [id]), id), false),
+      write(vaultIdText, entryIdText, (d, id) => restore(d, id), false),
     /** Deletes the entry for good; another device may have done so already */
     purgeEntry: (vaultIdText: string, entryIdText: string) =>
       write(vaultIdText, entryIdText, purge, true),
@@ -122,7 +106,10 @@ export const entryTrash = ({ writeEntry, writeNow, states, serverNow }: Deps) =>
         const due = await alsoByServer(state, expired);
         const ids = due.map((known) => known.entryId);
         if (due.length === 0) continue;
-        await writeNow(state.vault.idText, ids, (device) => due.reduce(purgeDue, device));
+        // Only the version found due: whoever took it out of the trash meanwhile keeps it
+        await writeNow(state.vault.idText, ids, (device) =>
+          due.reduce((d, known) => purgeVersion(d, known.entryId, known.version), device),
+        );
       }
     },
   };

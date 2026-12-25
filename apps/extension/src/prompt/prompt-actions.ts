@@ -42,7 +42,7 @@ export type PromptActionDeps = {
 export const createPromptActions = (deps: PromptActionDeps) => {
   const [busy, setBusy] = createSignal(false);
   /** What this prompt saves, however often it takes until the server answers */
-  const tries = newTries();
+  const saving = { tries: newTries() };
   let running = false;
 
   /** Runs a write after a click that counts; says why not otherwise */
@@ -67,7 +67,7 @@ export const createPromptActions = (deps: PromptActionDeps) => {
       act(event, async () => {
         if (!deps.store) return deps.onNote(m.save_prompt_failed());
         const make = () => newLogin(deps.capture);
-        const { saved } = await saveTry(deps.store, tries, vaultIdText, undefined, make);
+        const { saved } = await saveTry(deps.store, saving.tries, vaultIdText, undefined, make);
         if (saved.ok) return deps.onDone(m.save_prompt_saved());
         deps.onNote(errorText(saved.error));
       }),
@@ -77,9 +77,14 @@ export const createPromptActions = (deps: PromptActionDeps) => {
         if (!deps.store || !stored) return deps.onNote(m.save_prompt_failed());
         const make = (from = stored.content) =>
           withPassword(from, deps.capture.password, Date.now());
-        const { saved } = await saveTry(deps.store, tries, stored.vaultIdText, stored, make);
-        if (saved.ok) return deps.onDone(m.save_prompt_updated());
-        deps.onNote(errorText(saved.error));
+        const { saved } = await saveTry(deps.store, saving.tries, stored.vaultIdText, stored, make);
+        if (!saved.ok) return deps.onNote(errorText(saved.error));
+        const now = saved.content.fields.find((field) => field.id === "password")?.value;
+        if (now === deps.capture.password) return deps.onDone(m.save_prompt_updated());
+        // Someone else's new password was first and stays (P-21). Another click is a new change to
+        // the entry as it is now, so it puts this one in place
+        saving.tries = newTries();
+        deps.onNote(m.save_prompt_other());
       }),
     never: (event: Event) =>
       act(event, async () => {

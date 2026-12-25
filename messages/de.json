@@ -732,6 +732,7 @@
   "save_prompt_read_only": "Diesen Eintrag darfst du nur lesen, Kennwort kann das neue Passwort nicht speichern.",
   "save_prompt_rotation_due": "In diesem Tresor steht ein Schlüsselwechsel aus. Bis ein Verwalter ihn macht, kann dort niemand etwas ändern.",
   "save_prompt_no_vault": "Es gibt keinen Tresor, in den du speichern darfst.",
+  "save_prompt_other": "Jemand anderes hat das Passwort inzwischen geändert, und das gilt jetzt. Deins ist im Eintrag mit gespeichert. Klick noch einmal auf „Aktualisieren“, wenn deins gelten soll.",
   "save_prompt_failed": "Nicht gespeichert. Versuch es noch einmal.",
   "save_prompt_unverified": "Dieser Browser kann nicht bestätigen, dass die Leiste sichtbar ist. Speichere das Login in der Web-App.",
   "prompt_frame": "Kennwort-Leiste",

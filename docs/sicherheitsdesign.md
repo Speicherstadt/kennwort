@@ -1915,8 +1915,8 @@ signature = F-03(author, "entry", vault ID, entry ID, version, epoch, SHA-512/25
   and demoting to “read” rewrite it like every entry.
 - **Moving** to another vault is a new entry there and a tombstone here, in
   this order (`packages/client/src/entries/entry-move.ts`): the client seals the
-  content that the next sync would write in the old vault (a change on its way, otherwise the
-  known version; `leaving` in `packages/core/src/sync/move.ts`) under a new EK and the
+  content the device knows of the entry in the old vault (a change still on its way is not part of
+  it; `leaving` in `packages/core/src/sync/move.ts`) under a new EK and the
   VKₑ of the target, with a **new entry ID** (an ID does not come back after its tombstone,
   so otherwise an entry could never move back), and writes the tombstone in the old vault only when the
   target's server has accepted it. The change marks according to
@@ -2124,7 +2124,7 @@ afterwards, and the change marks make sure that what they could read gets change
    old EKs; with them they read no later version, nor the changed password.
 4. **Change marks**: if the new version replaces one from an epoch whose key
    the person had, the client marks every secret field (kind `secret` or `totp` with a value) that
-   still has the value of that version “To change”; a password that a change on its way sets
+   still has the value of that version “To change”; a password that a change made since sets
    anew the person has never seen. The mark is in the content of the entry (P-09), so it is encrypted, signed with every
    version and visible to all members; the server cannot remove it
    unnoticed:
@@ -2235,7 +2235,7 @@ left. The server stand-in answers the same (contract `sync/test/rotation-contrac
    without a change is caught up on later by the manager's client. After that it seals the name of the vault
    under VKₑ₊₁; until then every client reads a name with the key of the name's own epoch.
 2. It reloads the vault, fetches the entries from the server and rewrites every one that is still in an
-   earlier epoch, and every change on its way (`rotateEntries`); what is already in the
+   earlier epoch (`rotateEntries`); what is already in the
    current epoch gets no new version.
 3. It rewraps the shares of the rewritten entries (P-10), but none from or to
    anyone who has left the vault or the company, even if the server still lists them.
@@ -3706,7 +3706,8 @@ the same.
 Merging means three-way against the state from which the change started; for a form, that is the state it opened
 with, not one the device fetched since. If a form's save got no answer, the next one starts from that
 save, provided the server has the very record this device sent (told by its signature), also
-below a later version. A change still waiting for the same entry goes out together with the form's. What only one side
+below a later version. Another change to the same entry on its way at that moment is a save of its
+own: if it fails, it does not go out with the form's. What only one side
 changed applies; if both changed the same field differently, the value that is already
 on the server stays, and one's own goes into the entry's earlier values. If one's own side also
 changed the field's name or type, one's own field stays next to it as a separate field;
