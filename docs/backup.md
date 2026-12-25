@@ -31,8 +31,8 @@ The first backup is made one minute after the start, then one per interval, coun
 backup, also across a restart. The files are called `kennwort-<YYYYMMDD>T<hhmmss>Z.db`
 (time in UTC) and are built and checked like those of [`backup`](#backup-von-hand). The server
 deletes only files with exactly this name directly in the directory; everything else there is left alone.
-While a backup is being made, the server briefly answers no requests: a moment with the databases of
-small businesses.
+The server makes them in a process of its own and keeps answering meanwhile; only one runs at a
+time. If the server stops during a backup, the unfinished file goes before the next one.
 
 The directory belongs on a **different disk** from the database; a backup in the same
 volume survives an error in the database, but not the loss of the volume. The server must

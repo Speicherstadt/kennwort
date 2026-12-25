@@ -193,6 +193,8 @@ describe("parseCommand", () => {
     expect(parseCommand(["backup", "/data/b.db"])).toEqual({ kind: "backup", file: "/data/b.db" });
     expect(parseCommand(["restore", "b.db"])).toEqual({ kind: "restore", file: "b.db" });
     expect(parseCommand(["verify", "b.db"])).toEqual({ kind: "verify", file: "b.db" });
+    // What the server starts for its own backups (backup-process.ts)
+    expect(parseCommand(["copy", "b.db"])).toEqual({ kind: "copy", file: "b.db" });
   });
 
   it("shows the usage for anything else", () => {
