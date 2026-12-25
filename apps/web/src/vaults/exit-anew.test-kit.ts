@@ -20,7 +20,7 @@ import { catchUp, type ExitDeps } from "./exit.ts";
 export type World = Awaited<ReturnType<typeof annaInBuero>>;
 
 const NEW_PASSWORD = "Anna-2026!";
-const HER_ENTRY = { ...sparkasseLogin, title: "Lieferant" };
+const HER_ENTRY = { ...sparkasseLogin, title: "Lieferant" }; // i18n-ignore: test data
 const herEntryId = new Uint8Array(16).fill(0x5a);
 
 const server = (w: World) => w.syncOf(w.vault.ring.vaultId);
