@@ -1,72 +1,130 @@
 /**
  * The passphrase is forgotten (P-12): the Recovery Key from the kit opens the account, the user
- * chooses a new passphrase and gets a new kit; the old Recovery Key no longer signs in.
+ * chooses a new passphrase and gets a new kit; the old Recovery Key no longer signs in. The new kit is
+ * on screen from the moment it is sent, and stays if the server's answer is missing (issue #322).
  */
 import { parseRecoveryKey } from "@kennwort/crypto";
 import { Button, Input, m, verbatim } from "@kennwort/ui";
 import { createSignal, Show, untrack } from "solid-js";
 import type { Navigation } from "../navigation.ts";
+import type { RecoverError } from "../session/recover.ts";
 import type { NewKeys, Session } from "../session/session.ts";
 import { Card, errorText, passphraseProblem } from "./form.tsx";
-import { MadeKit } from "./kit.tsx";
+import { KitContent, MadeKit } from "./kit.tsx";
 import { PassphraseFields } from "./setup-page.tsx";
 
-export const RecoverPage = (props: { nav: Navigation; session: Session }) => {
-  const [accountId, setAccountId] = createSignal(
-    // Read once: the field starts with the account this device knows
-    untrack(() => props.session.device()?.accountId ?? ""),
-  );
+const recoverErrorText = (error: RecoverError) =>
+  error === "not-taken"
+    ? m.recover_not_taken()
+    : error === "unconfirmed"
+      ? m.recover_unconfirmed()
+      : errorText(error);
+
+/** The new kit, and whether it counts: sent, answered by nobody, or taken and the account open */
+type Made = { keys: NewKeys; stand: "sent" | "unconfirmed" | "open" };
+
+/** The kit before the server confirmed it; nothing is open, so no lock takes it away */
+const UnconfirmedKit = (props: { made: Made; onDone: () => void }) => (
+  <>
+    <Show when={props.made.stand === "sent"}>
+      <p role="status" class="text-[13px]">
+        {m.recover_waiting()}
+      </p>
+    </Show>
+    <KitContent
+      keys={props.made.keys}
+      company={undefined}
+      remembered
+      onDone={props.made.stand === "sent" ? undefined : props.onDone}
+    />
+  </>
+);
+
+const RecoverForm = (props: {
+  /** The account this device knows */
+  known: string;
+  busy: boolean;
+  onError: (text: string) => void;
+  onSend: (recoveryKey: Uint8Array, accountId: string, passphrase: string) => void;
+}) => {
+  const [accountId, setAccountId] = createSignal(untrack(() => props.known));
   const [recoveryKey, setRecoveryKey] = createSignal("");
   const [passphrase, setPassphrase] = createSignal({ value: "", repeated: "" });
+  const submit = (event: SubmitEvent) => {
+    event.preventDefault();
+    if (accountId().trim() === "") return props.onError(errorText("account-missing"));
+    if (recoveryKey().trim() === "") return props.onError(errorText("recovery-key-missing"));
+    const key = parseRecoveryKey(recoveryKey());
+    if (!key.ok) return props.onError(errorText("wrong-recovery-key"));
+    const problem = passphraseProblem(passphrase().value, passphrase().repeated);
+    if (problem) return props.onError(errorText(problem));
+    props.onSend(key.value, accountId().trim(), passphrase().value);
+  };
+  return (
+    <form class="grid gap-4" onSubmit={submit}>
+      <Input
+        label={m.unlock_account()}
+        value={accountId()}
+        autocomplete="username"
+        {...verbatim}
+        onInput={(event) => setAccountId(event.currentTarget.value)}
+      />
+      <Input
+        label={m.kit_recovery_key()}
+        autocomplete="off"
+        {...verbatim}
+        onInput={(event) => setRecoveryKey(event.currentTarget.value)}
+      />
+      <PassphraseFields fresh onInput={(value, repeated) => setPassphrase({ value, repeated })} />
+      <Button type="submit" variant="primary" disabled={props.busy}>
+        {props.busy ? m.working() : m.recover_submit()}
+      </Button>
+    </form>
+  );
+};
+
+export const RecoverPage = (props: { nav: Navigation; session: Session }) => {
   const [error, setError] = createSignal<string>();
   const [busy, setBusy] = createSignal(false);
-  const [keys, setKeys] = createSignal<NewKeys>();
-  const submit = async (event: SubmitEvent) => {
-    event.preventDefault();
-    if (accountId().trim() === "") return setError(errorText("account-missing"));
-    if (recoveryKey().trim() === "") return setError(errorText("recovery-key-missing"));
-    const key = parseRecoveryKey(recoveryKey());
-    if (!key.ok) return setError(errorText("wrong-recovery-key"));
-    const problem = passphraseProblem(passphrase().value, passphrase().repeated);
-    if (problem) return setError(errorText(problem));
+  const [made, setMade] = createSignal<Made>();
+  const send = async (recoveryKey: Uint8Array, accountId: string, passphrase: string) => {
     setBusy(true);
-    const result = await props.session.recover(key.value, passphrase().value, accountId().trim());
+    const show = (keys: NewKeys) => {
+      setError(undefined);
+      setMade({ keys, stand: "sent" });
+    };
+    const result = await props.session.recover(recoveryKey, passphrase, accountId, show);
     setBusy(false);
-    if (result.ok) setKeys(result.value);
-    else setError(errorText(result.error));
+    if (result.ok) return setMade({ keys: result.value, stand: "open" });
+    setError(recoverErrorText(result.error));
+    setMade((sent) =>
+      sent && result.error === "unconfirmed" ? { ...sent, stand: "unconfirmed" } : undefined,
+    );
   };
   return (
     <Show
-      when={keys()}
+      when={made()?.stand === "open" ? made() : undefined}
       fallback={
-        <Card title={m.recover_title()} error={error()}>
-          <p class="text-[13px] text-muted-foreground">{m.recover_text()}</p>
-          <form class="grid gap-4" onSubmit={submit}>
-            <Input
-              label={m.unlock_account()}
-              value={accountId()}
-              autocomplete="username"
-              {...verbatim}
-              onInput={(event) => setAccountId(event.currentTarget.value)}
-            />
-            <Input
-              label={m.kit_recovery_key()}
-              autocomplete="off"
-              {...verbatim}
-              onInput={(event) => setRecoveryKey(event.currentTarget.value)}
-            />
-            <PassphraseFields
-              fresh
-              onInput={(value, repeated) => setPassphrase({ value, repeated })}
-            />
-            <Button type="submit" variant="primary" disabled={busy()}>
-              {busy() ? m.working() : m.recover_submit()}
-            </Button>
-          </form>
+        <Card title={made() ? m.kit_title() : m.recover_title()} error={error()}>
+          {/* Hidden while the kit waits: what was typed is still there if the server refuses */}
+          <Show when={made()?.stand !== "unconfirmed"}>
+            <div class="grid gap-5" hidden={made() !== undefined}>
+              <p class="text-[13px] text-muted-foreground">{m.recover_text()}</p>
+              <RecoverForm
+                known={props.session.device()?.accountId ?? ""}
+                busy={busy()}
+                onError={setError}
+                onSend={send}
+              />
+            </div>
+          </Show>
+          <Show when={made()}>
+            {(kit) => <UnconfirmedKit made={kit()} onDone={() => props.nav.go("/entries")} />}
+          </Show>
         </Card>
       }
     >
-      {(made) => <MadeKit keys={made()} session={props.session} nav={props.nav} />}
+      {(kit) => <MadeKit keys={kit().keys} session={props.session} nav={props.nav} />}
     </Show>
   );
 };

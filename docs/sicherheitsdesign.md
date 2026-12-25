@@ -2351,7 +2351,7 @@ printed or as a PDF, with company name (F-07 v2, “Own company” without it; t
 is shown as `R1-` and 52 characters of Crockford Base32 in groups of five with a check character (mod 37)
 that detects every single typo. It is generated on the device and never uploaded. Whoever uses the kit
 creates a new Recovery Key afterwards. Every page that shows a new kit takes it off the screen and out of
-the print sheet when the app locks, for good; whoever had not saved it renews the keys (below). If the device
+the print sheet when the app locks, for good (except an unconfirmed one, #322 below); whoever had not saved it renews the keys (below). If the device
 could not store account ID and Secret Key, the kit warns of that before.
 
 Passphrase forgotten: the device signs in with the Recovery Key ([P-02](#p-02-anmelden)), loads
@@ -2371,6 +2371,14 @@ state. The server takes all of it in one transaction or nothing:
 - only on the counter of the account state it holds (otherwise `409`; the device loads anew and starts
   over once on the newer state);
 - only with ciphertexts in the size of a wrapped AK.
+
+**Lost answer (#322).** The device shows the new kit before it sends anything: if the app is closed or
+the answer is lost, the new keys are nowhere else, and the old ones may no longer count. Without an answer
+it asks for the account's keys again (`sentWithoutAnswer` in `packages/client/src/account/passphrase.ts`): its own
+wrapped AK there means the new kit counts, another one that the old kit still does. If that stays open too,
+the account stays locked, AK is overwritten, and the page keeps the new kit with the advice to keep both.
+This unconfirmed kit stays until the person leaves the page, also past the lock time, because nothing is open that could
+lock, and without it there may be no way in. The device stores nothing of it.
 
 After that the old passphrase and the old Recovery Key no longer sign in. But AK stays the same,
 so that nothing else has to be rewrapped; whoever has kept the old recovery ciphertext –
