@@ -1,6 +1,6 @@
 import type { StoredEntry } from "@kennwort/client/entries/entries.ts";
 import type { Loaded, Vault } from "@kennwort/client/vaults/vaults.ts";
-import type { Certificate, EntryContent, MemberView } from "@kennwort/core";
+import { type Certificate, type EntryContent, idKey, type MemberView } from "@kennwort/core";
 import { describe, expect, it } from "vitest";
 import { customers, type HandoverDeps, handoverWrites, runHandover } from "./handover.ts";
 
@@ -204,5 +204,57 @@ describe("handing a vault over", () => {
     const old = { accountId: max, issuedAt: 1 } as unknown as Certificate;
     expect((await runHandover(d, handover, old, jonas)).ok).toBe(true);
     expect(added).toEqual([{ accountId: max }]);
+  });
+
+  it("keeps managing when the customer left right after they were added", async () => {
+    const { calls, deps: d } = leaving(4);
+    expect(await runHandover(d, handover, certificate, jonas)).toEqual({
+      ok: false,
+      step: "left",
+      vaultIdText: "neu",
+    });
+    expect(calls.filter((call) => /^(add|reduce)/.test(call))).toEqual(["add 3 2"]);
+  });
+
+  /** A second try with the vault the first one filled; `members` as its log names them */
+  const again = (members: [string, unknown][] = [], vaults = ["neu"]) => {
+    const { calls, deps: d } = deps();
+    const log = { members: new Map(members) };
+    const reload = async () => {
+      const now = await d.reload();
+      const all = now?.vaults.map((v) => ({ ...v, log })).filter((v) => vaults.includes(v.idText));
+      return now && ({ ...now, vaults: all } as Loaded);
+    };
+    const second = { ...handover, filledIdText: "neu" };
+    return { calls, done: () => runHandover({ ...d, reload }, second, certificate, jonas) };
+  };
+
+  it("hands over the vault of the first try, without a second one or its entries twice", async () => {
+    const { calls, done } = again();
+    expect(await done()).toEqual({ ok: true, value: { vaultIdText: "neu", written: 1 } });
+    expect(calls).toEqual(["reload", "add 1 2", "reload", "reduce 2 1", "reload"]);
+  });
+
+  it("adds nobody twice who manages the vault of the first try already", async () => {
+    const { calls, done } = again([[idKey(max), { role: "manage" }]]);
+    expect((await done()).ok).toBe(true);
+    expect(calls).toEqual(["reload", "reload", "reduce 2 1", "reload"]);
+  });
+
+  it("makes the vault anew when the one of the first try is gone", async () => {
+    const { calls, done } = again([], []);
+    expect((await done()).ok).toBe(false);
+    expect(calls).toContain("create Heizung Müller");
+  });
+
+  it("makes nothing while the vault of the first try cannot be looked up", async () => {
+    const { calls, deps: d } = deps({ reload: async () => undefined });
+    const second = { ...handover, filledIdText: "neu" };
+    expect(await runHandover(d, second, certificate, jonas)).toEqual({
+      ok: false,
+      step: "customer",
+      vaultIdText: "neu",
+    });
+    expect(calls).toEqual([]);
   });
 });

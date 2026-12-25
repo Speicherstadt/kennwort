@@ -3,6 +3,8 @@
 import { describe, expect, it } from "bun:test";
 import {
   addMember,
+  changeAccess,
+  changeRole,
   encodeBytes,
   makeShare,
   recordToWire,
@@ -12,7 +14,7 @@ import {
   toWire,
 } from "@kennwort/core";
 import { eq } from "drizzle-orm";
-import { accounts, entryShares, vaultKeys } from "../db/schema.ts";
+import { accounts, entryShares, rootGrants, vaultKeys } from "../db/schema.ts";
 import {
   createBuero,
   logOf,
@@ -30,12 +32,12 @@ const leave = async (w: Weber) => {
 };
 
 /** Jonas's vault „Büro“ and Anna's add to it, signed but not sent */
-const annaToBuero = async () => {
+const annaToBuero = async (role: "manage" | "edit" = "manage") => {
   const w = await weber();
   const { vault, vaultId } = await createBuero(w);
   const state = stateOf(w, vault.ring.vaultId, [vault.genesis]);
   if (!state.ok) throw new Error(state.error);
-  const access = { role: "manage" as const, validUntil: 0 };
+  const access = { role, validUntil: 0 };
   const added = addMember(w.jonas.signer, state.value, vault.ring, w.annaCert, access, NOW + 1);
   const add = () =>
     post(w, vaultId, { entry: toWire(added.entry), wrappedKey: encodeBytes(added.wrappedKey) });
@@ -66,6 +68,53 @@ describe("someone who left the company", () => {
     if (!state.ok) throw new Error(state.error);
     const entry = removeMember(w.jonas.signer, state.value, vault.ring.vaultId, w.annaId, NOW + 2);
     expect((await post(w, vaultId, { entry: toWire(entry) })).status).toBe(201);
+  });
+
+  /** Anna's new role in „Büro“, given after she left with the role she was added with */
+  const newRoleAfterLeaving = async (from: "manage" | "edit", to: "manage" | "read") => {
+    const { w, vault, vaultId, added, add } = await annaToBuero(from);
+    expect((await add()).status).toBe(201);
+    await leave(w);
+    const id = vault.ring.vaultId;
+    const state = stateOf(w, id, [vault.genesis, added.entry]);
+    if (!state.ok) throw new Error(state.error);
+    const access = { role: to, validUntil: 0 };
+    const entry = changeAccess(w.jonas.signer, state.value, id, w.annaId, access, NOW + 2);
+    const answer = await post(w, vaultId, { entry: toWire(entry) });
+    return { answer, log: await logOf(w, vaultId) };
+  };
+
+  it("does not become a manager of a vault they were in", async () => {
+    const { answer, log } = await newRoleAfterLeaving("edit", "manage");
+    expect(answer.status).toBe(400);
+    expect(await answer.json()).toEqual({ error: "left" });
+    expect(log).toHaveLength(2);
+  });
+
+  it("can still be taken down to reading", async () => {
+    const { answer, log } = await newRoleAfterLeaving("manage", "read");
+    expect(answer.status).toBe(201);
+    expect(log).toHaveLength(3);
+  });
+
+  it("gets no role in the company and no root key", async () => {
+    const { w } = await annaToBuero();
+    const root = w.o.owner.state.rootSecretKey;
+    if (!root) throw new Error("no root key");
+    await leave(w);
+    const { certificate, rootGrant } = changeRole(root, w.annaCert, "admin");
+    if (!rootGrant) throw new Error("no root grant");
+    const annaId = encodeBytes(w.annaId);
+    const answer = await w.o.setup.request(`/api/members/${annaId}/role`, {
+      method: "PUT",
+      token: w.o.token,
+      body: { certificate: toWire(certificate), rootGrant: encodeBytes(rootGrant) },
+    });
+    expect(answer.status).toBe(409);
+    expect(await answer.json()).toEqual({ error: "left" });
+    const { db } = w.o.setup;
+    expect(db.select().from(rootGrants).where(eq(rootGrants.accountId, annaId)).all()).toEqual([]);
+    expect(db.select().from(accounts).where(eq(accounts.id, annaId)).get()?.role).toBe("member");
   });
 
   it("gets no share", async () => {

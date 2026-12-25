@@ -132,7 +132,8 @@ const refusal = (
   const refused = chainRefusal(s.db, companyId, entry.vaultId, [...entries, entry], s.seconds());
   if (refused) return refused;
   // Whoever left can never use it, and a vault handed over to them has nobody left to manage it
-  if (entry.action === "add" && hasLeft(c, entry.accountId)) return "left";
+  const gives = entry.action === "add" || (entry.action === "role" && entry.role === "manage");
+  if (gives && hasLeft(c, entry.accountId)) return "left";
   return wrappedKeys && !keysFitMembers([...entries, entry], wrappedKeys) ? "invalid" : undefined;
 };
 

@@ -1350,8 +1350,8 @@ which starts over with it (`onFragment`). The new device polls every four second
 2. Adding: a manager checks the new member's certificate
    ([P-07](#p-07-firmen-wurzelschlussel-und-zertifikate)), wraps VKₑ to their X-Wing key
    (F-02) and signs a log entry with account, fingerprint, role (read, edit,
-   manage), optionally an expiry time, and the commitment to VKₑ. The server does not store an
-   `add` for an account that has left the company (400, `left`).
+   manage), optionally an expiry time, and the commitment to VKₑ. The server stores neither
+   an `add` nor a `role` with “manage” for an account that has left the company (400, `left`).
 3. The new member unwraps VKₑ and checks the commitment against the signed log entry of their
    epoch; a package that the server built with a key of its own does not match (E-16).
 4. Requesting access: the server only stores a request; only a manager carries out step 2.
@@ -1550,7 +1550,8 @@ has let through.
   account ID); an employee gets none, and the server deletes an earlier one. The recipient's
   client fetches it with `GET /api/account/root-grant` and accepts it only if its public
   part has the pinned fingerprint; it rejects a key that the server wrapped itself.
-  After that it is in the account state, for every device of the account. Only an owner gives roles, and
+  After that it is in the account state, for every device of the account. Only an owner gives roles, never to
+  an account that has left (409, `left`) and
   never to themselves: so there is always an owner left; for this the server checks the caller once more in
   the same transaction in which it writes. A new certificate is always issued later than
   the one it replaces, and every client remembers for each account the newest one it has seen (in
@@ -4234,8 +4235,9 @@ new vault would not bring anyway:
    every entry anew by the normal path ([P-09](#p-09-eintrage-speichern-und-lesen): new
    entry keys, AAD with the new vault, signed) and adds the person who is the customer as a
    manager – only if the pinned root key of this company confirms them and they are still in
-   it: the device loads the members again before it creates the vault and before it adds them.
-   If they have left, the vault stays with the tradesperson.
+   it: the device loads the members again before it creates the vault, before it adds them and
+   before step 3. If they have left, the tradesperson stays the manager, and another try goes on
+   with the same vault.
 3. After that the tradesperson, as long as they are still a manager, signs `role` with “edit” for
    themselves, so that they can keep maintaining the entries during maintenance work. If the customer later
    downgrades them to “read”, the customer's client rewrites the tradesperson's entries (P-09).
