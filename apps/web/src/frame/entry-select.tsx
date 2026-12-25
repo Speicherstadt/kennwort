@@ -163,7 +163,7 @@ export const SelectList = (props: {
   const shift = { held: false };
   return (
     <>
-      {/* Before the list: with the keyboard, the rows would else lie between „Alle“ and what to do */}
+      {/* Before the list: with the keyboard, the rows would else lie between choosing all and what to do */}
       <SelectBar
         choice={choice}
         chosen={chosen()}
