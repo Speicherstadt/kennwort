@@ -8,9 +8,13 @@ import type { VaultActions } from "./vault-actions.ts";
 import { PersonalVaultDetail, VaultDetail } from "./vault-detail.tsx";
 import type { Request, VaultMember } from "./vault-members.ts";
 
+/** The vault on screen: as the address names it (`asked`), or the one shown without an ID there */
+type Shown = { asked: boolean; id: string | undefined };
+
 /**
- * Which vault is on screen: the one the address names (#274), so the back button returns to it;
- * without one, or once it is gone, the first shared one, and on a phone the list
+ * Which vault is on screen (#274): the one the address names, and never another in its place, so
+ * nobody is added to the wrong one. Only without an ID the first shared one, which then stays until
+ * the user chooses, also when it is deleted or taken away meanwhile; on a phone the list.
  */
 export const createVaultPick = (props: {
   nav: Navigation;
@@ -20,14 +24,26 @@ export const createVaultPick = (props: {
   const vaultOf = (id: string | undefined) => props.ready.vaults.find((v) => v.idText === id);
   const shared = () => props.ready.vaults.filter((v) => v.idText !== props.personalId);
   const personal = () => vaultOf(props.personalId);
-  const pickedId = createMemo(() => {
+  const askedId = createMemo(() => {
     const route = props.nav.route();
-    return route.page === "vaults" ? vaultOf(route.vault)?.idText : undefined;
+    return route.page === "vaults" ? route.vault : undefined;
   });
-  const activeId = createMemo(() => pickedId() ?? shared()[0]?.idText ?? personal()?.idText);
-  /** One value per screen: another vault, or on a phone the list instead of the first vault */
-  const screen = createMemo(() => `${pickedId() ?? ""} ${activeId() ?? ""}`);
-  return { shared, personal, pickedId, active: () => vaultOf(activeId()), screen };
+  const shown = createMemo((before?: Shown): Shown => {
+    const asked = askedId();
+    if (asked !== undefined) return { asked: true, id: asked };
+    // The personal vault gives way to the first shared one: nobody can be added to it
+    if (before && !before.asked && before.id && before.id !== props.personalId) return before;
+    return { asked: false, id: shared()[0]?.idText ?? props.personalId };
+  });
+  const activeId = createMemo(() => shown().id);
+  const active = () => vaultOf(activeId());
+  /** Why the vault on screen is not there; undefined while it is, or while there is none at all */
+  const closed = (): "gone" | "closed" | undefined => {
+    const id = activeId();
+    if (id === undefined || active() || id === props.personalId) return undefined;
+    return props.ready.deleted.some((d) => d.idText === id) ? "gone" : "closed";
+  };
+  return { shared, personal, askedId, activeId, active, closed };
 };
 
 export type VaultPaneProps = {
@@ -50,6 +66,7 @@ export type VaultPaneProps = {
 export const VaultPane = (
   props: VaultPaneProps & {
     vault: Vault;
+    listed: boolean;
     onAsk: (what: "rename" | "delete") => void;
     onBack: () => void;
   },
@@ -69,6 +86,7 @@ export const VaultPane = (
     <VaultDetail
       nav={props.nav}
       vault={props.vault}
+      listed={props.listed}
       people={props.ready.people}
       me={props.me}
       entryCount={props.entryCountOf(props.vault.idText)}

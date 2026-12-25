@@ -16,6 +16,7 @@ import type { Session } from "../session/session.ts";
 import { createVaultRequestsState, type DialogApi } from "./dialog-state.ts";
 import type { Exits } from "./exit.ts";
 import { createVaultActions, type VaultActions } from "./vault-actions.ts";
+import { VaultClosed } from "./vault-closed.tsx";
 import { CreateVaultDialog, RemoveMemberDialog, UntilMemberDialog } from "./vault-dialogs.tsx";
 import { DeleteVaultDialog, RenameVaultDialog } from "./vault-life-dialogs.tsx";
 import { VaultList } from "./vault-list.tsx";
@@ -162,7 +163,8 @@ const VaultDialogs = (props: {
 };
 
 /** Which dialog of the vault on screen is open, and one way to close them all */
-const createDialogs = () => {
+const createDialogs = (nav: Navigation) => {
+  const [creating, setCreating] = createSignal(false);
   const [removing, setRemoving] = createSignal<VaultMember>();
   const [limiting, setLimiting] = createSignal<VaultMember>();
   const life = createVaultLife();
@@ -171,7 +173,18 @@ const createDialogs = () => {
     setLimiting(undefined);
     life.ask(undefined);
   };
-  return { removing, setRemoving, limiting, setLimiting, life, closeDialogs };
+  // „Neuer Tresor“ belongs to no vault, so only the address closes it, not a vault that goes away
+  createEffect(nav.route, () => void setCreating(false));
+  return {
+    creating,
+    setCreating,
+    removing,
+    setRemoving,
+    limiting,
+    setLimiting,
+    life,
+    closeDialogs,
+  };
 };
 
 const VaultsReady = (
@@ -187,10 +200,13 @@ const VaultsReady = (
   const pick = createVaultPick(props);
   // The back button leaves a vault too, also with a dialog open: what belongs to it must not go on
   // to act on the next one
-  createEffect(pick.screen, () => {
-    props.onClearJustAdded();
-    props.onCloseDialogs();
-  });
+  createEffect(
+    () => `${pick.askedId() ?? ""} ${pick.activeId() ?? ""}`,
+    () => {
+      props.onClearJustAdded();
+      props.onCloseDialogs();
+    },
+  );
 
   return (
     <>
@@ -199,21 +215,35 @@ const VaultsReady = (
           shared={pick.shared()}
           personal={pick.personal()}
           refused={props.ready.refused}
-          selectedId={pick.active()?.idText}
+          selectedId={pick.activeId()}
           requestCount={(id) => props.requestsOf(id).length}
           onSelect={(id) => props.nav.go(routePath({ page: "vaults", vault: id }))}
           onCreate={props.onCreate}
-          hiddenOnPhone={pick.pickedId() !== undefined}
+          hiddenOnPhone={pick.askedId() !== undefined}
         />
-        <div class={cn("min-w-0 overflow-auto", !pick.pickedId() && "@max-[600px]:hidden")}>
-          {/* Anew for every screen, so nothing chosen or open (the phone's sheet) outlives it */}
+        <div
+          class={cn("min-w-0 overflow-auto", pick.askedId() === undefined && "@max-[600px]:hidden")}
+        >
+          <Show when={pick.closed()}>
+            {(why) => (
+              <VaultClosed
+                nav={props.nav}
+                why={why()}
+                link={pick.askedId() !== undefined}
+                class="m-6"
+              />
+            )}
+          </Show>
+          {/* Anew for every vault, so nobody picked for one is added to the next */}
           <Show
-            when={pick.active() && pick.screen()}
+            when={pick.active() && pick.activeId()}
             keyed
             fallback={
-              <p class="m-6 rounded-xl border border-dashed border-border px-4 py-8 text-center text-[13px] text-muted-foreground">
-                {m.vaults_empty()}
-              </p>
+              <Show when={!pick.closed()}>
+                <p class="m-6 rounded-xl border border-dashed border-border px-4 py-8 text-center text-[13px] text-muted-foreground">
+                  {m.vaults_empty()}
+                </p>
+              </Show>
             }
           >
             <Show when={pick.active()}>
@@ -221,6 +251,7 @@ const VaultsReady = (
                 <VaultPane
                   {...props}
                   vault={vault()}
+                  listed={pick.askedId() === undefined}
                   onAsk={props.life.ask}
                   onBack={() => props.nav.go(routePath({ page: "vaults" }))}
                 />
@@ -261,9 +292,8 @@ export const VaultsPage = (props: {
   entries?: (() => ShownEntry[]) | undefined;
   onHandOver?: ((vault: Vault) => void) | undefined;
 }) => {
-  const [creating, setCreating] = createSignal(false);
   const fb = createFeedback();
-  const { removing, setRemoving, limiting, setLimiting, life, closeDialogs } = createDialogs();
+  const dialogs = createDialogs(props.nav);
   onSettled(() => void props.store.reload());
 
   const readyData = () => {
@@ -285,7 +315,7 @@ export const VaultsPage = (props: {
     run: reqState.run,
     flashKeys: fb.flashKeys,
     showToast: fb.showToast,
-    closeDialogs,
+    closeDialogs: dialogs.closeDialogs,
     change: props.store.change,
   });
   const personalId = () => {
@@ -327,21 +357,21 @@ export const VaultsPage = (props: {
               justAdded={fb.justAdded()}
               actions={actions}
               onClearJustAdded={fb.clearJustAdded}
-              onAskRemove={setRemoving}
-              onAskLimit={setLimiting}
-              onCreate={() => setCreating(true)}
+              onAskRemove={dialogs.setRemoving}
+              onAskLimit={dialogs.setLimiting}
+              onCreate={() => dialogs.setCreating(true)}
               onHandOver={props.onHandOver}
-              removing={removing()}
-              limiting={limiting()}
-              life={life}
-              onCloseDialogs={closeDialogs}
+              removing={dialogs.removing()}
+              limiting={dialogs.limiting()}
+              life={dialogs.life}
+              onCloseDialogs={dialogs.closeDialogs}
             />
           )}
         </Match>
       </Switch>
       <CreateVaultDialog
-        open={creating()}
-        onClose={() => setCreating(false)}
+        open={dialogs.creating()}
+        onClose={() => dialogs.setCreating(false)}
         onCreate={props.store.create}
       />
       <AccessToastBar toast={fb.toast()} onDismiss={fb.dismissToast} />

@@ -174,5 +174,106 @@ test.describe("a vault's entries and its people", { tag: "@phone" }, () => {
     await expect(page.getByRole("dialog")).toHaveCount(0);
     // The page takes clicks again, on the vault that was open before
     await selectVault(page, first);
+    // „Neuer Tresor“ too; on a phone it opens from the list
+    if (phone) await page.getByRole("button", { name: "Zurück zu den Tresoren" }).click();
+    await page.getByRole("button", { name: "Neuer Tresor" }).click();
+    await expect(page.getByRole("dialog", { name: "Neuer Tresor" })).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+
+  test("a deleted vault's address says it is gone and never shows another vault", async ({
+    page,
+  }) => {
+    await setUpCompany(page);
+    await openVaults(page);
+    await createVault(page, "Archiv");
+    const gone = await createVault(page, "Büro");
+    await selectVault(page, "Büro");
+    await page.getByRole("button", { name: "Weitere Aktionen für Büro" }).click();
+    await page.getByRole("menuitem", { name: "Tresor löschen …" }).click();
+    const dialog = page.getByRole("alertdialog");
+    await dialog.getByLabel(/Zur Bestätigung/).fill("Büro");
+    await dialog.getByRole("button", { name: "Endgültig löschen" }).click();
+    await expect(dialog).toBeHidden();
+    const note = page.getByText("Diesen Tresor gibt es nicht mehr.");
+    const all = page.getByRole("main").getByRole("link", { name: "Alle Tresore" });
+    // At once, on the page it was deleted on
+    await expect(note).toBeVisible();
+    await expect(vaultHeading(page, "Archiv")).toHaveCount(0);
+    for (const path of [pathOf(gone), `${pathOf(gone)}/access`]) {
+      await goInApp(page, "/entries");
+      await goInApp(page, path);
+      await expect(note).toBeVisible();
+      await expect(vaultHeading(page, "Archiv")).toHaveCount(0);
+      await expect(page.getByRole("combobox", { name: "Person hinzufügen" })).toHaveCount(0);
+      expect((await all.boundingBox())?.height).toBeGreaterThanOrEqual(
+        (page.viewportSize()?.width ?? 0) < 768 ? 44 : 24,
+      );
+      await axe(page);
+    }
+    await all.click();
+    await expect(page).toHaveURL(/\/vaults$/);
+    await expect(page.getByRole("navigation", { name: "Tresore" })).toContainText("Archiv");
+  });
+
+  test("a vault that goes away while it is on screen does not give way to another", async ({
+    page,
+    browser,
+  }) => {
+    test.slow();
+    await setUpCompany(page);
+    const anna = await annaJoins(page, browser);
+    await openVaults(page);
+    await createVault(page, "Archiv");
+    await createVault(page, "Büro");
+    for (const name of ["Archiv", "Büro"]) {
+      await selectVault(page, name);
+      await addVaultMembers(page, ["Anna"], "Verwalten");
+      await expect(page.getByRole("region", { name: "Verwalten", exact: true })).toContainText(
+        "Anna",
+      );
+    }
+    // Wide enough for the first vault to show without a choice, at the address without an ID
+    await anna.setViewportSize({ width: 1280, height: 800 });
+    await openVaults(anna);
+    await expect(anna).toHaveURL(/\/vaults$/);
+    const shown = anna.getByRole("main").getByRole("heading", { level: 2 }).first();
+    await expect(shown).toHaveText(/^(Archiv|Büro)$/);
+    const name = (await shown.textContent()) ?? "";
+    const other = name === "Archiv" ? "Büro" : "Archiv";
+    await selectVault(page, name);
+    await page.getByRole("button", { name: `Weitere Aktionen für ${name}` }).click();
+    await page.getByRole("menuitem", { name: "Tresor löschen …" }).click();
+    const dialog = page.getByRole("alertdialog");
+    await dialog.getByLabel(/Zur Bestätigung/).fill(name);
+    await dialog.getByRole("button", { name: "Endgültig löschen" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(anna.getByRole("navigation", { name: "Tresore" })).not.toContainText(name, {
+      timeout: 15_000,
+    });
+    await expect(anna.getByText("Diesen Tresor gibt es nicht mehr.")).toBeVisible();
+    await expect(vaultHeading(anna, other)).toHaveCount(0);
+    await selectVault(anna, other);
+  });
+
+  test("people picked for the vault on screen stay when it is clicked in the list", async ({
+    page,
+    browser,
+  }) => {
+    // Where the first vault shows without a choice; the phone shows the list there
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await setUpCompany(page);
+    await annaJoins(page, browser);
+    await openVaults(page);
+    await createVault(page, "Archiv");
+    await expect(vaultHeading(page, "Archiv")).toBeVisible();
+    await page.getByRole("combobox", { name: "Person hinzufügen" }).fill("Anna");
+    await page.getByRole("option", { name: /Anna/ }).click();
+    const add = page.getByRole("button", { name: "Hinzufügen", exact: true });
+    await expect(add).toBeEnabled();
+    await selectVault(page, "Archiv");
+    await expect(page).toHaveURL(/\/access$/);
+    await expect(add).toBeEnabled();
   });
 });

@@ -60,7 +60,7 @@ describe("the address of a vault's people", () => {
     },
   );
 
-  it("shows the vaults, not „Kein Zugriff“, for one that was deleted", () => {
+  it("leaves a deleted vault to the page, which says so beside the list", () => {
     const { root, setShown } = open(KNOWN);
     setShown(ready);
     flush();
@@ -69,7 +69,20 @@ describe("the address of a vault's people", () => {
 });
 
 describe("noAccessFor", () => {
-  it("cannot ask for access with an address that names no vault, and says so", async () => {
+  it("says for the entries of a deleted vault that it is gone, with the way to all vaults", () => {
+    setLocale("de", { reload: false });
+    window.history.replaceState(null, "", `/vaults/${KNOWN}`);
+    nav = createNavigation(window);
+    const args = [{ nav }, { shown: () => ready }] as unknown as Parameters<typeof noAccessFor>;
+    const root = document.createElement("div");
+    document.body.append(root);
+    dispose = render(() => <>{noAccessFor(...args)(KNOWN)}</>, root);
+    flush();
+    expect(root.querySelector("h1")?.textContent).toBe("Tresor gelöscht");
+    expect(root.querySelector("a")?.getAttribute("href")).toBe("/vaults");
+  });
+
+  it("offers no request for an address that names no vault: nobody could get it", () => {
     setLocale("de", { reload: false });
     const requestAccess = vi.fn();
     const props = { api: { requestAccess }, session: { opened: () => ({ token: "t" }) } };
@@ -78,8 +91,9 @@ describe("noAccessFor", () => {
     document.body.append(root);
     dispose = render(() => <>{noAccessFor(...args)("kaputt")}</>, root);
     flush();
-    root.querySelector("button")?.click();
-    await vi.waitFor(() => expect(root.querySelector('[role="alert"]')).not.toBeNull());
+    expect(root.querySelector("h1")?.textContent).toContain("Kein Zugriff");
+    expect(root.textContent).toContain("Diese Adresse führt zu keinem Tresor.");
+    expect(root.querySelector("button")).toBeNull();
     expect(requestAccess).not.toHaveBeenCalled();
   });
 });

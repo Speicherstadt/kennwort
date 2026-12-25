@@ -199,6 +199,7 @@ const peopleText = (count: number) =>
 
 export const VaultDetail = (props: {
   nav: Navigation;
+  listed: boolean;
   vault: Vault;
   people: MemberView[];
   me: Uint8Array;
@@ -293,6 +294,7 @@ export const VaultDetail = (props: {
 
         <Show when={canManage()}>
           <VaultAddBar
+            listed={props.listed}
             vault={props.vault}
             people={props.people}
             entryCount={props.entryCount}

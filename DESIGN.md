@@ -181,7 +181,10 @@ Liste und Detail nacheinander, mit Zurück-Knopf und einem Bottom Sheet für „
 Im Kopf des Details führt „N Einträge“ (umrandet, mit Listen-Icon, zwischen den Badges) zu den Einträgen
 des Tresors, das Gegenstück zu „Zugriff · N“ neben der Suche. Der gewählte Tresor steht in der Adresse
 (`/vaults/<id>/access`): Browser-Zurück führt zu ihm zurück, und der Fokus steht wieder auf dem Link,
-über den man gegangen ist. Ohne Zugriff steht dort „Kein Zugriff“ wie bei den Einträgen. Der persönliche Tresor hat beides auch: Seine Seite sagt, dass ihn niemand
+über den man gegangen ist. Nie steht dort ein anderer Tresor als der
+in der Adresse: Ohne Zugriff heißt es „Kein Zugriff“ wie bei den Einträgen, bei einem gelöschten oder nicht zu
+öffnenden Tresor steht das im gestrichelten Rahmen mit „Alle Tresore“. Nur ohne ID zeigt die Seite den ersten
+geteilten Tresor und bleibt bei ihm, auch wenn er wegfällt. Der persönliche Tresor hat beides auch: Seine Seite sagt, dass ihn niemand
 sonst sieht, auch Inhaber und Admins nicht.
 
 **Im Fluss bleiben**: Sicherheit behält die Seitenleiste, der Punkt dort ist

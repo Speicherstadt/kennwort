@@ -119,6 +119,8 @@ managers: a counter appears next to the vault in the list, and above the members
 wraps the vault key to your confirmed keys. Granting therefore only works
 if your keys are already confirmed.
 
+A link to a vault that was deleted says so and leads to all vaults.
+
 ## What your device checks { #was-dein-gerat-pruft }
 
 Every vault has a log: who created it, who was added, changed or
