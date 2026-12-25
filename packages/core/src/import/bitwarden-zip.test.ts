@@ -87,6 +87,27 @@ describe("Bitwarden ZIP with attachments (#195)", () => {
     });
   });
 
+  it("gives no files away when a folder shows an entry of the name the export left out", async () => {
+    // A card a policy forbids is missing in data.json, its files are not
+    expect(await whose([{ name: "Bank" }], ["Bank/card", "Bank_1/login"])).toEqual({
+      got: [["Bank"]],
+      unplaced: ["Bank/card", "Bank_1/login"],
+    });
+    const twice = [{ name: "Bank" }, { name: "Bank" }];
+    expect(await whose(twice, ["Bank/1", "Bank_1/2", "Bank_2/3"])).toEqual({
+      got: [["Bank"], ["Bank"]],
+      unplaced: ["Bank/1", "Bank_1/2", "Bank_2/3"],
+    });
+    // Bank_1 has an entry of its own here
+    expect(await whose([{ name: "Bank" }, { name: "Bank_1" }], ["Bank/1", "Bank_1/2"])).toEqual({
+      got: [
+        ["Bank", "Bank/1"],
+        ["Bank_1", "Bank_1/2"],
+      ],
+      unplaced: [],
+    });
+  });
+
   // Folders as getDecryptedExportZip makes them: only an item with files takes one, and counts
   it("never puts a file into another entry, whichever entries have files", async () => {
     const name = fc.constantFrom("Bank", "Bank_1", "Bank_2", "a/b", "a:b", "a_b", "a_b_1", "", "0");

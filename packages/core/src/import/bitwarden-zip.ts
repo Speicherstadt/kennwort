@@ -10,6 +10,10 @@
  *
  * `data.json` does not say which items have files. Where a folder could belong to more than one item,
  * nobody can tell whose it is: its files are named as unplaced, never put into the wrong entry.
+ *
+ * A company can forbid item types (cards, say). Bitwarden then leaves those items out of `data.json`
+ * but still exports their files: one folder more than there are items of a name gives that away. If
+ * only the item left out has files, nothing in the export does (docs/import-export.md says so).
  */
 import { readBitwardenJson } from "./bitwarden-json.ts";
 import { type FoundFile, fileField, withFiles } from "./files.ts";
@@ -38,7 +42,8 @@ type Claim = { folder: string; item: Item };
  * folders in order, but only those with files. So the folders say whose they are only when there is
  * one for each of the items and none of them could be another item's: `Bank_1` is the second `Bank`,
  * or an item of that name. In doubt the whole group goes without, since a file in the wrong entry is
- * worse than one the person attaches.
+ * worse than one the person attaches. A folder more than the group has items, and nobody else's, is
+ * that of an item the export left out, so any of the group's folders could be.
  */
 const ownersOf = (items: readonly Item[], folders: ReadonlySet<string>) => {
   const sameName = [...Map.groupBy(items, ({ name }) => name).values()];
@@ -52,10 +57,16 @@ const ownersOf = (items: readonly Item[], folders: ReadonlySet<string>) => {
     ...items.map((item) => [{ folder: item.id, item }]),
   ];
   const claims = Map.groupBy(groups.flat(), ({ folder }) => folder);
-  const certain = groups.filter((group) =>
-    group.every(
-      ({ folder }) => folders.has(folder) && (claims.get(folder) as Claim[]).length === 1,
-    ),
+  const oneTooMany = (group: readonly Claim[]) => {
+    const next = `${(group[0] as Claim).folder}_${group.length}`;
+    return folders.has(next) && !claims.has(next);
+  };
+  const certain = groups.filter(
+    (group) =>
+      !oneTooMany(group) &&
+      group.every(
+        ({ folder }) => folders.has(folder) && (claims.get(folder) as Claim[]).length === 1,
+      ),
   );
   return new Map(certain.flat().map(({ folder, item }) => [folder, item]));
 };

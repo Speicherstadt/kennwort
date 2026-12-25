@@ -279,7 +279,9 @@ import takes. An entry you skip as a duplicate takes its files with it.
 
 - **Bitwarden** puts files into folders named after the entry, not after its ID. If two entries share a name and only one
   has files, the export does not say which; the same goes for a second “Bank” next to an entry called “Bank_1”. Kennwort
-  does not guess: it lists all files of such entries, and you attach them yourself.
+  does not guess: it lists all files of such entries, and you attach them yourself. If your company forbids item types in
+  Bitwarden (cards, for example), the export leaves those items out but still holds their files. A file of a forbidden
+  item can then end up in an entry of the same name, so check the files of such entries after the import.
 - **1Password** and **Proton Pass**: a file in the ZIP that no entry names is listed the same way, and so are two
   files under one 1Password ID.
 - **KeePass**: files only an earlier version of an entry had stay out, like the rest of that version except its password.
