@@ -3,69 +3,59 @@
  * read when a device unlocks, and the account state written back only with the next counter, so a
  * device never overwrites a newer state it has not seen. Each session reaches only its own account.
  * After the Recovery Key was used (P-12) the device replaces the unlock ways: salt, both sign-in
- * keys and the two boxes of AK, in one transaction, and only with a signature by the account's
- * current recovery sign-in key over all of them: a session alone changes nothing (review of K-303).
- * After company recovery (P-13) the account's own Ed25519 key signs instead. A new passphrase for
- * an open account is passphrase.ts (issue #185).
+ * keys, the two boxes of AK and the account state that names the replaced one (issue #248), in one
+ * transaction, only with a signature by the account's current recovery sign-in key over all of
+ * them, so a session alone changes nothing (review of K-303), and only on top of the state it
+ * holds. After company recovery (P-13) the account's own Ed25519 key signs instead, and the state
+ * stays. A new passphrase for an open account is passphrase.ts (issue #185).
  */
 import {
   ACCOUNT_RENEWAL_PURPOSE,
+  AccountKeysWire,
   bytes,
   CertificateWire,
+  DoneWire,
   encodeBytes,
+  KeysUpload,
   RENEWAL_PURPOSE,
+  Renewal,
+  recoveryRenewalFields,
   renewalFields,
+  StaleWire,
+  StateUpdate,
   toWire,
 } from "@kennwort/core";
 import { verify } from "@kennwort/crypto";
 import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
-import { z } from "zod";
+import type { z } from "zod";
 import type { Db } from "../db/database.ts";
 import { accountKeys, accounts, invitations, loginKeys } from "../db/schema.ts";
 import { afterBody } from "../tenancy/after-body.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
+import { refuse, reply, storedJson } from "../web/reply.ts";
 import { passphraseRoutes } from "./passphrase.ts";
-import { SEALED_ACCOUNT_KEY } from "./sealed.ts";
 import { passkeyWays, unlockPasskeyRoutes } from "./unlock-passkeys.ts";
 
-const KeysUpload = z.object({
-  xwingPublicKey: bytes(1216),
-  edPublicKey: bytes(32),
-  keyBlock: bytes(),
-  unlock: z.object({ passphrase: bytes(), recovery: bytes() }),
-  recoveryLoginPublicKey: bytes(32),
-  state: bytes(),
-  stateCounter: z.literal(0),
-  certificate: CertificateWire.optional(),
-  /** An invited member's MAC over its bundle (P-08), for the inviting admin's client to check */
-  inviteMac: bytes(64).optional(),
-});
-const UnlockUpdate = z.object({
-  accountSalt: bytes(16),
-  loginPublicKey: bytes(32),
-  recoveryLoginPublicKey: bytes(32),
-  unlock: z.object({ passphrase: bytes(SEALED_ACCOUNT_KEY), recovery: bytes(SEALED_ACCOUNT_KEY) }),
-  proof: bytes(65),
-});
-
 /**
- * True when the account's current recovery sign-in key signed exactly these new values, or, after
- * company recovery (P-13), the account's own Ed25519 key, which only AK opens
+ * True when the account's current recovery sign-in key signed exactly these new values and the
+ * account state with them, or, after company recovery (P-13), the account's own Ed25519 key, which
+ * only AK opens, the new values alone. The Recovery Key's proof counts only with the state: without
+ * it, as clients from before issue #248 send it, nothing would name the replaced box
  */
-const provenRenewal = (db: Db, accountId: string, update: z.infer<typeof UnlockUpdate>) => {
-  const key = db.select().from(loginKeys).where(eq(loginKeys.accountId, accountId)).get();
-  const keys = db.select().from(accountKeys).where(eq(accountKeys.accountId, accountId)).get();
-  const { proof, ...values } = update;
-  const fields = renewalFields(accountId, values);
-  const byRecovery =
-    key?.recoveryPublicKey &&
-    verify(bytes(32).parse(key.recoveryPublicKey), proof, RENEWAL_PURPOSE, ...fields);
-  const byAccount =
-    keys && verify(new Uint8Array(keys.edPublicKey), proof, ACCOUNT_RENEWAL_PURPOSE, ...fields);
-  return Boolean(byRecovery || byAccount);
+const provenRenewal = (
+  login: typeof loginKeys.$inferSelect,
+  keys: typeof accountKeys.$inferSelect,
+  { proof, ...values }: Renewal,
+) => {
+  if (!("state" in values)) {
+    const fields = renewalFields(keys.accountId, values);
+    return verify(new Uint8Array(keys.edPublicKey), proof, ACCOUNT_RENEWAL_PURPOSE, ...fields);
+  }
+  if (!login.recoveryPublicKey) return false;
+  const fields = recoveryRenewalFields(keys.accountId, values);
+  return verify(bytes(32).parse(login.recoveryPublicKey), proof, RENEWAL_PURPOSE, ...fields);
 };
-const StateUpdate = z.object({ state: bytes(), stateCounter: z.number().int().positive() });
 
 const same = (a: Uint8Array, b: Uint8Array) => encodeBytes(a) === encodeBytes(b);
 
@@ -105,25 +95,27 @@ const storeKeys = (db: Db, at: number, accountId: string, upload: z.infer<typeof
     return row;
   });
 
-/** Both boxes of AK, the salt and both sign-in keys at once; false for an account without keys */
-const replaceUnlock = (
-  db: Db,
-  at: number,
-  accountId: string,
-  update: z.infer<typeof UnlockUpdate>,
-) =>
-  db.transaction((tx) => {
-    const keys = tx
-      .update(accountKeys)
+/**
+ * Proof, counter and swap in one transaction: both boxes of AK, the salt, both sign-in keys and,
+ * after the Recovery Key, the account state at once, or nothing
+ */
+const replaceUnlock = (db: Db, at: number, accountId: string, update: Renewal) =>
+  db.transaction((tx): "stored" | "not-proven" | { stale: number } => {
+    const login = tx.select().from(loginKeys).where(eq(loginKeys.accountId, accountId)).get();
+    const keys = tx.select().from(accountKeys).where(eq(accountKeys.accountId, accountId)).get();
+    if (!login || !keys || !provenRenewal(login, keys, update)) return "not-proven";
+    const next = "state" in update ? update : undefined;
+    // Only the next counter: a device that missed a newer state merges it first (P-03)
+    if (next && next.stateCounter !== keys.stateCounter + 1) return { stale: keys.stateCounter };
+    tx.update(accountKeys)
       .set({
         unlockPassphrase: Buffer.from(update.unlock.passphrase),
         unlockRecovery: Buffer.from(update.unlock.recovery),
+        ...(next ? { state: Buffer.from(next.state), stateCounter: next.stateCounter } : {}),
         updatedAt: at,
       })
       .where(eq(accountKeys.accountId, accountId))
-      .returning()
-      .get();
-    if (!keys) return false;
+      .run();
     tx.update(loginKeys)
       .set({
         publicKey: encodeBytes(update.loginPublicKey),
@@ -132,14 +124,14 @@ const replaceUnlock = (
       })
       .where(eq(loginKeys.accountId, accountId))
       .run();
-    return true;
+    return "stored";
   });
 
 /** PUT /api/account/state: the sealed state, only as the next one */
 const putState = (db: Db, now: () => number) =>
   afterBody((c, body) => {
     const parsed = StateUpdate.safeParse(body);
-    if (!parsed.success) return c.json({ error: "invalid" }, 400);
+    if (!parsed.success) return refuse(c, "invalid", 400);
     const { accountId } = c.var.session;
     const updated = db
       .update(accountKeys)
@@ -157,11 +149,11 @@ const putState = (db: Db, now: () => number) =>
       )
       .returning()
       .get();
-    if (updated) return c.json({ stored: true });
+    if (updated) return reply(c, DoneWire, { stored: true });
     const current = db.select().from(accountKeys).where(eq(accountKeys.accountId, accountId)).get();
     return current
-      ? c.json({ error: "stale", stateCounter: current.stateCounter }, 409)
-      : c.json({ error: "not-found" }, 404);
+      ? reply(c, StaleWire, { error: "stale", stateCounter: current.stateCounter }, 409)
+      : refuse(c, "not-found", 404);
   });
 
 export const accountRoutes = ({ db, now }: { db: Db; now: () => number }) =>
@@ -170,10 +162,12 @@ export const accountRoutes = ({ db, now }: { db: Db; now: () => number }) =>
       const { accountId } = c.var.session;
       const row = db.select().from(accountKeys).where(eq(accountKeys.accountId, accountId)).get();
       const login = db.select().from(loginKeys).where(eq(loginKeys.accountId, accountId)).get();
-      if (!row) return c.json({ error: "not-found" }, 404);
-      return c.json({
+      // The salt is in the sign-in key's row, there since the account enrolled; keys without it open
+      // nothing
+      if (!row || !login) return refuse(c, "not-found", 404);
+      return reply(c, AccountKeysWire, {
         accountId,
-        accountSalt: login?.accountSalt,
+        accountSalt: login.accountSalt,
         xwingPublicKey: encodeBytes(row.xwingPublicKey),
         edPublicKey: encodeBytes(row.edPublicKey),
         keyBlock: encodeBytes(row.keyBlock),
@@ -184,21 +178,21 @@ export const accountRoutes = ({ db, now }: { db: Db; now: () => number }) =>
         },
         state: encodeBytes(row.state),
         stateCounter: row.stateCounter,
-        certificate: row.certificate ? JSON.parse(row.certificate) : null,
+        certificate: row.certificate ? storedJson(CertificateWire, row.certificate) : null,
       });
     })
     .put(
       "/account/keys",
       afterBody((c, body) => {
         const parsed = KeysUpload.safeParse(body);
-        if (!parsed.success) return c.json({ error: "invalid" }, 400);
+        if (!parsed.success) return refuse(c, "invalid", 400);
         const { session } = c.var;
         const upload = parsed.data;
         const certificate = upload.certificate;
         // A certificate comes with the keys only from the first owner, who made the root key at
         // setup; an invited member's comes from an admin's client (P-08, review of K-304)
         if (certificate && !selfCertifies(db, session.accountId, certificate.role))
-          return c.json({ error: "invalid" }, 400);
+          return refuse(c, "invalid", 400);
         // ... and only for this account, this company and the uploaded keys
         if (
           certificate &&
@@ -207,20 +201,20 @@ export const accountRoutes = ({ db, now }: { db: Db; now: () => number }) =>
             !same(certificate.xwingPublicKey, upload.xwingPublicKey) ||
             !same(certificate.edPublicKey, upload.edPublicKey))
         )
-          return c.json({ error: "invalid" }, 400);
+          return refuse(c, "invalid", 400);
         const inserted = storeKeys(db, now(), session.accountId, upload);
-        return inserted ? c.json({ stored: true }, 201) : c.json({ error: "exists" }, 409);
+        return inserted ? reply(c, DoneWire, { stored: true }, 201) : refuse(c, "exists", 409);
       }),
     )
     .put(
       "/account/unlock",
       afterBody((c, body) => {
-        const parsed = UnlockUpdate.safeParse(body);
-        if (!parsed.success) return c.json({ error: "invalid" }, 400);
-        const { accountId } = c.var.session;
-        if (!provenRenewal(db, accountId, parsed.data)) return c.json({ error: "not-proven" }, 403);
-        const replaced = replaceUnlock(db, now(), accountId, parsed.data);
-        return replaced ? c.json({ stored: true }) : c.json({ error: "not-found" }, 404);
+        const parsed = Renewal.safeParse(body);
+        if (!parsed.success) return refuse(c, "invalid", 400);
+        const done = replaceUnlock(db, now(), c.var.session.accountId, parsed.data);
+        if (done === "stored") return reply(c, DoneWire, { stored: true });
+        if (done === "not-proven") return refuse(c, "not-proven", 403);
+        return reply(c, StaleWire, { error: "stale", stateCounter: done.stale }, 409);
       }),
     )
     .put("/account/state", putState(db, now))

@@ -16,7 +16,12 @@ import {
   knowBundle,
   type MemberView,
 } from "@kennwort/core";
-import { bundleFingerprint, comparisonCode, keyBlockFingerprint } from "@kennwort/crypto";
+import {
+  bundleFingerprint,
+  comparisonCode,
+  keyBlockFingerprint,
+  overwritten,
+} from "@kennwort/crypto";
 import { loadMembers, type MembersDeps } from "../members/members.ts";
 import type { NewKeys, Session } from "../session/session.ts";
 
@@ -92,6 +97,9 @@ export const renewAccount = async (
   const opened = session.opened();
   const device = session.device();
   if (!opened || !device) return { ok: false, error: "locked" };
+  // Asked anew: someone may have confirmed the account since the vaults were loaded
+  const members = await loadMembers(api, opened, session.updateState);
+  if (!members.ok && members.error === "unreachable") return { ok: false, error: "unreachable" };
   const id = encodeBytes(opened.accountId);
   const me = loaded?.people.find((p) => encodeBytes(p.accountId) === id);
   const renewed = await renewKeys(api, opened, {
@@ -99,21 +107,25 @@ export const renewAccount = async (
     secretKey: device.secretKey,
     rings: loaded?.vaults.flatMap((v) => [v.ring, ...v.older]) ?? [],
     companyId: me?.certificate?.companyId,
-    derive,
+    ...session.renewal(opened.accountId, device.secretKey, derive),
+    me: members.ok ? members.value.me : me,
   });
   if (!renewed.ok) return renewed;
-  await session.renewed(renewed.value);
-  const next = renewed.value.opened;
+  const { opened: next, secretKey, recoveryKey } = renewed.value;
+  /** Locked or not on screen any more (P-03): the kit is shown to nobody */
+  const locked = () => {
+    secretKey.fill(0);
+    recoveryKey.fill(0);
+    return { ok: false as const, error: "locked" as const };
+  };
+  if (!(await session.renewed(renewed.value, opened))) return locked();
   await keepDeposit(api, next);
   const certified = await certifyOwn(api, session);
+  if (overwritten(next.accountKey)) return locked();
   return {
     ok: true,
     value: {
-      keys: {
-        accountId: next.accountId,
-        secretKey: renewed.value.secretKey,
-        recoveryKey: renewed.value.recoveryKey,
-      },
+      keys: { accountId: next.accountId, secretKey, recoveryKey },
       code: comparisonCode(keyBlockFingerprint(next.keyBlock)),
       certified,
     },

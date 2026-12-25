@@ -189,6 +189,11 @@ sign-in with the identity provider, the company name is missing as long as Kennw
 
 Keep the sheet safe and confirm that you have done so. Only then can you continue.
 
+If Kennwort locks before that, the sheet disappears from the screen and is not shown again. Unlock with your
+passphrase and get a new one under [**Settings → Renew keys**](#schlussel-erneuern); an owner or admin then
+confirms your new keys. After an invitation this works only once you have been confirmed. If the sheet warns that
+this device could not remember your account, save it at once: after locking, only the sheet lets you back in.
+
 On a new device, the QR code opens your server's unlock page and fills in the account ID and
 Secret Key; you enter the passphrase yourself. The Recovery Key is not in the code, so a photo
 of it does not open your account.
@@ -196,9 +201,14 @@ of it does not open your account.
 ## Unlock { #entsperren }
 
 Your device remembers the account ID and Secret Key, never the passphrase. To unlock, the passphrase is
-therefore enough. On a new device you choose **Another account** and enter the account ID, Secret Key and
-passphrase, or you scan the QR code on the recovery kit; after that, this device knows
-your account too.
+therefore enough. On a new device you choose **Sign in with the recovery kit**, for an account other than the
+remembered one **Another account**. Then you enter the account ID, Secret Key and passphrase, or you scan the QR
+code on the recovery kit.
+
+A device remembers one account. If you open another one, it forgets the previous one: to get back into that
+account on this device, you need **its recovery kit**, because the passphrase alone is not enough any more. **Back to the
+remembered account** changes nothing. If the device cannot remember the account you opened, because its storage is
+full, Kennwort says so and goes on remembering the previous one.
 
 If something is wrong, the message only names what you entered. If a known device says the passphrase is
 wrong although it is right, your keys were probably [renewed](#schlussel-erneuern) on another
@@ -267,7 +277,8 @@ browser, system and when they were last active; your current one is marked **Thi
   nothing more from the server until it signs in again – and for that it needs your passphrase.
 - **Sign out this device** locks Kennwort and makes the device forget the account ID and Secret Key.
   After that it shows the welcome page again; to unlock you need the recovery kit or another
-  device.
+  device. If you renewed your keys and have not saved the new sheet yet, Kennwort asks first: without it you may
+  no longer get into your account.
 
 ## Change the passphrase { #passphrase-andern }
 
@@ -316,6 +327,12 @@ passphrase. Kennwort then shows a new recovery kit; nobody can sign in any more 
 old passphrase. Print the new one again or save it as a PDF and keep it
 safe.
 
+If the server later delivers the state with the forgotten passphrase again, every device that already
+knows of the new one stays locked, as after [changing the passphrase](#passphrase-andern). It is best to
+reset the passphrase on the device you last unlocked with it and with a connection, and not with a
+passkey since: its [offline copy](#ohne-verbindung) holds the state that applied until then, even if
+the server delivers a wrong one during the reset ([Security design](sicherheitsdesign.md#p-12-recovery-kit)).
+
 !!! warning "If the sheet has fallen into the wrong hands"
     The new Recovery Key blocks signing in with the old one. But whoever obtained a copy of your account's
     encrypted data earlier can still open it with the old Recovery Key.
@@ -332,6 +349,8 @@ know for sure whether it already has the new Secret Key: the old one is on the s
 If your recovery kit has fallen into the wrong hands, renew all keys of your account under **Settings → Renew
 keys**. After that, the old sheet, your old Recovery Key and
 everything someone copied with them no longer open anything that is written from now on.
+
+As long as nobody in the company has confirmed you, you cannot renew your keys.
 
 1. Enter your passphrase once more and choose **Renew keys now**. The passphrase
    stays; you get a new Secret Key, a new Recovery Key and new keys.
@@ -354,6 +373,13 @@ What else happens:
 - Shares of single entries and emergency access that you gave are no longer valid; give them
   again. Otherwise whoever has your old keys from the old sheet could forge some in your name.
   Shares and emergency access given to you end as well; the others give them to you again.
+- If Kennwort locks or the connection breaks before the new sheet is on screen, unlock on this device with your
+  passphrase as usual: it finds out which keys count. **Renew keys** then says that you do not have the new sheet
+  yet: renew the keys once more.
+- Until you confirm that you saved the new sheet, this device also keeps your new Secret Key when someone opens
+  another account on it. To get back in, choose **Another account** on this device and enter your account
+  ID, the Secret Key from the **old** sheet and your passphrase; keep the old sheet until then. On any other device
+  the old sheet opens nothing any more.
 - If company recovery is on, your device deposits your new access again right away.
 - If you are an owner or admin, the old sheet also had access to the company key and, for an
   owner, to the key for company recovery. Create that one anew under **Members** with
@@ -433,7 +459,10 @@ in the company's [audit log](verwaltung.md#protokoll).
     - The server counts the waiting time. A lying server could shorten it, but only for the
       person you chose yourself.
     - View applies to the keys the vaults have at the moment. After a key change,
-      your device renews the emergency access by itself the next time it opens.
+      your device renews the emergency access by itself the next time it opens. If a vault was deleted,
+      the renewed access covers the ones that remain. If your device cannot open one of the vaults,
+      the access stays as it is and the page says so: the person then cannot read what was saved since the key
+      change. If you are no longer in that vault, give the emergency access again.
     - Full access gives the person the key of your account. If you take it back after they have
       already opened it, only a new account key helps.
     - If you or the person leave the company, the emergency access ends.
@@ -445,8 +474,10 @@ desktop at the bottom of the left bar (or Ctrl+L), on the phone with the lock at
 page. An owner sets the time for the whole company under
 **Team → Members → Company policies**, between one and sixty minutes; it applies
 on all devices of all members. The policy is signed with the company key, so the
-server cannot change it. When locking, Kennwort deletes the keys from memory;
-after unlocking you are back on the same page. Reloading the page locks too, because the
+server cannot change it. When locking, Kennwort deletes the keys from memory. A change you saved just
+before has two seconds left to reach the server; what takes longer may be lost. For a change made in
+the editor, Kennwort says so after you unlock, unless the page was reloaded in between.
+After unlocking you are back on the same page. Reloading the page locks too, because the
 keys are only in memory.
 
 ## Install as an app { #als-app-installieren }

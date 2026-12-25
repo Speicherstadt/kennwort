@@ -3,17 +3,22 @@ import { emptyState } from "@kennwort/core";
 import { setLocale } from "@kennwort/ui";
 import { render } from "@solidjs/web";
 import { createSignal, flush } from "solid-js";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { readInvitation } from "./account/invite-page.tsx";
 import { readDeviceLink } from "./account/unlock-page.tsx";
 import { App } from "./app.tsx";
 import { createNavigation, type Navigation, takeStartFragment } from "./navigation.ts";
+import { preloadParts } from "./parts/parts.ts";
+import { createCutShort } from "./session/cut-short.ts";
 import type { Session } from "./session/session.ts";
 
 // The gate tests never reach the server; a pairing page would see it as unreachable
 const unreachable = createApi(async () => {
   throw new TypeError("offline");
 });
+
+// Pages with a file of their own show at once when loaded; lazy-part.test.tsx has the time before
+beforeAll(async () => void (await preloadParts()));
 
 let dispose = () => {};
 let nav: Navigation | undefined;
@@ -40,6 +45,8 @@ const fakeSession = (state: { opened?: boolean; device?: boolean }) => {
     // No passkey set up on this device (K-707)
     passkey: { offered: () => undefined, thisDevice: () => undefined },
     setLockAfter: () => {},
+    lockAfter: () => 600_000,
+    cutShort: createCutShort(),
     // One company: the home is the one on screen (K-605)
     companies: {
       activeId: () => (opened() ? "home" : undefined),
@@ -98,7 +105,7 @@ describe("the gate", () => {
     expect(labels).toEqual([
       "Firma anlegen",
       "Mit einem anderen Gerät verbinden",
-      "Anderes Konto",
+      "Mit Notfall-Blatt anmelden",
       "Alles verloren? Über die Firma wiederherstellen",
     ]);
     button(root, "Mit einem anderen Gerät verbinden").click();
@@ -106,11 +113,11 @@ describe("the gate", () => {
     expect(window.location.pathname).toBe("/pair");
   });
 
-  it("asks a new device for account ID and Secret Key when it unlocks another account", () => {
+  it("asks a new device for account ID and Secret Key for the recovery kit", () => {
     const root = open("/entries", fakeSession({}).session);
-    button(root, "Anderes Konto").click();
+    button(root, "Mit Notfall-Blatt anmelden").click();
     flush();
-    expect(heading(root)).toBe("Kennwort ist gesperrt");
+    expect(heading(root)).toBe("Mit Notfall-Blatt anmelden");
     expect(root.textContent).toContain("Konto-ID");
     expect(root.textContent).toContain("Geräteschlüssel (Secret Key)");
   });
@@ -152,7 +159,7 @@ describe("the gate", () => {
     // Dropped from the address before anyone types: the Secret Key does not stay in the history
     expect(window.location.hash).toBe("");
     expect(window.location.pathname).toBe("/unlock");
-    expect(heading(root)).toBe("Kennwort ist gesperrt");
+    expect(heading(root)).toBe("Mit Notfall-Blatt anmelden");
     const values = [...root.querySelectorAll("input")].map((input) => input.value);
     expect(values).toEqual(["abc", "K1-XYZ", ""]);
   });

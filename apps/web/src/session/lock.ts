@@ -1,7 +1,9 @@
 /**
  * The unlocked accounts in memory and the automatic lock (P-03), split from session.ts: locking
- * overwrites every account key it holds, so nothing usable lingers once the references are gone.
+ * overwrites every account key it holds, so nothing usable lingers once the references are gone. A
+ * save under way keeps its signing key for a moment (closing.ts in packages/client).
  */
+import { closeAccount } from "@kennwort/client/session/closing.ts";
 import type { Opened } from "@kennwort/client/session/open-account.ts";
 import { LOCK_AFTER_MS } from "@kennwort/client/session/unlock.ts";
 import { encodeBytes } from "@kennwort/core";
@@ -14,14 +16,14 @@ type LockDeps = {
   now?: (() => number) | undefined;
 };
 
+/**
+ * Where an account under its renewed keys is now: on screen, behind another company's, nowhere as it
+ * is locked, or nowhere as another account is open
+ */
+export type RenewedPlace = "on-screen" | "behind" | "locked" | "other-open";
+
 /** Whether two open accounts are the same account */
 const sameAccount = (a: Opened, b: Opened) => encodeBytes(a.accountId) === encodeBytes(b.accountId);
-
-/** Overwrites an account's keys in memory (P-03) */
-const wipe = (value: Opened | undefined) => {
-  value?.accountKey.fill(0);
-  value?.loginKey?.fill(0);
-};
 
 /**
  * The open account in memory and the automatic lock (P-03). The lock keeps its own copy of what is
@@ -29,13 +31,20 @@ const wipe = (value: Opened | undefined) => {
  * the timer must start the moment an account opens (review of K-304). Besides the account on
  * screen it keeps the home account, the one unlocked with the passphrase: with several companies
  * (K-605, P-27) the account on screen may be another company's, and the way back is the home's.
+ * `onLock` runs whenever the open account is dropped, `onLocked` only if no other one follows.
  */
-export const createLock = (deps: LockDeps, onLock: () => void = () => {}) => {
+export const createLock = (
+  deps: LockDeps,
+  onLock: () => void = () => {},
+  onLocked: () => void = () => {},
+) => {
   const [opened, setOpenedSignal] = createSignal<Opened>();
   const [home, setHomeSignal] = createSignal<Opened>();
   const schedule = deps.schedule ?? ((run, ms) => setTimeout(run, ms));
   const cancel = deps.cancel ?? ((timer) => clearTimeout(timer as number));
   const now = deps.now ?? Date.now;
+  /** Overwrites an account's keys in memory (P-03) */
+  const wipe = (value: Opened | undefined) => closeAccount(value, { schedule, cancel, now });
   let timer: unknown;
   let lastUse = 0;
   let current: Opened | undefined;
@@ -53,13 +62,17 @@ export const createLock = (deps: LockDeps, onLock: () => void = () => {}) => {
     setOpenedSignal(value);
     if (value && homeNow && sameAccount(value, homeNow)) setHome(value);
   };
-  const lock = () => {
+  const drop = () => {
     cancel(timer);
     wipe(current);
     wipe(homeNow);
     setHome(undefined);
     setOpened(undefined);
     onLock();
+  };
+  const lock = () => {
+    drop();
+    onLocked();
   };
   // Clamped to the lock time: Date.now follows the wall clock, and one set back would otherwise
   // put the last use in the future and keep the account open longer
@@ -85,7 +98,7 @@ export const createLock = (deps: LockDeps, onLock: () => void = () => {}) => {
   };
   // Another account opened while one is unlocked (setup or invitation) drops the first one properly
   const open = (value: Opened) => {
-    lock();
+    drop();
     setHome(value);
     setOpened(value);
     touch();
@@ -99,9 +112,29 @@ export const createLock = (deps: LockDeps, onLock: () => void = () => {}) => {
     setOpened(value);
     touch();
   };
+  /**
+   * The account under its renewed keys (P-12), only in place of the one the renewal began with,
+   * known by its AK: locked meanwhile, it stays locked. Unlocked again since with the old keys, it
+   * is locked too: they open nothing on the server any more
+   */
+  const renew = (from: Opened, next: Opened): RenewedPlace => {
+    if (homeNow?.accountKey !== from.accountKey) {
+      if (homeNow && !sameAccount(homeNow, next)) return "other-open";
+      if (homeNow) lock();
+      return "locked";
+    }
+    if (current && sameAccount(current, next)) {
+      open(next);
+      return "on-screen";
+    }
+    wipe(homeNow);
+    setHome(next);
+    return "behind";
+  };
   return {
     opened,
     home,
+    renew,
     setOpened,
     lock,
     touch,

@@ -24,6 +24,9 @@
   "list_search": "Search entries",
   "list_search_placeholder": "Search",
   "list_empty": "No entries",
+  "list_nothing_found": "Nothing found for “{search}”.",
+  "list_found_in_all_one": "1 match in all entries",
+  "list_found_in_all_many": "{count} matches in all entries",
   "list_vault": "Vault",
   "list_filters": "Filters",
   "chip_all": "All",
@@ -46,8 +49,8 @@
   "field_copy": "Copy {field}",
   "field_open": "Open {field}",
   "field_copied": "{field} copied",
-  "field_copied_clearing": "{field} copied. The clipboard is cleared after 30 seconds if Kennwort is in the foreground then.",
-  "field_copied_clearing_click": "{field} copied. After 30 seconds, your next click in Kennwort clears the clipboard, even if it holds something else by then. If you do not come back, the copy stays.",
+  "field_copied_clearing": "{field} copied. The clipboard is cleared after 30 seconds only if Kennwort is in the foreground.",
+  "field_copied_clearing_click": "{field} copied. After 30 seconds, your next click in Kennwort clears the whole clipboard, even what you copied later. Without a click the copy stays.",
   "field_reveal": "Reveal {field}",
   "field_hide": "Hide {field}",
   "generator_intro": "Creates strong passwords and passphrases.",
@@ -109,11 +112,28 @@
   "kit_recovery_key_for": "Gets you back into your account when you have forgotten your passphrase.",
   "kit_saved": "I have stored the recovery kit safely.",
   "kit_continue": "Continue",
+  "kit_locked_title": "Kennwort is locked",
+  "kit_locked_text": "Once locked, Kennwort no longer shows the recovery kit. If you have not saved it yet, unlock Kennwort with your passphrase and get a new one under Settings → Renew keys. Unless you are an owner or admin yourself, one of them then has to confirm your new keys.",
+  "kit_locked_joined": "Once locked, Kennwort no longer shows the recovery kit. If you have not saved it yet, unlock Kennwort with your passphrase. As soon as you are confirmed in the company, you get a new one under Settings → Renew keys; an owner or admin then has to confirm your new keys.",
+  "kit_locked_forgotten": "Once locked, Kennwort no longer shows the recovery kit, and this device could not remember your account. To unlock you need the account ID and the Secret Key from the kit you saved.",
+  "kit_not_remembered": "This device could not remember your account. Save the kit now, before Kennwort locks: after that, only the kit gets you back into your account.",
+  "kit_cut_by_lock": "Renewing your keys was interrupted before you were done here. If you have not saved your new recovery kit, renew the keys once more. Unless you are an owner or admin yourself, one of them then has to confirm your new keys.",
+  "save_cut_by_lock": "Kennwort locked while you were saving. The change may not have arrived: check the entry.",
+  "save_conflict": "Saved. Someone else changed the same thing at the same time, and their version stays. What you entered:",
+  "save_conflict_value": "{field}: {value}",
+  "save_conflict_history": "{field}: your value is under “Earlier passwords”.",
+  "save_conflict_beside": "{field}: your value is in the entry as a field of its own.",
+  "save_conflict_code": "{field}: your key was not taken over. Enter it again under “Edit” if it is the right one.",
+  "notice_understood": "Got it",
+  "renew_unconfirmed": "You are not confirmed in the company yet. Only after that can you renew your keys, or nobody could confirm you any more.",
   "unlock_title": "Kennwort is locked",
   "unlock_submit": "Unlock",
   "unlock_secret_key": "Secret Key",
   "unlock_account": "Account ID",
   "unlock_other": "Another account",
+  "unlock_with_kit": "Sign in with the recovery kit",
+  "unlock_remembered": "Back to the remembered account",
+  "unlock_not_remembered": "This device could not remember your account because it has no storage left. To unlock next time, you need the account ID and the Secret Key from your recovery kit again.",
   "lock": "Lock",
   "error_wrong_code": "The setup code is wrong.",
   "error_invalid_invitation": "This invitation is no longer valid.",
@@ -121,6 +141,10 @@
   "error_wrong_passphrase": "The passphrase is wrong.",
   "error_unlock_known": "The passphrase is wrong, or your keys were renewed on another device.",
   "error_unlock_new": "The account ID, Secret Key or passphrase is wrong.",
+  "error_account_missing": "Enter the account ID.",
+  "error_secret_key_missing": "Enter the Secret Key.",
+  "error_own_passphrase_missing": "Enter your passphrase.",
+  "error_recovery_key_missing": "Enter the Recovery Key.",
   "error_unreachable": "The server cannot be reached, and this device has no copy yet to unlock without it.",
   "error_unexpected": "That did not work. Try again.",
   "error_passphrase_mismatch": "The two passphrases differ.",
@@ -180,6 +204,9 @@
   "devices_last_seen": "Last active: {time}",
   "devices_sign_out": "Sign out",
   "devices_sign_out_this": "Sign out this device",
+  "devices_kit_missing_title": "Sign out this device?",
+  "devices_kit_missing_text": "You do not have your new recovery kit yet. If you sign out this device now, you may no longer get into your account.",
+  "devices_kit_missing_confirm": "Sign out anyway",
   "devices_load_failed": "The devices could not be loaded.",
   "devices_remove_failed": "The device could not be signed out.",
   "members_title": "Members",
@@ -309,6 +336,7 @@
   "no_access_sent": "Your request is with the vault's managers.",
   "no_access_failed": "The request could not be sent.",
   "vault_members_past": "That day is already over. Choose today or a later day.",
+  "vault_members_left": "Someone who left the company can no longer be added or manage a vault.",
   "entry_new": "New",
   "entry_new_title": "New entry",
   "entry_change_title": "Edit entry",
@@ -319,7 +347,7 @@
   "entry_editor_save": "Save",
   "entry_editor_read_only": "You may only read in this vault.",
   "entry_editor_failed": "The entry was not saved. What you typed stays here; try again.",
-  "entry_editor_gone": "Not saved: the entry or its vault was deleted, or you no longer have access. What you typed stays here; copy what you still need.",
+  "entry_editor_gone": "Not saved: the entry was deleted or moved, its vault was deleted, or you no longer have access. What you typed stays here; copy what you still need.",
   "entry_editor_no_vault": "There is no vault you can write to right now. Copy what you still need.",
   "entry_editor_unreachable": "The server cannot be reached. The entry is not saved; what you typed stays here until you try again.",
   "entry_editor_generated_options": "How {field} is generated",
@@ -392,6 +420,7 @@
   "share_until_hint": "After this day no device opens the entry for this person.",
   "share_no_candidates": "There is nobody left to share with: every confirmed person of the company is in the vault or has the entry already.",
   "share_failed": "That did not work. Try again.",
+  "share_left": "This person is no longer in the company.",
   "share_not_renewed": "The entry could not be encrypted anew; the share is still in place. Try again once you are connected.",
   "share_unnamed": "Someone from the company",
   "share_not_current": "Someone changed the entry at the same moment. The share is removed and the entry encrypted anew; please share it with the others again.",
@@ -486,20 +515,21 @@
   "import_vendor_cxf": "FIDO Credential Exchange",
   "import_vendor_table": "Other spreadsheet (CSV)",
   "import_howto_title": "How to get the export file",
-  "import_howto_bitwarden_json": "In Bitwarden's web vault open “Tools” → “Export vault”, choose the format “.json”, or “.json (Encrypted)” with the export type “Password protected”, and confirm with your master password. Kennwort opens a password-protected export with its export password.",
+  "import_howto_bitwarden_json": "In Bitwarden's web vault open “Tools” → “Export vault”, choose the format “.json”, or “.json (Encrypted)” with the export type “Password protected”, and confirm with your master password. Kennwort opens a password-protected export with its export password. Attached files only come along with the ZIP export.",
+  "import_howto_bitwarden_zip": "In Bitwarden's web vault open “Tools” → “Export vault”, choose the format “.zip (with attachments)” and confirm with your master password. Choose the downloaded ZIP as it is; attached files come along.",
   "import_howto_bitwarden_csv": "In Bitwarden's web vault open “Tools” → “Export vault”, choose the format “.csv” and confirm with your master password. Cards and identities only come along with the JSON export.",
   "import_howto_lastpass_csv": "In LastPass's web vault choose “Advanced options” → “Export” and confirm with your master password; LastPass downloads a CSV file.",
   "import_howto_onepassword_csv": "In the 1Password 8 desktop app choose “File” → “Export”, pick the account, take “CSV” as the format and confirm with your account password.",
-  "import_howto_onepassword_1pux": "In the 1Password 8 desktop app choose “File” → “Export”, pick the account, take “1PUX” as the format and confirm with your account password. Choose the .1pux file as it is; attachments stay out.",
-  "import_howto_keepass_kdbx": "Choose the database file (.kdbx) as KeePass 2, KeePassXC or Passbolt’s “KDBX” export saves it, and open it with its master password; if the database has a key file, choose it as well. Kennwort reads KDBX 4 – save an older database as KDBX 4 in KeePassXC or KeePass first.",
-  "import_howto_keepass_xml": "Open the database in KeePass or KeePassXC, choose “File” → “Export” and take “KeePass XML (2.x)” or “XML file”.",
+  "import_howto_onepassword_1pux": "In the 1Password 8 desktop app choose “File” → “Export”, pick the account, take “1PUX” as the format and confirm with your account password. Choose the .1pux file as it is; attached files come along.",
+  "import_howto_keepass_kdbx": "Choose the database file (.kdbx) as KeePass 2, KeePassXC or Passbolt’s “KDBX” export saves it, and open it with its master password; if the database has a key file, choose it as well. Kennwort reads KDBX 4 – save an older database as KDBX 4 in KeePassXC or KeePass first. Attached files come along.",
+  "import_howto_keepass_xml": "Open the database in KeePass or KeePassXC, choose “File” → “Export” and take “KeePass XML (2.x)” or “XML file”. For attached files take the database itself (KDBX) instead: KeePassXC does not write them into the XML.",
   "import_howto_keepassxc_csv": "Open the database in KeePassXC and choose “Database” → “Export” → “To CSV file”.",
   "import_howto_keepass_csv": "Open the database in KeePass 2, choose “File” → “Export” and take “KeePass CSV (1.x)”.",
   "import_howto_passbolt_csv": "In Passbolt select the passwords, choose “Export” and take “CSV (KeePass)” as the format.",
   "import_howto_dashlane_csv": "In Dashlane's web app download the CSV export under “Settings” → “Export data” and unzip it; import each CSV file in it on its own.",
   "import_howto_dashlane_zip": "In Dashlane's web app download the CSV export under “Settings” → “Export data” and choose the ZIP as it is, without unzipping it.",
-  "import_howto_protonpass_json": "In Proton Pass under “Settings” → “Export” choose “JSON” without PGP encryption, unzip the file and take “data.json”.",
-  "import_howto_protonpass_zip": "In Proton Pass under “Settings” → “Export” choose “JSON” without PGP encryption and choose the downloaded ZIP as it is.",
+  "import_howto_protonpass_json": "In Proton Pass under “Settings” → “Export” choose “JSON” without PGP encryption, unzip the file and take “data.json”. Attached files only come along with the ZIP.",
+  "import_howto_protonpass_zip": "In Proton Pass under “Settings” → “Export” choose “ZIP” (formerly “JSON”) without PGP encryption and choose the downloaded ZIP as it is. Attached files come along if you include them in the export.",
   "import_howto_keeper_csv": "In Keeper's web vault choose “Settings” → “Export”, take “CSV” and confirm with your master password.",
   "import_howto_nordpass_csv": "In the NordPass app choose “Settings” → “Export items” and confirm with your master password; NordPass saves a CSV file.",
   "import_howto_enpass_json": "In the Enpass desktop app choose “File” → “Export”, pick the vault, take “.json” as the format and confirm with your master password.",
@@ -768,6 +798,7 @@
   ],
   "emergency_view_hint": "The person can read the chosen vaults and change nothing. After a key change your device renews the access the next time it opens.",
   "emergency_full_hint": "The person gets your account's key and can read all your vaults, your personal one too.",
+  "emergency_behind": "The key of a vault has changed, and this access also names a vault your device cannot open right now. Until it can, the access stays as it is: the person cannot read what was saved since the change. If you are no longer in that vault, give the emergency access again.",
   "emergency_give": "Give emergency access",
   "emergency_given_title": "Given by you",
   "emergency_received_title": "For you",
@@ -826,6 +857,8 @@
   "renew_refused": "The server did not take the new keys.",
   "renew_damaged": "What the server delivers does not match your account. Nothing was changed.",
   "renew_unreachable": "The server cannot be reached. Nothing was changed.",
+  "renew_unclear": "It is not clear whether the server took your new keys. Lock Kennwort and unlock it with your passphrase to find out. Then renew the keys once more to get a new recovery kit.",
+  "renew_not_kept": "This device cannot store your new Secret Key. Nothing was changed. Free up storage or use another device.",
   "members_renewed": "New keys",
   "members_renewed_check": "Check new keys",
   "members_renewed_of": "New keys of {name}",
@@ -886,6 +919,36 @@
       "match": {
         "n=one": "1 entry is in {name}.",
         "n=*": "{count} entries are in {name}."
+      }
+    }
+  ],
+  "export_left_entries": [
+    {
+      "declarations": ["input count", "input vault", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "1 entry in “{vault}” could not be read on this device and is missing from the file.",
+        "n=*": "{count} entries in “{vault}” could not be read on this device and are missing from the file."
+      }
+    }
+  ],
+  "export_left_outdated": [
+    {
+      "declarations": ["input count", "input vault", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "1 entry in “{vault}” is in the file only in an older version: the newest could not be read on this device.",
+        "n=*": "{count} entries in “{vault}” are in the file only in an older version: the newest could not be read on this device."
+      }
+    }
+  ],
+  "export_left_vaults": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "1 vault could not be opened on this device and is missing from the file.",
+        "n=*": "{count} vaults could not be opened on this device and are missing from the file."
       }
     }
   ],
@@ -990,6 +1053,8 @@
   "link_done": "Done",
   "link_too_large": "Too much for a one-time link. Shorten the text or share fewer fields.",
   "link_failed": "The link could not be created. Try again.",
+  "link_changed": "The entry was changed in the meantime. The link will carry the new version.",
+  "link_gone": "This entry no longer exists, so a one-time link is not possible.",
   "links_title": "One-time links",
   "links_intro": "Send a secret to someone without an account, a craftsman or the tax adviser for example. Kennwort encrypts it on your device; the key is only in the link.",
   "links_text_title": "Title (optional)",
@@ -1223,7 +1288,9 @@
   "handover_submit": "Hand over",
   "handover_cancel": "Cancel",
   "handover_failed_create": "The vault could not be created. Are you confirmed in this company yet?",
+  "handover_failed_gone": "This person is no longer one of the company's confirmed members. Choose someone else.",
   "handover_failed_entries": "Not all entries could be written. The new vault is incomplete.",
+  "handover_failed_left": "This person is no longer one of the company's confirmed members. The new vault is still yours. Choose someone else.",
   "handover_failed_customer": "The customer could not be added. The new vault is still yours.",
   "handover_failed_role": "Your access could not be reduced. Change your role under the vault's “Members”.",
   "cli_help_usage": "Usage: kennwort <command> [options]",
@@ -1501,6 +1568,8 @@
   "list_select_done": "Done",
   "list_copy": "Copy from the list",
   "list_selected": "{count} selected",
+  "list_select_all": "Select all {count}",
+  "list_select_none": "Clear selection",
   "trash_delete_many_title": "Delete {count} entries?",
   "trash_delete_many_text": "The entries go to the trash of their vault. You can restore them from there for {days} days; after that they are deleted for good.",
   "trash_partial": "Only {done} of {count} entries are in the trash; the others could not be deleted. Try again.",
@@ -1869,6 +1938,8 @@
     }
   ],
   "export_with_files_hint": "Kennwort loads them from the server for this; with many files that takes a while. The export then ends in .kennwort instead of .json.",
+  "export_with_files_hint_kdbx": "Kennwort loads them from the server for this; with many files that takes a while.",
+  "export_files_too_many_kdbx": "This is too much for a KeePass database: more than 48 MiB or 10,000 files do not fit. Export the vaults one by one, without files or as a Kennwort export.",
   "export_files_too_many": "This is too much for one export: more than 1 GiB or 10,000 files do not fit at once. Export the vaults one by one or without files.",
   "export_files_progress": "File {number} of {of}: {name}",
   "export_files_stay": "Keep this page open until the export is done.",
@@ -1902,11 +1973,22 @@
       "declarations": ["input count", "local n = count: plural"],
       "selectors": ["n"],
       "match": {
-        "n=one": "{count} attached file is missing from this export. Its entry arrives without it.",
-        "n=*": "{count} attached files are missing from this export. Their entries arrive without them."
+        "n=one": "{count} attached file does not come along. Its entry arrives without it; after the import this page says which one is missing and why.",
+        "n=*": "{count} attached files do not come along. Their entries arrive without them; after the import this page says which ones are missing and why."
       }
     }
   ],
+  "import_files_unplaced": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "One file does not clearly belong to any entry:",
+        "n=*": "{count} files do not clearly belong to any entry:"
+      }
+    }
+  ],
+  "import_files_unplaced_hint": "Kennwort does not import them. Attach them to the right entry yourself afterwards.",
   "import_files_progress": "“{name}” is being encrypted and uploaded. Keep this page open.",
   "import_files_missing": [
     {
@@ -1922,6 +2004,8 @@
   "import_file_not_saved": "Uploaded, but not saved in the entry.",
   "import_stopped": "You canceled the import. If you import the file again, entries already saved are marked as duplicates.",
   "import_file_stopped": "Canceled before it was this file's turn.",
+  "import_file_broken": "This file is damaged in the export or cannot be unpacked.",
+  "import_file_too_many": "Too many files at once: one import takes up to 10,000 files and 1 GiB. Attach this file yourself.",
   "import_file_unreadable": "The export file could no longer be read at this point.",
   "import_vendor_kennwort": "Kennwort export",
   "export_lock_hint": [

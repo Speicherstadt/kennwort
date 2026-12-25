@@ -97,7 +97,7 @@ const rows = (root: ParentNode) =>
 describe("ImportPage up to the file", () => {
   it("offers every vendor and shows how to export from the chosen one", async () => {
     const root = await show(deps().deps);
-    expect(root.querySelectorAll("li button").length).toBe(27);
+    expect(root.querySelectorAll("li button").length).toBe(28);
     await choose(root, "Bitwarden (JSON)");
     expect(root.textContent).toContain("Werkzeuge");
     expect(root.querySelector<HTMLInputElement>('input[type="file"]')?.accept).toBe(
@@ -212,7 +212,21 @@ describe("ImportPage preview and import", () => {
         title: "portal.sanitaer-grosshandel.example",
         username: "jonas@weber-haustechnik.example",
         website: "https://portal.sanitaer-grosshandel.example/login",
-        fields: [],
+        fields: [
+          { id: "username", value: "jonas@weber-haustechnik.example", kind: "text" },
+          { id: "password", value: "Gr0ssh@ndel-2026", kind: "secret" },
+          {
+            id: "website",
+            value: "https://portal.sanitaer-grosshandel.example/login",
+            kind: "url",
+          },
+          {
+            id: "note",
+            value:
+              'Kundennummer 40711, Lieferadresse Lager\nAnsprechpartner: Herr "Kalle" Schröder',
+            kind: "note",
+          },
+        ],
       },
     ];
     const root = await show(deps({ existing: () => existing }).deps);

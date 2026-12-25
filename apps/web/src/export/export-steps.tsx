@@ -1,9 +1,10 @@
 /** What the export page (K-504, #195) shows around its form: hints, the way through the files, the end */
+import type { ExportFormat } from "@kennwort/core";
 import { Button, Checkbox, m, Progress, panelClass, panelTitleClass } from "@kennwort/ui";
-import { createUniqueId, Show } from "solid-js";
+import { createUniqueId, For, Show } from "solid-js";
 import { resealError, sizeText } from "../files/file-texts.ts";
 import { MissingFiles } from "../files/missing-files.tsx";
-import type { ExportOutcome } from "./export.ts";
+import type { ExportOutcome, LeftOut } from "./export.ts";
 import type { FileProgress, filesIn } from "./export-files.ts";
 
 const warningClass =
@@ -24,9 +25,28 @@ export const FilesLeft = (props: { count: number }) => (
   </Show>
 );
 
+/** Said before the export and after it: what this device could not read is not in the file, or
+ * only as it was before (#323) */
+export const NotRead = (props: { left: LeftOut }) => (
+  <Show when={props.left.entries.length + props.left.outdated.length > 0 || props.left.vaults > 0}>
+    <div role="note" class={warningClass}>
+      <For each={props.left.entries}>{(vault) => <p>{m.export_left_entries(vault)}</p>}</For>
+      <For each={props.left.outdated}>{(vault) => <p>{m.export_left_outdated(vault)}</p>}</For>
+      <Show when={props.left.vaults > 0}>
+        <p>{m.export_left_vaults({ count: props.left.vaults })}</p>
+      </Show>
+    </div>
+  </Show>
+);
+
+/** KeePass's database is made in one piece in memory, so it takes far less than Kennwort's own */
+export const tooManyText = (format: ExportFormat): string =>
+  format === "kdbx" ? m.export_files_too_many_kdbx() : m.export_files_too_many();
+
 /** Whether the attached files come along, with what that means in size */
 export const FilesChoice = (props: {
   files: ReturnType<typeof filesIn>;
+  format: ExportFormat;
   checked: boolean;
   /** The automatic lock would end it: said before and during the export */
   lockMinutes: number | undefined;
@@ -45,12 +65,12 @@ export const FilesChoice = (props: {
         {m.export_with_files({ count: props.files.count, size: sizeText(props.files.size) })}
       </label>
       <p id={`${id}-hint`} class="text-xs text-muted-foreground">
-        {m.export_with_files_hint()}{" "}
+        {props.format === "kdbx" ? m.export_with_files_hint_kdbx() : m.export_with_files_hint()}{" "}
         {props.checked && props.lockMinutes ? m.export_lock_hint({ count: props.lockMinutes }) : ""}
       </p>
       <Show when={props.checked && !props.files.fits}>
         <p role="note" class={warningClass}>
-          {m.export_files_too_many()}
+          {tooManyText(props.format)}
         </p>
       </Show>
     </div>
@@ -111,6 +131,7 @@ export const DoneStep = (props: {
         reason: resealError(why),
       }))}
     />
+    <NotRead left={props.outcome.left} />
     <FilesLeft count={props.outcome.files} />
     <p role="note" class={warningClass}>
       {props.csv ? m.export_done_csv() : m.export_done_keep()}

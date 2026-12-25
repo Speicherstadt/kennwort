@@ -2,7 +2,7 @@
  * The page „Exportieren“ (K-504): what (a vault or all), the format, the passphrase for JSON and
  * KDBX or, for CSV, the confirmation that the file is plain text. The passphrase is read from its
  * fields when the form is sent and the form is reset at once, so the page keeps it no longer than
- * the file takes to make; the file itself goes straight to a download (export.ts). The encrypted
+ * the file takes to make; the file itself goes straight to a download (export.ts). An encrypted
  * export takes the attached files along unless told otherwise (#195), which the page shows step by
  * step; cancelled, left or locked meanwhile, it ends without a file.
  */
@@ -34,13 +34,22 @@ import {
   type ExportDeps,
   type ExportOutcome,
   filesLeft,
+  leftOut,
   MIN_PASSPHRASE,
   runExport,
   vaultsIn,
   waitingFor,
 } from "./export.ts";
 import { type FileProgress, filesIn } from "./export-files.ts";
-import { BusyStep, CsvWarning, DoneStep, FilesChoice, FilesLeft } from "./export-steps.tsx";
+import {
+  BusyStep,
+  CsvWarning,
+  DoneStep,
+  FilesChoice,
+  FilesLeft,
+  NotRead,
+  tooManyText,
+} from "./export-steps.tsx";
 
 export type ExportPageDeps = ExportDeps & {
   /** Only owners and admins export; the page says so to anyone else */
@@ -151,10 +160,9 @@ const ExportForm = (props: {
   const [missing, setMissing] = createSignal<string>();
   const csv = () => format() === "csv";
   const chosen = () => vaultsIn(scopeOf(scope()), props.deps.vaults());
-  const files = createMemo(() => filesIn(chosen()));
+  const files = createMemo(() => filesIn(chosen(), format()));
   /** Whether there are files this export could take along */
-  const takes = () =>
-    format() === "kennwort-json" && props.deps.files !== undefined && files().count > 0;
+  const takes = () => !csv() && props.deps.files !== undefined && files().count > 0;
   const waiting = () => waitingFor(scopeOf(scope()), props.deps).map((vault) => vault.name);
   const submit = (form: HTMLFormElement) => {
     const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement | null;
@@ -165,7 +173,7 @@ const ExportForm = (props: {
         ? undefined
         : m.export_csv_confirm_missing()
       : takes() && withFiles() && !files().fits
-        ? m.export_files_too_many()
+        ? tooManyText(format())
         : passphraseError(passphrase, repeated);
     // The fields let go of the passphrase at once: the request is all the export keeps
     form.reset();
@@ -197,8 +205,8 @@ const ExportForm = (props: {
           onChange={(event) => setScope(event.currentTarget.value)}
         >
           <option value={ALL}>{m.export_scope_all()}</option>
-          <For each={props.deps.vaults()}>
-            {(vault) => <option value={vault.idText}>{vault.name}</option>}
+          <For each={props.deps.vaults()} keyed={(vault) => vault.idText}>
+            {(vault) => <option value={vault().idText}>{vault().name}</option>}
           </For>
         </select>
       </div>
@@ -206,6 +214,7 @@ const ExportForm = (props: {
       <Show when={takes()}>
         <FilesChoice
           files={files()}
+          format={format()}
           checked={withFiles()}
           lockMinutes={props.deps.files?.lock?.minutes()}
           onChange={setWithFiles}
@@ -239,11 +248,10 @@ const ExportForm = (props: {
       </Show>
       <FilesLeft
         count={
-          takes() && withFiles()
-            ? files().unreadable
-            : filesLeft(scopeOf(scope()), props.deps.vaults())
+          takes() && withFiles() ? files().left : filesLeft(scopeOf(scope()), props.deps.vaults())
         }
       />
+      <NotRead left={leftOut(scopeOf(scope()), props.deps)} />
       <p class="text-xs text-muted-foreground">{m.export_audit_hint()}</p>
       <Alert text={missing() ?? props.error} />
       <Waiting names={waiting()} />
@@ -257,7 +265,10 @@ const ExportForm = (props: {
 export const ExportPage = (props: { deps: ExportPageDeps }) => {
   const [state, setState] = createSignal<State>({ state: "form" });
   const [format, setFormat] = createSignal<ExportFormat>("kennwort-json");
-  const [scope, setScope] = createSignal(ALL);
+  const [chosenScope, setScope] = createSignal(ALL);
+  // As the select shows it: a vault that is gone is no longer the choice, one that is back is again
+  const scope = () =>
+    props.deps.vaults().some((vault) => vault.idText === chosenScope()) ? chosenScope() : ALL;
   const [withFiles, setWithFiles] = createSignal(true);
   const choice = { format, setFormat, scope, setScope, withFiles, setWithFiles };
   const stop = { last: undefined as AbortController | undefined };

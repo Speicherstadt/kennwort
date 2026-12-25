@@ -7,7 +7,9 @@ import {
   loginKeyPair,
   PASSPHRASE_CHANGE_PURPOSE,
   passphraseChangeFields,
+  RENEWAL_PURPOSE,
   recoveryLoginKeyPair,
+  recoveryRenewalFields,
   type Stored,
 } from "@kennwort/core";
 import { ed25519KeyPair, passphraseKeysWith, verify } from "@kennwort/crypto";
@@ -21,7 +23,11 @@ export const PASSPHRASE = "Heizung Wasser Licht Kupfer";
 
 /** A server in memory: stores the upload, signs in only with the right sign-in key */
 export const fakeApi = (overrides: Partial<Api> = {}) => {
-  const accounts = new Map<string, AccountUpload>();
+  /** What the server holds: the upload, and later states under their own counter */
+  const accounts = new Map<
+    string,
+    Omit<AccountUpload, "stateCounter"> & Pick<Stored, "stateCounter">
+  >();
   const api: Api = {
     setup: async (code, _companyId, upload) => {
       if (code !== "richtiger-code") return { ok: false, error: "wrong-code" };
@@ -69,11 +75,17 @@ export const fakeApi = (overrides: Partial<Api> = {}) => {
       const index = [...accounts.keys()].indexOf(encodeBytes(accountId));
       return ok ? { ok: true, token: `signed-in-${index}` } : { ok: false, error: "denied" };
     },
+    // As apps/server after the Recovery Key: only with the proof of its sign-in key over the
+    // account state too, only on the next counter
     replaceUnlock: async (token, update) => {
-      const [id, upload] = [...accounts.entries()].find((_, i) => token === `signed-in-${i}`) ?? [];
-      if (!id || !upload) return false;
-      accounts.set(id, { ...upload, ...update });
-      return true;
+      const [id, held] = [...accounts.entries()].find((_, i) => token === `signed-in-${i}`) ?? [];
+      if (!id || !held || !("state" in update)) return "failed";
+      const { proof, ...values } = update;
+      const fields = recoveryRenewalFields(id, values);
+      if (!verify(held.recoveryLoginPublicKey, proof, RENEWAL_PURPOSE, ...fields)) return "failed";
+      if (update.stateCounter !== held.stateCounter + 1) return "stale";
+      accounts.set(id, { ...held, ...values });
+      return "ok";
     },
     // As apps/server: only with the proof of the current sign-in key, only on the next counter
     changePassphrase: async (token, upload) => {
@@ -103,6 +115,37 @@ export const fakeApi = (overrides: Partial<Api> = {}) => {
     ...overrides,
   };
   return api;
+};
+
+/** A clock the test moves by hand; timers fire once their time has come */
+export const fakeClock = () => {
+  const state = { time: 0, next: 0 };
+  const pending = new Map<number, { at: number; run: () => void }>();
+  return {
+    now: () => state.time,
+    schedule: (run: () => void, ms: number) => {
+      state.next += 1;
+      pending.set(state.next, { at: state.time + ms, run });
+      return state.next;
+    },
+    cancel: (timer: unknown) => {
+      pending.delete(timer as number);
+    },
+    /** How many timers are set */
+    waiting: () => pending.size,
+    /** The time passes, but no timer fires: a page the browser froze or held back */
+    freeze: (ms: number) => {
+      state.time += ms;
+    },
+    advance: (ms: number) => {
+      state.time += ms;
+      for (const [id, { at, run }] of [...pending])
+        if (at <= state.time) {
+          pending.delete(id);
+          run();
+        }
+    },
+  };
 };
 
 export const memory = () => {

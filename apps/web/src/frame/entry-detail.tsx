@@ -58,7 +58,7 @@ const MoreActions = (props: {
   <Menu
     label={m.detail_more()}
     trigger={<Icon icon={Ellipsis} />}
-    triggerClass={cn(buttonClass({ variant: "outline", size: "icon" }), "size-11 md:size-8")}
+    triggerClass={buttonClass({ variant: "outline", size: "icon" })}
     items={[
       {
         label: m.detail_share(),
@@ -114,12 +114,18 @@ const Detail = (props: {
     }
   >
     <div class={paneMainClass}>
-      <div class="flex items-center gap-3">
+      {/* On a phone the title has a line of its own: beside the mark and three buttons it had 110 px */}
+      <div class="flex items-center gap-3 max-md:flex-wrap">
         <span class="grid size-12 shrink-0 place-items-center rounded-xl border border-border md:size-10">
           <Mark mark={entryMark(props.entry)} size={22} class="text-[22px] md:text-lg" />
         </span>
-        <div class="grid min-w-0 flex-1 gap-0.5">
-          <h1 class="truncate text-[22px] font-semibold md:text-lg">{props.entry.title}</h1>
+        <div class="grid min-w-0 flex-1 gap-0.5 max-md:order-last max-md:basis-full">
+          <h1
+            class="line-clamp-2 text-[22px] leading-tight font-semibold wrap-anywhere md:text-lg"
+            title={props.entry.title}
+          >
+            {props.entry.title}
+          </h1>
           <p class="truncate text-xs text-muted-foreground">
             {typeLabel(props.entry.type)} ·{" "}
             {props.entry.sharedBy === undefined
@@ -131,7 +137,7 @@ const Detail = (props: {
             </Show>
           </p>
         </div>
-        <div class="flex shrink-0 items-center gap-1.5">
+        <div class="flex shrink-0 items-center gap-1.5 max-md:ml-auto">
           <FavoriteButton
             favorite={props.entry.favorite}
             toasts={props.toasts}
@@ -139,7 +145,7 @@ const Detail = (props: {
           />
           <Button
             variant="primary"
-            class="size-11 px-0 sm:w-auto sm:px-3 md:h-8"
+            class="w-11 px-0 sm:w-auto sm:px-3"
             aria-label={m.detail_edit()}
             disabled={!props.onEdit}
             onClick={() => props.onEdit?.()}
@@ -176,7 +182,7 @@ const Detail = (props: {
           }
         </For>
       </Card>
-      {props.files?.(props.entry, props.toasts)}
+      {props.files?.(() => props.entry, props.toasts)}
       <HistoryCard entry={props.entry} toasts={props.toasts} />
     </div>
     <Show when={props.entry.access.length > 0 || props.entry.changedAt > 0}>
@@ -259,9 +265,10 @@ const Shown = (
           <Icon icon={ArrowLeft} /> {m.detail_back()}
         </Link>
       </Show>
-      {/* Keyed: another entry is a new view, so nothing revealed carries over (review of K-302) */}
+      {/* Keyed: another entry is a new view, so nothing revealed carries over (review of
+          K-302). By its ID: every reload of the vaults makes new objects for the same entries */}
       <Show
-        when={entry()}
+        when={entry()?.id}
         keyed
         fallback={
           <div class="grid h-full place-content-center justify-items-center gap-3 p-8 text-center text-[13px] text-muted-foreground">
@@ -272,49 +279,53 @@ const Shown = (
           </div>
         }
       >
-        {(found) => (
-          <Detail
-            entry={found}
-            others={props.others}
-            nav={props.nav}
-            toasts={props.toasts}
-            files={props.files}
-            vaultName={props.vaultName ?? (() => m.vaults_unnamed())}
-            onEdit={
-              props.onEdit && found.editable !== false ? () => props.onEdit?.(found) : undefined
-            }
-            onShare={
-              props.onShare && found.editable !== false && found.sharedBy === undefined
-                ? () => props.onShare?.(found)
-                : undefined
-            }
-            onLink={
-              props.onLink && found.editable !== false && found.sharedBy === undefined
-                ? () => props.onLink?.(found)
-                : undefined
-            }
-            onLabel={
-              props.onLabel && found.sharedBy === undefined
-                ? () => props.onLabel?.(found)
-                : undefined
-            }
-            onDelete={
-              props.onDelete && found.editable !== false && found.sharedBy === undefined
-                ? () => props.onDelete?.(found)
-                : undefined
-            }
-            onMove={
-              props.onMove && found.editable !== false && found.sharedBy === undefined
-                ? () => props.onMove?.(found)
-                : undefined
-            }
-            onFavorite={
-              props.onFavorite && found.editable !== false && found.sharedBy === undefined
-                ? () => props.onFavorite?.(found)
-                : undefined
-            }
-          />
-        )}
+        <Show when={entry()}>
+          {(found) => (
+            <Detail
+              entry={found()}
+              others={props.others}
+              nav={props.nav}
+              toasts={props.toasts}
+              files={props.files}
+              vaultName={props.vaultName ?? (() => m.vaults_unnamed())}
+              onEdit={
+                props.onEdit && found().editable !== false
+                  ? () => props.onEdit?.(found())
+                  : undefined
+              }
+              onShare={
+                props.onShare && found().editable !== false && found().sharedBy === undefined
+                  ? () => props.onShare?.(found())
+                  : undefined
+              }
+              onLink={
+                props.onLink && found().editable !== false && found().sharedBy === undefined
+                  ? () => props.onLink?.(found())
+                  : undefined
+              }
+              onLabel={
+                props.onLabel && found().sharedBy === undefined
+                  ? () => props.onLabel?.(found())
+                  : undefined
+              }
+              onDelete={
+                props.onDelete && found().editable !== false && found().sharedBy === undefined
+                  ? () => props.onDelete?.(found())
+                  : undefined
+              }
+              onMove={
+                props.onMove && found().editable !== false && found().sharedBy === undefined
+                  ? () => props.onMove?.(found())
+                  : undefined
+              }
+              onFavorite={
+                props.onFavorite && found().editable !== false && found().sharedBy === undefined
+                  ? () => props.onFavorite?.(found())
+                  : undefined
+              }
+            />
+          )}
+        </Show>
       </Show>
     </>
   );

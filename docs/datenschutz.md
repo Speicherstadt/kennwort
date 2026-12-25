@@ -89,6 +89,11 @@ passkeys and to warn you. Its use of information complies with the
 including the Limited Use requirements: nothing is sold, used for advertising or creditworthiness, passed on
 to others or read by people at Kennwort.
 
+## The Android app { #android-app }
+
+The [Android app](handy.md#die-app) sends data only to your Kennwort server, too. It uses the camera only while you
+scan a QR code, after Android has asked you. The picture is read on the phone; it is neither saved nor sent.
+
 ## Download data { #daten-herunterladen }
 
 Under **Settings → Privacy → Download data** you download everything the server stores about your
@@ -116,8 +121,8 @@ Deleted are:
 - uploads of yours that no entry names yet
 
 A manager's device takes you out of shared vaults and changes the key, just
-as when [leaving the company](konto.md#austritt-aus-der-firma). If you are one of the managers of a
-shared vault, your device itself signs and records your leaving beforehand. No protocol can
+as when [leaving the company](konto.md#austritt-aus-der-firma), also in vaults you manage together with
+others. Your entries there stay for the others in their last version. No protocol can
 take back what you had already decrypted when you deleted your account; the entries you could read appear
 under “To change” for the others.
 

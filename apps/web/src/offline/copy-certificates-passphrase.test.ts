@@ -54,14 +54,10 @@ it("still fits the account state after this device changed the passphrase", asyn
       state: Uint8Array,
       stateCounter: number,
     ): Promise<StateWrite> => {
-      const held = await server.keys(token);
-      if (held?.stateCounter !== stateCounter - 1) return { ok: false, stale: true };
-      const values = { state, stateCounter } as unknown as Parameters<
-        typeof server.replaceUnlock
-      >[1];
-      return (await server.replaceUnlock(token, values))
-        ? { ok: true }
-        : { ok: false, stale: false };
+      // The server in memory stores what it is given; only this call takes the state alone
+      const values = { state, stateCounter } as unknown as Parameters<typeof server.rekey>[1];
+      const answer = await server.rekey(token, values);
+      return answer === "ok" ? { ok: true } : { ok: false, stale: answer === "stale" };
     };
     const api = { ...server, company, members, writeState };
     const session = createSession({ api, storage: memory(), derive, copy });

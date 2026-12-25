@@ -4,7 +4,8 @@
  * Before a single entry is written into a file, the export is signed into the audit log and the
  * server has taken it (it takes it from owners and admins only); then the file is made here, on
  * the device, and goes straight to a download. Nothing but the audit event reaches the server.
- * The encrypted export can take the attached files along (export-files.ts, F-18, #195).
+ * Kennwort's own export and KDBX can take the attached files along (export-files.ts, F-18,
+ * export-kdbx.ts, #195).
  */
 import {
   dayOf,
@@ -15,20 +16,19 @@ import {
   exportVaults,
   flatCarries,
   isAttachment,
-  KDBX_EXPORT_ARGON2,
   writeBitwardenCsv,
-  writeKdbx,
   writeKennwortExport,
 } from "@kennwort/core";
-import { randomBytes } from "@kennwort/crypto";
 import type { ExportFile } from "./export-download.ts";
 import {
   buildArchive,
   type ExportFilesDeps,
   type ExportRun,
   type FilesError,
+  jobsIn,
   type MissingFile,
 } from "./export-files.ts";
+import { buildKdbx, kdbxOf } from "./export-kdbx.ts";
 
 export { download, type ExportFile, mayExport } from "./export-download.ts";
 
@@ -59,6 +59,29 @@ export const waitingFor = (scope: ExportScope, deps: Pick<ExportDeps, "vaults" |
   return vaultsIn(scope, deps.vaults()).filter((vault) => unready.has(vault.idText));
 };
 
+type InVault = { vault: string; count: number };
+/**
+ * What the file will lack because this device could not read it: entries by vault, those of which
+ * it holds an older version only, whole vaults
+ */
+export type LeftOut = { entries: InVault[]; outdated: InVault[]; vaults: number };
+
+export const leftOut = (
+  scope: ExportScope,
+  deps: Pick<ExportDeps, "vaults" | "unread" | "outdated" | "closed">,
+): LeftOut => {
+  const named = (counts: ReadonlyMap<string, number> | undefined) =>
+    vaultsIn(scope, deps.vaults()).flatMap(({ idText, name }): InVault[] => {
+      const count = counts?.get(idText) ?? 0;
+      return count > 0 ? [{ vault: name, count }] : [];
+    });
+  return {
+    entries: named(deps.unread?.()),
+    outdated: named(deps.outdated?.()),
+    vaults: scope.kind === "all" ? (deps.closed?.() ?? 0) : 0,
+  };
+};
+
 /** `kennwort-export-2026-11-22.json`, by the device's date */
 export const fileName = (format: ExportFormat, now: number) =>
   `kennwort-export-${dayOf(new Date(now))}.${FILES[format].extension}`;
@@ -78,10 +101,7 @@ export const buildExport = async (
     format === "csv"
       ? new TextEncoder().encode(writeBitwardenCsv(exported))
       : format === "kdbx"
-        ? await writeKdbx(exported, passphrase, Math.floor(now / 1000), {
-            argon2: KDBX_EXPORT_ARGON2,
-            random: randomBytes,
-          })
+        ? await kdbxOf(vaults, passphrase, now)
         : await writeKennwortExport(passphrase, { version: 1, exportedAt: now, vaults: exported });
   return { bytes, name: fileName(format, now), type: FILES[format].type };
 };
@@ -90,7 +110,7 @@ export type ExportRequest = {
   format: ExportFormat;
   scope: ExportScope;
   passphrase: string;
-  /** Takes the attached files along; only Kennwort's own export can */
+  /** Takes the attached files along; CSV cannot */
   withFiles?: ExportRun | undefined;
 };
 
@@ -99,6 +119,12 @@ export type ExportDeps = {
   vaults: () => SourceVault[];
   /** The vaults, by ID, whose entries are not all here yet: none of them is exported (#293) */
   unready?: () => readonly string[];
+  /** How many entries of each vault, by ID, this device could not read: the file lacks them */
+  unread?: () => ReadonlyMap<string, number>;
+  /** How many the file holds in an older version, since this device could not read the newest */
+  outdated?: () => ReadonlyMap<string, number>;
+  /** How many vaults this device could not open at all; their names are sealed as well */
+  closed?: () => number;
   /** Signs the export into the audit log; true once the server took it */
   audit: (subject: string) => Promise<boolean>;
   /** From now on: whether the account was locked meanwhile */
@@ -119,6 +145,8 @@ export type ExportOutcome =
       files: number;
       /** Those that should have come along and could not */
       missing?: MissingFile[];
+      /** What this device could not read, so the file lacks it */
+      left: LeftOut;
       name: string;
     }
   | { ok: false; error: "empty" | "unready" | "refused" | "failed" }
@@ -131,10 +159,21 @@ const FAILED = { ok: false, error: "failed" } as const;
 const buildWithFiles = async (
   files: ExportFilesDeps,
   run: ExportRun,
+  format: Exclude<ExportFormat, "csv">,
   vaults: readonly SourceVault[],
   passphrase: string,
   now: number,
 ): Promise<Built> => {
+  if (format === "kdbx") {
+    const built = await buildKdbx(files, vaults, passphrase, now, run);
+    if (!built.ok) return built;
+    const { bytes, missing } = built;
+    return {
+      ok: true,
+      file: { bytes, name: fileName(format, now), type: FILES.kdbx.type },
+      missing,
+    };
+  }
   const built = await buildArchive(files, vaults, passphrase, now, run);
   if (!built.ok) return built;
   const { start: bytes, chunks, missing } = built;
@@ -151,8 +190,8 @@ const tryBuild = async (
   const { format, passphrase, withFiles } = request;
   const now = deps.now();
   try {
-    return withFiles && deps.files && format === "kennwort-json"
-      ? await buildWithFiles(deps.files, withFiles, vaults, passphrase, now)
+    return withFiles && deps.files && format !== "csv"
+      ? await buildWithFiles(deps.files, withFiles, format, vaults, passphrase, now)
       : { ok: true, file: await buildExport(format, vaults, passphrase, now) };
   } catch {
     return FAILED;
@@ -171,6 +210,10 @@ export const filesLeft = (scope: ExportScope, vaults: readonly SourceVault[]) =>
     .flatMap((v) => v.entries)
     .flatMap((entry) => entry.fields.filter(isAttachment)).length;
 
+/** Files at the entries an export with files does not hold */
+const passedOver = (format: ExportFormat, vaults: readonly SourceVault[]) =>
+  filesLeft({ kind: "all" }, vaults) - jobsIn(vaults, format).length;
+
 /**
  * Audit first, then the file, then the download; nothing is written if the log refused it or the
  * account was locked meanwhile: what a lock takes off the screen must not end up on the disk
@@ -182,6 +225,7 @@ export const runExport = async (
   const vaults = vaultsIn(request.scope, deps.vaults());
   if (vaults.length === 0) return { ok: false, error: "empty" };
   if (waitingFor(request.scope, deps).length > 0) return { ok: false, error: "unready" };
+  const left = leftOut(request.scope, deps);
   const locked = deps.watchLock();
   const subject = exportSubject({ format: request.format, scope: request.scope, id: deps.newId() });
   if (!(await deps.audit(subject))) return { ok: false, error: "refused" };
@@ -198,8 +242,9 @@ export const runExport = async (
   return {
     ok: true,
     count: countIn(request.format, vaults),
-    files: missing ? 0 : filesLeft(request.scope, vaults),
+    files: missing ? passedOver(request.format, vaults) : filesLeft(request.scope, vaults),
     ...(missing && { missing }),
+    left,
     name,
   };
 };
