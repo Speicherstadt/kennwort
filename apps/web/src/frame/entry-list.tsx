@@ -200,7 +200,7 @@ const TrashLink = (props: { trash?: TrashOfList | undefined; filter: ListFilter 
     <Show when={count() > 0}>
       <Button
         variant="ghost"
-        class="mt-2 h-11 w-full justify-start gap-2 px-2 text-muted-foreground md:h-8"
+        class="mt-2 w-full justify-start gap-2 px-2 text-muted-foreground"
         onClick={() => props.trash?.open(props.filter)}
       >
         <Icon icon={Trash2} /> {m.trash_open({ count: count() })}
@@ -304,7 +304,7 @@ export const EntryList = (props: {
           </Show>
           <Show when={props.onNew}>
             {(onNew) => (
-              <Button class="h-11 md:h-8" onClick={() => onNew()()}>
+              <Button onClick={() => onNew()()}>
                 <Icon icon={Plus} /> {m.entry_new()}
               </Button>
             )}

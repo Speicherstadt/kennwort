@@ -52,7 +52,7 @@ describe("Button", () => {
     expect(save?.getAttribute("type")).toBe("button");
     expect(save?.className).toContain("bg-primary");
     expect(copy?.getAttribute("aria-label")).toBe("Kopieren");
-    expect(copy?.className).toContain("size-8");
+    expect(copy?.className).toContain("size-(--control)");
   });
 });
 

@@ -23,7 +23,7 @@ export const SelectToggle = (props: { on: boolean; any: boolean; onToggle: () =>
   <Show when={props.on || props.any}>
     <Button
       variant="ghost"
-      class="h-11 px-2 md:h-8"
+      class="px-2"
       aria-pressed={props.on ? "true" : "false"}
       onClick={() => props.onToggle()}
     >
@@ -119,7 +119,6 @@ const SelectBar = (props: {
       <Show when={props.possible.length > 1}>
         <Button
           variant="ghost"
-          class="h-11 md:h-8"
           onClick={() =>
             props.choice.setPicked(new Set(full() ? [] : props.possible.map((entry) => entry.id)))
           }
@@ -130,18 +129,13 @@ const SelectBar = (props: {
       <div class="flex gap-2">
         <Show when={props.bulk.onMove}>
           {(onMove) => (
-            <Button
-              class="h-11 md:h-8"
-              disabled={props.chosen.length === 0}
-              onClick={() => run(onMove())}
-            >
+            <Button disabled={props.chosen.length === 0} onClick={() => run(onMove())}>
               {m.detail_move()}
             </Button>
           )}
         </Show>
         <Button
           variant="danger"
-          class="h-11 md:h-8"
           disabled={props.chosen.length === 0}
           onClick={() => run(props.bulk.onDelete)}
         >
