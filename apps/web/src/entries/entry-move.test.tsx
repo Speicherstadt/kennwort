@@ -40,6 +40,8 @@ const setup = (route: Route = { page: "entries", filter: { kind: "all" }, entry:
       moved: ids.map((id) => ({ from: id, to: `${id}-neu` })),
       notMoved: [] as string[],
       notDeleted: [] as string[],
+      gone: [] as string[],
+      goneKept: [] as string[],
     },
   }));
   const deps = { targets: () => vaults, moveEntries } satisfies MoveDeps;
@@ -84,6 +86,19 @@ describe("where entries can move to", () => {
     expect(done.error).toBeUndefined();
   });
 
+  it("adds up what was gone in each vault", async () => {
+    const s = setup();
+    const none = { moved: [], notMoved: [], notDeleted: [] };
+    s.deps.moveEntries
+      .mockResolvedValueOnce({ ok: true, value: { ...none, gone: ["e1"], goneKept: ["e2"] } })
+      .mockResolvedValueOnce({ ok: true, value: { ...none, gone: ["e3"], goneKept: [] } });
+    expect(await moveAll(s.deps, [bank, telekom, datev], "v3")).toEqual({
+      ...none,
+      gone: ["e1", "e3"],
+      goneKept: ["e2"],
+    });
+  });
+
   it("goes on with the next vault when one fails, and keeps what moved before", async () => {
     const s = setup();
     s.deps.moveEntries.mockResolvedValueOnce({ ok: false, error: "read-only" } as never);
@@ -91,6 +106,8 @@ describe("where entries can move to", () => {
       moved: [{ from: "e3", to: "e3-neu" }],
       notMoved: ["e1", "e2"],
       notDeleted: [],
+      gone: [],
+      goneKept: [],
       error: "read-only",
     });
     expect(s.deps.moveEntries).toHaveBeenCalledTimes(2);
@@ -143,7 +160,13 @@ describe("„Verschieben …“", () => {
     const s = setup();
     s.deps.moveEntries.mockResolvedValueOnce({
       ok: true,
-      value: { moved: [{ from: "e1", to: "neu" }], notMoved: [], notDeleted: ["e1"] },
+      value: {
+        moved: [{ from: "e1", to: "neu" }],
+        notMoved: [],
+        notDeleted: ["e1"],
+        gone: [],
+        goneKept: [],
+      },
     });
     s.move.start([bank]);
     flush();
@@ -159,7 +182,13 @@ describe("„Verschieben …“", () => {
     const s = setup();
     s.deps.moveEntries.mockResolvedValueOnce({
       ok: true,
-      value: { moved: [{ from: "e1", to: "neu" }], notMoved: ["e2"], notDeleted: [] },
+      value: {
+        moved: [{ from: "e1", to: "neu" }],
+        notMoved: ["e2"],
+        notDeleted: [],
+        gone: [],
+        goneKept: [],
+      },
     });
     s.move.start([bank, telekom]);
     flush();
@@ -175,7 +204,7 @@ describe("„Verschieben …“", () => {
     const s = setup();
     s.deps.moveEntries.mockResolvedValueOnce({
       ok: true,
-      value: { moved: [], notMoved: ["e1"], notDeleted: [] },
+      value: { moved: [], notMoved: ["e1"], notDeleted: [], gone: [], goneKept: [] },
     });
     s.move.start([bank]);
     flush();
@@ -189,6 +218,48 @@ describe("„Verschieben …“", () => {
     expect(alert).toContain("Im alten Tresor wurde nichts gelöscht");
     expect(alert).not.toContain("Nichts wurde geändert");
     expect(document.querySelector("dialog")).not.toBeNull();
+  });
+});
+
+describe("what was gone in the old vault meanwhile", () => {
+  it("says what someone else moved or deleted meanwhile, also when nothing else moved", async () => {
+    const s = setup();
+    s.deps.moveEntries.mockResolvedValueOnce({
+      ok: true,
+      value: { moved: [], notMoved: [], notDeleted: [], gone: ["e1"], goneKept: [] },
+    });
+    s.move.start([bank]);
+    flush();
+    await s.click("Verschieben");
+    const status = document.querySelector('[role="status"]')?.textContent ?? "";
+    expect(status).toContain("Nicht verschoben: „Sparkasse“");
+    expect(status).toContain("im alten Tresor endgültig gelöscht oder");
+    expect(status).not.toContain("Vielleicht");
+    await s.click("Schließen");
+    expect(s.went).toEqual([]);
+  });
+
+  it("says when a copy stayed in the target of what is gone in the old vault, and follows it", async () => {
+    const s = setup();
+    s.deps.moveEntries.mockResolvedValueOnce({
+      ok: true,
+      value: {
+        moved: [{ from: "e1", to: "neu" }],
+        notMoved: [],
+        notDeleted: [],
+        gone: ["e2"],
+        goneKept: ["e1"],
+      },
+    });
+    s.move.start([bank, telekom]);
+    flush();
+    await s.click("Verschieben");
+    const lines = [...document.querySelectorAll('[role="status"] p')].map((p) => p.textContent);
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toContain("Nicht verschoben: „Telekom“");
+    expect(lines[1]).toContain("im alten Tresor nicht mehr da: „Sparkasse“");
+    await s.click("Schließen");
+    expect(s.went).toEqual(["/vaults/v2/neu"]);
   });
 });
 

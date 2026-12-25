@@ -304,6 +304,7 @@ export {
   type Refused,
   rekey,
   rotateEntries,
+  type Settled,
   type SyncContext,
   sync,
 } from "./sync/device.ts";
@@ -346,7 +347,7 @@ export {
   WRAPPED_ENTRY_KEY_LENGTH,
 } from "./sync/share.ts";
 export { parseSse, type SseEvent } from "./sync/sse.ts";
-export { purge, restore, trash } from "./sync/trash.ts";
+export { purge, purgeVersion, restore, trash } from "./sync/trash.ts";
 export {
   CertificateWire,
   LogEntryWire,
