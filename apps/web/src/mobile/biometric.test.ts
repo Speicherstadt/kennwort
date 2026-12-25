@@ -5,7 +5,6 @@ import { describe, expect, it } from "vitest";
 import { changeOwnPassphrase } from "../account/passphrase-change.ts";
 import { derive, PASSPHRASE } from "../session/session.test-kit.ts";
 import { HOUR, held, jonasPhone, RECORD } from "./biometric.test-kit.ts";
-import { PASSPHRASE_EVERY_MS } from "./biometric.ts";
 
 const NEW = "Rohr Zange Ventil Kessel";
 const needed = { ok: false, error: "passphrase-needed" };
@@ -137,7 +136,7 @@ describe("the passphrase is needed again", () => {
   it("seven days after it was typed, not after the last finger", async () => {
     const { biometric, phone, turnedOn, lock } = await jonasPhone();
     await turnedOn();
-    phone.elapsed += PASSPHRASE_EVERY_MS - 1;
+    phone.elapsed += 7 * 24 * HOUR - 1;
     expect(await biometric.unlock()).toEqual({ ok: true });
     lock();
     phone.elapsed += 1;
@@ -160,7 +159,7 @@ describe("the passphrase is needed again", () => {
   it("no edited time helps: the box is bound to it", async () => {
     const { session, biometric, phone, turnedOn, tamper } = await jonasPhone();
     await turnedOn();
-    phone.elapsed += PASSPHRASE_EVERY_MS;
+    phone.elapsed += 7 * 24 * HOUR;
     tamper({ typed: phone.elapsed });
     expect(await biometric.refresh()).toEqual({ state: "ready" });
     expect(await biometric.unlock()).toEqual({ ok: false, error: "failed" });
