@@ -8,8 +8,8 @@ import { readInvitation } from "./account/invite-page.tsx";
 import { readDeviceLink } from "./account/unlock-page.tsx";
 import { App } from "./app.tsx";
 import { createNavigation, type Navigation, takeStartFragment } from "./navigation.ts";
-import { createCutShort } from "./session/cut-short.ts";
 import { preloadParts } from "./parts/parts.ts";
+import { createCutShort } from "./session/cut-short.ts";
 import type { Session } from "./session/session.ts";
 
 // The gate tests never reach the server; a pairing page would see it as unreachable
