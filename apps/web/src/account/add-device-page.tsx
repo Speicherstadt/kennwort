@@ -148,7 +148,7 @@ const ConnectForm = (props: {
         </Show>
         <Input
           label={m.add_code()}
-          hint={m.add_code_hint({ server: props.server })}
+          hint={m.add_code_hint({ server: new URL(props.server).host })}
           value={code()}
           autocomplete="off"
           {...verbatim}

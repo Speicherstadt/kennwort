@@ -34,7 +34,6 @@ const ERRORS: Record<DeleteError, () => string> = {
   "other-address": () => m.error_other_address(),
   "server-outdated": () => m.error_server_outdated(),
   "linked-unreachable": () => m.privacy_error_linked(),
-  "removal-refused": () => m.privacy_error_failed(),
   unreachable: () => m.privacy_error_failed(),
   unexpected: () => m.privacy_error_failed(),
 };

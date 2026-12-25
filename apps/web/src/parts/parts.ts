@@ -12,9 +12,6 @@ export const ImportPage = lazyPart(() =>
 export const ExportPage = lazyPart(() =>
   import("../export/export-page.tsx").then((file) => file.ExportPage),
 );
-export const AddDevicePage = lazyPart(() =>
-  import("../account/add-device-page.tsx").then((file) => file.AddDevicePage),
-);
 export const AuditSection = lazyPart(() =>
   import("../audit/audit-wiring.tsx").then((file) => file.AuditSection),
 );
@@ -32,6 +29,42 @@ export const MembersPage = lazyPart(() =>
 );
 export const VaultsPage = lazyPart(() =>
   import("../vaults/vaults-page.tsx").then((file) => file.VaultsPage),
+);
+
+export const RenewPage = lazyPart(() =>
+  import("../account/renew-page.tsx").then((file) => file.RenewPage),
+);
+
+/**
+ * The ways into an account besides unlocking: each once per person or device. The invitation,
+ * the sign-in with the company and adding a device by its link stay in the start file: the secret their address brings is dropped
+ * from it at once, so a page that failed to load would lose it with the reload it offers. The
+ * first two show the recovery kit, so that is always there too: once keys are made, nothing is left to load.
+ */
+export const SetupPage = lazyPart(() =>
+  import("../account/setup-page.tsx").then((file) => file.SetupPage),
+);
+export const RecoverPage = lazyPart(() =>
+  import("../account/recover-page.tsx").then((file) => file.RecoverPage),
+);
+export const RecoverCompanyPage = lazyPart(() =>
+  import("../account/recover-company-page.tsx").then((file) => file.RecoverCompanyPage),
+);
+export const PairPage = lazyPart(() =>
+  import("../account/pair-page.tsx").then((file) => file.PairPage),
+);
+
+export const PassphrasePage = lazyPart(() =>
+  import("../account/passphrase-page.tsx").then((file) => file.PassphrasePage),
+);
+export const CompaniesPage = lazyPart(() =>
+  import("../companies/companies-page.tsx").then((file) => file.CompaniesPage),
+);
+export const LinksPage = lazyPart(() =>
+  import("../links/links-page.tsx").then((file) => file.LinksPage),
+);
+export const NotificationsPage = lazyPart(() =>
+  import("../notifications/notifications-page.tsx").then((file) => file.NotificationsPage),
 );
 
 /** The files of an entry (#195), with all that seals, uploads, opens and shows one */
@@ -58,13 +91,21 @@ const parts = [
   MoveDialog,
   ImportPage,
   ExportPage,
-  AddDevicePage,
   AuditSection,
   EmergencyPage,
   PrivacyPage,
   SecurityPage,
   MembersPage,
   VaultsPage,
+  RenewPage,
+  SetupPage,
+  RecoverPage,
+  RecoverCompanyPage,
+  PairPage,
+  PassphrasePage,
+  CompaniesPage,
+  LinksPage,
+  NotificationsPage,
 ];
 
 /**

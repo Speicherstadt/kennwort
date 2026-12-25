@@ -120,7 +120,7 @@ describe("the add-device page", () => {
     );
     // A foreign server's page can look like a new device: the person can tell it by its address
     expect(root.textContent).toContain(
-      "Zeigt sie ein Browser, muss seine Adresszeile mit https://kennwort.example/ beginnen; sonst brich ab.",
+      "Zeigt sie ein Browser, muss in seiner Adresszeile genau kennwort.example stehen: davor höchstens https://, direkt danach nichts oder ein /. Sonst brich ab.",
     );
     type(field(root, "Link vom neuen Gerät"), text);
     // The member only clicks Connect
