@@ -189,6 +189,9 @@ sign-in with the identity provider, the company name is missing as long as Kennw
 
 Keep the sheet safe and confirm that you have done so. Only then can you continue.
 
+If Kennwort locks before that, the sheet disappears from the screen and is not shown again. Unlock with your
+passphrase and get a new one under [**Settings → Renew keys**](#schlussel-erneuern).
+
 On a new device, the QR code opens your server's unlock page and fills in the account ID and
 Secret Key; you enter the passphrase yourself. The Recovery Key is not in the code, so a photo
 of it does not open your account.

@@ -2311,7 +2311,8 @@ A Recovery Key (256 bits) encrypts AK (F-01, method `recovery`). The kit is a sh
 printed or as a PDF, with company name (F-07 v2, “Own company” without it; the line is missing as long as the device has not checked the policy), server address, account, Secret Key and Recovery Key and QR code. The Recovery Key
 is shown as `R1-` and 52 characters of Crockford Base32 in groups of five with a check character (mod 37)
 that detects every single typo. It is generated on the device and never uploaded. Whoever uses the kit
-creates a new Recovery Key afterwards.
+creates a new Recovery Key afterwards. Every page that shows a new kit takes it off the screen and out of
+the print sheet when the app locks, for good; whoever had not saved it renews the keys (below).
 
 Passphrase forgotten: the device signs in with the Recovery Key ([P-02](#p-02-anmelden)), loads
 the ciphertexts and opens AK with the Recovery Key. Then the user chooses a new passphrase,

@@ -109,6 +109,8 @@
   "kit_recovery_key_for": "Gets you back into your account when you have forgotten your passphrase.",
   "kit_saved": "I have stored the recovery kit safely.",
   "kit_continue": "Continue",
+  "kit_locked_title": "Kennwort is locked",
+  "kit_locked_text": "Once locked, Kennwort no longer shows the recovery kit. If you have not saved it yet, unlock Kennwort with your passphrase and get a new one under Settings → Renew keys.",
   "unlock_title": "Kennwort is locked",
   "unlock_submit": "Unlock",
   "unlock_secret_key": "Secret Key",

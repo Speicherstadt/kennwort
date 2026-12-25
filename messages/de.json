@@ -109,6 +109,8 @@
   "kit_recovery_key_for": "Damit kommst du wieder an dein Konto, wenn du deine Passphrase vergessen hast.",
   "kit_saved": "Ich habe das Notfall-Blatt sicher aufbewahrt.",
   "kit_continue": "Weiter",
+  "kit_locked_title": "Kennwort ist gesperrt",
+  "kit_locked_text": "Das Notfall-Blatt wird nach dem Sperren nicht mehr gezeigt. Hast du es noch nicht gesichert, entsperre Kennwort mit deiner Passphrase und hol dir unter Einstellungen → Schlüssel erneuern ein neues.",
   "unlock_title": "Kennwort ist gesperrt",
   "unlock_submit": "Entsperren",
   "unlock_secret_key": "Geräteschlüssel (Secret Key)",

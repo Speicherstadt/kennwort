@@ -9,8 +9,8 @@ import { encodeBytes } from "@kennwort/core";
 import { formatRecoveryKey, formatSecretKey } from "@kennwort/crypto";
 import { Button, Checkbox, getLocale, Icon, m } from "@kennwort/ui";
 import { Download, Printer } from "@kennwort/ui/icons";
-import { createSignal, Show, untrack } from "solid-js";
-import { createKitCompany } from "../companies/company-name.ts";
+import { createMemo, createSignal, Show, untrack } from "solid-js";
+import { companyName } from "../companies/company-name.ts";
 import { type KitContent as KitData, kitPdf } from "../kit/kit-pdf.ts";
 import { canPrint, KitSheet } from "../kit/kit-sheet.tsx";
 import { saveFile } from "../kit/save.ts";
@@ -136,14 +136,49 @@ export const KitContent = (props: KitProps) => {
   );
 };
 
-export const Kit = (props: KitProps) => (
-  <Card title={m.kit_title()}>
-    <KitContent keys={props.keys} company={props.company} onDone={props.onDone} />
+/**
+ * Whether the account these keys belong to is still unlocked. Once it locked this stays false: the
+ * same account unlocked again has a new copy of AK, so nothing brings the kit back
+ */
+const createStillOpen = (session: Pick<Session, "opened">) => {
+  const own = untrack(() => session.opened()?.accountKey);
+  return createMemo(() => own !== undefined && session.opened()?.accountKey === own);
+};
+
+/** In the kit's place after a lock: where the person gets another one (P-12) */
+const LockedKit = (props: { onUnlock: () => void }) => (
+  <Card title={m.kit_locked_title()}>
+    <p class="text-[13px]">{m.kit_locked_text()}</p>
+    <Button variant="primary" class="w-fit" onClick={() => props.onUnlock()}>
+      {m.unlock_submit()}
+    </Button>
   </Card>
 );
 
+/** The kit of the account open now; locking takes it off the page and out of the printed sheet */
+export const Kit = (
+  props: KitProps & { session: Pick<Session, "opened">; onUnlock: () => void },
+) => {
+  const open = createStillOpen(untrack(() => props.session));
+  return (
+    <Show when={open()} fallback={<LockedKit onUnlock={props.onUnlock} />}>
+      <Card title={m.kit_title()}>
+        <KitContent keys={props.keys} company={props.company} onDone={props.onDone} />
+      </Card>
+    </Show>
+  );
+};
+
 /** The kit of a just made or recovered account that is open now; then on to its entries */
 export const MadeKit = (props: { keys: NewKeys; session: Session; nav: Navigation }) => {
-  const company = createKitCompany(untrack(() => props.session));
-  return <Kit keys={props.keys} company={company()} onDone={() => props.nav.go("/entries")} />;
+  const toEntries = () => props.nav.go("/entries");
+  return (
+    <Kit
+      keys={props.keys}
+      session={props.session}
+      company={companyName(props.session)}
+      onDone={toEntries}
+      onUnlock={toEntries}
+    />
+  );
 };
