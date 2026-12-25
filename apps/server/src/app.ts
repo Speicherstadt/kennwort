@@ -1,6 +1,6 @@
 /** The HTTP API (Hono): one place where every route is mounted and every request logged */
 import { createOriginCheck } from "@speicherstadt/auth-security/origin";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { Hono, type MiddlewareHandler } from "hono";
 import { companyRecoveryRoutes } from "./account/company-recovery.ts";
 import { deletionRoutes } from "./account/deletion.ts";
@@ -90,7 +90,7 @@ const hasLeft = (db: Db, accountId: string) =>
   db.select({ leftAt: accounts.leftAt }).from(accounts).where(eq(accounts.id, accountId)).get()
     ?.leftAt != null;
 
-/** The account is there and in the company, and nobody ended the session (P-12, device list) */
+/** The account is there and in the company; the session has not run out, and nobody ended it (P-12) */
 const holds = (db: Db, { accountId, sessionId }: Session) =>
   db
     .select({ id: accounts.id })
@@ -101,7 +101,7 @@ const holds = (db: Db, { accountId, sessionId }: Session) =>
     db
       .select({ id: authSession.id })
       .from(authSession)
-      .where(eq(authSession.id, sessionId))
+      .where(and(eq(authSession.id, sessionId), gt(authSession.expiresAt, new Date())))
       .get() !== undefined);
 
 const databaseReachable = (db: Db) => {

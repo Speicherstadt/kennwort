@@ -173,6 +173,16 @@ describe("a request body held back", () => {
     },
   );
 
+  it("makes no vault for a session that ran out meanwhile", async () => {
+    const { send, db, me } = await company();
+    const expiresAt = new Date(1000);
+    const runOut = () =>
+      db.update(authSession).set({ expiresAt }).where(eq(authSession.userId, me.id)).run();
+    const made = send("POST /api/vaults", { id: vault });
+    expect(await answerOf(await made.after(runOut))).toEqual(SIGNED_OUT);
+    expect(db.select().from(vaults).all()).toEqual([]);
+  });
+
   it("invites nobody after the admin became a member", async () => {
     const { send, change, db } = await company();
     const held = send("POST /api/invitations", invitationBody("Max"));
