@@ -20,6 +20,7 @@ import type { MemberExits } from "./members/member-exit.tsx";
 import type { BiometricViews } from "./mobile/biometric-views.tsx";
 import type { Navigation } from "./navigation.ts";
 import { OidcSection } from "./oidc/oidc-section.tsx";
+import { ownServer } from "./own-server.ts";
 import {
   AuditSection,
   EmergencyPage,
@@ -74,6 +75,7 @@ export const devicesFor =
           <DevicesSection
             token={token()}
             api={props.api}
+            kitMissing={props.session.kitMissing}
             onSignedOut={() => {
               props.session.forget();
               props.nav.replace("/entries");
@@ -124,7 +126,7 @@ export const membersPage =
     <MembersPage
       session={props.session}
       api={props.api}
-      origin={location.origin}
+      origin={ownServer()}
       exits={exits}
       links={links}
     />

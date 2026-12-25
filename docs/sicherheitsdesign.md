@@ -907,7 +907,8 @@ log and audit entry) and `packages/core/src/auth/sign-in.ts` (the device's side)
   new vault) check whether it has been overwritten, and then abort without uploading anything. In addition,
   every function that seals or opens with AK or passes it on (also for invitation, pairing package and
   emergency access) rejects a key of all zeros.
-- **On the device** stay account ID and Secret Key (web app: `localStorage`; extension: below), never the
+- **On the device** stay account ID and Secret Key (web app: `localStorage`, during a renewal of the keys also
+  the new one, [P-12](#p-12-recovery-kit); extension: below), never the
   passphrase and never AK in plaintext. The Android app keeps AK sealed under a Keystore key only if the
   person turns that on ([P-30](#p-30-entsperren-mit-biometrie)); otherwise the mobile app unlocks like the web
   app.
@@ -2103,7 +2104,8 @@ were a member; no protocol protects against that (ETH study, E-26; likewise the 
 1Password and Passbolt). The key change makes sure that they read nothing that is written
 afterwards, and the change marks make sure that what they could read gets changed.
 
-1. **Removal and key change**: a manager signs `remove` and right after it
+1. **Removal and key change**: a manager signs the entries the person wrote last anew (see
+   **Before the removal** below), then `remove` and right after it
    `rotate` (epoch e + 1) in the log. The entry `rotate` names the
    signer as the account, without fingerprint and role, with the commitment of VKₑ₊₁ (F-02).
 2. **New vault key**: the client generates VKₑ₊₁ and wraps it to **every** member that
@@ -2158,6 +2160,27 @@ rejected by every client: according to the log they are no longer a member (`not
 old epoch and which version they state; even a version they
 wrote themselves back then is no longer newly accepted by a client after their exit.
 
+**Before the removal.** Because of that rejection, a device that starts with nothing in memory would
+lose every entry whose newest version the person wrote, or fall back to an older version with the
+old password. So before `remove` the manager's client rewrites, unchanged and under its own
+signature, every entry whose newest version the person wrote, as when demoting to “read”
+([P-09](#p-09-eintrage-speichern-und-lesen)). Wherever the exit then breaks off, the next start finds
+every entry in its last version (test with a cut after every single write,
+`apps/web/src/vaults/exit-anew.test.ts`).
+
+- It signs only versions that count by the log of that moment and that it accepts itself. What
+  the person still gets onto the server between this and `remove` no longer counts afterwards; the
+  client writes the newest version that counts above it.
+- If the server cannot be reached, nothing is signed and the person stays in.
+- If the vault already owes a key change for someone else, nothing may be written before it. If a limit of the
+  server is reached (`versions`, `storage`), only a key change writes beyond it. In both cases the client
+  changes the key first, for everyone the log still names, which signs the entries anew; then it removes
+  the people and changes the key again.
+- Nobody can put off their removal this way: the key change in front happens at most once, and the removal
+  follows even if entries stayed unwritten, because the storage is full beyond the ceiling for key changes
+  too or because the person keeps writing the same entry
+  (`apps/web/src/vaults/exit-limits.test.ts`).
+
 **The epoch of an entry never goes back.** A client accepts no newer version of an
 entry whose epoch is older than that of the version it already has (`older-epoch`). An
 honest writer seals the next version under the key of the current epoch, and
@@ -2200,9 +2223,9 @@ left. The server stand-in answers the same (contract `sync/test/rotation-contrac
 
 **In the web app** (K-307 part b, `apps/web/src/vaults/exit.ts`):
 
-1. **Remove from vault** takes the person out, and with them everyone whom the log still names
+1. **Remove from vault** first signs anew what the person wrote last (`resaveAll`), then takes the person out, and with them everyone whom the log still names
    and who according to the member list has left the company, so that the new key reaches none of
-   them. It checks every `remove` against the log as it stands afterwards
+   them (except in the first of two key changes, see **Before the removal**). It checks every `remove` against the log as it stands afterwards
    (`verifyLog`), then signs the `rotate` (`rotateVaultKey`) and sends both one after the
    other; if the server does not accept an entry, the rest does not go out, and a removal
    without a change is caught up on later by the manager's client. After that it seals the name of the vault
@@ -2246,6 +2269,17 @@ epochs via `openRings`), `packages/client/src/entries/entry-rotation.ts` and, in
 
 Residual risks:
 
+- **Exit that broke off although entries stayed unwritten:** if the company's storage is full beyond the ceiling
+  for key changes too (twice the limit), or the person keeps writing the same entry, and the exit then breaks off between
+  `remove` and the rewritten entry, other devices fall back to the last version that counts. The same applies
+  to vaults whose exit broke off before this rule existed: the rejected versions are still on the
+  server, but the app offers no way to them.
+- **Two key changes in a row:** the key of the first one is also wrapped to those the second one removes. If the
+  exit breaks off in between, the vault can be written in again, and together with the server they
+  could read what is written until the next manager's client removes them. From an honest server, someone whose
+  account is gone gets nothing; someone still active in the company, as before the removal, keeps their access until
+  then. These versions get their mark. If the first change fails, for example because someone's renewed keys
+  are not confirmed yet, the removal follows all the same.
 - **Entry hidden before the change:** `rotateEntries` re-encrypts only the entries that
   the rotating device knows. If the server withholds an entry from this device, it stays in
   the old epoch until a manager's client sees and rewrites it or someone changes it;
@@ -2384,12 +2418,41 @@ other devices out; unlike there, here the old key does not vouch for the new bun
    replaces the offline copy ([P-22](#p-22-offline-kopie)) completely, deposits AK′ anew for
    company recovery (P-13), signs `account-rekey` with the new key into the audit log (P-20)
    and shows the new recovery kit with the comparison code of the new bundle (F-04).
+   **If the answer never comes:** before the request, the new Secret Key goes to the device with its account
+   salt, next to the old one (`kennwort-device-waiting` in `localStorage`,
+   `apps/web/src/session/waiting-key.ts`). If the device cannot store it, nothing is sent. After any answer
+   other than a yes, the client asks the server what it holds. If that stays unclear, the app says so. The next
+   unlock with the passphrase decides: the salt the server names says which Secret Key belongs to it, so a wrong
+   passphrase counts as one attempt. **If the salt names none** of them, as after a new passphrase, the device tries
+   the given Secret Key and then up to two others it has for this account. A wrong passphrase then costs up to three
+   of the five attempts before the server's lock, and as many Argon2id derivations; this only happens while a new
+   Secret Key waits here or its kit is missing. A server that names salts of its own learns by it at most how many
+   keys there are: it gets signatures, and guessing the passphrase from them still needs the 128 bits of the Secret Key.
+   A key is deleted only when another one opened AK with the server, never because of a salt; one just sent not before
+   two minutes, because its request may still be on the way. The offline copy and a passkey settle nothing. The renewal page then asks to renew once more, because
+   the new kit was never shown. A server that denies having taken the new keys can lock the account out
+   that way; it gets no key by it, and it could delete the account just as well.
    If Kennwort locks or another account is opened before the server's answer
    (`apps/web/src/session/renewed.ts`), no account opens by itself: the client overwrites AK′ and the new
-   signing key. An account unlocked again with the old keys meanwhile is locked. The server already has the new
-   keys, so the device still remembers the new Secret Key, even if it was signed out meanwhile, and writes the
-   offline copy anew unless the copy is another account's by then. The passphrase unlocks as before, and
-   the page then says that the new kit was not shown.
+   signing key. An account unlocked again with the old keys meanwhile is locked, and an unlock with passphrase,
+   passkey or fingerprint that began before does not open the old keys. The server already has the new
+   keys, so the device still remembers the new Secret Key and writes the offline copy anew. The passphrase
+   unlocks as before, and the page then says that the new kit was not shown.
+   **Another account on the device:** it stays the remembered one, and the copy is its own; the new Secret Key
+   waits. It has no time limit, because nobody else has it and it opens nothing alone: it goes when an unlock with the
+   server shows that it does not count, when the new kit is saved, or when this account is signed out or deleted here.
+   The list stays short: a renewal drops the account's earlier keys that the server did not take, except those under
+   way for less than two minutes, and an unlock with the server clears it. The same holds if the other account is opened only after the renewal: until someone
+   confirms saving the new kit, the device keeps the salt with the remembered Secret Key and puts both with the
+   waiting ones before it remembers another account (`setAside`). If the storage does not take that, the other
+   account opens without being remembered, and the app says so. The account ID, the passphrase and the Secret Key
+   from the old kit lead in, because the device finds the new key itself. Only a device that remembers no account any more
+   gets the waiting one back. A tab that still shows the earlier account neither replaces nor signs out the one
+   another tab opened since.
+   **Signing out this device** deletes everything of the account, the waiting key too, and an answer that comes
+   later is not stored. While a key waits or nobody has confirmed saving the new kit (`kitMissing` in
+   `kennwort-device`, the account's salt), the app asks first, because the account may be lost with it. Deleting the account
+   deletes the same without asking.
 4. **New certificate** (`certifyRenewed` in `packages/core/src/membership/members.ts`): the
    member list shows the account as “New keys” (status `renewed`: no certificate, but an
    earlier one of the pinned root key). An owner or admin compares the code with the
@@ -3631,7 +3694,10 @@ key change only with the new key for exactly the members, and versions only in t
 current epoch (P-11); the shared contract (`sync/test/contract.ts`) keeps both
 the same.
 
-Merging means three-way against the state from which the change started: What only one side
+Merging means three-way against the state from which the change started; for a form, that is the state it opened
+with, not one the device fetched since. If a form's save got no answer, the next one starts from that
+save, provided the server has the very record this device sent (told by its signature), also
+below a later version. A change still waiting for the same entry goes out together with the form's. What only one side
 changed applies; if both changed the same field differently, the value that is already
 on the server stays, and one's own goes into the entry's earlier values. If one's own side also
 changed the field's name or type, one's own field stays next to it as a separate field;
@@ -4224,11 +4290,12 @@ deletion goes through the same signed membership changes as someone leaving.
    stolen session alone deletes nothing; a wrong answer counts towards the lockout like a wrong
    sign-in.
 2. **What becomes of each vault** (`deletionPlan`, `packages/core/src/membership/account-deletion.ts`):
-   If nobody else is in the log, the vault is deleted with all versions (`drop`). If another
-   manager remains, the device signs its own `remove` itself (`leave`); the manager's client
-   catches up on the `rotate`, because the log now owes a rotation (`rotationDue`, P-11).
-   If the person does not manage the vault, the next manager's client removes them according to the
-   server's member list (`await`), as when someone leaves. If they are the only manager of a
+   If nobody else is in the log, the vault is deleted with all versions (`drop`). Otherwise the
+   next manager's client removes the person according to the server's member list and changes the key, as
+   when someone leaves the company ([P-11](#p-11-austritt-und-schlusselwechsel)), whether the person
+   managed the vault (`leave`) or not (`await`). The person's device never signs its own `remove`: from
+   that entry on, no version the person wrote would count any more, and only a manager who
+   remains can sign those entries anew first. If they are the only manager of a
    vault in which others remain, the deletion waits (`sole-manager`): Without a manager
    nobody could change the key any more.
 3. **What becomes of the company** (`companyFate`): If nobody else remains, the whole company goes with all
@@ -4236,7 +4303,7 @@ deletion goes through the same signed membership changes as someone leaving.
    no other owner, the deletion waits (`last-owner`), just as an owner cannot downgrade
    themselves.
 4. **Server**: `DELETE /api/account` checks challenge and signature, recomputes steps 2 and 3 from the
-   stored logs with the same functions and deletes in one transaction: sessions,
+   stored logs with these functions and deletes in one transaction: sessions,
    devices, passkeys, login keys, push addresses, notifications, the person at the identity provider,
    key block, account state and both copies of AK (emptied), wrapped root and
    recovery keys, the deposit, emergency accesses, one-time links, uploads no entry named yet, the person's own invitation (its
@@ -4260,16 +4327,27 @@ deletion goes through the same signed membership changes as someone leaving.
    they are the actor or concerned. Not in it are session tokens and other people's data; the
    entries are in the app's encrypted export (P-19).
 
-**What other clients check.** Every client accepts a self-signed `remove` only from a
+**What other clients check.** Every client accepts a `remove` only from a
 manager at the signed time; one that the server made up in the name of another member is
-`not-manager`, one with a wrong signature `bad-signature`. With their old key, the
-deleted person cannot add themselves again (`not-manager`), and a log that the server rolls back to before their
-`remove` is a rollback. The new vault key goes only to those who remain.
+`not-manager`, one with a wrong signature `bad-signature`. Logs in which a manager removed themselves
+(older versions of the app did so when deleting an account) stay valid. After the `remove`, the
+deleted person cannot add themselves again with their old key (`not-manager`), and a log that the server rolls back to before the
+`remove` is a rollback. After the change, the new vault key goes only to those who remain.
 
 Residual risks:
 
-- In vaults that the person did not manage, the server's unsigned member list decides until the
-  rotation, as when someone leaves (P-11).
+- The server's unsigned member list says who deleted their account, as when someone leaves (P-11).
+- Between the deletion and the next start of a manager's client the log still names the person.
+  An honest server lets them neither read nor write: sessions, sign-in key and wrapped vault keys are gone with the
+  deletion. A malicious server together with the person, or with whoever holds their old keys, could
+  in that time still place entries that the others accept and the manager's client then signs anew, place log entries of a
+  manager, and read what the others write under the current key. A `remove` signed by the person
+  themselves would not prevent this, because the same server could withhold it. The others can
+  keep writing during that time; what they write gets the “To change” mark.
+- If a device still running an older version of the app deletes the account, it still signs its own `remove`,
+  and the entries the person wrote last are missing for managers who did not have them in memory. If the
+  device of the manager who takes the person out runs an older version, it signs nothing anew before the
+  `remove`: if that exit breaks off, entries are lost as well. Both end once the app is updated.
 - What the person decrypted before the deletion, they still know; the “To change” mark
   shows the others what they could read.
 - Account ID, public keys, certificates and the company's audit log stay as long as the company
