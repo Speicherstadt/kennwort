@@ -10,7 +10,7 @@ import {
 import { ed25519KeyPair } from "@kennwort/crypto";
 import { describe, expect, it } from "vitest";
 import { stateServer } from "../session/state-server.test-kit.ts";
-import { invitedDevice, jonasCompany, server } from "./members.test-kit.ts";
+import { invitedDevice, jonasCompany, ownerRow, server } from "./members.test-kit.ts";
 import { adoptRoot, mayChangeRoles, mayConfirm, needsRoot, setRole } from "./members.ts";
 
 // K-304 part 3: Jonas makes Anna an admin; Anna's client takes the root key
@@ -57,8 +57,8 @@ describe("setRole", () => {
     const anna = await annaDevice(jonas, "member");
     const s = server(jonas, []);
     const view = { ...anna.me };
-    expect(await setRole(s.api, jonas.session, view, "admin")).toBe(true);
-    expect(await setRole(s.api, jonas.session, view, "member")).toBe(true);
+    expect(await setRole(s.api, jonas.session, view, "admin")).toBe("ok");
+    expect(await setRole(s.api, jonas.session, view, "member")).toBe("ok");
     const [admin, member] = s.roles;
     expect(admin?.certificate.role).toBe("admin");
     expect(isCertified(jonas.rootPublicKey, admin?.certificate as Certificate)).toBe(true);
@@ -81,13 +81,36 @@ describe("setRole", () => {
     const jonas = await jonasCompany();
     const anna = await annaDevice(jonas, "member");
     const s = server(jonas, []);
-    expect(await setRole(s.api, jonas.session, anna.me, "admin")).toBe(true);
+    expect(await setRole(s.api, jonas.session, anna.me, "admin")).toBe("ok");
     const id = encodeBytes(anna.opened.accountId);
     expect(jonas.session.opened()?.state.certificates[id]).toBe(s.roles[0]?.certificate.issuedAt);
     expect(s.calls).toEqual(["state", "role"]);
     const broken = { ...s.api, writeState: async () => ({ ok: false as const, stale: false }) };
-    expect(await setRole(broken, jonas.session, anna.me, "member")).toBe(false);
+    expect(await setRole(broken, jonas.session, anna.me, "member")).toBe("failed");
     expect(s.roles).toHaveLength(1);
+  });
+
+  it("says when another owner was first, and forgets no later certificate for its own", async () => {
+    const jonas = await jonasCompany();
+    const anna = await annaDevice(jonas, "member");
+    const { signature: _, ...unsigned } = anna.certificate;
+    const certificate = certify(anna.root, { ...unsigned, role: "admin", issuedAt: 5_000_000_000 });
+    const row = {
+      ...ownerRow(jonas),
+      id: anna.opened.accountId,
+      role: "admin" as const,
+      certificate,
+    };
+    const s = server(jonas, [ownerRow(jonas), row]);
+    const id = encodeBytes(anna.opened.accountId);
+    // Another device of Jonas's saw it already; this one still shows the list from before
+    await jonas.session.updateState(s.api, (state) => ({
+      ...state,
+      certificates: { ...state.certificates, [id]: certificate.issuedAt },
+    }));
+    expect(await setRole(s.api, jonas.session, anna.me, "owner")).toBe("stale");
+    expect(s.roles).toEqual([]);
+    expect(jonas.session.opened()?.state.certificates[id]).toBe(certificate.issuedAt);
   });
 
   it("does nothing without the root key or a certificate", async () => {
@@ -95,8 +118,8 @@ describe("setRole", () => {
     const anna = await annaDevice(jonas, "member");
     const s = server(jonas, []);
     const { certificate: _, ...uncertified } = anna.me;
-    expect(await setRole(s.api, jonas.session, uncertified, "admin")).toBe(false);
-    expect(await setRole(s.api, anna.session, anna.me, "admin")).toBe(false);
+    expect(await setRole(s.api, jonas.session, uncertified, "admin")).toBe("failed");
+    expect(await setRole(s.api, anna.session, anna.me, "admin")).toBe("failed");
     expect(s.roles).toEqual([]);
   });
 });

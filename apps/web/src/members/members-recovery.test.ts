@@ -148,12 +148,12 @@ describe("setRole with company recovery", () => {
       recoveryGrant: async () => grantRecoveryKey(s.key.secretKey, c.certificate),
       changeRole: async (_t: string, _c: unknown, _r: unknown, recoveryGrant?: Uint8Array) => {
         grants.push(recoveryGrant);
-        return true;
+        return "ok" as const;
       },
     };
     const [, view] = await viewsOf(api, c);
     if (!view) throw new Error("Sandra is listed");
-    expect(await setRole(api, c.session, view, "owner")).toBe(true);
+    expect(await setRole(api, c.session, view, "owner")).toBe("ok");
     const opened = openRecoveryGrant(
       member.account.keyBlock,
       member.account.accountId,
@@ -162,7 +162,7 @@ describe("setRole with company recovery", () => {
       fingerprint,
     );
     expect(opened.ok).toBe(true);
-    expect(await setRole(api, c.session, view, "admin")).toBe(true);
+    expect(await setRole(api, c.session, view, "admin")).toBe("ok");
     expect(grants[1]).toBeUndefined();
     expect(s.keys).toEqual([]);
   });
@@ -173,7 +173,7 @@ describe("setRole with company recovery", () => {
     const s = withRecovery(c, [ownerRow(c), member.row], true);
     const [, view] = await viewsOf(s.api, c);
     if (!view) throw new Error("Sandra is listed");
-    expect(await setRole(s.api, c.session, view, "owner")).toBe(false);
+    expect(await setRole(s.api, c.session, view, "owner")).toBe("failed");
     expect(s.roles).toEqual([]);
   });
 
@@ -183,7 +183,7 @@ describe("setRole with company recovery", () => {
     const s = withRecovery(c, [ownerRow(c), owner.row], true);
     const [, view] = await viewsOf(s.api, c);
     if (!view) throw new Error("Sandra is listed");
-    expect(await setRole(s.api, c.session, view, "admin")).toBe(true);
+    expect(await setRole(s.api, c.session, view, "admin")).toBe("ok");
     expect(s.keys).toHaveLength(1);
   });
 });

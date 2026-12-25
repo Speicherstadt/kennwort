@@ -220,10 +220,15 @@ export const server = (c: Awaited<ReturnType<typeof jonasCompany>>, rows: Row[])
       return true;
     },
     ...noRecovery,
+    // as the real server: only a later certificate takes the place of the one before (#315)
     changeRole: async (_token, certificate, rootGrant) => {
       calls.push("role");
+      const index = rows.findIndex((r) => encodeBytes(r.id) === encodeBytes(certificate.accountId));
+      const row = rows[index];
+      if (row?.certificate && row.certificate.issuedAt >= certificate.issuedAt) return "stale";
+      if (row) rows[index] = { ...row, role: certificate.role, certificate };
       roles.push({ certificate, rootGrant });
-      return true;
+      return "ok";
     },
     // as the real server: the account is marked as left and listed with the time
     leave: async (_token, accountId) => {

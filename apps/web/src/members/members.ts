@@ -7,9 +7,9 @@
 
 import { loadPolicy } from "@kennwort/client/policy/policy.ts";
 import { makeRecoveryKey, ownRecoveryKey } from "@kennwort/client/policy/recovery.ts";
-import { rememberCertificates } from "@kennwort/client/root/certificates.ts";
+import { rememberCertificates, withCertificates } from "@kennwort/client/root/certificates.ts";
 import { replaceRoot } from "@kennwort/client/root/root-change.ts";
-import type { MembersApi } from "@kennwort/client/session/members-api.ts";
+import type { MembersApi, RoleAnswer } from "@kennwort/client/session/members-api.ts";
 import type { UpdateState } from "@kennwort/client/session/open-account.ts";
 import type { PolicyApi } from "@kennwort/client/session/policy-api.ts";
 import type { RecoveryApi } from "@kennwort/client/session/recovery-api.ts";
@@ -201,26 +201,25 @@ export const setRole = async (
   session: Session,
   view: MemberView,
   role: CompanyRole,
-) => {
+): Promise<RoleAnswer> => {
   const opened = session.opened();
   const root = opened?.state.rootSecretKey;
-  if (!opened || !root || !view.certificate) return false;
+  if (!opened || !root || !view.certificate) return "failed";
   const { certificate, rootGrant } = changeRole(root, view.certificate, role);
   const recovery = await recoveryGrantFor(api, opened, certificate);
-  if (!recovery.ok) return false;
-  const id = encodeBytes(certificate.accountId);
-  const remembered = await session.updateState(api, (state) => ({
-    ...state,
-    certificates: { ...state.certificates, [id]: certificate.issuedAt },
-  }));
-  const saved =
-    remembered.ok && (await api.changeRole(opened.token, certificate, rootGrant, recovery.grant));
-  if (!saved) return false;
+  if (!recovery.ok) return "failed";
+  // Never in place of a later one: another device may have seen what this one's list lacks (#315)
+  const remembered = await session.updateState(api, (state) =>
+    withCertificates(state, [certificate]),
+  );
+  if (!remembered.ok) return "failed";
+  const saved = await api.changeRole(opened.token, certificate, rootGrant, recovery.grant);
+  if (saved !== "ok") return saved;
   // Whoever loses the root with the new role still has a copy of it (P-07)
   if (view.role !== "member" && role === "member" && !(await afterManagerLeft(api, session)))
-    return false;
-  if (view.role !== "owner" || role === "owner") return true;
-  return afterOwnerLeft(api, session);
+    return "failed";
+  if (view.role !== "owner" || role === "owner") return "ok";
+  return (await afterOwnerLeft(api, session)) ? "ok" : "failed";
 };
 
 /** The link's fragment never reaches the server: the secret and the pinned root fingerprint */

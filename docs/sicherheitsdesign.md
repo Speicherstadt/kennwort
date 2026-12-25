@@ -1577,9 +1577,11 @@ has let through.
     - If the server does not accept the account state, what the device has seen still counts as long as the
       account stays open there, and after that where the device keeps the account state itself (the home
       account's offline copy, extension, command line).
-    - A client issues a new certificate later than the one it replaces. For a role the server does not check
-      this: if two owners change the same role at almost the same time and the second one's clock is behind,
-      the account is invalid on every device that has seen the first certificate.
+    - A client issues a new certificate later than the one it replaces, whatever its own clock says, and the
+      server takes no other. If two owners change the same role at almost the same time, it refuses a
+      certificate that is not later than the one it holds, and one signed by a root key that was replaced
+      meanwhile (409, `stale`): otherwise the account would be invalid on every device that has seen the
+      first one. The second owner's client then loads the members anew and says that someone else was first.
     - A client accepts a new bundle for a known account only with a newer certificate; when it merges two
       account states, the bundle of the side wins that has seen the newer certificate, otherwise a different
       bundle remains an attack, except where both count as seen just before a change of the root key: there the
