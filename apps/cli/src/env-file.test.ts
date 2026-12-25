@@ -30,8 +30,10 @@ describe("the format of an env file", () => {
   });
 
   it("replaces no variables, runs no commands and knows no comment after a value", () => {
-    expect(pairs("A=$HOME ${HOME} $(id) `id` # rest\nB=a=b")).toEqual([
-      ["A", "$HOME ${HOME} $(id) `id` # rest"],
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: a shell's variable, not a template
+    const literal = "$HOME ${HOME} $(id) `id` # rest";
+    expect(pairs(`A=${literal}\nB=a=b`)).toEqual([
+      ["A", literal],
       ["B", "a=b"],
     ]);
   });

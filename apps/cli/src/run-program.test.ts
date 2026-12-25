@@ -244,7 +244,10 @@ describe("the question of kennwort run", () => {
 
 describe("kennwort run starts nothing", () => {
   it.each([
-    ["kennwort://Werkstatt/DATEV/password", "Kein Tresor mit dieser ID oder diesem Namen: Werkstatt"],
+    [
+      "kennwort://Werkstatt/DATEV/password",
+      "Kein Tresor mit dieser ID oder diesem Namen: Werkstatt",
+    ],
     ["kennwort://Büro/DAT/password", "Kein Eintrag mit dieser ID oder diesem Titel: DAT."],
     // In another vault: the vault of the reference counts
     ["kennwort://Privat/DATEV/password", "Kein Eintrag mit dieser ID oder diesem Titel: DATEV."],
@@ -284,7 +287,13 @@ describe("kennwort run starts nothing", () => {
   it.each(["LD_PRELOAD", "NODE_OPTIONS", "PATH", "BASH_ENV"])(
     "when a reference would fill %s, and asks for no passphrase",
     async (name) => {
-      const ran = await running(["--yes", "--env-file", envFile(`${name}=${PASSWORD_REF}`), "--", program]);
+      const ran = await running([
+        "--yes",
+        "--env-file",
+        envFile(`${name}=${PASSWORD_REF}`),
+        "--",
+        program,
+      ]);
       expect(ran.code).toBe(2);
       expect(ran.started).toEqual([]);
       expect(ran.prompts).toEqual([]);

@@ -116,7 +116,18 @@ describe("the command line", () => {
 
   it("reads run with its files; everything after -- belongs to the program", () => {
     expect(
-      parseArgs(["run", "--env-file", "a", "-y", "--env-file=b", "--", "psql", "--yes", "--", "-h"]),
+      parseArgs([
+        "run",
+        "--env-file",
+        "a",
+        "-y",
+        "--env-file=b",
+        "--",
+        "psql",
+        "--yes",
+        "--",
+        "-h",
+      ]),
     ).toEqual({
       ok: true,
       value: {
