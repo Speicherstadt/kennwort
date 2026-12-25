@@ -124,11 +124,18 @@ const vaultSync = (deps: {
 }) => {
   const { session, serverOf, update, current } = deps;
   /**
-   * The vaults of a sync that sent something and ended without all its answers, until a pull that
-   * began after it: the server may have stored what this
-   * device does not know of, and its live channel tells every session but the one that wrote
+   * The vaults the server may hold more of than this device knows, until a pull that began after:
+   * one it did not answer for yet since this store began (unlock, reload), and one of a sync that
+   * sent something and ended without all its answers, as the live channel tells every session but
+   * the one that wrote
    */
   const lost = new Map<string, symbol>();
+  /** Before a pull; what it gives is to be called once the server answered */
+  const asking = (idText: string, first: boolean) => {
+    if (first) lost.set(idText, Symbol());
+    const before = lost.get(idText);
+    return () => void (lost.get(idText) === before && lost.delete(idText));
+  };
   /** The vault's sync context and server as things are now; nothing while locked */
   const openOf = (state: VaultState, write?: Writing) => {
     const trust = deps.trust();
@@ -141,14 +148,14 @@ const vaultSync = (deps: {
   const pullNow = async (state: VaultState) => {
     const open = openOf(state);
     const { idText } = state.vault;
-    const before = lost.get(idText);
+    const answered = asking(idText, false);
     const pulled =
       open &&
       (await pull(state.device, open.server, open.ctx, lockedSince(session)).catch(
         () => undefined,
       ));
     if (!pulled) return undefined;
-    if (lost.get(idText) === before) lost.delete(idText);
+    answered();
     update(idText, (s) => ({
       ...s,
       device: withPulled(s.device, pulled.device),
@@ -191,14 +198,14 @@ const vaultSync = (deps: {
     });
   };
   /**
-   * Whether the vault shows all that an earlier sync stored, though its answer got lost; if that is
-   * not certain it asks the server first (issue #339)
+   * Whether the vault shows all that the server stored of an earlier sync, though its answer got
+   * lost or the app started anew since; if that is not certain it asks the server first (issue #339)
    */
   const settled = (vaultIdText: string): true | Promise<boolean> => {
     const state = lost.has(vaultIdText) && current(vaultIdText);
     return state ? pullNow(state).then(() => !lost.has(vaultIdText)) : true;
   };
-  return { pullNow, syncDevice, settled, serverNow: openOf };
+  return { asking, pullNow, syncDevice, settled, serverNow: openOf };
 };
 
 /** A vault's state as its load begins: what the device knew of it stays until the answer */
@@ -255,15 +262,17 @@ export const createEntryStore = (
     write(vaults.map((vault) => loadingState(vault, before.get(vault.idText))));
     await Promise.all(
       vaults.map(async (vault) => {
+        const answered = asking(vault.idText, !before.has(vault.idText));
         if (copy && !before.has(vault.idText))
           await pullFrom(vault, checkedBy, mine, () => copyServer(copy, vault.idText));
-        await pullFrom(vault, checkedBy, mine, (ctx, pulling) => serverOf(vault, ctx, pulling));
+        if (await pullFrom(vault, checkedBy, mine, (ctx, on) => serverOf(vault, ctx, on)))
+          answered();
         if (mine === generation) update(vault.idText, (s) => ({ ...s, loading: false }));
       }),
     );
   };
 
-  /** One pull of a vault; what refuses is what this pull refused, from the copy or the server */
+  /** One pull of a vault, whether it was answered; what refuses is what this pull refused, from the copy or the server */
   const pullFrom = async (
     vault: Vault,
     checkedBy: Trust,
@@ -274,19 +283,20 @@ export const createEntryStore = (
     const ctx = contextOf(session, vault, checkedBy);
     const server = ctx && source(ctx, { ended });
     const start = current(vault.idText)?.device;
-    if (!ctx || !server || !start) return;
+    if (!ctx || !server || !start) return false;
     const run = (from: SyncServer) => pull(start, from, ctx, lockedSince(session));
     const pulled = await checks.during(server, run, { ended, end });
-    if (!pulled || mine !== generation) return;
+    if (!pulled || mine !== generation) return false;
     update(vault.idText, (s) => ({
       ...s,
       device: withPulled(s.device, pulled.device),
       refused: pulled.refused,
       answered: true,
     }));
+    return true;
   };
 
-  const { pullNow, syncDevice, settled, serverNow } = vaultSync({
+  const { asking, pullNow, syncDevice, settled, serverNow } = vaultSync({
     trust: () => trust,
     session,
     serverOf,

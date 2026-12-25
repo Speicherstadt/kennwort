@@ -31,6 +31,10 @@ const stored = (title: string): Comparable => ({
 const preview = () => {
   setLocale("de", { reload: false });
   const [existing, setExisting] = createSignal<Comparable[]>([]);
+  const [vaults, setVaults] = createSignal([
+    { idText: "buero", name: "Büro" },
+    { idText: "privat", name: "Privat" },
+  ]);
   const imported: ImportWrite[][] = [];
   const asked: ((settled: boolean) => void)[] = [];
   const root = document.createElement("div");
@@ -41,8 +45,8 @@ const preview = () => {
         entries={[note("Tor"), note("Lager")]}
         unsupported={0}
         passkeysLeftOut={0}
-        vaults={[{ idText: "buero", name: "Büro" }]}
-        existing={() => existing()}
+        vaults={vaults()}
+        existing={(vault) => (vault === "buero" ? existing() : [])}
         settled={() => new Promise((resolve) => asked.push(resolve))}
         canWrite={true}
         onImport={(_, writes) => imported.push(writes)}
@@ -71,7 +75,7 @@ const preview = () => {
   };
   const titles = () =>
     imported.map((writes) => writes.map((w) => (w.kind === "new" ? w.content.title : "")));
-  return { root, start, click, answer, asked, titles };
+  return { root, start, click, answer, asked, titles, setVaults };
 };
 
 it("imports only what the server has not stored, and only once", async () => {
@@ -104,4 +108,25 @@ it("imports nothing while the server does not answer, says so, and can be tried 
   await p.answer(true);
   expect(p.titles()).toEqual([["Tor", "Lager"]]);
   expect(p.root.querySelector("[role=alert]")?.textContent ?? "").toBe("");
+});
+
+it("keeps the vault while it asks, and imports nothing if that one is gone by then", async () => {
+  const p = preview();
+  const select = p.root.querySelector("select") as HTMLSelectElement;
+  expect(select.disabled).toBe(false);
+  p.click();
+  expect(select.disabled).toBe(true);
+  p.setVaults([{ idText: "privat", name: "Privat" }]);
+  flush();
+  await p.answer(true, ["Tor"]);
+  expect(p.titles()).toEqual([]);
+  expect(select.disabled).toBe(false);
+});
+
+it("imports nothing once the person has left the preview", async () => {
+  const p = preview();
+  p.click();
+  page.dispose();
+  await p.answer(true);
+  expect(p.titles()).toEqual([]);
 });

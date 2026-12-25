@@ -16,6 +16,15 @@ const login = (title: string) =>
 const DATEV = "otpauth://totp/DATEV:jonas?secret=JBSWY3DPEHPK3PXP&issuer=DATEV";
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+const gone: SyncServer = {
+  pull: async () => {
+    throw new Error("no connection");
+  },
+  push: async () => {
+    throw new Error("no connection");
+  },
+};
+
 const setup = async () => {
   const w = await jonasWithVaults();
   const made = await newVault(w.api, w.c.session, "Büro"); // i18n-ignore: test data
@@ -57,6 +66,8 @@ const setup = async () => {
   const stored = () =>
     Object.fromEntries(memory.pull().map((r) => [encodeBytes(r.entryId), r.version]));
   return {
+    loaded: loaded.value,
+    session: w.c.session,
     store,
     anna,
     memory,
@@ -131,14 +142,6 @@ it("the pull after a conflict fails: the app shows what the server has", async (
 
 it("no answer after the import either: the next import asks first, and knows what is there", async () => {
   const t = await setup();
-  const gone: SyncServer = {
-    pull: async () => {
-      throw new Error("no connection");
-    },
-    push: async () => {
-      throw new Error("no connection");
-    },
-  };
   t.h.server = {
     ...t.plain,
     push: async (r) => {
@@ -157,4 +160,22 @@ it("no answer after the import either: the next import asks first, and knows wha
   expect(t.versions()).toEqual(t.stored());
   // Known now, so the next one need not ask
   expect(t.store.settled(t.vault)).toBe(true);
+});
+
+it("unlocked anew and not answered since: the next import asks first as well", async () => {
+  const t = await setup();
+  t.h.server = gone;
+  const store = pullingStore(
+    () => ({ pull: () => t.h.server.pull(), push: (r) => t.h.server.push(r) }),
+    t.session,
+  );
+  await store.load(t.loaded.vaults, t.loaded.trust);
+  expect(await store.settled(t.vault)).toBe(false);
+  t.h.server = t.plain;
+  expect(await store.settled(t.vault)).toBe(true);
+  flush();
+  expect(store.entries()).toHaveLength(t.memory.pull().length);
+  // A load that is answered needs no question
+  await store.load(t.loaded.vaults, t.loaded.trust);
+  expect(store.settled(t.vault)).toBe(true);
 });
