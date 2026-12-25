@@ -67,7 +67,7 @@ const alarm = entry("e-alarm", "Alarmanlage", "v-privat", [field("pin", "secret"
 const account = (...entries: ShownEntry[]): Loaded => ({
   entries,
   vaultNames: new Map([
-    ["v-buero", "Büro"],
+    ["v-buero", "Büro"], // i18n-ignore: sample data
     ["v-privat", "Privat"],
   ]),
   refusedVaults: 0,
@@ -146,4 +146,4 @@ export const envFile = (text: string) => {
   writeFileSync(path, text, { mode: 0o600 });
   return path;
 };
-export const PASSWORD_REF = "kennwort://Büro/DATEV/password";
+export const PASSWORD_REF = "kennwort://Büro/DATEV/password"; // i18n-ignore: sample data
