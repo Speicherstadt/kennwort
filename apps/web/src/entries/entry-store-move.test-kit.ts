@@ -9,14 +9,14 @@ import { loginContent } from "./entries.test-kit.ts";
 
 const names = { username: "Benutzername", password: "Passwort", website: "Website" };
 export const login = (title: string): EntryContent => ({
-  ...loginContent({ title, username: "jonas", password: "Neu-2027!", website: "" }, names),
-  tags: ["Bank", "Büro"],
+  ...loginContent({ title, username: "jonas", password: "Neu-2027!", website: "" }, names), // i18n-ignore: sample data
+  tags: ["Bank", "Büro"], // i18n-ignore: sample data
   favorite: true,
   history: [{ fieldId: "password", value: "Alt-2026!", replacedAt: 1_800_000_000 }],
 });
 export const passkey = passkeyContent({
   rpId: "portal.weber-haustechnik.test",
-  rpName: "Großhandel Portal",
+  rpName: "Großhandel Portal", // i18n-ignore: sample data
   username: "jonas.weber",
   displayName: "Jonas Weber",
   userHandle: new Uint8Array(8).fill(7),
@@ -48,7 +48,7 @@ const servers = () => {
 /** Jonas with the vaults Büro and Buchhaltung; Sparkasse, Telekom and a passkey lie in Büro */
 export const twoVaults = async () => {
   const w = await jonasWithVaults();
-  const buero = await newVault(w.api, w.c.session, "Büro");
+  const buero = await newVault(w.api, w.c.session, "Büro"); // i18n-ignore: sample data
   const books = await newVault(w.api, w.c.session, "Buchhaltung");
   if (!buero.ok || !books.ok) throw new Error("no vaults");
   const loaded = await loadVaults(w.api, w.c.session);
