@@ -288,7 +288,7 @@ describe("MembersPage roles", () => {
     await vi.waitFor(() => {
       flush();
       expect(page.querySelector('[role="alert"]')?.textContent).toBe(
-        "Die Rolle konnte nicht geändert werden.",
+        "Die Rolle konnte nicht geändert werden, zum Beispiel weil die Verbindung abgebrochen ist. Schau nach, welche Rolle hier steht, und ändere sie noch einmal, falls sie nicht passt.",
       );
     });
   });

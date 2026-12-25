@@ -77,17 +77,18 @@ describe("setRole", () => {
     expect(member?.rootGrant).toBeUndefined();
   });
 
-  it("remembers the new certificate before the upload, and uploads nothing if that fails", async () => {
+  it("remembers the new certificate once the server took it, on this device even if the state is refused", async () => {
     const jonas = await jonasCompany();
     const anna = await annaDevice(jonas, "member");
     const s = server(jonas, []);
     expect(await setRole(s.api, jonas.session, anna.me, "admin")).toBe("ok");
     const id = encodeBytes(anna.opened.accountId);
     expect(jonas.session.opened()?.state.certificates[id]).toBe(s.roles[0]?.certificate.issuedAt);
-    expect(s.calls).toEqual(["state", "role"]);
+    expect(s.calls).toEqual(["role", "state"]);
     const broken = { ...s.api, writeState: async () => ({ ok: false as const, stale: false }) };
-    expect(await setRole(broken, jonas.session, anna.me, "member")).toBe("failed");
-    expect(s.roles).toHaveLength(1);
+    expect(await setRole(broken, jonas.session, anna.me, "owner")).toBe("failed");
+    expect(s.roles).toHaveLength(2);
+    expect(jonas.session.opened()?.state.certificates[id]).toBe(s.roles[1]?.certificate.issuedAt);
   });
 
   it("says when another owner was first, and forgets no later certificate for its own", async () => {
