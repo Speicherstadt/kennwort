@@ -184,6 +184,17 @@ the server migrates an older one when it starts. The replaced database stays nex
 works the same way: create the volume, `restore`, start, with the same
 `KENNWORT_AUTH_SECRET` and the same `KENNWORT_PUBLIC_URL` (passkeys are tied to the host).
 
+If a restore is cut off, for example by a power cut, the database can be missing afterwards. The
+server then does not start with an empty one, but exits with `a restore was cut off and the database is missing`.
+Run `restore` again with the same backup, or with the file the message names under `replaced` to go
+back to the database from before. A leftover `kennwort.db.restoring-…` can be deleted once the server runs. To
+begin with an empty database on purpose, move the `kennwort.db.replaced-…` and
+`kennwort.db.restoring-…` files elsewhere first.
+
+An older version did start with an empty database in this case. The way back is the same: stop
+the server and run `restore` with the `kennwort.db.replaced-…` file that holds your data; the empty database is
+set aside too.
+
 Whatever was written after the backup is then gone: new entries, changes, members. To
 the devices, an older backup looks like a server that rolls back to an old state: a
 device that has already checked a newer state of a vault's log or of its account state

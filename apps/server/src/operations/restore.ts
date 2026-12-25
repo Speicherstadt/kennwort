@@ -12,12 +12,13 @@ import {
   existsSync,
   mkdirSync,
   openSync,
+  readdirSync,
   readSync,
   renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { dirname } from "node:path";
+import { basename, dirname } from "node:path";
 import { migrationHash } from "../db/database.ts";
 import type { EmbeddedMigration } from "../db/embed.ts";
 import { migrations } from "../db/migrations.gen.ts";
@@ -104,6 +105,28 @@ const copyExclusive = (from: string, to: string) => {
   }
 };
 
+const REPLACED = ".replaced-";
+const RESTORING = ".restoring-";
+
+/**
+ * What a restore left that was cut off, as by a kill or a power cut, before the backup was in
+ * place: the database is missing, and beside it lies the one it replaced or an unfinished copy. A
+ * server that started then would make an empty database and look like a new one (#323). Gives the
+ * replaced database to go back to, the newest; undefined when nothing was cut off.
+ */
+export const interruptedRestore = (database: string) => {
+  if (existsSync(database) || !existsSync(dirname(database))) return undefined;
+  const after = (infix: string, rest: RegExp) => {
+    const prefix = basename(database) + infix;
+    return readdirSync(dirname(database))
+      .filter((name) => name.startsWith(prefix) && rest.test(name.slice(prefix.length)))
+      .map((name) => name.slice(prefix.length));
+  };
+  const newest = after(REPLACED, /^\d+$/).sort((a, b) => Number(b) - Number(a))[0];
+  if (newest === undefined && after(RESTORING, /^[0-9a-f]{12}$/).length === 0) return undefined;
+  return { replaced: newest && `${database}${REPLACED}${newest}` };
+};
+
 export type RestoreDeps = {
   now: () => number;
   /** The migrations this server knows; only tests pass others */
@@ -115,9 +138,9 @@ export const restoreDatabase = (backup: string, database: string, deps: RestoreD
   if (!checked.ok) return checked;
   if (existsSync(database) && !notInUse(database)) return err<RestoreError>("in-use");
   mkdirSync(dirname(database), { recursive: true, mode: 0o700 });
-  const incoming = `${database}.restoring-${randomSuffix()}`;
+  const incoming = `${database}${RESTORING}${randomSuffix()}`;
   copyExclusive(backup, incoming);
-  const replaced = existsSync(database) ? `${database}.replaced-${deps.now()}` : undefined;
+  const replaced = existsSync(database) ? `${database}${REPLACED}${deps.now()}` : undefined;
   if (replaced) renameSync(database, replaced);
   // Left over only from a server that did not shut down cleanly; they belong to the old file
   for (const suffix of ["-wal", "-shm"]) rmSync(`${database}${suffix}`, { force: true });
