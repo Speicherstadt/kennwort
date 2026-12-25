@@ -11,7 +11,7 @@ import { Badge, cn, Icon, introClass, m, pageClass } from "@kennwort/ui";
 import { Users } from "@kennwort/ui/icons";
 import { useQuery, useQueryClient } from "@tanstack/solid-query";
 import { createSignal, For, Loading, onSettled, resolve, Show } from "solid-js";
-import { queryKeys, refreshPeople } from "../queries.ts";
+import { refreshPeople } from "../queries.ts";
 import type { Opened, Session } from "../session/session.ts";
 import { type InvitationLinks, linksOr } from "./invitation-links.ts";
 import { InviteForm } from "./invite-form.tsx";
@@ -24,7 +24,6 @@ import {
   invite,
   type Loaded,
   leaveCompany,
-  loadMembers,
   type MembersDeps,
   mayChangeRoles,
   mayConfirm,
@@ -34,6 +33,7 @@ import {
   setRole,
 } from "./members.ts";
 import { CompanySections, type Load, LoadProblem, refreshAfterRoot } from "./members-load.tsx";
+import { createMembersQuery, listOf } from "./members-query.ts";
 import { createNaming, Naming } from "./name-dialog.tsx";
 import { mayName } from "./naming.ts";
 import { OpenInvitations } from "./open-invitations.tsx";
@@ -125,12 +125,6 @@ type Right = (opened: Opened, me: MemberView | undefined) => boolean;
 const allowed = (opened: Opened | undefined, right: Right, me: MemberView | undefined) =>
   opened !== undefined && right(opened, me);
 
-/** How soon the list is asked for again while an account in it has no keys yet */
-export const KEYS_MS = 3_000;
-
-/** The checked list, once it loaded without a problem */
-const listOf = (loaded: Load | undefined) => (loaded?.ok ? loaded.value : undefined);
-
 /**
  * What the rows open: leaving and the exit report, comparing codes, signing a name, the question
  * before someone becomes an owner
@@ -188,16 +182,8 @@ export const MembersPage = (props: {
   const may = (right: Right, me?: MemberView) => allowed(opened(), right, me);
   // The list as the client checked it, errors as values; null while the account is locked. The
   // account is read with the options, so a load uses the state the page shows
-  const members = useQuery(() => {
-    const current = opened();
-    return {
-      queryKey: queryKeys.members,
-      queryFn: async () => (current ? loadMembers(props.api, current) : null),
-      // Someone just accepted and the keys are still on their way: „Bestätigen“ comes with them
-      refetchInterval: (query: { state: { data?: Load } }) =>
-        listOf(query.state.data)?.keysMissing ? KEYS_MS : false,
-    };
-  });
+  const query = createMembersQuery(client, () => props.api);
+  const members = useQuery(() => query(opened()));
   const leaving = createLeaving({
     exits: () => props.exits,
     leave: (accountId) => leaveCompany(props.api, props.session, accountId, ready()?.views ?? []),
