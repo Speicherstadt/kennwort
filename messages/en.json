@@ -1289,6 +1289,7 @@
   "privacy_stored_account": "Your account: a random ID, your company and its name, your role and when it was created",
   "privacy_stored_keys": "Your public keys and your certificate with your name; your private keys and your account state only encrypted",
   "privacy_stored_vaults": "Vaults and entries only encrypted, along with the signed membership logs",
+  "privacy_stored_files": "Files attached to entries only encrypted, along with their IDs, vault and entry, their size rounded up, who uploaded them and when, when an entry first named them and when they were removed",
   "privacy_stored_devices": "Your devices and sessions (name, browser, IP address, times), the IDs of the devices you ever signed in from, passkeys and push addresses",
   "privacy_stored_notifications": "Notifications to you, with IDs, never with names",
   "privacy_stored_audit": "The company's audit log: who did what when, with account IDs",

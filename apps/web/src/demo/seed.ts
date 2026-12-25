@@ -139,7 +139,7 @@ const FILE = {
   entry: "wlan",
   name: "Zugangspunkte.txt",
   type: "text/plain",
-  text: "Router: Flur Erdgeschoss\nZugangspunkt 1: Werkstatt\nZugangspunkt 2: Lager, über dem Tor\n",
+  text: "Router: Flur Erdgeschoss\nZugangspunkt 1: Werkstatt\nZugangspunkt 2: Lager, über dem Tor\n", // i18n-ignore: sample data
 };
 
 /** Attaches it to the entry just saved, as the app does: uploaded whole, then named */

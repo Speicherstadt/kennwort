@@ -7,9 +7,9 @@ import { ReceivedList } from "./grant-lists.tsx";
 
 // #195 (P-29): emergency access opens entries, and the server hands their files to members only: the
 // list says so, instead of showing the reference with the file's key as a password
-let dispose = () => {};
+const mounted = { dispose: () => {} };
 afterEach(() => {
-  dispose();
+  mounted.dispose();
   document.body.innerHTML = "";
 });
 
@@ -36,7 +36,7 @@ it("names an entry's files as not reachable, and never shows what opens them", (
   } as never;
   const root = document.createElement("div");
   document.body.append(root);
-  dispose = render(
+  mounted.dispose = render(
     () => (
       <ReceivedList
         received={[received]}
