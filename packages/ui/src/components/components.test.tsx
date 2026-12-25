@@ -409,6 +409,37 @@ describe("Toasts", () => {
 });
 
 describe("Toasts with buttons", () => {
+  // #326: with the keyboard one landed on the body, and Tab started over at the top of the page
+  it("give the focus back to where it came from, else to the page", () => {
+    const toasts = createToasts();
+    const root = mount(() => (
+      <>
+        <main tabindex={-1}>
+          <button type="button">Liste</button>
+        </main>
+        <Toaster toasts={toasts} />
+      </>
+    ));
+    const list = root.querySelector("main button") as HTMLElement;
+    const shown = () => [...root.querySelectorAll<HTMLElement>("section button")];
+    const undo = { label: "Undo", run: () => {} };
+    toasts.show("Weg", "success", undefined, undo);
+    flush();
+    list.focus();
+    shown()[0]?.focus();
+    shown()[0]?.click();
+    flush();
+    expect(document.activeElement).toBe(list);
+
+    toasts.show("Weg", "success", undefined, undo);
+    flush();
+    shown()[1]?.focus();
+    list.remove();
+    shown()[1]?.click();
+    flush();
+    expect(document.activeElement).toBe(root.querySelector("main"));
+  });
+
   // #326: undoing takes longer to reach than reading takes, above all with the keyboard
   it("offer an action once, longer than a message without one stays", () => {
     vi.useFakeTimers();

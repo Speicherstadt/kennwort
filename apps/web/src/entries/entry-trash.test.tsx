@@ -260,7 +260,7 @@ describe("the message after deleting", () => {
     await s.click("Löschen");
     await s.undo();
     expect(s.toasts.toasts().at(-1)).toMatchObject({
-      text: "Nur 1 von 2 Einträgen sind wiederhergestellt; die übrigen findest du im Papierkorb.",
+      text: "Nur 1 von 2 Einträgen sind wiederhergestellt. Die übrigen liegen noch im Papierkorb oder sind schon endgültig gelöscht.",
       tone: "danger",
     });
   });

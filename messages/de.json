@@ -1579,7 +1579,7 @@
   "trash_done_many": "{count} Einträge liegen im Papierkorb.",
   "trash_restored_one": "„{title}“ ist wiederhergestellt.",
   "trash_restored_many": "{count} Einträge sind wiederhergestellt.",
-  "trash_restored_partial": "Nur {done} von {count} Einträgen sind wiederhergestellt; die übrigen findest du im Papierkorb.",
+  "trash_restored_partial": "Nur {done} von {count} Einträgen sind wiederhergestellt. Die übrigen liegen noch im Papierkorb oder sind schon endgültig gelöscht.",
   "move_done_one": "„{title}“ ist jetzt im Tresor {vault}.",
   "move_done_many": "{count} Einträge sind jetzt im Tresor {vault}.",
   "nav_team": "Team",

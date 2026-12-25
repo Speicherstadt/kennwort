@@ -1,7 +1,9 @@
 /**
  * Short messages in a polite live region (DESIGN.md): each disappears after a while, but not while
  * the mouse was moved into the region or the focus is in it, so nobody loses a message they are
- * reading. One that offers an action, such as undoing, stays longer. Coming up under a resting mouse does not count: it would cover what is there for good.
+ * reading. One that offers an action, such as undoing, stays longer. Coming up under a resting
+ * mouse does not count: it would cover what is there for good. A button that takes its message away
+ * gives the focus back to where it came from.
  */
 import { X } from "lucide";
 import { createSignal, For, Show } from "solid-js";
@@ -72,42 +74,68 @@ export const createToasts = (schedule: typeof setTimeout = setTimeout) => {
 
 export type Toasts = ReturnType<typeof createToasts>;
 
-export const Toaster = (props: { toasts: Toasts }) => (
-  <section
-    aria-label={m.ui_notifications()}
-    class="pointer-events-none fixed inset-x-4 bottom-18 z-50 grid gap-2 sm:inset-x-auto sm:right-4 sm:bottom-4 sm:w-80"
-    onPointerMove={() => {
-      if (matchMedia("(any-hover: hover)").matches) props.toasts.hold(true);
-    }}
-    onPointerLeave={() => props.toasts.hold(false)}
-    onFocusIn={() => props.toasts.hold(true)}
-    onFocusOut={() => props.toasts.hold(false)}
-  >
-    <div role="status" aria-live="polite" class="grid gap-2">
-      <For each={props.toasts.toasts()}>
-        {(toast) => (
-          <div
-            role={toast.tone === "danger" ? "alert" : undefined}
-            class={cn(
-              "pointer-events-auto flex items-start gap-2 rounded-xl border border-border bg-background p-3 text-[13px] shadow-lg",
-              toast.tone === "success" && "border-success/40",
-              toast.tone === "danger" && "border-danger/40",
-            )}
-          >
-            <p class="flex-1 text-foreground">{toast.text}</p>
-            <Show when={toast.action}>
-              {(action) => (
-                <Button size="sm" class="h-11 md:h-7" onClick={() => action().run()}>
-                  {action().label}
-                </Button>
+export const Toaster = (props: { toasts: Toasts }) => {
+  const came: { from?: HTMLElement } = {};
+  const giveBack = (button: HTMLElement) => {
+    if (document.activeElement !== button) return;
+    const back = came.from?.isConnected ? came.from : document.querySelector("main");
+    back?.focus({ preventScroll: true });
+  };
+  return (
+    <section
+      aria-label={m.ui_notifications()}
+      class="pointer-events-none fixed inset-x-4 bottom-18 z-50 grid gap-2 sm:inset-x-auto sm:right-4 sm:bottom-4 sm:w-80"
+      onPointerMove={() => {
+        if (matchMedia("(any-hover: hover)").matches) props.toasts.hold(true);
+      }}
+      onPointerLeave={() => props.toasts.hold(false)}
+      onFocusIn={(event) => {
+        props.toasts.hold(true);
+        const before = event.relatedTarget;
+        if (before instanceof HTMLElement && !event.currentTarget.contains(before))
+          came.from = before;
+      }}
+      onFocusOut={() => props.toasts.hold(false)}
+    >
+      <div role="status" aria-live="polite" class="grid gap-2">
+        <For each={props.toasts.toasts()}>
+          {(toast) => (
+            <div
+              role={toast.tone === "danger" ? "alert" : undefined}
+              class={cn(
+                "pointer-events-auto flex items-start gap-2 rounded-xl border border-border bg-background p-3 text-[13px] shadow-lg",
+                toast.tone === "success" && "border-success/40",
+                toast.tone === "danger" && "border-danger/40",
               )}
-            </Show>
-            <IconButton label={m.ui_close()} onClick={() => props.toasts.dismiss(toast.id)}>
-              <Icon icon={X} />
-            </IconButton>
-          </div>
-        )}
-      </For>
-    </div>
-  </section>
-);
+            >
+              <p class="flex-1 text-foreground">{toast.text}</p>
+              <Show when={toast.action}>
+                {(action) => (
+                  <Button
+                    size="sm"
+                    class="h-11 md:h-7"
+                    onClick={(event) => {
+                      giveBack(event.currentTarget);
+                      action().run();
+                    }}
+                  >
+                    {action().label}
+                  </Button>
+                )}
+              </Show>
+              <IconButton
+                label={m.ui_close()}
+                onClick={(event) => {
+                  giveBack(event.currentTarget);
+                  props.toasts.dismiss(toast.id);
+                }}
+              >
+                <Icon icon={X} />
+              </IconButton>
+            </div>
+          )}
+        </For>
+      </div>
+    </section>
+  );
+};

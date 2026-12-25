@@ -1579,7 +1579,7 @@
   "trash_done_many": "{count} entries are in the trash.",
   "trash_restored_one": "“{title}” is restored.",
   "trash_restored_many": "{count} entries are restored.",
-  "trash_restored_partial": "Only {done} of {count} entries are restored; you find the others in the trash.",
+  "trash_restored_partial": "Only {done} of {count} entries are restored. The others are still in the trash or already deleted for good.",
   "move_done_one": "“{title}” is now in the vault {vault}.",
   "move_done_many": "{count} entries are now in the vault {vault}.",
   "nav_team": "Team",
