@@ -5,6 +5,7 @@
  * every chunk is bound to its number and to whether it is the last one. Built only from the F-01
  * box, so number and last flag stand in the associated data, not in the nonce.
  *
+ *   padded = file ‖ zeros, as long as Padmé says (attachmentLength), cut into plaintext₀, …
  *   chunkᵢ = F-01(key, plaintextᵢ, purpose "attachment",
  *                 context 1, vault ID, entry ID, attachment ID, i, 1 if last else 0)
  *   digest = SHA-512/256(enc("kennwort/attachment/v1", SHA-512/256(chunk₀), …, SHA-512/256(chunkₙ₋₁)))
@@ -35,11 +36,29 @@ export type AttachmentSecret = {
   digest: Uint8Array;
   size: number;
 };
-export type AttachmentOpenError = "wrong-size" | "wrong-digest" | "not-authentic";
+export type AttachmentOpenError = "wrong-size" | "wrong-digest" | "not-authentic" | "wrong-padding";
 
-/** How many chunks a file of this size has: an empty one has one, and no chunk after a full last */
+/** No file is padded to less, as no entry is (P-09): up to here the server cannot tell files apart */
+const MIN_LENGTH = 256;
+/** ⌊log₂ value⌋ of a whole number, read off its binary digits: Math.log2 rounds near a power of two */
+const floorLog2 = (value: number) => value.toString(2).length - 1;
+
+/**
+ * The length a file is padded to before it is sealed, so its chunks show only a class of sizes:
+ * Padmé (Nikitin et al., "Reducing Metadata Leakage from Encrypted Files and Communication with
+ * PURBs", PoPETs 2019), a length whose binary digits after the first few are zero, at most 12 %
+ * more. Exact for every size a number holds exactly: it divides and multiplies by powers of two.
+ */
+export const attachmentLength = (size: number) => {
+  const length = Math.max(size, MIN_LENGTH);
+  const exponent = floorLog2(length);
+  const step = 2 ** (exponent - floorLog2(exponent) - 1);
+  return Math.ceil(length / step) * step;
+};
+
+/** How many chunks a file of this size has, padded; never none, and no empty one after a full last */
 export const attachmentChunks = (size: number) =>
-  Math.max(1, Math.ceil(size / ATTACHMENT_CHUNK_LENGTH));
+  Math.ceil(attachmentLength(size) / ATTACHMENT_CHUNK_LENGTH);
 
 const chunkPlace = (
   { vaultId, entryId }: AttachmentPlace,
@@ -60,9 +79,11 @@ export const sealAttachmentWith = (
   plaintext: Uint8Array,
   place: AttachmentPlace,
 ): { secret: AttachmentSecret; chunks: Uint8Array[] } => {
+  const padded = new Uint8Array(attachmentLength(plaintext.length));
+  padded.set(plaintext);
   const chunks = nonces.map((nonce, index) => {
     const start = index * ATTACHMENT_CHUNK_LENGTH;
-    const part = plaintext.subarray(start, start + ATTACHMENT_CHUNK_LENGTH);
+    const part = padded.subarray(start, start + ATTACHMENT_CHUNK_LENGTH);
     return sealWithNonce(key, nonce, part, chunkPlace(place, id, index, nonces.length));
   });
   return { secret: { id, key, digest: digestOf(chunks), size: plaintext.length }, chunks };
@@ -85,17 +106,20 @@ export const sealAttachment = (plaintext: Uint8Array, place: AttachmentPlace) =>
     place,
   );
 
-/** Whether these are as many chunks, each as long, as a file of this size has */
+/** Whether these are as many chunks, each as long, as a file of this size has once padded */
 const fits = (size: number, chunks: readonly Uint8Array[]) =>
+  Number.isSafeInteger(size) &&
+  size >= 0 &&
   chunks.length === attachmentChunks(size) &&
   chunks.every((chunk, index) => {
-    const rest = size - index * ATTACHMENT_CHUNK_LENGTH;
+    const rest = attachmentLength(size) - index * ATTACHMENT_CHUNK_LENGTH;
     return chunk.length === Math.min(rest, ATTACHMENT_CHUNK_LENGTH) + ATTACHMENT_CHUNK_OVERHEAD;
   });
 
 /**
  * The whole file, or an error and no byte of it: the plaintext leaves this function only once every
- * chunk has passed. Memory is taken only for a size the chunks at hand really have.
+ * chunk has passed and all that follows the file is zero. Memory is taken only for a length the
+ * chunks at hand really have.
  */
 export const openAttachment = (
   secret: AttachmentSecret,
@@ -104,11 +128,12 @@ export const openAttachment = (
 ): Result<Uint8Array, AttachmentOpenError> => {
   if (!fits(secret.size, chunks)) return err("wrong-size");
   if (!constantTimeEqual(digestOf(chunks), secret.digest)) return err("wrong-digest");
-  const plaintext = new Uint8Array(secret.size);
+  const padded = new Uint8Array(attachmentLength(secret.size));
   for (const [index, chunk] of chunks.entries()) {
     const opened = open(secret.key, chunk, chunkPlace(place, secret.id, index, chunks.length));
     if (!opened.ok) return err("not-authentic");
-    plaintext.set(opened.value, index * ATTACHMENT_CHUNK_LENGTH);
+    padded.set(opened.value, index * ATTACHMENT_CHUNK_LENGTH);
   }
-  return ok(plaintext);
+  if (padded.subarray(secret.size).some((byte) => byte !== 0)) return err("wrong-padding");
+  return ok(padded.subarray(0, secret.size));
 };

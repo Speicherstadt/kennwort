@@ -1,7 +1,7 @@
 /**
  * Writes attachment-v1.json (F-16), computed without the code under test: XChaCha20-Poly1305 from
  * libsodium and SHA-512/256 from node:crypto, with the F-04 encoding written out by hand. A file
- * is given by its size, its byte at position i being i mod 251, and a chunk by its hash, so that
+ * is given by its size, its byte at position i being i mod 251 and zeros after it, a chunk by its hash, so that
  * the vectors stay small; a short file's chunk is there in full. Dev only; run with
  * `bun packages/crypto/vectors/generate-attachment.ts`.
  */
@@ -32,8 +32,28 @@ const enc = (...parts: Uint8Array[]) =>
     }),
   );
 
+/**
+ * Padmé as the PURBs paper gives it (Nikitin et al., PoPETs 2019, algorithm 1), on BigInt: E the
+ * floor of log2 L, S the bits E takes, and the last E - S bits of the length rounded up to zero.
+ * Nothing is shorter than 256 bytes.
+ */
+const floorLog2 = (value: bigint): bigint => (value > 1n ? 1n + floorLog2(value >> 1n) : 0n);
+const padme = (size: number) => {
+  const length = BigInt(size) < 256n ? 256n : BigInt(size);
+  const e = floorLog2(length);
+  const mask = (1n << (e - floorLog2(e) - 1n)) - 1n;
+  return Number((length + mask) & ~mask);
+};
+const MIB = 1_048_576;
+const lengths = [
+  ...[0, 1, 255, 256, 257, 272, 273, 511, 512, 513, 1000, 16_385, 32_769, 65_535, 65_536, 65_537],
+  ...[MIB - 1, MIB, MIB + 1, 9_000_000, 16 * MIB - 1, 16 * MIB + 1, 25 * MIB - 1, 25 * MIB],
+  ...[25 * MIB + 1, 2 ** 32 - 1, 2 ** 32, 2 ** 32 + 1, 2 ** 48 - 1, 2 ** 48 + 1],
+  ...[2 ** 52 - 1, 2 ** 52, 2 ** 52 + 1, Number.MAX_SAFE_INTEGER],
+].map((size) => ({ size, padded: padme(size) }));
+
 const cases = [
-  { name: "empty file, one empty chunk", size: 0, count: 1 },
+  { name: "empty file, one chunk of padding", size: 0, count: 1 },
   { name: "a short file", size: 20, count: 1 },
   { name: "exactly one full chunk, the last", size: CHUNK, count: 1 },
   { name: "one byte more than a chunk", size: CHUNK + 1, count: 2 },
@@ -43,7 +63,8 @@ const cases = [
 const vector = ({ name, size, count }: (typeof cases)[number], at: number) => {
   const [vaultId, entryId, id] = [bytes(16, at), bytes(16, 0x20 + at), bytes(16, 0x40 + at)];
   const key = bytes(32, 0x60 + at);
-  const file = Uint8Array.from({ length: size }, (_, index) => index % 251);
+  const padded = padme(size);
+  const file = Uint8Array.from({ length: padded }, (_, index) => (index < size ? index % 251 : 0));
   const nonces = Array.from({ length: count }, (_, index) => bytes(24, 0x90 + at + index * 24));
   const chunks = nonces.map((nonce, index) => {
     const aad = enc(
@@ -72,11 +93,12 @@ const vector = ({ name, size, count }: (typeof cases)[number], at: number) => {
     id: hex(id),
     key: hex(key),
     size,
+    padded,
     chunks: chunks.map((chunk, index) => ({
       nonce: hex(nonces[index] as Uint8Array),
       length: chunk.length,
       hash: hex(hash(chunk)),
-      ...(chunk.length < 100 ? { chunk: hex(chunk) } : {}),
+      ...(chunk.length < 300 ? { chunk: hex(chunk) } : {}),
     })),
     digest: hex(hash(enc(utf8("kennwort/attachment/v1"), ...chunks.map(hash)))),
   };
@@ -84,5 +106,5 @@ const vector = ({ name, size, count }: (typeof cases)[number], at: number) => {
 
 writeFileSync(
   join(import.meta.dirname, "attachment-v1.json"),
-  `${JSON.stringify(cases.map(vector), null, 2)}\n`,
+  `${JSON.stringify({ lengths, files: cases.map(vector) }, null, 2)}\n`,
 );

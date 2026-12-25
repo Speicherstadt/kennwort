@@ -562,8 +562,10 @@ they check (Argon2id and HKDF from `node:crypto`, AEAD from libsodium,
 ```text
 key       = 32 random bytes, new for each file
 id        = 16 random bytes, new for each file
-n         = max(1, ⌈size / 1,048,576⌉)
-partᵢ     = the file's bytes from i · 1,048,576, at most 1,048,576 of them           (fixed in v1)
+length    = Padmé(max(size, 256))                                                    (fixed in v1)
+padded    = file ‖ zeros, length bytes together
+n         = ⌈length / 1,048,576⌉
+partᵢ     = the bytes of padded from i · 1,048,576, at most 1,048,576 of them        (fixed in v1)
 chunkᵢ    = F-01(key, partᵢ, purpose "attachment",
                  context 1, vault ID, entry ID, id, i, last)                         i = 0 … n − 1
 last      = 1 for i = n − 1, otherwise 0
@@ -576,8 +578,7 @@ A file attached to an entry ([P-29](#p-29-anhange), #195). The chunks follow the
 (Hoang, Reyhanitabar, Rogaway, Vizár: “Online Authenticated-Encryption and its Nonce-Reuse
 Misuse-Resistance”, CRYPTO 2015) as the payload of
 [age](https://github.com/C2SP/C2SP/blob/main/age.md#payload) uses it: Every chunk is bound to its number
-and to whether it is the last, and the last chunk is empty only if the whole file is; libsodium's
-`secretstream` marks the end with `TAG_FINAL` for the same reason. Two things differ from age. Number
+and to whether it is the last; libsodium's `secretstream` marks the end with `TAG_FINAL` for the same reason. Two things differ from age. Number
 and last mark are in the AAD, and the nonce is random, because a chunk is thus an ordinary F-01 ciphertext
 and needs no second way to encrypt. And a chunk is 1 MiB instead of 64 KiB, because each one is stored
 and transferred on its own: 25 MiB are 25 chunks, and one with its 41 extra bytes fits into a request
@@ -585,16 +586,29 @@ and transferred on its own: 25 MiB are 25 chunks, and one with its 41 extra byte
 
 - **Version**: it is only in the reference, and as the `1` in the AAD of every chunk. The server does not
   state a version, so it cannot lower one (E-17); a client opens no reference of a version it does not know.
+- **Padding**: Before it is cut into chunks, the file is filled with zeros up to a length by Padmé (Nikitin
+  et al.: “Reducing Metadata Leakage from Encrypted Files and Communication with PURBs”, PoPETs 2019):
+
+  ```text
+  E = ⌊log₂ L⌋,  S = ⌊log₂ E⌋ + 1,  Padmé(L) = L rounded up to a multiple of 2^(E − S)
+  ```
+
+  So only the first few binary digits of the length say anything. It costs at most 12 % by the paper; with the
+  minimum of 256 bytes it is at most 6.25 % above that, and nothing for exactly 1 MiB or 25 MiB. The minimum
+  is the block of an entry (P-09): recovery codes and keys, the files whose size would say most, all look alike, for
+  hardly any storage. It is computed in whole numbers without a floating-point logarithm. The true size is
+  only in the reference.
 - **Digest**: the AEAD alone does not say *who* sealed a chunk. A member who may only read, the recipient
   of a share or someone who left knows the file's key and could, together with the server, put another
   file in its place. The digest of all chunks is in the entry, which only an editor signs, so
   every such chunk is refused, as with the fields themselves (P-09).
-- **Order of the checks**: number and length of the chunks against `size`, then the digest, then every chunk's tag.
-  Memory for the plaintext is taken only once the chunks at hand really have the stated size, so a huge number in
-  the reference costs nothing. `openAttachment` returns the whole file or an error, never a part of it. Whoever
-  decrypts chunk by chunk one day for larger files must treat everything as unchecked until the last chunk and the
-  digest have passed.
-- **Limit**: a client attaches at most 25 MiB (`MAX_ATTACHMENT_SIZE`); this is a setting, not part of the format.
+- **Order of the checks**: number and length of the chunks against Padmé of `size`, then the digest, then every chunk's tag,
+  then that every byte after `size` is zero; only then is the file cut to `size`.
+  Memory for the plaintext is taken only once the chunks at hand really have the length that belongs to the
+  stated size, so a huge number in the reference costs nothing. `openAttachment` returns the whole file or an error, never a part of it. Whoever
+  decrypts chunk by chunk one day for larger files must treat everything as unchecked until the last chunk, the
+  digest and the padding have passed.
+- **Limit**: a client attaches at most 25 MiB, counted without padding (`MAX_ATTACHMENT_SIZE`); this is a setting, not part of the format.
 - **A key seals once**: ID and key are drawn inside the sealing function. A file never changes in place;
   a new state of it is a new attachment.
 
@@ -2559,7 +2573,7 @@ Residual risks:
 | Vault IDs, members, roles (in the signed log) | Vault names and descriptions (encrypted with VKₑ) |
 | Entry IDs, versions, sizes, times, author; that an entry was deleted for good (tombstone, [P-09](#p-09-eintrage-speichern-und-lesen)) | Titles, URLs, usernames, passwords, TOTP, notes, tags, favorites; whether an entry is in the trash |
 | Public keys, certificates with the names of the members, company policy with the name of the company, fingerprints | Recovery Key, invitation secret, keys of one-time links |
-| Attached files ([P-29](#p-29-anhange)), once the server stores them: attachment ID, exact size, number of chunks, vault and entry, who uploaded and fetched them and when | Their content, name, type and key |
+| Attached files ([P-29](#p-29-anhange)), once the server stores them: attachment ID, a class of sizes (padded length), number of chunks, vault and entry, who uploaded and fetched them and when | Their content, name, type, key and exact size |
 | Audit events (who, what, when) | Contents of the events that concern entries |
 | With OpenID Connect: issuer, `sub` and the person's name at the identity provider ([P-25](#p-25-anmeldung-uber-openid-connect)) | The identity provider's tokens (not stored); the identity provider never gives a key |
 | Notifications: kind, IDs, time, read; push addresses of the devices ([P-24](#p-24-mitteilungen-und-web-push)) | Names of vaults and entries in notifications; there is no content in pushes |
@@ -2574,8 +2588,10 @@ company. The separation protects against mistakes and curious employees of other
 malicious server, as everywhere, only the check in the client protects.
 
 The size of the ciphertexts reveals the approximate length of an entry; contents are padded to a
-multiple of 256 bytes before encryption. An attached file is not padded: its exact size can give away
-a file that is publicly known.
+multiple of 256 bytes before encryption. An attached file is padded by Padmé ([F-16](#f-16-anhang-v1)): the
+server sees one of 403 lengths up to 25 MiB. All files up to 256 bytes look the same; at 1 MiB a class spans
+32 KiB, from 16 MiB on 512 KiB. A file that is publicly known can thus be ruled out by its size, but rarely
+recognized for sure.
 
 **Defends against:** E-14, E-24.
 
@@ -4234,7 +4250,8 @@ subtitle. Tests hold this for the sync, the web app's editor and the extension's
 - **Leaving and key change** ([P-11](#p-11-austritt-und-schlusselwechsel)): The entry is re-encrypted, the
   file is not. The person who left knew the file's key and could have kept the file itself; new
   encryption would take nothing from them, just as a password is not changed by it. The file is
-  marked “To change” like a password; the mark goes when the file is replaced or removed. Files attached
+  marked “To change” like a password; the mark goes when the file is replaced or removed. A file
+  that cannot be replaced, such as a contract, must be possible to tick off by hand (to be built). Files attached
   after the change are under keys they never learn. The limit: If they kept the key but not the file, a
   malicious server or a stolen database can still give them the chunks later, as it can the entry's old
   versions. They cannot change the file unnoticed (digest).
@@ -4261,7 +4278,7 @@ subtitle. Tests hold this for the sync, the web app's editor and the extension's
 Residual risks:
 
 - The server can withhold or delete chunks; the client notices (`wrong-size`), but the file is gone.
-- The server sees the exact size of each file and who fetches it when ([P-15](#p-15-was-der-server-sieht)).
+- The server sees the class of sizes of each file and who fetches it when ([P-15](#p-15-was-der-server-sieht)).
 - Someone using an old client can edit the reference by hand like any secret field, or put it into a one-time link or an export
   in plaintext. The key in it opens nothing without the chunks, which the server gives only to those with access.
 

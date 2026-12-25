@@ -5,6 +5,7 @@ import {
   ATTACHMENT_V1,
   type AttachmentSecret,
   attachmentChunks,
+  attachmentLength,
   openAttachment,
   sealAttachment,
   sealAttachmentWith,
@@ -36,6 +37,12 @@ const redigest = (secret: AttachmentSecret, chunks: readonly Uint8Array[]): Atta
   ...secret,
   digest: digest(encode("kennwort/attachment/v1", ...chunks.map(digest))),
 });
+/** The bytes with zeros after them, as long as a file of this size is before it is cut */
+const padded = (part: Uint8Array) => {
+  const out = new Uint8Array(attachmentLength(part.length));
+  out.set(part);
+  return out;
+};
 const refused = (error: string) => ({ ok: false, error });
 
 describe("sealAttachment", () => {
@@ -55,7 +62,9 @@ describe("sealAttachment", () => {
     const { secret, chunks } = sealAttachment(file(size), place);
     expect(attachmentChunks(size)).toBe(count);
     expect(chunks.length).toBe(count);
-    expect(chunks.reduce((sum, chunk) => sum + chunk.length, 0)).toBe(size + 41 * count);
+    expect(chunks.reduce((sum, chunk) => sum + chunk.length, 0)).toBe(
+      attachmentLength(size) + 41 * count,
+    );
     const opened = openAttachment(secret, place, chunks);
     expect(opened.ok && digest(opened.value)).toEqual(digest(file(size)));
   });
@@ -74,6 +83,51 @@ describe("sealAttachment", () => {
     const { chunks } = sealAttachment(text, place);
     expect(hex(at({ secret: three.secret, chunks }, 0))).not.toContain(hex(text));
   });
+});
+
+describe("padding", () => {
+  const lengthsOf = (size: number) =>
+    sealAttachment(file(size), place).chunks.map((chunk) => chunk.length);
+
+  it("shows the server the same for every file up to 256 bytes, and one class of larger ones", () => {
+    for (const size of [0, 1, 255, 256]) expect(lengthsOf(size)).toEqual([256 + 41]);
+    for (const size of [257, 272]) expect(lengthsOf(size)).toEqual([272 + 41]);
+    expect(lengthsOf(CHUNK + 1)).toEqual(lengthsOf(CHUNK + 32768));
+  });
+
+  it("refuses a file whose padding is not all zeros, wherever the other byte stands", () => {
+    const { id, key } = three.secret;
+    const nonces = [bytes(24, 1)];
+    for (const index of [5, 100, 255]) {
+      const filled = padded(file(5));
+      filled[index] = 1;
+      // Sealed right by someone who knows the key, with the digest to match
+      const { secret, chunks } = sealAttachmentWith({ id, key, nonces }, filled, place);
+      expect(openAttachment({ ...secret, size: 5 }, place, chunks)).toEqual(
+        refused("wrong-padding"),
+      );
+      expect(openAttachment({ ...secret, size: index + 1 }, place, chunks).ok).toBe(true);
+    }
+  });
+
+  it("refuses a smaller size of the same class, which would cut the file", () => {
+    const secret = { ...three.secret, size: 2 * CHUNK + 4 };
+    expect(openAttachment(secret, place, three.chunks)).toEqual(refused("wrong-padding"));
+  });
+
+  it("checks the tags before the padding", () => {
+    const { secret, chunks } = sealAttachment(file(5), place);
+    const other = { ...secret, size: 4, key: bytes(32, 9) };
+    expect(openAttachment(other, place, chunks)).toEqual(refused("not-authentic"));
+  });
+
+  it("opens a file whose padding fills more than a whole chunk", () => {
+    const size = 64 * CHUNK + 1;
+    const { secret, chunks } = sealAttachment(new Uint8Array(size), place);
+    expect(chunks.length).toBe(66);
+    const opened = openAttachment(secret, place, chunks);
+    expect(opened.ok && opened.value.length).toBe(size);
+  }, 60_000);
 });
 
 describe("a server that changes which chunks it delivers (F-16)", () => {
@@ -169,7 +223,7 @@ describe("a chunk's binding to its place", () => {
     const { id, key } = sealed.secret;
     const context = [ATTACHMENT_V1, place.vaultId, place.entryId, id, 0, 1];
     const chunkOf = (purpose: string, parts: typeof context) => [
-      seal(key, file(5), { purpose, context: parts }),
+      seal(key, padded(file(5)), { purpose, context: parts }),
     ];
     // The same call with the right place opens, so the others fail for their place alone
     const right = chunkOf("attachment", context);
@@ -196,10 +250,16 @@ describe("a chunk's binding to its place", () => {
 
 describe("an entry that states another size", () => {
   it("refuses a size that is not the chunks'", () => {
-    for (const size of [2 * CHUNK + 4, 2 * CHUNK + 6, 0, CHUNK, -36, 1.5, Number.NaN])
+    for (const size of [2 * CHUNK, 2 * CHUNK + 65537, 0, CHUNK, Number.NaN])
       expect(openAttachment({ ...three.secret, size }, place, three.chunks)).toEqual(
         refused("wrong-size"),
       );
+  });
+
+  it("refuses a size that is no count of bytes, though its class would fit", () => {
+    const { secret, chunks } = sealAttachment(new Uint8Array(5), place);
+    for (const size of [-1, 1.5, Number.NEGATIVE_INFINITY])
+      expect(openAttachment({ ...secret, size }, place, chunks)).toEqual(refused("wrong-size"));
   });
 
   it("takes no memory for a huge size the chunks do not have", () => {

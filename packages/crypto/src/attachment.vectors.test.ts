@@ -1,12 +1,16 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import vectors from "../vectors/attachment-v1.json" with { type: "json" };
-import { openAttachment, sealAttachmentWith } from "./attachment.ts";
+import { attachmentLength, openAttachment, sealAttachmentWith } from "./attachment.ts";
 import { fromHex, hex } from "./test-helpers.ts";
 
 const hash = (bytes: Uint8Array) => createHash("sha512-256").update(bytes).digest("hex");
 
-describe.each(vectors)("F-16 vector: $name (libsodium, node:crypto)", (vector) => {
+it.each(vectors.lengths)("pads $size bytes to $padded (Padmé on BigInt)", ({ size, padded }) => {
+  expect(attachmentLength(size)).toBe(padded);
+});
+
+describe.each(vectors.files)("F-16 vector: $name (libsodium, node:crypto)", (vector) => {
   const id = fromHex(vector.id);
   const key = fromHex(vector.key);
   const place = { vaultId: fromHex(vector.vaultId), entryId: fromHex(vector.entryId) };
@@ -18,10 +22,11 @@ describe.each(vectors)("F-16 vector: $name (libsodium, node:crypto)", (vector) =
     expect(chunks.map((chunk) => ({ length: chunk.length, hash: hash(chunk) }))).toEqual(
       vector.chunks.map(({ length, hash }) => ({ length, hash })),
     );
-    for (const [index, { chunk }] of vector.chunks.entries())
-      if (chunk) expect(hex(chunks[index] as Uint8Array)).toBe(chunk);
+    for (const [index, stated] of vector.chunks.entries())
+      if ("chunk" in stated) expect(hex(chunks[index] as Uint8Array)).toBe(stated.chunk);
     expect(hex(secret.digest)).toBe(vector.digest);
     expect(secret.size).toBe(vector.size);
+    expect(chunks.reduce((sum, chunk) => sum + chunk.length - 41, 0)).toBe(vector.padded);
   });
 
   it("opens to the file with the vector's digest", () => {

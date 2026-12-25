@@ -1,6 +1,11 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { ATTACHMENT_CHUNK_LENGTH, openAttachment, sealAttachment } from "./attachment.ts";
+import {
+  ATTACHMENT_CHUNK_LENGTH,
+  attachmentLength,
+  openAttachment,
+  sealAttachment,
+} from "./attachment.ts";
 import { digest } from "./digest.ts";
 
 const id = fc.uint8Array({ minLength: 16, maxLength: 16 });
@@ -9,6 +14,40 @@ const place = fc.record({ vaultId: id, entryId: id });
 const size = fc
   .tuple(fc.integer({ min: 0, max: 2 }), fc.integer({ min: -3, max: 3 }))
   .map(([chunks, off]) => Math.max(0, chunks * ATTACHMENT_CHUNK_LENGTH + off));
+
+describe("the padded length", () => {
+  const anySize = fc.oneof(
+    fc.maxSafeNat(),
+    fc.nat(2 ** 26),
+    // Around every power of two, where a logarithm in floating point would slip
+    fc
+      .tuple(fc.integer({ min: 8, max: 52 }), fc.integer({ min: -2, max: 2 }))
+      .map(([power, off]) => 2 ** power + off),
+  );
+
+  it("never cuts, adds at most 12 % above 256 bytes, and stays where it is when padded again", () => {
+    fc.assert(
+      fc.property(anySize, (size) => {
+        const padded = attachmentLength(size);
+        expect(padded).toBeGreaterThanOrEqual(Math.max(size, 256));
+        expect(padded - size).toBeLessThanOrEqual(Math.max(256, size * 0.12));
+        expect(attachmentLength(padded)).toBe(padded);
+      }),
+      { numRuns: 1000 },
+    );
+  });
+
+  it("never shrinks when the file grows", () => {
+    fc.assert(
+      fc.property(anySize, anySize, (a, b) => {
+        expect(attachmentLength(Math.min(a, b))).toBeLessThanOrEqual(
+          attachmentLength(Math.max(a, b)),
+        );
+      }),
+      { numRuns: 1000 },
+    );
+  });
+});
 
 describe("F-16 properties", () => {
   it("opens what it sealed, at every size around the end of a chunk", () => {
