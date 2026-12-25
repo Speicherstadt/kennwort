@@ -885,306 +885,276 @@ log and audit entry) and `packages/core/src/auth/sign-in.ts` (the device's side)
 | Company recovery | F-02 to the company recovery key ([P-13](#p-13-firmen-recovery)) |
 | Fingerprint or face, only in the Android app and only on the device where it was turned on | a key in the Android Keystore (F-17, [P-30](#p-30-entsperren-mit-biometrie)) |
 
-The client loads the matching ciphertext, derives the key and decrypts AK; the AAD
-names account and way, a ciphertext of another account or way fails. Which ways exist
-is determined by the client from its last known state: a new way that the server reports counts
-only once an unlocked device has created it (E-01, E-03). After idle time, the client locks
-and deletes all keys from memory; the web app after ten minutes without a keystroke or
-click, and when locking it overwrites AK.
+- **Binding:** The AAD names account and way; a ciphertext of another account or way fails.
+- **Which ways exist** the client takes from its last known state. A new way that the server reports counts
+  only once an unlocked device has created it (E-01, E-03).
+- **One derivation:** Sign-in key and unlock key come from one run of Argon2id (F-05). They stay in memory
+  until AK is open or the attempt has failed, then they are overwritten. If the server names another salt or
+  account with the ciphertexts than at the sign-in, the client derives them anew.
+- **Locking:** After idle time, the client deletes all keys from memory; the web app after ten minutes without
+  a keystroke or click, and it overwrites AK.
+- **After locking, nothing more is sealed with AK.** Steps that need AK after waiting for the server or the
+  authenticator (account state, key block after a change of the root, passkey, deposit for company recovery,
+  new vault) check whether it has been overwritten, and then abort without uploading anything. In addition,
+  every function that seals or opens with AK or passes it on (also for invitation, pairing package and
+  emergency access) rejects a key of all zeros.
+- **On the device** stay account ID and Secret Key (web app: `localStorage`; extension: below), never the
+  passphrase and never AK in plaintext. The Android app keeps AK sealed under a Keystore key only if the
+  person turns that on ([P-30](#p-30-entsperren-mit-biometrie)); otherwise the mobile app unlocks like the web
+  app.
+- **Why the Secret Key:** A server that guesses passphrases has only its own data and must also guess these
+  128 bits. Whoever has the device still needs the passphrase.
+- **Without the server**, the web app unlocks from its offline copy ([P-22](#p-22-offline-kopie)). The
+  extension has none and needs the server.
 
-With the passphrase, the sign-in key and the unlock key come from one run of Argon2id (F-05). Unlocking keeps
-both in memory until AK is open or the attempt has failed and then overwrites them. If the server names another salt
-or account with the ciphertexts than at the sign-in, the client derives them anew.
+**Extension (K-402).** The popup lives only as long as it is open. AK and the session token are therefore in
+`chrome.storage.session` (only for the extension itself, `TRUSTED_CONTEXTS`), and an alarm of the browser
+carries the lock time: when it goes off, the service worker deletes both. A new popup takes them only while
+the alarm is running, and opens key block and account state anew from the server's ciphertexts. When locking,
+the popup overwrites AK in memory. The code is the web app's (`packages/client/src/session/unlock.ts`).
 
-After locking, nothing more is sealed with AK. The steps that seal with AK or derive from it after waiting for the
-server or the authenticator (writing the account state,
-key block after a change of the root, setting up a passkey, deposit for
-company recovery, new vault) check afterwards whether AK has been overwritten, and abort without
-uploading anything. In addition, all functions that seal with AK, open with it or pass it on
-(account state, key block, wrapping for passkey, passphrase and Recovery Key, invitation,
-pairing package, deposit, emergency access) reject a key of all zeros.
+**On the disk** the extension keeps two items. For each, a single source file names the storage, exactly once,
+and accepts only that item. The rule against storage on the disk (`apps/extension/build/storage-rules.ts`)
+allows nothing else, in the source and in the finished bundle.
 
-The device remembers account ID and Secret Key (in the web app in `localStorage`, in the extension in
-the IndexedDB of its own origin), never the passphrase and never AK in plaintext; the Android app keeps AK
-sealed under a Keystore key only if the person turns on unlocking with fingerprint or face
-([P-30](#p-30-entsperren-mit-biometrie)). If the server
-does not answer, the web app unlocks from its offline copy ([P-22](#p-22-offline-kopie)); the
-extension has none, it needs the server. The Secret Key is the second factor against a
-server that guesses passphrases: whoever has only the server's data must also guess 128 bits of Secret
-Key. Whoever has the device still needs the passphrase.
+| | Account state | Account of this device (issue #269) |
+| --- | --- | --- |
+| Where | `kennwort-state` in `chrome.storage.local` | database `kennwort-remembered` in the IndexedDB of the extension's origin |
+| What | the account state it last saw or wrote, sealed under AK (F-01), and its counter | server, account ID, Secret Key and device ID, **in plaintext**, after a successful unlock |
+| Source file | `apps/extension/src/disk-state.ts` | `apps/extension/src/device-disk.ts`; accepts three times 16 bytes and an origin the extension may connect to, so no passphrase, AK, token or private key fits in |
+| Purpose | a server that replays an older state does not set the extension back (E-07, E-13) | after a restart of the browser the passphrase is enough |
 
-In the extension (K-402), the popup lives only as long as it is open. That is why AK and the
-session token are in `chrome.storage.session` (only for the extension itself, `TRUSTED_CONTEXTS`), and an
-alarm of the browser carries the lock time: when it goes off, the service worker deletes both. A new popup
-takes them only as long as the alarm is still running, and with AK opens the key block and the
-account state anew from the server's ciphertexts. When locking, the popup overwrites AK in memory.
-Unlocking uses the same code as in the web app (`packages/client/src/session/unlock.ts`).
+*Account state.* Format and key are the same as on the server, in the web app's offline copy and in the CLI's
+`state.json`. It holds everything listed under [Key hierarchy](#schlusselhierarchie), for the owner also the
+company's private root key (P-07) and, with several companies, the access data for the further ones (`linked`,
+P-27: account ID, Secret Key and the generated passphrase). None of it opens without AK, that is, without
+passphrase and Secret Key. The item survives locking and a restart, AK and session token do not. At every
+unlock and every opening of the popup, the extension merges it into the account state that the server delivers
+(`packages/client/src/session/kept-state.ts`, like web app and CLI).
 
-**What the extension keeps on the disk.** Two things, in two places. The first is one item in
-`chrome.storage.local` (`kennwort-state`): the account state that it last saw or wrote, sealed under AK,
-and its counter. This is an F-01 ciphertext in the same format and under the same
-key as the one that the server holds and that the web app keeps in its offline copy and the CLI in
-`state.json`. What is there sealed is
-everything that is in the account state (key hierarchy above): besides the check states, also the hosts
-from “Never for this site”, for the owner the company's private root key (P-07) and, with
-several companies, the access data for the further ones (`linked`, P-27: account ID, Secret Key and the generated
-passphrase). None of it opens without AK, and AK is available only with passphrase and Secret Key;
-the passphrase is not on the disk. The item survives
-locking and a restart of the browser, and at every unlock and every opening of the popup the extension
-merges it into the account state that the server delivers
-(`packages/client/src/session/kept-state.ts`, like web app and CLI): an older one that the server
-replays does not set it back (E-07, E-13). AK and session token stay in `chrome.storage.session` and
-are gone after a restart.
-A single file names the storage area (`apps/extension/src/disk-state.ts`), exactly once; what it
-hands out accepts only this item of counter and ciphertext. The rule against storage on the
-disk (`apps/extension/build/storage-rules.ts`) allows this place and the one below, nothing else, in
-the source and in the finished bundle. Unlike the session area, `chrome.storage.local` is open to the extension's content
-scripts by default. At every unlock and every opening of the popup, the extension asks the browser
-to close it (`setAccessLevel`) before it writes the item; where the
-browser cannot do that for this area (Firefox, Chrome and Edge before 140, Safari before 27.2, below
-“Per browser”), it stays open, and a failure does not hold up the writing. A content script of the extension, or whoever takes over its process, can
-read, delete or replace the item there with an older copy; it gets no more than the
-ciphertext.
+By default, the extension's content scripts can read `chrome.storage.local`. Each time before it writes, the
+extension asks the browser to close it (`setAccessLevel`). Where the browser cannot do that for this area
+(Firefox, Chrome and Edge before 140, Safari before 27.2), it stays open, and the item is written all the
+same. A content script, or whoever takes over its process, can read, delete or replace the item there with an
+older copy; it gets no more than the ciphertext.
 
-The second is the account of this device, so that after a restart of the browser the passphrase is
-enough, as in the web app (issue #269): server, account ID, Secret Key and device ID **in plaintext**, in the
-IndexedDB of the extension's origin (database `kennwort-remembered`), written after a successful unlock.
-Because `chrome.storage.local` is open to content scripts in some browsers, they are not there: IndexedDB
-belongs to an origin, and a content script that opens a database gets the one of the web page it runs in,
-never the extension's ([Chrome, Storage and
-cookies](https://developer.chrome.com/docs/extensions/develop/concepts/storage-and-cookies)). Again a single file names the database
-(`apps/extension/src/device-disk.ts`), exactly once; what it hands out accepts only these four values
-in their exact form (three times 16 bytes, and an origin the extension may connect to), so neither
-passphrase nor AK, token or private key fits in. While the browser runs, a copy is in
-`chrome.storage.session`, from which the inline menu and the bar read too. “Another account” deletes
-both and says so if the disk does not let go; a popup that is still unlocking the forgotten account
-in another window does not bring it back. Where the browser gives no database (some private
-windows), the extension forgets the account when the browser closes. If the Secret Key was changed on another
-device (renewal, recovery), unlocking fails like a wrong passphrase; the popup says that both are possible and
-offers to enter the new Secret Key.
+*Account of this device.* It is in IndexedDB because a content script that opens a database gets the one of
+the web page it runs in, never the extension's ([Chrome, Storage and
+cookies](https://developer.chrome.com/docs/extensions/develop/concepts/storage-and-cookies)). While the
+browser runs, a copy for popup, inline menu and bar is in `chrome.storage.session`.
+
+- “Another account” deletes both and says so if the disk does not let go; a popup still unlocking the
+  forgotten account in another window does not bring it back.
+- Where the browser gives no database (some private windows), the extension forgets the account when the
+  browser closes.
+- If the Secret Key was changed on another device (renewal, recovery), unlocking fails like a wrong
+  passphrase; the popup says that both are possible and offers to enter the new Secret Key.
 
 What this defends against and what it does not:
 
-- **Defended against:** After locking or a restart of the browser, the server delivers an
-  older account state, and `chrome.storage.local` is as the extension left it. This is
-  achieved by the merging, not by the counter: per field the higher state wins, a contradiction
-  (different root key, different bundle, different hash at the same position of a log) is an
-  attack. The extension does not reject an account state because its counter is lower.
-  Merging also happens when writing the item: popup, inline menu and bar merge their
-  state with the existing item instead of replacing it, one after the other (Web
-  Locks), so that none takes back what another has seen before, even if the server still delivers
-  it the older state. The same goes for the tabs of the web app with their offline copy and the
-  commands of the CLI with `state.json`. Two limits: if locking happens before the server has answered
-  a write, AK is overwritten and nothing can be merged; then the
-  existing item stays (without one, nothing is stored, nothing is sealed under the overwritten
-  key), and the server delivers the written state at the next unlock. And
-  where there are no Web Locks (a page without a secure context; two commands of the CLI, which only read and write without
-  a pause), of two that write at the same instant, one can replace
-  what the other stored at that instant.
-- **What the counter achieves:** It is in the AAD of the ciphertext. A remembered ciphertext under
-  another counter or from another account does not open and counts as none; and the
-  server accepts an account state only under the next counter, so that two devices do not
-  overwrite each other. It does not prove freshness: ciphertext and counter of an older state still
-  match each other.
-- **Not defended against, item gone:** If `kennwort-state` is deleted (extension removed and
-  reinstalled, different profile, “Another account”, another account connected; clearing
-  the browser data leaves an extension's storage in place in Chrome, Edge and Firefox) or damaged, the extension is a
-  new device: if the server then delivers an older
-  account state, it loses the states that are newer than that one.
-- **Not defended against, item set back:** Whoever can write to the disk puts an older copy
-  of the item back. Together with a server that replays to match, this sets the
-  extension back to that older state. A browser has no counter that someone with write access to the
-  profile cannot turn back; the same applies to the offline copy of the
-  web app and `state.json` of the CLI.
-- **Not defended against, someone else has the device:** Whoever can read the browser's profile (a
-  stolen device without disk encryption, a copy or backup of the profile, malware running as the user) reads the Secret Key.
-  After that only the passphrase protects the account: they can try passphrases at the server, which
-  slows them down per source ([P-02](#p-02-anmelden)). Offline, where nothing but Argon2id slows the
-  guessing, they need something to check a guess against: the server's data, or the answer to one
-  unlock (next point). `kennwort-state` does not help them guess, it opens only under AK. This
-  is the price of not typing in the Secret Key after every restart, and the same as in the web app
-  (`localStorage`) and the CLI (`device.json`). Against it help a strong passphrase, disk encryption, and
-  [renewing the keys](#schlussel-erneuern-nach-einem-kit-in-fremden-handen-k-307-teil-e) after a loss.
-  Deleted values can stay in the browser's files until it overwrites them.
-- **Not defended against, a planted server:** Whoever knows the Secret Key and can also write to the
-  profile, or gets the person to connect the extension to their address, has the extension sign in at a
-  server of theirs. The person's next attempt to unlock there gives them a signature under a salt and a
-  challenge they chose, and with the Secret Key they can check guesses of the passphrase against it offline,
-  without any data of the real server. The passphrase itself is not sent. The only sign is the server's host
-  above the passphrase field. The same goes for the server in the CLI's `device.json` and for the one the
-  mobile app keeps. The web app keeps no server address: it signs in only at the origin it was loaded from,
-  so there it takes control over that origin, and whoever has that delivers the app's code as well.
-- **Visible on the disk:** which server and which account the extension belongs to, the counter (how
-  often the account has written its account state) and the size of the ciphertext, not its content.
+- **Defended against:** After locking or a restart, the server delivers an older account state, and
+  `chrome.storage.local` is as the extension left it. The merging achieves this, not the counter: per field
+  the higher state wins, and a contradiction (different root key, different bundle, different hash at the same
+  position of a log) is an attack. A lower counter alone is no reason to reject an account state.
+- **Merging when writing:** Popup, inline menu and bar merge their state into the existing item, one after the
+  other (Web Locks), so that none takes back what another has seen. The same goes for the tabs of the web app
+  with their offline copy and the commands of the CLI with `state.json`. Two limits:
+    - If locking happens before the server has answered a write, nothing can be merged. The existing item
+      stays (without one, nothing is stored, and nothing is sealed under the overwritten key), and the server
+      delivers the written state at the next unlock.
+    - Without Web Locks (a page without a secure context; two commands of the CLI, which only read and write
+      without a pause), of two that write at the same instant, one can replace what the other stored.
+- **What the counter achieves:** It is in the AAD: a remembered ciphertext under another counter or from
+  another account does not open and counts as none. The server accepts an account state only under the next
+  counter, so that two devices do not overwrite each other. It does not prove freshness: ciphertext and
+  counter of an older state still match.
+- **Not defended against, item gone:** If `kennwort-state` is damaged or deleted (extension reinstalled,
+  different profile, “Another account”, another account connected; clearing the browser data leaves an
+  extension's storage in place in Chrome, Edge and Firefox), the extension is a new device: if the server then
+  delivers an older account state, it loses the newer states.
+- **Not defended against, item set back:** Whoever can write to the disk puts an older copy of the item back.
+  Together with a server that replays to match, this sets the extension back. A browser has no counter that
+  someone with write access to the profile cannot turn back; the same applies to the web app's offline copy
+  and the CLI's `state.json`.
+- **Not defended against, someone else has the device:** Whoever can read the browser's profile (a stolen
+  device without disk encryption, a copy or backup, malware running as the user) reads the Secret Key. After
+  that only the passphrase protects the account.
+    - At the server, they can try passphrases, slowed down per source ([P-02](#p-02-anmelden)).
+    - Offline, only Argon2id slows them down, but they need something to check a guess against: the server's
+      data, or the answer to one unlock (next point). `kennwort-state` does not help, it opens only under AK.
+    - This is the price of not typing in the Secret Key after every restart, and the same as in the web app
+      (`localStorage`) and the CLI (`device.json`). A strong passphrase, disk encryption and [renewing the
+      keys](#schlussel-erneuern-nach-einem-kit-in-fremden-handen-k-307-teil-e) after a loss help. Deleted
+      values can stay in the browser's files until it overwrites them.
+- **Not defended against, a planted server:** Whoever knows the Secret Key and can write to the profile, or
+  gets the person to connect the extension to their address, has the extension sign in at a server of theirs.
+  The next attempt to unlock there gives them a signature under a salt and a challenge they chose. With the
+  Secret Key they can check guesses of the passphrase against it offline, without any data of the real server.
+  The passphrase itself is not sent. The only sign is the server's host above the passphrase field. The same
+  goes for the server in the CLI's `device.json` and for the one the mobile app keeps. The web app signs in
+  only at the origin it was loaded from, and whoever controls that delivers the app's code as well.
+- **Visible on the disk:** which server and which account the extension belongs to, the counter (how often the
+  account has written its account state) and the size of the ciphertext.
 
-Tested in `apps/extension/src/account/popup-restart.test.ts` (after a restart, that is, with an empty
-session area, a server that delivers the older account state does not set the extension back;
-only the item of counter and ciphertext is in `chrome.storage.local`; the two cases of a missing or reset item
-are recorded as tests), `apps/extension/src/account/popup-account.test.ts` (popup and menu
-write, even at the same time, without taking each other's state back), `apps/extension/src/disk-state.test.ts`
-and `apps/extension/src/storage-guard.test.ts`; for the remembered account
-`apps/extension/src/device-disk.test.ts`, `apps/extension/src/account/remembered-device.test.ts` (several
-popups, a failing database, an old Secret Key) and `e2e/extension-popup.spec.ts` (a real restart of
-Chromium, and the content script finds only the page's databases); for web app and CLI
+Tested in `apps/extension/src/account/popup-restart.test.ts` (replay after a restart; also records the missing
+and the reset item), `apps/extension/src/account/popup-account.test.ts` (popup and menu write at the same
+time), `apps/extension/src/disk-state.test.ts`, `apps/extension/src/device-disk.test.ts`,
+`apps/extension/src/storage-guard.test.ts`, `apps/extension/src/account/remembered-device.test.ts` (several
+popups, a failing database, an old Secret Key) and `e2e/extension-popup.spec.ts` (a real restart of Chromium;
+the content script finds only the page's databases); for web app and CLI
 `apps/web/src/offline/local-copy.test.ts` and `apps/cli/src/state-file.test.ts`.
 
-**Unlocking with a passkey (K-707).** While unlocked, a device sets up a passkey under **Settings → Unlock
-with a passkey**: it registers it with Better Auth (WebAuthn, attestation “none”) and
-in doing so queries the PRF extension for a random `credSalt` (32 bytes) of this passkey (WebAuthn
-Level 3, `prf.eval.first`; if the registration returns only `enabled`, a second ceremony
-for the same passkey follows). With the PRF output it seals AK according to the table above
-(`sealAccountKey`, way `passkey`, the credential ID in the AAD) and overwrites the output right after that.
-Only the credential ID and the sealed AK go to the server (`PUT /api/account/unlock-passkeys`,
-73 bytes, only for a passkey of this account and only once); the account state names the passkey with
-its `credSalt` and the date (`passkeys`, with a tombstone on removal like `linked`). Besides account ID and Secret Key, the device
-remembers the credential ID and the `credSalt` (`kennwort-passkey`
-in `localStorage`), neither of them a secret; the server does not know the `credSalt`. Signing in with
-the passkey (P-02) and unlocking are one ceremony: the lock screen offers **Unlock with
-passkey** only for the account that the device knows, requests exactly this passkey with PRF for its
-`credSalt`, signs in to Better Auth with the response, loads the ciphertexts and opens AK.
-After that, the account state must name this passkey with exactly this `credSalt`, and after
-merging with the account state that the device has kept, it still must; otherwise the device stays
-locked and forgets the passkey (E-01, E-03, E-07). Passphrase and Secret Key remain alongside.
+**Unlocking with a passkey (K-707).** An unlocked device sets it up under **Settings → Unlock with a
+passkey**:
 
-- **What never goes to the server:** the PRF output, AK and everything derived from them. The client writes the response to
-  Better Auth itself (`packages/client/src/session/webauthn-json.ts`), with empty
+1. It registers the passkey with Better Auth (WebAuthn, attestation “none”) and queries PRF for a new
+   `credSalt` (WebAuthn Level 3, `prf.eval.first`; if the registration returns only `enabled`, a second
+   ceremony follows).
+2. It seals AK (`sealAccountKey`, way `passkey`, the credential ID in the AAD) and overwrites the PRF output.
+3. Only the credential ID and the sealed AK go to the server (`PUT /api/account/unlock-passkeys`, 73 bytes,
+   only for a passkey of this account and only once). The account state names the passkey with its `credSalt`
+   and the date (`passkeys`, with a tombstone on removal like `linked`).
+4. The device remembers credential ID and `credSalt` (`kennwort-passkey` in `localStorage`), neither of them a
+   secret; the server does not know the `credSalt`.
+
+Signing in (P-02) and unlocking are one ceremony: the lock screen offers **Unlock with passkey** only for the
+account that the device knows, and requests exactly this passkey. The account state must name it with exactly
+this `credSalt`, also after merging with the state that the device has kept; otherwise the device stays locked
+and forgets the passkey (E-01, E-03, E-07). Passphrase and Secret Key remain alongside.
+
+- **What never goes to the server:** the PRF output, AK and everything derived from them. The client writes
+  the response to Better Auth itself (`packages/client/src/session/webauthn-json.ts`), with empty
   `clientExtensionResults`: the browser's `toJSON()` would carry the PRF output along.
-- **Without PRF** (browser or authenticator): if there is no PRF response at all after the registration, the
-  client aborts before the server has registered anything; the passkey remains only on the authenticator and
-  opens nothing. If a later step fails (storing the sealed AK, account state), the
-  client deletes the passkey again.
-- **Removing:** first from the account state, then on the server with the sealed AK
-  (`DELETE /api/account/unlock-passkeys/:credentialId`, deletes the passkey at Better Auth and, through
-  `ON DELETE CASCADE`, the sealed AK).
-- **Passphrase and AK:** With a new passphrase, whether changed in the settings
-  (below) or after the Recovery Key (P-12), AK stays the same, and the passkey keeps unlocking. New keys (P-12, `PUT /api/account/rekey`) delete all passkeys
-  of the account and thus every sealed AK; the renewing device forgets its passkey, the
-  others at the latest on the next attempt.
-- **Origin:** The web app allows WebAuthn only for itself (`Permissions-Policy`), and Better Auth
-  checks origin and rpId. The passkey is therefore valid only if the web app comes from the server itself.
+- **Without PRF** (browser or authenticator), the client aborts before the server has registered anything; the
+  passkey remains only on the authenticator and opens nothing. If a later step fails, the client deletes the
+  passkey again.
+- **Removing:** first from the account state, then on the server
+  (`DELETE /api/account/unlock-passkeys/:credentialId`), where the sealed AK goes with the passkey
+  (`ON DELETE CASCADE`).
+- **New passphrase or new keys:** With a new passphrase, AK stays the same and the passkey keeps unlocking.
+  New keys (P-12, `PUT /api/account/rekey`) delete all passkeys of the account and thus every sealed AK; the
+  renewing device forgets its passkey, the others at the latest on the next attempt.
+- **Origin:** The web app allows WebAuthn only for itself (`Permissions-Policy`), and Better Auth checks
+  origin and rpId. The passkey is therefore valid only if the web app comes from the server itself.
 
 Implemented in `packages/core/src/account/passkeys.ts` and `passkey-unlock.ts`,
 `packages/client/src/session/passkey-unlock.ts`, `apps/server/src/account/unlock-passkeys.ts` and
 `apps/web/src/session/passkey.ts`.
 
-**Residual risk:** Whoever has device and authenticator at the same time unlocks without a passphrase; that is the
-purpose, the lock time applies as usual. A server that replays the sealed AK and the account state from before
-the removal opens the account with this passkey for a device without a kept account state that still
-knows the `credSalt` – with the real AK, not with one slipped in. A device
-that was not paired again after new keys sees old states, as with the passphrase. The
-extension can put itself in front of the ceremony as a passkey provider (K-406); a passkey saved
-there has no PRF and ends in the message about missing PRF.
+**Residual risk of the passkey:**
 
-**Changing the passphrase (#185).** Under **Settings → Account → Change passphrase**, the
-unlocked device asks for the current passphrase and, twice, for the new one. The new one is subject to the rule for every
-new passphrase ([Account and unlocking](konto.md#passphrase-andern);
-`apps/web/src/account/passphrase-rule.ts`, with the list of common passwords that “To
-change” also checks against, plus a few German ones), everywhere a passphrase is created: P-01, invitation
-(P-08), P-12, P-13 and P-25.
+- Whoever has device and authenticator at the same time unlocks without a passphrase; that is the purpose, the
+  lock time applies as usual.
+- A server that replays the sealed AK and the account state from before the removal opens the account with
+  this passkey for a device without a kept account state that still knows the `credSalt` – with the real AK,
+  not with one slipped in.
+- A device that was not paired again after new keys sees old states, as with the passphrase.
+- If the extension puts itself in front of the ceremony as a passkey provider (K-406), a passkey saved there
+  has no PRF and ends in the message about missing PRF.
 
-1. **The device** (`changePassphrase` in `packages/core/src/account/change-passphrase.ts`) loads the
-   ciphertexts, opens the server's wrapped AK with the current passphrase and accepts it only
-   if it is the AK of the open account. It generates a new account salt, derives `unlock` and `login` from the new
-   passphrase and the existing Secret Key (F-05), wraps AK anew
-   (F-01, way `passphrase`) and writes into the account state, merged with the server's
-   and with the next counter, the name of the retired ciphertext:
+**Changing the passphrase (#185).** Under **Settings → Account → Change passphrase**, the unlocked device asks
+for the current passphrase and, twice, for the new one. The rule for a new passphrase ([Account and
+unlocking](konto.md#passphrase-andern); `apps/web/src/account/passphrase-rule.ts`, with the list of common
+passwords that “To change” also checks against, plus a few German ones) applies everywhere one is created:
+also in P-01, P-08, P-12, P-13 and P-25.
+
+1. **The device** (`changePassphrase` in `packages/core/src/account/change-passphrase.ts`) opens the server's
+   wrapped AK with the current passphrase and accepts it only if it is the AK of the open account. With a new
+   account salt it derives `unlock` and `login` from the new passphrase and the existing Secret Key (F-05) and
+   wraps AK anew (F-01, way `passphrase`). Into the account state, merged with the server's and with the next
+   counter, it writes the name of the retired ciphertext:
    `SHA-512/256(enc("kennwort/retired-unlock/v1", wrapped AK))`.
 2. **The proof:** The Ed25519 key from `login` of the *current* passphrase signs
-   `sign("passphrase-change", account ID, salt, login pk, wrapped AK, account state, counter)`
-   (F-03). A session alone, such as a stolen token, replaces nothing; the purpose separates the
-   signature from every sign-in, and after the replacement it does not count a second time, because the server
-   then holds the new login key.
-3. **The server** (`PUT /api/account/passphrase`, `apps/server/src/account/passphrase.ts`) checks the
-   proof against the login key it holds and replaces, in one transaction, wrapped AK,
-   salt, login key and account state, only at the counter it holds (otherwise `409`, the
-   device merges and starts over), and in the same transaction writes `passphrase-changed`
-   to the audit log (P-20). The ciphertext under the Recovery Key, the key block, the passkeys
-   and the sessions of the account stay: AK is the same.
-4. **The devices:** The changing device replaces the wrapped AK in its offline copy (P-22). The
-   others keep their session; at the next unlock, the server rejects the old
-   login key, and they ask for the new passphrase. A device that stayed open
-   learns of the change with the next account state it writes, and fetches the ciphertexts
-   for its offline copy anew (`followingPassphrase` in `apps/web/src/session/state-changes.ts`):
-   otherwise the retired wrapped AK would sit there next to an account state that rejects it.
-5. **Without an answer:** If the server's answer to the replacement does not arrive, the changing device asks
-   what it holds: the new wrapped AK means changed, a different one means not. If it does not answer that
-   either, the device says that it is open which passphrase applies
-   (`packages/client/src/account/passphrase.ts`).
+   `sign("passphrase-change", account ID, salt, login pk, wrapped AK, account state, counter)` (F-03). A
+   session alone, such as a stolen token, replaces nothing. The purpose separates the signature from every
+   sign-in, and it does not count a second time, because the server then holds the new login key.
+3. **The server** (`PUT /api/account/passphrase`, `apps/server/src/account/passphrase.ts`) checks the proof
+   against the login key it holds. In one transaction it replaces wrapped AK, salt, login key and account
+   state, only at the counter it holds (otherwise `409`, the device merges and starts over), and writes
+   `passphrase-changed` to the audit log (P-20). The ciphertext under the Recovery Key, the key block, the
+   passkeys and the sessions stay: AK is the same.
+4. **The devices:** The changing device replaces the wrapped AK in its offline copy (P-22). The others keep
+   their session; at the next unlock, the server rejects the old login key, and they ask for the new
+   passphrase. A device that stayed open learns of the change with the next account state it writes, and
+   fetches the ciphertexts for its offline copy anew (`followingPassphrase` in
+   `apps/web/src/session/state-changes.ts`): otherwise the retired wrapped AK would sit there next to an
+   account state that rejects it.
+5. **Without an answer** to the replacement, the changing device asks what the server holds: the new wrapped
+   AK means changed, a different one means not. If that is not answered either, it says that it is open which
+   passphrase applies (`packages/client/src/account/passphrase.ts`).
 
-**Rollback protection.** A server that, after the change, delivers the retired wrapped AK with the
-old salt again and accepts the old sign-in would let the old passphrase keep opening. That is why
-`unlockWithPassphrase` opens nothing if the account state names the ciphertext from which AK came as
-retired (`rolled-back`), and every client asks again after merging with the account state
-that the device has kept (`playedBack` in `packages/client/src/session/unlock.ts`;
-web app, extension and command line): if the server also replays the old account state,
-the kept one still names the ciphertext. `changePassphrase` likewise asks before it takes the replayed
-passphrase as the current one. The names only grow; two states are merged as a
-union. The device stays locked and says that the passphrase was replaced (E-07). It overwrites the
-AK from a replayed ciphertext in memory.
+**Rollback protection.** A server could deliver the retired wrapped AK with the old salt again and accept the
+old sign-in, so that the old passphrase keeps opening. `unlockWithPassphrase` therefore opens nothing if the
+account state names that ciphertext as retired (`rolled-back`). Every client (web app, extension, command
+line) asks again after merging with the account state it has kept (`playedBack` in
+`packages/client/src/session/unlock.ts`), in case the server replays the old account state too;
+`changePassphrase` likewise asks before it takes a replayed passphrase as the current one. The names only
+grow; two states are merged as a union. The device stays locked, says that the passphrase was replaced (E-07)
+and overwrites the AK from the replayed ciphertext in memory.
 
-No format of the ciphertexts changes: the wrapped AK is F-01 with F-05. New are the
-field `retiredUnlock` in the account state (if it is missing, it is empty), the name of a retired ciphertext
-and the purpose `passphrase-change`; their tests recompute hash and signature with `node:crypto`
-(`packages/core/src/account/change-passphrase.test.ts`).
+No format of the ciphertexts changes. New are the field `retiredUnlock` in the account state (missing means
+empty), the name of a retired ciphertext and the purpose `passphrase-change`; the tests recompute hash and
+signature with `node:crypto` (`packages/core/src/account/change-passphrase.test.ts`).
 
-**Residual risk of changing the passphrase:** Because AK stays the same, whoever
-knows the old passphrase and the Secret Key and has the retired ciphertext opens it without any client – the server, a
-thief of the database from before, an offline copy; only renewing the keys
-(P-12) protects against that. Another device that has had no connection since the change opens its offline copy
-with the old passphrase until it has unlocked with the server again. One that stayed open and
-has learned of the change opens it only with the new one; if its connection drops before it
-has fetched the ciphertexts anew, it opens with neither until it unlocks with the server again. A
-device without a kept account state, or one that has neither unlocked nor written the
-account state since the change, does not detect a server that replays ciphertext, salt and account state from before the
-change together. A new passphrase after the Recovery Key (P-12) does not enter the
-retired ciphertext in the account state. A client from before this version does not know the
-field `retiredUnlock` and leaves it out when it writes the account state back; devices that
-have kept their account state bring it back in.
+**Residual risk of changing the passphrase:**
 
-The mobile app unlocks like the web app, on Android if wanted also with fingerprint or face
-([P-30](#p-30-entsperren-mit-biometrie)).
+- Because AK stays the same, whoever knows the old passphrase and the Secret Key and has the retired
+  ciphertext opens it without any client – the server, a thief of the database from before, an offline copy.
+  Only renewing the keys (P-12) protects against that.
+- A device without a connection since the change opens its offline copy with the old passphrase until it has
+  unlocked with the server again. One that stayed open and has learned of the change opens it only with the
+  new one; if its connection drops before it has fetched the ciphertexts anew, it opens with neither until it
+  unlocks with the server again.
+- A device without a kept account state, or one that has neither unlocked nor written the account state since
+  the change, does not detect a server that replays ciphertext, salt and account state from before the change
+  together.
+- A new passphrase after the Recovery Key (P-12) does not enter the retired ciphertext in the account state.
+- A client from before this version leaves `retiredUnlock` out when it writes the account state back; devices
+  that have kept their account state bring it back in.
 
-The command line (K-606) unlocks per command and holds no key between two invocations:
-every command signs in, unlocks, checks, signs the session out at the end and overwrites AK.
-On the disk are only server, account ID, Secret Key and device ID (`device.json`) and the
-account state sealed under AK (`state.json`), both readable only by the owner (0600); like web app and extension, it merges the
-account state into every one that the server delivers
-(`packages/client/src/session/kept-state.ts`). The passphrase comes from the terminal without echo or, with
-`--passphrase-stdin`, from stdin, never from an argument or an environment variable.
+**The command line (K-606)** holds no key between two invocations: every command signs in, unlocks, checks,
+signs the session out at the end and overwrites AK. On the disk are only server, account ID, Secret Key and
+device ID (`device.json`) and the account state sealed under AK (`state.json`), both readable only by the
+owner (0600). The passphrase comes from the terminal without echo or, with `--passphrase-stdin`, from stdin,
+never from an argument or an environment variable.
 
-**Handing fields to a program** (`kennwort run -- <command>`, issue #297). Variables whose whole value is
-a reference `kennwort://<vault>/<entry>/<field>` get the field's value, in the environment of this one
-program. What the program and its user's other processes do with it is outside what Kennwort can protect;
-everything before that is:
+**Handing fields to a program** (`kennwort run -- <command>`, issue #297). Variables whose whole value is a
+reference `kennwort://<vault>/<entry>/<field>` get the field's value, in the environment of this one program.
+What the program and its user's other processes do with it is outside what Kennwort can protect; everything
+before that is:
 
-1. The files of `--env-file` and the inherited environment are read, and the program is looked up, before
-   anything is unlocked. Once the entries are loaded, the session is signed out at the server and AK
-   overwritten, as for every command. All references are resolved before anything starts; one that is
-   missing or ambiguous stops the command.
-2. stderr shows the program with its full path and arguments and, per variable, field, entry, vault and the reference
-   with IDs, never a value; then `kennwort` asks once (`--yes` skips only the question).
-3. Then `kennwort` **replaces itself** with the program (`execve`, no shell): the operating system discards the memory that held
-   the passphrase, the Secret Key and the other entries, and no process of Kennwort remains. A waiting parent
-   process would keep them for as long as the program runs, because JavaScript cannot overwrite a string.
-   Exit code, signals, terminal and stdin are the program's own for the same reason.
+1. Before anything is unlocked, the files of `--env-file` and the inherited environment are read and the
+   program is looked up. Once the entries are loaded, the session is signed out and AK overwritten, as for
+   every command. All references are resolved before anything starts; one that is missing or ambiguous stops
+   the command.
+2. stderr shows the program with its full path and arguments and, per variable, field, entry, vault and the
+   reference with IDs, never a value; then `kennwort` asks once (`--yes` skips only the question).
+3. Then `kennwort` **replaces itself** with the program (`execve`, no shell): the operating system discards
+   the memory that held the passphrase, the Secret Key and the other entries. A waiting parent process would
+   keep them as long as the program runs, because JavaScript cannot overwrite a string. Exit code, signals,
+   terminal and stdin are therefore the program's own.
 
 | Attack | Defense |
 | --- | --- |
 | Another member names an entry so that it deceives in the question (escape sequences, a reversed reading direction, spaces that fake a further line) | Control and direction characters appear as U+FFFD, runs of spaces as one, names are cut after 60 characters, a reference after 200 and the arguments after 300; the number of values and the reference with IDs do not come from the names |
 | Another member renames entries or vaults, so that a reference by name leads elsewhere | Two of the same name are refused, not picked. A single one that took over the name is **not** detected: only IDs are safe, and the question shows them |
-| The vault or entry of a reference with IDs is gone (access ended, deleted), and another member names a vault or entry of their own like the ID | A part written like an ID (16 bytes in base64url) counts only as an ID; without a match nothing starts |
+| The vault or entry of a reference with IDs is gone (access ended, deleted), and another member names one of their own like the ID | A part written like an ID (16 bytes in base64url) counts only as an ID; without a match nothing starts |
 | Another member changes a value that a variable hands to a program which runs it as code (`LD_PRELOAD`, `PATH`, `NODE_OPTIONS`, `BASH_ENV`, `GIT_SSH_COMMAND`, …) | A reference in such a variable is refused, whoever may edit the entry (`apps/cli/src/code-variables.ts`) |
 | A value contains NUL and would cut off the variable or end up in an error message | Refused before the question, without the value. Line breaks are allowed: a private key needs them |
 | Someone else on the computer writes the env file: other references, or `PATH` and `LD_PRELOAD` as plain text | Refused, as ssh does with its configuration, if it belongs to anyone but the user or root or if group or others may write it; checked on the open file, so that it cannot be swapped in between |
 | A pipe or script confirms by accident | Only a terminal on stdin can answer; otherwise only `--yes` |
 | A value reaches the process list, a file or a message | Values go only into the environment; references among the arguments are not replaced; messages name variable, title and ID |
 
-Residual risks: The program, everything it starts and every process of the same user can read the values for as
-long as it runs (on Linux in `/proc/<pid>/environ`), and it can print them; `kennwort` does not mask its output. The
-list of variables that run code cannot be complete: a program may treat any variable of its own that way, and
-whoever may edit an entry decides what address or option a program gets from it. Whoever may write an env file
-legitimately (a shared repository) decides with `--yes` which fields the program gets, and can set any variable
-in plain text. Arguments someone types as a secret show up in the overview. Windows has no `execve`; `run` refuses to work there.
+**Residual risk of `kennwort run`:**
+
+- The program, everything it starts and every process of the same user can read the values as long as it runs
+  (on Linux in `/proc/<pid>/environ`), and it can print them; `kennwort` does not mask its output.
+- The list of variables that run code cannot be complete: a program may treat any variable of its own that
+  way, and whoever may edit an entry decides what address or option a program gets from it.
+- Whoever may write an env file legitimately (a shared repository) decides with `--yes` which fields the
+  program gets, and can set any variable in plain text.
+- Arguments someone types as a secret show up in the overview.
+- Windows has no `execve`; `run` refuses to work there.
 
 **Defends against:** E-01, E-03, E-18.
 
