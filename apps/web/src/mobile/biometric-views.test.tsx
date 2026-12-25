@@ -177,6 +177,7 @@ describe("the settings", () => {
     expect(calls).toEqual([]);
     const field = root.querySelector<HTMLInputElement>("input[type=password]");
     if (!field) throw new Error("no passphrase field");
+    expect(document.activeElement).toBe(field);
     field.value = "Pumpe Kessel";
     field.dispatchEvent(new InputEvent("input", { bubbles: true }));
     await settle();

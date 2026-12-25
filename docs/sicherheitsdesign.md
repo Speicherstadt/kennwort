@@ -4369,7 +4369,7 @@ answer, the app opens its offline copy with AK ([P-22](#p-22-offline-kopie)).
 | --- | --- | --- |
 | Phone restarted | deletes the box | asks for the finger again after the passphrase |
 | 7 days since the passphrase was last typed | deletes the box | asks for the finger again after the passphrase |
-| Another unlocking with the passphrase | asks for the finger at once and seals a new box, because the server ends the device's earlier session with the new one | the 7 days start anew; if the person cancels, asked again after the next passphrase |
+| Another unlocking with the passphrase | asks for the finger at once and seals a new box, because the server ends the device's earlier session with the new one | the 7 days start anew; if the person cancels, or without the server, asked again after the next passphrase |
 | Finger or face newly enrolled on the phone, all of them removed, or screen lock switched off | the Keystore has already destroyed the key; the app deletes the box | off, turn on again in the settings |
 | Passphrase changed, on this or another device, or set anew with the Recovery Key | deletes key and box | off |
 | Keys renewed | deletes key and box | off |
@@ -4432,7 +4432,7 @@ data gets a box that no longer opens.
 app, and the app unlocks. The service itself touches neither key nor box.
 
 Implemented in `apps/web/src/mobile/biometric.ts` (all rules), `biometric-native.ts` (the bridge),
-`biometric-views.tsx`, `packages/core/src/account/biometric-box.ts`, `apps/mobile/src-tauri/src/biometric.rs` and
+`biometric-record.ts`, `biometric-views.tsx`, `packages/core/src/account/biometric-box.ts`, `apps/mobile/src-tauri/src/biometric.rs` and
 `BiometricPlugin.kt`, `BiometricBox.kt` and `BiometricRules.kt` in `apps/mobile/src-tauri/gen/android`; tested in
 `apps/web/src/mobile/biometric.test.ts`, `packages/core/src/account/biometric-box.test.ts`,
 `BiometricRulesTest.kt` and `e2e/mobile-biometric.spec.ts`. The real check of a finger is tried by a person on a real phone.

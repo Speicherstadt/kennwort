@@ -214,6 +214,23 @@ const secretRoute = (
   </Show>
 );
 
+/** The interface's texts and the page's language */
+const applyLocale = (next: Locale) => {
+  setLocale(next, { reload: false });
+  document.documentElement.lang = next;
+};
+
+/** Every key press or click pushes the automatic lock back (P-03), as long as the app is on screen */
+const touchOnInput = (session: Session) => {
+  const touch = () => session.touch();
+  document.addEventListener("pointerdown", touch);
+  document.addEventListener("keydown", touch);
+  return () => {
+    document.removeEventListener("pointerdown", touch);
+    document.removeEventListener("keydown", touch);
+  };
+};
+
 export const App = (props: {
   nav: Navigation;
   session: Session;
@@ -224,16 +241,14 @@ export const App = (props: {
   copy?: LocalCopy;
   /** A one-time link's fetch (K-601), made without the device's name; the API's own by default */
   fetchLink?: LinkApi["fetchLink"];
-  /** The mobile app's autofill picker (K-802), shown only inside the opened account */
+  /** Only in the mobile app: the autofill picker (K-802), and fingerprint and face (#277) */
   autofill?: AutofillHost | undefined;
-  /** The mobile app's fingerprint and face (#277); without it, as in the browser, nothing shows */
   biometric?: BiometricViews | undefined;
 }) => {
   const [otherAccount, setOtherAccount] = createSignal(false);
   const [locale, setShownLocale] = createSignal(getLocale());
   const changeLocale = (next: Locale) => {
-    setLocale(next, { reload: false });
-    document.documentElement.lang = next;
+    applyLocale(next);
     setShownLocale(next);
   };
   const route = () => props.nav.route();
@@ -246,17 +261,7 @@ export const App = (props: {
     hash: untrack(() => props.hash),
   });
   onSettled(() => props.nav.onFragment((taken) => setLink(taken)));
-  // Every key press or click pushes the automatic lock back (P-03); added once the app is on
-  // screen and removed with it
-  onSettled(() => {
-    const touch = () => props.session.touch();
-    document.addEventListener("pointerdown", touch);
-    document.addEventListener("keydown", touch);
-    return () => {
-      document.removeEventListener("pointerdown", touch);
-      document.removeEventListener("keydown", touch);
-    };
-  });
+  onSettled(() => touchOnInput(props.session));
   const invite = () => {
     const r = route();
     return r.page === "invite" ? r : undefined;

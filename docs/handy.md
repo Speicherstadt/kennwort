@@ -48,7 +48,7 @@ the build of the web app, with the same interface and the same
 | Live sync of notifications and vaults | available | – |
 | Filling in other apps and browsers | available (autofill service) | AutoFill extension with passkeys to follow |
 | Clearing the clipboard, screen protection | available | copies like the web app |
-| Unlocking with fingerprint or face | not yet (see [below](#ausfullen-in-anderen-apps)) | not yet |
+| Unlocking with fingerprint or face | built, not yet tried on a real phone ([more](#fingerabdruck-oder-gesicht)) | not yet |
 | Sign-in via OIDC | not yet | not yet |
 | Release | none yet, only debug APKs for testing | never built yet |
 
@@ -99,6 +99,34 @@ This is how you set up a new phone:
 Your entries are stored encrypted on the server and are back afterwards; nothing is lost through
 the move. You sign the old phone out under [Devices](konto.md#gerate).
 
+### Unlocking with fingerprint or face { #fingerabdruck-oder-gesicht }
+
+The app on Android 11 or later can unlock with your fingerprint, or with your face if your phone's
+face unlock is secure enough. On many phones Android rates only the fingerprint as strong; then
+only that works.
+
+To turn it on, unlock Kennwort and choose **Settings → Devices and sign-in → Unlock with
+fingerprint or face**. Kennwort asks for your passphrase, and then Android asks for the finger or
+face. It applies only to this phone. If you turn it off there, the app deletes its key.
+
+From then on the app asks for the finger as soon as it is locked and in front of you. Your
+passphrase always works as well. The lock screen says when only the passphrase helps:
+
+| When | Afterwards |
+| --- | --- |
+| The phone was restarted | after the passphrase, Android asks for the finger once and it works again |
+| It is 7 days since you last typed the passphrase | the same |
+| A finger or face was added on the phone, all were removed, or the screen lock was switched off | off until you turn it on again |
+| The passphrase was changed or set anew with the Recovery Key, or your keys were renewed | off until you turn it on again |
+| The phone was signed out, or its session has ended | off until you turn it on again |
+
+If you cancel Android's question after typing the passphrase, it comes again after the next one.
+After several fingers that do not fit, Android locks the sensor for a while; unlock with the passphrase then.
+
+Everyone whose finger or face the phone knows can open Kennwort with it. So leave it off on a
+phone you share. Your server learns nothing of it. What protects the key, and what does not, is in the
+[security design](sicherheitsdesign.md#p-30-entsperren-mit-biometrie).
+
 ### Filling in other apps { #ausfullen-in-anderen-apps }
 
 On Android, Kennwort fills in username and password in other apps and in browsers.
@@ -109,8 +137,8 @@ This is how it works:
 
 1. You tap a sign-in field. Android shows **Fill with Kennwort**; nothing is in the field
    yet.
-2. You tap it. Kennwort opens; if it is locked, you unlock it as usual with your
-   passphrase.
+2. You tap it. Kennwort opens; if it is locked, you unlock it as usual, with your
+   passphrase or [fingerprint or face](#fingerabdruck-oder-gesicht).
 3. Kennwort shows only the entries stored for exactly this app or website. You
    choose one, and Kennwort jumps back and fills in username and password. With
    **Don't fill** the field stays empty.
@@ -129,9 +157,7 @@ Saving: If you type a new login in an app or on a website, Android asks whether
 Kennwort should save it. If you say yes, Kennwort opens the editor with username, password and
 app or website; it is saved only when you tap **Save** there.
 
-Not yet: unlocking with fingerprint or face. For that the app would have to store a key on
-the device, and the [security design](sicherheitsdesign.md#p-17-ausfullen) allows that
-only with a reviewed rule of its own. Kennwort does not fill in one-time codes; you copy those from
+Kennwort does not fill in one-time codes; you copy those from
 the entry.
 
 ### Clipboard and screen protection { #zwischenablage-und-bildschirmschutz }
@@ -205,11 +231,22 @@ the Android SDK (`ANDROID_HOME`), the NDK (`NDK_HOME`) and a JDK 17 or later. Th
 on GitHub builds the debug APK on every change to `apps/mobile` and at the push of a button
 (**Actions → Android → Run workflow**); the APK is then attached to the run as an artifact. It is
 signed with Gradle's debug key and meant only for testing. The same run executes the
-unit tests of the autofill service. The “Android emulator” workflow starts an Android emulator at
+unit tests of the autofill service and of unlocking with fingerprint or face. The “Android emulator” workflow starts an Android emulator at
 night and at the push of a button, selects Kennwort as the autofill service and checks that a
-sign-in form gets the suggestion and that nothing is filled in before unlocking; it does not hold up
+sign-in form gets the suggestion and that nothing is filled in before unlocking, and that without an enrolled finger no key is made; it does not hold up
 a merge. Filling after unlocking is checked before a release by a person on a real
 phone.
+
+Fingerprint and face need a real phone with Android 11 or later, too. A person checks before a release:
+
+1. Turn it on, lock, and unlock with the finger; cancel once and type the passphrase instead.
+2. Tap with a finger the phone does not know until Android locks the sensor: the lock screen says so,
+   and the passphrase works.
+3. Restart the phone: the passphrase is needed, then Android asks for the finger, then the finger unlocks.
+4. Enrol another finger in Android's settings: the lock screen says so, and it is off.
+5. Turn it on again, sign the phone out from another device: the finger no longer opens Kennwort.
+6. Turn it on again, open a sign-in form in another app, choose **Fill with Kennwort** and unlock with
+   the finger.
 
 ### iOS on a Mac { #ios-auf-einem-mac }
 

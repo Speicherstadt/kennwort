@@ -108,8 +108,14 @@ export const BiometricLock = (props: { biometric: BiometricUnlock; onUnlocked: (
 
 const TurnOn = (props: { busy: boolean; onSubmit: (passphrase: string) => void }) => {
   const [passphrase, setPassphrase] = createSignal("");
+  const refs: { form?: HTMLFormElement } = {};
+  // Opens below the switch, on a phone out of sight: the focus brings it there
+  onSettled(() => refs.form?.querySelector("input")?.focus());
   return (
     <form
+      ref={(el) => {
+        refs.form = el;
+      }}
       class="grid gap-3"
       onSubmit={(event) => {
         event.preventDefault();
