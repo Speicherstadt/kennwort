@@ -7,8 +7,9 @@
  */
 import type { ShownEntry } from "@kennwort/client/entries/entries.ts";
 import type { EntryStore, SaveError } from "@kennwort/client/entries/entry-store.ts";
+import { saveErrorText } from "@kennwort/client/entries/save-error-text.ts";
 import { newTries, saveTry } from "@kennwort/client/entries/save-tries.ts";
-import { limitText, m } from "@kennwort/ui";
+import { m } from "@kennwort/ui";
 import { createSignal } from "solid-js";
 import type { PopupAccount } from "../account/popup-account.ts";
 import type { VisibilityGuard } from "../menu/visibility.ts";
@@ -17,11 +18,12 @@ import type { Capture } from "../save/messages.ts";
 import { confirmed, type PromptBridge } from "./bridge.ts";
 
 const errorText = (error: SaveError) =>
-  error === "read-only"
-    ? m.save_prompt_read_only()
-    : error === "rotation-due"
-      ? m.save_prompt_rotation_due()
-      : (limitText(error) ?? m.save_prompt_failed());
+  saveErrorText(error, {
+    "read-only": m.save_prompt_read_only,
+    "rotation-due": m.save_prompt_rotation_due,
+    unreachable: m.save_prompt_failed,
+    "not-saved": m.save_prompt_failed,
+  });
 
 export type PromptActionDeps = {
   account: PopupAccount;

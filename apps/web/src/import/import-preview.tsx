@@ -9,16 +9,9 @@
 import { fileLabel } from "@kennwort/client/entries/entry-files.ts";
 import type { ImportWrite } from "@kennwort/client/entries/entry-import.ts";
 import { typeLabel } from "@kennwort/client/entries/entry-types.ts";
+import { saveErrorText } from "@kennwort/client/entries/save-error-text.ts";
 import type { ImportedEntry } from "@kennwort/core";
-import {
-  Button,
-  Checkbox,
-  limitText,
-  m,
-  Progress,
-  panelClass,
-  panelTitleClass,
-} from "@kennwort/ui";
+import { Button, Checkbox, m, Progress, panelClass, panelTitleClass } from "@kennwort/ui";
 import { createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
 import { createTarget, TargetChoice, type TargetVault } from "../entries/target-vault.tsx";
 import { resealError, sizeText, uploadError } from "../files/file-texts.ts";
@@ -213,9 +206,14 @@ export const ProgressStep = (props: {
 const stoppedText = ({ error }: FilesOutcome) => {
   if (error === undefined) return undefined;
   if (error === "stopped") return m.import_stopped();
-  if (error === "rotation-due") return m.import_stopped_rotation();
-  if (error === "read-only") return m.import_stopped_read_only();
-  return limitText(error) ?? m.import_stopped_failed();
+  return saveErrorText(error, {
+    "rotation-due": m.import_stopped_rotation,
+    "read-only": m.import_stopped_read_only,
+    locked: m.import_stopped_failed,
+    unreachable: m.import_stopped_failed,
+    "not-saved": m.import_stopped_failed,
+    gone: m.import_stopped_failed,
+  });
 };
 
 /** Why a file did not get into its entry; any other reason is one the file's row would give */
