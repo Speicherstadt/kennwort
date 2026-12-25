@@ -17,15 +17,17 @@ signing key from us: both sign the package themselves.
 
 ## Decide first
 
-1. **Device name in Firefox.** The extension sends “Firefox · Linux · Extension” to the person's
-   server for the device list. Mozilla allows such technical data only with an opt-out
-   (`privacy.md`). Either leave browser and system out of the name in the Firefox build, or add the
-   switch. Until then a reviewer may reject the add-on.
-2. **Disclosure in the popup.** Chrome wants data collection disclosed prominently in the product
-   itself. The first screen names the server and what is remembered on the device, but not that
-   encrypted logins and the device's name go to the server. One more sentence there would settle it.
-3. **Which version.** Submit a finished version, not a release candidate: browsers read
+1. **Which version.** Submit a finished version, not a release candidate: browsers read
    `0.2.0-rc.1` as `0.2.0`, and a store takes each number only once.
+2. **Two data categories in Firefox.** Mozilla's text leaves open whether they apply, so ask Mozilla
+   or decide:
+   - `personallyIdentifyingInfo` covers “identifying data such as ID numbers”. The account ID and the
+     device ID are random and go only to the person's own server; whether they count is not said.
+   - `browsingActivity` covers the domains a person visits. The hosts of saved logins and of **Never
+     for this site** go to the person's own server, encrypted; whether that counts is not said.
+
+   Declaring them is the cautious choice: add them to `required` in `src/manifest.ts` and to
+   `privacy.md`. Firefox then names them when installing.
 
 ## Once
 

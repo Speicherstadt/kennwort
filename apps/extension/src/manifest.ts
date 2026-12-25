@@ -155,11 +155,17 @@ const firefox = {
     gecko: {
       id: GECKO_ID,
       strict_min_version: FIREFOX_MIN_VERSION,
-      // The popup talks only to the company's own server, which the user enters, and sends it only
-      // ciphertexts, public keys and a signature (P-02, P-15). Mozilla still counts that as
+      // The extension talks only to the company's own server, which the user enters, and sends it
+      // ciphertexts, public keys and a signature (P-02, P-15), the account ID, a random device ID
+      // and a name for the device list. Mozilla counts that as
       // transmission: any data "handled outside of the add-on or the local browser", with no
       // exception for encrypted data or a server of one's own (Add-on Policies, 6; #278)
-      data_collection_permissions: { required: ["authenticationInfo"] },
+      // Browser and system go into the device's name only with the optional consent, which Firefox
+      // offers at install (account/device-name.ts)
+      data_collection_permissions: {
+        required: ["authenticationInfo"],
+        optional: ["technicalAndInteraction"],
+      },
     },
     gecko_android: { strict_min_version: FIREFOX_ANDROID_MIN_VERSION },
   },

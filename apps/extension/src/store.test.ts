@@ -48,12 +48,14 @@ it("states the data collection the Firefox manifest declares", () => {
   const { gecko } = (
     manifest("firefox") as unknown as {
       browser_specific_settings: {
-        gecko: { data_collection_permissions: { required: string[] } };
+        gecko: { data_collection_permissions: Record<"required" | "optional", string[]> };
       };
     }
   ).browser_specific_settings;
-  const declared = JSON.stringify(gecko.data_collection_permissions.required);
-  expect(read("store", "privacy.md")).toContain(`\`"required": ${declared}\``);
+  for (const kind of ["required", "optional"] as const) {
+    const declared = JSON.stringify(gecko.data_collection_permissions[kind]);
+    expect(read("store", "privacy.md")).toContain(`\`"${kind}": ${declared}\``);
+  }
 });
 
 it("has the promo tile and every icon in its size", () => {

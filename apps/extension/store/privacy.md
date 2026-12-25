@@ -45,10 +45,11 @@ developers receive nothing; there are no analytics, no ads and no third parties.
 | --- | --- |
 | Passphrase, Secret Key, unlocked keys | no |
 | Entries: usernames, passwords, website addresses, one-time code keys, passkeys | yes, to the person's own server, end-to-end encrypted; a login found on a page only after **Save** |
+| Encrypted account state: settings such as the websites chosen with **Never for this site**, and what the devices have checked | yes, to that server, end-to-end encrypted; a website's host as soon as the person chooses **Never for this site**, without saving a login |
 | Account ID, public keys and signatures for signing in | yes, to that server, readable for it |
-| A random device ID and the device's name, such as “Firefox · Linux · Extension” | yes, to that server, readable for it: they make up the device list |
-| IP address | seen by that server, as with every request |
-| Pages visited, page content, typed passwords | no; compared on the device |
+| A random device ID and the device's name, such as “Chrome · Linux · Extension” | yes, to that server, readable for it: they make up the device list. In Firefox the name is only “Extension” unless the person allowed technical data |
+| IP address and the browser's own `User-Agent` line | seen by that server, as with every request of a browser |
+| Other pages visited, page content, typed passwords | no; compared on the device |
 
 The public text is [Privacy](https://kennwort.app/datenschutz.html#browser-erweiterung)
 (`docs/datenschutz.md`). Both stores ask for it: it is the privacy policy.
@@ -69,9 +70,12 @@ The manifest declares `"required": ["authenticationInfo"]`. Mozilla counts as tr
 “handled outside of the add-on or the local browser” and has no exception for encrypted data or for
 a server the person chose, so `none` would be wrong. Firefox shows this when installing.
 
-Website addresses reach the server only inside encrypted entries the person saves, so
-`browsingActivity` is not declared.
+It also declares `"optional": ["technicalAndInteraction"]`, Mozilla's name for device and browser
+info. Firefox offers it with a switch when installing and later in `about:addons`. The extension reads
+the answer with `permissions.getAll()` (`src/account/device-name.ts`): only if it is allowed does the
+device's name say browser and system, otherwise, and whenever the answer is missing or unclear, it is
+“Extension”. Nothing else depends on it. A change applies from the next sign-in.
 
-**Open:** the device's name is “device and browser info” (`technicalAndInteraction`). Mozilla allows
-that only as optional, with a switch the extension must respect, and the extension has none. See
-`README.md`, “Decide first”.
+Not declared, and open (`README.md`, “Decide first”): `personallyIdentifyingInfo` for the random
+account ID and device ID, and `browsingActivity` for the hosts in saved logins and in **Never for this
+site**, which leave the browser only encrypted.
