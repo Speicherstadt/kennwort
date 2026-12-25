@@ -1587,7 +1587,8 @@ has let through.
       lost, the next load of the members shows the new one, and the client remembers it then. A server that
       claims a failure although it has stored the new role can still show this client the earlier one until
       then, and so can one whose answer finds the app closed; the owner then has no confirmation that the
-      change went through. If the server takes a role but refuses the account
+      change went through. When another device of the account has replaced the root key meanwhile, the client never
+      counts the change as taken, whatever the server claims. If the server takes a role but refuses the account
       state, the app reports a failure too, because only this device knows the new certificate.
     - A client accepts a new bundle for a known account only with a newer certificate; when it merges two
       account states, the bundle of the side wins that has seen the newer certificate, otherwise a different

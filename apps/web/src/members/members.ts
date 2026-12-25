@@ -216,15 +216,17 @@ export const setRole = async (
   // the list loads anew under that root, instead of asking this owner to compare its code
   if (saved === "stale") await session.updateState(api, (state) => state);
   if (saved !== "ok") return saved;
-  // Not once another device replaced the root that signed it: its own certificates count now (P-07)
+  const signedNow = (state: Opened["state"]) =>
+    same(state.rootFingerprint, opened.state.rootFingerprint);
   const remembered = await session.updateState(
     api,
-    (state) =>
-      same(state.rootFingerprint, opened.state.rootFingerprint)
-        ? withCertificates(state, [certificate])
-        : state,
+    (state) => (signedNow(state) ? withCertificates(state, [certificate]) : state),
     { seen: true },
   );
+  // Another device replaced the root that signed it, and no honest server takes such a certificate:
+  // the old role still counts, so nothing may go on as if it were gone (P-07)
+  const now = session.opened();
+  if (now && !signedNow(now.state)) return "stale";
   // Whoever loses the root with the new role still has a copy of it (P-07)
   if (view.role !== "member" && role === "member" && !(await afterManagerLeft(api, session)))
     return "failed";
