@@ -2,9 +2,15 @@
 import { createAccount, emptyState, type Stored } from "@kennwort/core";
 import { type PassphraseKeys, passphraseKeysWith } from "@kennwort/crypto";
 import { describe, expect, it } from "vitest";
+import type { AccountApi } from "./api.ts";
 import { signInAndUnlock } from "./unlock.ts";
 
 const PASSPHRASE = "Heizung Wasser Licht Kupfer";
+
+/** Whether every key made was overwritten, and there was one to overwrite */
+const overwritten = (made: PassphraseKeys[]) =>
+  made.length > 0 &&
+  made.flatMap(({ unlock, login }) => [...unlock, ...login]).every((b) => b === 0);
 
 const setting = () => {
   const made: PassphraseKeys[] = [];
@@ -32,7 +38,7 @@ const setting = () => {
       account.secretKey,
       derive,
     );
-  return { account, stored, made, unlock };
+  return { account, stored, made, derive, unlock };
 };
 
 describe("signInAndUnlock", () => {
@@ -41,9 +47,7 @@ describe("signInAndUnlock", () => {
     const unlocked = await unlock();
     expect(unlocked.ok && unlocked.value.opened.accountKey).toEqual(account.accountKey);
     expect(made).toHaveLength(1);
-    expect(made.flatMap(({ unlock: key, login }) => [...key, ...login]).every((b) => b === 0)).toBe(
-      true,
-    );
+    expect(overwritten(made)).toBe(true);
   });
 
   it("derives anew for another salt than the sign-in's: it changed in between", async () => {
@@ -60,5 +64,32 @@ describe("signInAndUnlock", () => {
       error: "wrong-passphrase",
     });
     expect(made).toHaveLength(2);
+  });
+
+  const { account, stored } = setting();
+  const damaged = structuredClone(stored);
+  damaged.unlock.passphrase[20] = (damaged.unlock.passphrase[20] ?? 0) ^ 1;
+  const signedIn = async () => ({ ok: true as const, token: "token" });
+  it.each<[string, () => ReturnType<AccountApi["signIn"]>, () => Promise<Stored | undefined>]>([
+    ["the server refuses", async () => ({ ok: false, error: "denied" }), async () => stored],
+    ["no ciphertexts come", signedIn, async () => undefined],
+    ["the ciphertexts do not open", signedIn, async () => damaged],
+    ["the sign-in breaks off", () => Promise.reject(new Error("aborted")), async () => stored],
+    ["the ciphertexts break off", signedIn, () => Promise.reject(new Error("aborted"))],
+  ])("overwrites the keys also when %s", async (_, answer, keys) => {
+    const { made, derive } = setting();
+    const signIn: AccountApi["signIn"] = async (id, passphrase, secretKey, derived) => {
+      derived?.(passphrase, stored.accountSalt, secretKey, id);
+      return answer();
+    };
+    const unlocked = await signInAndUnlock(
+      { signIn, keys },
+      stored.accountId,
+      PASSPHRASE,
+      account.secretKey,
+      derive,
+    ).catch(() => undefined);
+    expect(unlocked?.ok ?? false).toBe(false);
+    expect(overwritten(made)).toBe(true);
   });
 });

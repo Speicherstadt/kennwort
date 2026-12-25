@@ -5,6 +5,7 @@ import { createSignal, flush } from "solid-js";
 import { afterEach, describe, expect, it } from "vitest";
 import { markToChange } from "../entries/to-change.ts";
 import { createNavigation } from "../navigation.ts";
+import type { ListFilter } from "../routes.ts";
 import { EntryList } from "./entry-list.tsx";
 
 // #193: the badge „ändern“ in the list turns red in the last week before an entry expires
