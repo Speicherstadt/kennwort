@@ -281,11 +281,13 @@ export const ImportPage = (props: { nav: Navigation; deps: ImportDeps }) => {
       <p class={introClass}>{m.import_intro()}</p>
       <Switch>
         <Match when={at(step(), "vendor")}>
-          <Alert text={cutText(props.deps.files.lock)} />
-          <VendorStep
-            choices={vendorChoices()}
-            onChoose={(choice) => setStep({ step: "file", choice })}
-          />
+          <div class="grid gap-4">
+            <Alert text={cutText(props.deps.files.lock)} />
+            <VendorStep
+              choices={vendorChoices()}
+              onChoose={(choice) => setStep({ step: "file", choice })}
+            />
+          </div>
         </Match>
         <Match when={at(step(), "file")}>
           {(file) => (

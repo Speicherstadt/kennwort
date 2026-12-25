@@ -333,12 +333,16 @@ export const ExportPage = (props: { deps: ExportPageDeps }) => {
             })()}
           >
             {(form) => (
-              <ExportForm
-                deps={props.deps}
-                choice={choice}
-                onExport={(request) => void run(request)}
-                error={form().error ?? cutText()}
-              />
+              <div class="grid gap-4">
+                {/* Above the form: whoever unlocks again sees the top of the page */}
+                <Alert text={cutText()} />
+                <ExportForm
+                  deps={props.deps}
+                  choice={choice}
+                  onExport={(request) => void run(request)}
+                  error={form().error}
+                />
+              </div>
             )}
           </Match>
         </Switch>
