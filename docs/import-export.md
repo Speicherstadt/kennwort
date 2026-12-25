@@ -71,7 +71,7 @@ with zeros.
 | 1Password | 1PUX (1Password 8) | all categories: logins, passwords, servers and databases as a login, cards, identities, Wi-Fi routers, API credentials, SSH keys, everything else as a note with its fields; sections as custom fields, one-time codes, several addresses, vaults as folders, tags, favorites, earlier passwords, archived entries, [attached files](#dateien-beim-import) and documents; checkboxes from sign-in forms stay out |
 | 1Password | CSV (1Password 8) | logins with one-time code, tags, favorites |
 | KeePass / KeePassXC / Passbolt | KDBX 4, the database itself, with master password and optionally a key file | everything as with the KeePass 2 XML (next row) |
-| KeePass / KeePassXC | KeePass 2 XML | groups as folders, protected fields as secret fields, one-time codes (KeePassXC and KeePass 2.47+), further addresses, tags, earlier passwords, the expiry date as [Expires on](eintraege.md#ablaufdatum) (the day in UTC); the trash stays out. For attached files take the KDBX: KeePassXC leaves them out of the XML of a KDBX 4 database |
+| KeePass / KeePassXC | KeePass 2 XML | groups as folders, protected fields as secret fields, one-time codes (KeePassXC and KeePass 2.47+; a second one of an entry becomes a field of its own), further addresses, tags, earlier passwords, the expiry date as [Expires on](eintraege.md#ablaufdatum) (the day in UTC); the trash stays out. For attached files take the KDBX: KeePassXC leaves them out of the XML of a KDBX 4 database |
 | KeePassXC | CSV | groups as folders, one-time codes; the trash stays out |
 | KeePass 2 | CSV | logins with notes |
 | Passbolt | CSV (KeePass layout) | folders, one-time codes |

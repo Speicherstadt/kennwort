@@ -80,6 +80,36 @@ describe("KeePass XML (K-502)", () => {
     ]);
   });
 
+  it("keeps every one-time code of an entry, also behind an empty one (#323)", () => {
+    const pair = (key: string, value: string) =>
+      `<String><Key>${key}</Key><Value>${value}</Value></String>`;
+    const entry = (...pairs: string[]) => `<Entry>${pairs.join("")}</Entry>`;
+    const link = "otpauth://totp/A:b?secret=JBSWY3DPEHPK3PXP";
+    const xml = `<KeePassFile><Root><Group>${[
+      entry(
+        pair("otp", link),
+        pair("TOTP Seed", "KRSXG5CTMVRXEZLU"),
+        pair("TimeOtp-Secret-Base32", "?"),
+      ),
+      entry(pair("otp", ""), pair("TOTP Seed", "KRSXG5CTMVRXEZLU")),
+      entry(pair("TOTP Seed", "KRSXG5CTMVRXEZLU"), pair("otp", "KRSXG5CTMVRXEZLU")),
+    ].join("")}</Group></Root></KeePassFile>`;
+    const one = ["totp", "One-time code", "KRSXG5CTMVRXEZLU", "totp"];
+    expect(compact(parseKeePassXml(xml))).toEqual([
+      {
+        type: "login",
+        title: "",
+        fields: [
+          ["totp", "One-time code", link, "totp"],
+          ["field-1", "TOTP Seed", "KRSXG5CTMVRXEZLU", "totp"],
+          ["field-2", "TimeOtp-Secret-Base32", "?", "secret"],
+        ],
+      },
+      { type: "login", title: "", fields: [one] },
+      { type: "login", title: "", fields: [one] },
+    ]);
+  });
+
   it("leaves history versions without a password out", () => {
     const xml = `<KeePassFile><Root><Group><Entry>
       <String><Key>Password</Key><Value>neu</Value></String>
