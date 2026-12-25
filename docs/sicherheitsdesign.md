@@ -2686,131 +2686,110 @@ recognized for sure.
 
 ### P-16 Delivered code { #p-16-ausgelieferter-code }
 
-- **PWA**: every version has a release manifest (file → SHA-256), signed with the
-  release key (Ed25519, F-03, purpose `release`). The service worker has known the public
-  key since installation and activates an update only when the signature and all hashes
-  are correct. The loop signs with a test key; the real one comes with the public release.
-  The build is reproducible: anyone can rebuild a commit and compare the hashes with the
-  published release manifest (K-408). Details below.
-- **Extension**: plaintext interface in the extension, reproducible build per browser (K-408,
-  “Rebuilding and comparing” below). Planned, not built yet: the extension checks the web app.
-- **Dependencies**: few runtime packages on a list with reasons (K-102), pinned
-  exactly, no install scripts.
+- **PWA**: every version has a signed release manifest. The service worker has known the public key since
+  installation and activates an update only when the signature and all hashes are correct.
+- **Extension**: plaintext interface in the extension, reproducible build per browser. Planned, not built yet:
+  the extension checks the web app.
+- **Dependencies**: few runtime packages on a list with reasons (K-102), pinned exactly, no install scripts.
 
 #### Signed releases of the PWA { #signierte-releases-der-pwa }
 
-Beside the files with a hash in their name, the build (`apps/web`, `bun run build`) puts three files with
-a fixed name:
+Beside the files with a hash in their name, the build (`apps/web`, `bun run build`) puts three files with a
+fixed name:
 
 ```text
 release.json  = { format: 1, version, sequence, files: { "/path": sha256-hex, … } }
-release.sig   = hex(sign(release-sk, "release", bytes of release.json))        F-03
+release.sig   = hex(sign(release-sk, "release", bytes of release.json))        F-03 (Ed25519)
 sw.js         = the service worker, with the public release key built in
 ```
 
-- `files` names every file of the build except these three, including `index.html`, the web app manifest
-  and the icons. `version` is the first 16 hex characters of the SHA-256 over the list of hashes,
-  so the same content gives the same version. `sequence` is `SOURCE_DATE_EPOCH`, otherwise it
-  follows the commit time along the history (`git log --first-parent --reverse --format=%ct`):
-  every commit gets its commit time, but at least one more than the commit before it;
-  outside a Git checkout the build time, each in seconds. The commit time alone can stand still or
-  go backwards from one commit to the next (two commits in one second, a
-  clock running slow, an older commit merged later); then the service worker would never accept the new
-  release, and one freshly installed on the new one would accept the old one as an update.
-  This way the number grows with every commit on `main`, and the same commit gives the same
-  number in a full clone (see “Rebuilding” below).
-- Exactly the bytes of `release.json` are signed; the service worker checks the signature before
-  it reads the file at all.
-- `sw.js` is built by Bun outside of Vite and without a hash in its name. It stays the same byte for byte
-  as long as its code and the key do not change; the browser then never replaces it, and
-  every new version of the app comes through the check below.
+- `files` names every file of the build except these three, including `index.html`, the web app manifest and
+  the icons.
+- `version` is the first 16 hex characters of the SHA-256 over the list of hashes: the same content gives the
+  same version.
+- `sequence` is `SOURCE_DATE_EPOCH`, otherwise it follows the commit time along the history
+  (`git log --first-parent --reverse --format=%ct`): every commit gets its commit time, but at least one more
+  than the commit before it; outside a Git checkout the build time, each in seconds. The commit time alone can
+  stand still or go backwards (two commits in one second, a clock running slow, an older commit merged later).
+  Then the service worker would never accept the new release, and one freshly installed on the new one would
+  accept the old one as an update. This way the number grows with every commit on `main`, and a full clone
+  gives the same number for the same commit.
+- Exactly the bytes of `release.json` are signed; the service worker checks the signature before it reads the
+  file at all.
+- `sw.js` is built by Bun outside of Vite and without a hash in its name. It stays the same byte for byte as
+  long as its code and the key do not change; the browser then never replaces it, and every new version of the
+  app comes through the check below.
 
 Sequence of steps:
 
-1. **Installation**: the service worker fetches `release.json` and `release.sig` past the HTTP cache,
-   checks the signature, fetches every named file and checks its hash. Only then does it put the
-   checked bytes into a cache named after the version. If anything fails, the
-   installation fails, and nothing comes from the service worker. It remembers the highest `sequence` that
-   it has ever checked; a new `sw.js` installs no release older than this one, so an old
-   release cannot be replayed through a change of the service worker either.
-2. **Serving**: every navigation gets the `index.html` of the current checked version, every other
-   file comes from the checked caches: first that of the current version, then the one before, then any
-   checked cache that is still there. As long as a version is in force, none of this goes to the network: what
-   no checked cache has, the service worker answers with an error (404, for a
-   navigation 503). A tab that is several versions behind then gets an error instead of
-   unchecked code and has to reload. This is rare: once idle after the first page, every tab loads
-   all files of its version that the start does not need, and holds them until it is closed.
-3. **Paths of the server**: requests of the app to `/api` and `/auth` go to the server unchanged.
-   A navigation there, for example through a link in an email, and every navigation that is not a GET,
-   for example a form submitted by a foreign page, would otherwise run as a document of the server,
-   unchecked, under the app's origin, with access to its storage and its caches.
-   The service worker therefore passes on redirects unchanged, as sign-in flows via
-   `/auth` need them, and every other answer only as text in a sandbox
-   (`Content-Type: text/plain`, `Content-Security-Policy: sandbox`, `nosniff`). A future
-   sign-in flow via OpenID Connect must therefore end with a redirect into the app, not with
-   a page of its own.
-4. **Update**: the page asks for a check on loading, when it becomes visible again, and
-   hourly; the service worker checks one after the other. Only a release with a higher `sequence`
-   than the highest ever checked counts; so the server cannot replay an old, correctly signed
-   release. The service worker checks the signature and all hashes, puts the files into a new
-   cache and then reports “A new version is ready”. The version becomes active only on the next
-   navigation, never under a running page; the version before it stays for open tabs, older
-   caches it deletes. If a check fails, everything stays as it was, and nothing is reported as
-   ready.
-5. **Concurrency**: the state (current, ready and previous version, highest `sequence`) is
-   in the service worker's memory and behind that in Cache Storage. Every change applies at once and
-   completely to the state as it is then; so a check that waits a long time for the server does not undo
-   a navigation in the meantime. No cleanup deletes a cache that a check is currently filling
-   before the state names it.
+1. **Installation**: the service worker fetches `release.json` and `release.sig` past the HTTP cache, checks
+   the signature, fetches every named file and checks its hash. Only then does it put the checked bytes into a
+   cache named after the version. If anything fails, the installation fails, and nothing comes from the
+   service worker. It remembers the highest `sequence` it has ever checked; a new `sw.js` installs no release
+   older than this one.
+2. **Serving**: every navigation gets the `index.html` of the current version, every other file comes from the
+   checked caches: first the current version, then the one before, then any that is still there. As long as a
+   version is in force, none of this goes to the network: what no checked cache has is answered with an error
+   (404, for a navigation 503). A tab that is several versions behind then has to reload instead of getting
+   unchecked code. This is rare: once idle after the first page, every tab loads all files of its version and
+   holds them until it is closed.
+3. **Paths of the server**: requests of the app to `/api` and `/auth` go to the server unchanged. A navigation
+   there (a link in an email), and every navigation that is not a GET (a form submitted by a foreign page),
+   would otherwise run as an unchecked document under the app's origin, with access to its storage and caches.
+   The service worker therefore passes on redirects unchanged and every other answer only as text in a sandbox
+   (`Content-Type: text/plain`, `Content-Security-Policy: sandbox`, `nosniff`). A sign-in flow via `/auth`
+   ([P-25](#p-25-anmeldung-uber-openid-connect)) must therefore end with a redirect into the app, not with a
+   page of its own.
+4. **Update**: the page asks for a check on loading, when it becomes visible again, and hourly; the service
+   worker checks one after the other. Only a release with a higher `sequence` than the highest ever checked
+   counts, so the server cannot replay an old, correctly signed one. The checked files go into a new cache,
+   and the service worker reports “A new version is ready”. The version becomes active only on the next
+   navigation, never under a running page; the version before it stays for open tabs, older caches are
+   deleted. If a check fails, everything stays as it was, and nothing is reported as ready.
+5. **Concurrency**: the state (current, ready and previous version, highest `sequence`) is in memory and
+   behind that in Cache Storage. Every change applies at once and completely to the state as it is then, so a
+   check that waits a long time for the server does not undo a navigation in the meantime. No cleanup deletes
+   a cache that a check is currently filling.
 
-Keys: without `KENNWORT_RELEASE_KEY` (Ed25519 seed, hex) the build signs with the loop's test
-key, whose seed is public in the repository, and says so. The service worker trusts
-`KENNWORT_RELEASE_PUBLIC_KEY`, otherwise the public half of the signing key. The real
-release key is generated and kept by a human for the public release.
+Keys: without `KENNWORT_RELEASE_KEY` (Ed25519 seed, hex) the build signs with the loop's test key, whose seed
+is public in the repository, and says so. The service worker trusts `KENNWORT_RELEASE_PUBLIC_KEY`, otherwise
+the public half of the signing key. The loop signs with the test key; the real one is generated and kept by a
+human and comes with the public release.
 
 Residual risk:
 
-- The first installation: what the server delivers on the first visit, including `sw.js` with its
-  key, the browser accepts unchecked. The same applies when the browser clears the site's
-  storage; then the highest `sequence` is forgotten too.
-- A changed `sw.js`: the browser compares `sw.js` with the server on every navigation and
-  installs a different version without asking. A service worker cannot prevent its own
-  replacement; so a server that delivers a `sw.js` of its own gets around the check. The
-  check protects against altered files of the app, not against a server that deliberately replaces the
-  service worker. A check of the web app by the extension is meant to help against that; it
-  is planned, not built yet (above).
-- Documents that a foreign page embeds: an `<object>` or `<embed>` pointing to an address of the
-  server is a request of the foreign page, which Kennwort's service worker never sees. An
-  HTML document with which the server answers it would run under the app's origin; only
-  headers of the server, which Kennwort does not trust, can prevent that. An honest server sends
-  them (`frame-ancestors 'none'`, `X-Frame-Options`, `Cross-Origin-Resource-Policy`, the sandbox for
-  its own answers, see “CSP and security headers”).
+- The first installation: what the server delivers on the first visit, including `sw.js` with its key, the
+  browser accepts unchecked. The same applies when the browser clears the site's storage; then the highest
+  `sequence` is forgotten too.
+- A changed `sw.js`: the browser compares `sw.js` with the server on every navigation and installs a different
+  version without asking. A service worker cannot prevent its own replacement. The check therefore protects
+  against altered files of the app, not against a server that deliberately replaces the service worker. The
+  planned check by the extension is meant to help against that.
+- Documents that a foreign page embeds: an `<object>` or `<embed>` pointing to an address of the server is a
+  request of the foreign page, which Kennwort's service worker never sees. An HTML document in the answer
+  would run under the app's origin; only headers of the server, which Kennwort does not trust, can prevent
+  that. An honest server sends them (`frame-ancestors 'none'`, `X-Frame-Options`,
+  `Cross-Origin-Resource-Policy`, the sandbox for its own answers, next section).
 - The PWA on the phone without the extension.
 
 #### CSP and security headers { #csp-und-sicherheits-kopfzeilen }
 
-The web app runs under a strict Content Security Policy. It does not help against a
-malicious server (which sends the headers itself and could leave them out), but against everything
-that gets under the app's origin through an honest server: injected HTML in an
-entry, an import or a name, a foreign page that loads the app in a frame, a
-link with a secret in the fragment whose address leaks as a referrer. A table in
-`packages/core/src/headers/security-headers.ts` defines the headers; server and service worker
-both use it, so that they do not drift apart.
+The web app runs under a strict Content Security Policy. It does not help against a malicious server, which
+sends the headers itself, but against everything that gets under the app's origin through an honest one:
+injected HTML in an entry, an import or a name, a foreign page that loads the app in a frame, a link with a
+secret in the fragment whose address leaks as a referrer. Server and service worker take the headers from the
+same table (`packages/core/src/headers/security-headers.ts`).
 
-Who sets them:
-
-- **The server**, when it serves the built web app itself (`KENNWORT_WEB_ROOT=<path to
-  apps/web/dist>`): every file of the build and every page of the app (every path without a file extension, such as
-  `/entries/…` or `/s/<id>`, gets `index.html`) with the app's headers. Its own
-  answers (`/api`, `/auth`, `/health`, errors and redirects too) get the same
-  headers, but the policy `default-src 'none'; frame-ancestors 'none'; sandbox`: opened as a
-  page, nothing runs in them. `/assets/…` (named by content) may stay in the cache for a year, everything
-  else, including `sw.js`, `release.json` and `release.sig`, only with `no-cache`.
-- **The service worker** sets the app's headers on every answer from its checked caches.
-  It stores only the checked bytes there, never the network's answers with their headers; without
-  this every page would run without a policy after installation. The headers are thus part of
-  `sw.js`, not of the release manifest: `release.json` names the files of the build, no
-  headers. It does not set HSTS, browsers accept that only from the network.
+- **The server** sets them when it serves the built web app itself
+  (`KENNWORT_WEB_ROOT=<path to apps/web/dist>`), on every file of the build and every page of the app (every
+  path without a file extension, such as `/entries/…` or `/s/<id>`, gets `index.html`). Its own answers
+  (`/api`, `/auth`, `/health`, errors and redirects too) get the same headers, but the policy
+  `default-src 'none'; frame-ancestors 'none'; sandbox`: opened as a page, nothing runs in them. `/assets/…`
+  (named by content) may stay in the cache for a year, everything else, including `sw.js`, `release.json` and
+  `release.sig`, only with `no-cache`.
+- **The service worker** sets them on every answer from its caches, which hold only the checked bytes, not the
+  network's headers. The headers are thus part of `sw.js`, not of the release manifest. It does not set HSTS,
+  browsers accept that only from the network.
 
 The app's policy, every directive with its reason:
 
@@ -2828,14 +2807,15 @@ The app's policy, every directive with its reason:
 | `frame-ancestors 'none'` | no foreign page puts the app in a frame (clickjacking) |
 | `upgrade-insecure-requests` | only behind https (`KENNWORT_PUBLIC_URL` with `https://`, in the service worker an https origin); over http on `localhost` (development, E2E) it would break every request |
 
-The camera of the QR scanner (K-306) needs no directive: its picture comes through `srcObject`, not an
-address. Saving (recovery kit, export) goes through a `blob:` link with `download`, which the
-policy does not govern.
+These need no directive: the camera of the QR scanner (K-306), whose picture comes through `srcObject`, not an
+address; saving (recovery kit, export) through a `blob:` link with `download`, which the policy does not
+govern; attached files ([P-29](#p-29-anhange)), which come from the API as encrypted chunks and never become a
+document: the app shows an image as pixels on a canvas and plain text as a text node.
 
-Not in the policy: `require-trusted-types-for 'script'`. Solid builds every template through
-`innerHTML` of a `<template>`, and the registration of the service worker passes a string;
-under Trusted Types the app renders nothing (tried with `e2e/csp.spec.ts`). A default policy
-that lets every string through would only pretend to protect.
+Not in the policy: `require-trusted-types-for 'script'`. Solid builds every template through `innerHTML` of a
+`<template>`, and the registration of the service worker passes a string; under Trusted Types the app renders
+nothing (tried with `e2e/csp.spec.ts`). A default policy that lets every string through would only pretend to
+protect.
 
 The other headers, on every answer:
 
@@ -2849,57 +2829,41 @@ The other headers, on every answer:
 | `Permissions-Policy` | everything forbidden except `camera=(self)` for the QR scanner, `clipboard-write=(self)` for copying and for clearing the clipboard (`clipboard-read` stays forbidden, the web app clears without reading and only in a user gesture), `autoplay=(self)` for the muted camera picture, which starts only after the camera has been allowed, often long after the click, and `publickey-credentials-get=(self)` and `-create=(self)` for unlocking with a passkey (K-707); a frame of another origin gets no WebAuthn |
 | `Strict-Transport-Security` | `max-age=31536000`, only if `KENNWORT_PUBLIC_URL` starts with `https://`; without `includeSubDomains`, because other hosts under the operator's domain may not have https |
 
-Answers of the server that the service worker passes on for a navigation (`/api`, `/auth`,
-see the steps above) it still turns into text with `Content-Security-Policy: sandbox`. Attached
-files ([P-29](#p-29-anhange)) come from the API as encrypted chunks and never become a document: the app shows an image as pixels on a
-canvas and plain text as a text node, so no `blob:` and no frame had to be allowed for them.
+**For operators.** The simplest way is for the server to serve the web app itself (`KENNWORT_WEB_ROOT`) and
+for the reverse proxy to pass everything on and set none of these headers a second time: two CSP headers both
+apply, and two `Strict-Transport-Security` are an error.
+[Installation](installation.md#caddy-und-die-sicherheits-kopfzeilen) shows this for Caddy with
+`docker/Caddyfile`.
 
-**For operators.** The simplest way is for the server to serve the web app itself
-(`KENNWORT_WEB_ROOT`) and for the reverse proxy to pass everything on to it unchanged, for example with Caddy:
+- With `KENNWORT_PUBLIC_URL=https://…` the server sets HSTS and `upgrade-insecure-requests` itself. Whoever
+  wants `includeSubDomains` or `preload` replaces HSTS in the proxy
+  (`header Strict-Transport-Security "max-age=31536000; includeSubDomains"`).
+- If the proxy serves the web app instead of the server, it must send exactly the headers of the tables above.
+  For this there is `docker/Caddyfile.static` (K-703); a test compares every value with the table in the code.
+- Vite's development server (port 5175) sends no policy, because it loads scripts and styles inline.
 
-```text
-kennwort.example.de {
-  reverse_proxy localhost:8100
-}
-```
-
-Caddy gets the certificate; with `KENNWORT_PUBLIC_URL=https://kennwort.example.de`
-and `KENNWORT_BEHIND_PROXY=true` the server sets HSTS and `upgrade-insecure-requests` itself. The proxy should
-not set the headers a second time: two CSP headers both apply, and two
-`Strict-Transport-Security` are an error. Whoever wants `includeSubDomains` or `preload` replaces
-HSTS in the proxy (`header Strict-Transport-Security "max-age=31536000; includeSubDomains"`). If
-the proxy serves the web app itself instead of the server, it must send exactly the headers of the table
-above; the installation (K-703) ships a ready-made configuration for this
-(`docker/Caddyfile.static`, a test compares every value with the table in the code; the
-default configuration `docker/Caddyfile` only passes things through and sets no header, see
-[Installation](installation.md)). Vite's development server
-(port 5175) sends no policy, because it loads scripts and styles inline; the E2E tests
-run against the server with the build and thus under the policy.
-
-This is checked in CI: a server test checks every header on `/`, a deep path, `/s/<id>`,
-the files of the build and the answers of the server (`apps/server/src/web/web.test.ts`), a
-Vitest checks the answers of the service worker, and `e2e/csp.spec.ts` (desktop and `@phone`) creates
-a company, writes an entry, unlocks again and opens a one-time link without a
-single violation (`securitypolicyviolation`) or console error occurring; an injected
-inline script does not run there. All other E2E tests run under the policy as well.
+Checked in CI: every header on `/`, a deep path, `/s/<id>`, the files of the build and the server's answers
+(`apps/server/src/web/web.test.ts`); the answers of the service worker (`apps/web/src/sw/worker.test.ts`); and
+`e2e/csp.spec.ts` (desktop and `@phone`), which creates a company, writes an entry, unlocks again and opens a
+one-time link without a single violation (`securitypolicyviolation`) or console error, while an injected
+inline script does not run. All other E2E tests run against the build and thus under the policy too.
 
 Residual risk:
 
-- The policy comes from the server and, after installation, from `sw.js`, so from the same source as
-  the code; it does not help against a malicious server (see above, P-16).
-- Without Trusted Types the browser does not check what ends up in `innerHTML`. The app never sets the
-  user's text as HTML (Solid writes text as text nodes); but a mistake there would be caught by
-  `script-src 'self'`, not by Trusted Types.
-- Firefox and Safari know the `Permissions-Policy` only in part; there, what the browser allows on
-  its own applies.
-- The first request over http, before HSTS applies, is unprotected as long as the domain is not in the
-  preload list.
+- The policy comes from the server and, after installation, from `sw.js`, so from the same source as the code;
+  it does not help against a malicious server.
+- Without Trusted Types the browser does not check what ends up in `innerHTML`. The app never sets the user's
+  text as HTML (Solid writes text as text nodes); a mistake there would be caught by `script-src 'self'`.
+- Firefox and Safari know the `Permissions-Policy` only in part; there, what the browser allows on its own
+  applies.
+- The first request over http, before HSTS applies, is unprotected as long as the domain is not in the preload
+  list.
 
 #### Rebuilding and comparing (K-408) { #nachbauen-und-vergleichen-k-408 }
 
-The build is reproducible: the same commit gives the same files byte for byte, no matter when, in
-which folder, in which time zone and with which locale. So anyone can check, without trusting the
-server or us, whether a signed release comes from the public source code:
+The same commit gives the same files byte for byte, no matter when, in which folder, in which time zone and
+with which locale. So anyone can check, without trusting the server or us, whether a signed release comes from
+the public source code:
 
 ```sh
 git clone https://github.com/Speicherstadt/kennwort && cd kennwort
@@ -2909,14 +2873,13 @@ curl -o published.json https://<server>/release.json
 bun run reproducible --release published.json
 ```
 
-`bun run reproducible` builds twice from a clean state, the second time with `TZ` and `LC_ALL`
-set to other values, hashes every file with SHA-256 and aborts with the list of differing files,
-for text with the first differing line. With `--release` it then compares the web app with
-a published `release.json`: `version` and the hash of every file. `sequence` and the
-signature are left out here, because the rebuild signs with the test key. Whoever wants to check the signature
-itself takes `release.sig` and the public release key (F-03, purpose
-`release`). `version` is the hash over the lines `<sha256>  <path>` in sorted order,
-the same format as the output of `sha256sum`.
+`bun run reproducible` builds twice from a clean state, the second time with other values for `TZ` and
+`LC_ALL`, hashes every file with SHA-256 and aborts with the list of differing files, for text with the first
+differing line. With `--release` it then compares the web app with a published `release.json`: `version` and
+the hash of every file, but not `sequence` and the signature, because the rebuild signs with the test key.
+Whoever wants to check the signature itself takes `release.sig` and the public release key (F-03, purpose
+`release`). `version` is the hash over the lines `<sha256>  <path>` in sorted order, the format of
+`sha256sum`.
 
 Everything that `bun run build` builds is compared:
 
@@ -2926,16 +2889,15 @@ Everything that `bun run build` builds is compared:
 | `apps/extension/dist/chrome`, `firefox`, `safari` | yes (the build makes no ZIP files; packaging for the stores is done by hand) |
 | `apps/server/dist/kennwort-server` (`bun build --compile`) | yes, with the same Bun version and platform; the binary contains Bun's runtime |
 
-What else could vary from build to build is ruled out: the sequence number comes from the
-commit's history instead of the clock, Ed25519 signs without randomness (RFC 8032), so the same manifest with the same
-key gives the same `release.sig`; `release.json` sorts the files, Vite and Bun
-name files by their content and write no absolute paths and no build time. In the `unit` job, after `bun run build`, CI builds
-a second time and compares (`bun run reproducible --reuse`); a
-build that deviates from it does not get onto `main`.
+What else could vary is ruled out: the sequence number comes from the history instead of the clock; Ed25519
+signs without randomness (RFC 8032), so the same manifest and key give the same `release.sig`; `release.json`
+sorts the files; Vite and Bun name files by their content and write no absolute paths and no build time. In
+the `unit` job, CI builds a second time and compares (`bun run reproducible --reuse`); a build that deviates
+does not get onto `main`.
 
-Residual risk: the rebuild proves that the source code of this commit gives exactly these files, not
-that the source code and its dependencies (`bun.lock`) are benign; the
-checks under “Dependencies” above and an audit help against that.
+Residual risk: the rebuild proves that the source code of this commit gives exactly these files, not that the
+source code and its dependencies (`bun.lock`) are benign; the checks under “Dependencies” above and an audit
+help against that.
 
 **Defends against:** E-22, E-17.
 
