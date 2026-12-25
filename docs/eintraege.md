@@ -236,6 +236,10 @@ delete the one you no longer need.
 
 If someone else changes the entry in the old vault while you are moving it, that change
 is lost with the deletion. An entry with files is checked for that once more after its files are uploaded.
+If someone else, or you on another device, deletes the entry there for good or
+moves it to another vault at that moment, Kennwort takes your copy back out of the new vault and the dialog
+says so. If it cannot take the copy back for certain, it leaves the copy there and names it: check
+whether you want to keep it.
 
 ### Several entries at once { #mehrere-eintrage-auf-einmal }
 

@@ -23,6 +23,7 @@ import {
   pull,
   type Refused,
   recordOpener,
+  type Settled,
   type SyncContext,
   type SyncServer,
   sync,
@@ -78,15 +79,24 @@ export type SyncChange = (
   change: (device: Device) => Device,
 ) => Promise<{ ok: true; value: Device } | { ok: false; error: SaveError }>;
 /**
- * Queues a change to several entries in one sync; gives the device, the entries still queued and
- * the limit of the server that kept one of them queued, if any (#181)
+ * Queues a change to several entries in one sync; gives the device, the entries still queued, those
+ * whose change ended without a write (Settled) and the limit of the server that kept one of them
+ * queued, if any (#181)
  */
 export type SyncEntries = (
   vaultIdText: string,
   entryIds: readonly Uint8Array[],
   change: (device: Device) => Device,
 ) => Promise<
-  | { ok: true; value: { device: Device; unsaved: Uint8Array[]; limit?: PushRefusal } }
+  | {
+      ok: true;
+      value: {
+        device: Device;
+        unsaved: Uint8Array[];
+        settled: readonly Settled[];
+        limit?: PushRefusal;
+      };
+    }
   | { ok: false; error: SaveError }
 >;
 
@@ -245,10 +255,10 @@ const entrySyncs = (deps: {
     if (state.vault.log.rotationDue) return { ok: false, error: "rotation-due" };
     const done = await syncDevice(state, change);
     if (typeof done === "string") return { ok: false, error: done };
-    const { device, limit } = done.synced;
+    const { device, limit, settled = [] } = done.synced;
     const queued = new Set(device.queue.map((op) => idKey(op.entryId)));
     const unsaved = entryIds.filter((id) => queued.has(idKey(id)));
-    return { ok: true, value: { device, unsaved, ...(limit ? { limit } : {}) } };
+    return { ok: true, value: { device, unsaved, settled, ...(limit ? { limit } : {}) } };
   };
 
   /** Queues a change to one entry and syncs it at once; it stays queued if the server failed */

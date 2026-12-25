@@ -68,7 +68,7 @@ it("brings everything, the marks under the files' new IDs, and no files removed 
         );
         const synced: Device = { known: new Map<string, Known>([...known, ...stored]), queue: [] };
         devices.set(vault, synced);
-        return { ok: true, value: { device: synced, unsaved: [] } };
+        return { ok: true, value: { device: synced, unsaved: [], settled: [] } };
       },
       end: async () => "ended",
     },

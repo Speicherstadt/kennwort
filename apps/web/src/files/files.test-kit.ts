@@ -31,6 +31,8 @@ export const officeServer = (accountId: Uint8Array) => {
     meanwhile: undefined as (() => Promise<void>) | undefined,
     /** Whether the answer to a request the server has carried out gets lost on the way */
     lost: undefined as (() => boolean) | undefined,
+    /** What comes back for a tombstone the server has stored, in place of its yes */
+    deleted: undefined as (() => ReturnType<SyncServer["push"]>) | undefined,
     /** Uploads no entry names yet: the server takes 20 at a time from an account (P-29) */
     open: new Set<string>(),
     /** What a server that means harm hands out for a chunk instead; nothing for a file it dropped */
@@ -70,7 +72,8 @@ export const officeServer = (accountId: Uint8Array) => {
         for (const id of attachments ?? []) state.open.delete(encodeBytes(id));
         if (missing) return { ok: false, missing: missing.map((m) => Buffer.from(m, "base64url")) };
         if (ended) gone.add(`${key}/${entryId}`);
-        return answered(await memory.push(record));
+        const stored = await memory.push(record);
+        return ended && state.deleted ? state.deleted() : answered(stored);
       },
       versions: async (entryId) => memory.versions(entryId),
     };

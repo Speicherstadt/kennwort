@@ -27,7 +27,8 @@ import type { SaveError, SyncEntries, VaultState } from "./entry-store.ts";
 /**
  * unreachable: no answer, also when the app locked. no-room: the company's storage for files, or
  * the uploads at one time. unreadable: a file that is gone, damaged or changed. changed: someone
- * else wrote the entry meanwhile. target-changed: someone changed, restored or deleted what had
+ * else wrote the entry meanwhile. gone: someone else, or another device, moved it or deleted it for
+ * good meanwhile. target-changed: someone changed, restored or deleted what had
  * arrived in the target. stopped: the person ended it
  */
 export type FileMoveError =
@@ -35,6 +36,7 @@ export type FileMoveError =
   | "no-room"
   | "unreadable"
   | "changed"
+  | "gone"
   | "target-changed"
   | "not-saved"
   | "stopped";
@@ -75,10 +77,13 @@ type Deps = {
   update: (vaultIdText: string, change: (state: VaultState) => VaultState) => void;
   pullNow: (state: VaultState) => Promise<Pulled | undefined>;
   /** Ends the old entry if it is still the one that was moved; changed: it certainly is not */
-  end: (entry: MovingEntry) => Promise<"ended" | "changed" | "open">;
+  end: (entry: MovingEntry) => Promise<"ended" | "changed" | "gone" | "open" | "unsure">;
 };
-/** open: whole in the target, and the old vault did not say that it deleted the entry */
-export type Arrival = "ended" | "open" | { error: FileMoveError; copy?: LeftCopy };
+/**
+ * open: whole in the target, and the old vault did not say that it deleted the entry. unsure: it is
+ * deleted there, by this device or by someone else
+ */
+export type Arrival = "ended" | "open" | "unsure" | { error: FileMoveError; copy?: LeftCopy };
 
 const knownOf = (state: VaultState | undefined, entryId: Uint8Array) =>
   state?.device.known.get(idKey(entryId));
@@ -131,6 +136,7 @@ const checkSource = async (deps: Deps, from: string, entry: MovingEntry) => {
   const before = deps.current(from);
   if (!before || !(await deps.pullNow(before))) return "unreachable";
   const now = deps.current(from);
+  if (knownOf(now, entry.entryId)?.gone) return "gone";
   return knownOf(now, entry.entryId)?.version === entry.version &&
     queuedOf(now, entry.entryId) === entry.queued
     ? undefined
@@ -238,8 +244,8 @@ export const moveWithFiles = async (
   };
   const failed = await arrive();
   const ended = failed ? undefined : await deps.end(entry);
-  if (ended && ended !== "changed") return ended;
+  if (ended && ended !== "changed" && ended !== "gone") return ended;
   await files.drop(target, open).catch(() => {});
   const copy = await arriving.clear();
-  return { error: failed ?? "changed", ...(copy && { copy }) };
+  return { error: failed ?? ended ?? "changed", ...(copy && { copy }) };
 };

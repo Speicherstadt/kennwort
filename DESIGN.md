@@ -109,8 +109,8 @@ noch einmal fragt). Wer nur liest, sieht auch den Papierkorb nicht.
 **Eintrag verschieben**: ein Dialog `md` mit dem Titel des Eintrags (oder „N Einträge
 verschieben“), einem Satz dazu, was Verschieben heißt, der Auswahl „Ziel-Tresor“ und „Verschieben“
 als Hauptaktion; nicht `destructive`, der Eintrag bleibt erhalten. Gelingt nur ein Teil, nennt der
-Dialog statt der Auswahl die Einträge, die jetzt in beiden Tresoren stehen oder nicht verschoben
-sind (`role="status"`), mit „Schließen“; blieb ein Eintrag wegen seiner Dateien stehen, sagt ein Satz je Grund
+Dialog statt der Auswahl die Einträge, die jetzt in beiden Tresoren stehen, nicht verschoben
+sind oder im alten Tresor inzwischen fehlten (`role="status"`), mit „Schließen“; blieb ein Eintrag wegen seiner Dateien stehen, sagt ein Satz je Grund
 warum. Solange Dateien mitgehen, steht der Name der aktuellen über den Knöpfen; „Abbrechen“, Esc und × beenden das, und
 der Dialog bleibt mit „Wird abgebrochen“, bis er weiß, ob im Ziel etwas liegen blieb. Dann nennt er Tresor und Eintrag. Gelingt nichts, bleibt die Auswahl mit dem Grund darunter.
 

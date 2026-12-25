@@ -17,6 +17,11 @@ import { type Office, router } from "./files.test-kit.ts";
 // by the network and by a colleague. Whatever happens, the entry is whole in one of the vaults, no
 // change of the colleague is lost, and what is left of it in the target the person is told
 const COUNT = 11;
+/** As many files, disturbed from this request on: uploads of the first round are alike */
+type Phases = { count: number; from: number };
+const MANY: Phases = { count: COUNT, from: 25 };
+const FEW: Phases = { count: 2, from: 0 };
+const NONE: Phases = { count: 0, from: 0 };
 const password = (content: EntryContent) =>
   content.fields.find((field) => field.id === "password")?.value;
 
@@ -48,11 +53,11 @@ const expectNothingLost = async (o: Office, names: string[], moved: Moved, at: s
 const atEveryRequest = async (
   disturb: (o: Office, colleague: Office["store"], n: number) => Promise<void> | void,
   check: (o: Office, names: string[], moved: Moved, at: string) => Promise<unknown>,
+  { count, from } = MANY,
 ) => {
   const every = { count: 0 };
-  // Uploads of the first round are alike: every request from the last of them on counts
-  for (let n = 25; ; n++) {
-    const { o, names } = await manyFiles(COUNT);
+  for (let n = from; ; n++) {
+    const { o, names } = await manyFiles(count);
     const colleague = await o.open();
     flush();
     const seen = { requests: 0, inside: false };
@@ -70,7 +75,7 @@ const atEveryRequest = async (
     every.count++;
     await check(o, names, moved, `request ${n}`);
   }
-  expect(every.count).toBeGreaterThan(8);
+  expect(every.count).toBeGreaterThan(3);
 };
 /** The colleague's list is as new as the server's */
 const fresh = async (o: Office, store: Office["store"]) => {
@@ -84,20 +89,40 @@ const copyIn = (o: Office, store: Office["store"]) =>
   [...store.trashed(), ...store.entries()].find((e) => e.vaultIdText === o.books);
 
 describe("a move of many files, disturbed at every request", () => {
-  it("loses nothing when the network goes, and comes back or not", {
-    timeout: 60_000,
-  }, async () => {
-    await atEveryRequest((o) => {
-      o.state.down = true;
-    }, expectNothingLost);
-    await atEveryRequest((o) => {
-      const once = { left: 1 };
-      o.state.lost = () => once.left-- > 0;
-    }, expectNothingLost);
-    await atEveryRequest((o) => {
-      o.state.lost = () => true;
-    }, expectNothingLost);
-  });
+  it.each([
+    ["many", MANY],
+    // The very first request fails the whole move before it begins
+    ["few", { ...FEW, from: 1 }],
+  ])(
+    "loses nothing when the network goes, and comes back or not, with %s files",
+    {
+      timeout: 60_000,
+    },
+    async (_name, phases) => {
+      await atEveryRequest(
+        (o) => {
+          o.state.down = true;
+        },
+        expectNothingLost,
+        phases,
+      );
+      await atEveryRequest(
+        (o) => {
+          const once = { left: 1 };
+          o.state.lost = () => once.left-- > 0;
+        },
+        expectNothingLost,
+        phases,
+      );
+      await atEveryRequest(
+        (o) => {
+          o.state.lost = () => true;
+        },
+        expectNothingLost,
+        phases,
+      );
+    },
+  );
 
   it("loses nothing when a colleague deletes the copy for good", { timeout: 60_000 }, async () => {
     const hit = { count: 0 };
@@ -147,6 +172,98 @@ describe("a move of many files, disturbed at every request", () => {
     );
     expect(saved.size).toBeGreaterThan(8);
   });
+});
+
+/** Whether the person hears that something of the entry may be in the target, or in both vaults */
+const told = (moved: Moved) =>
+  moved.filesLeft?.[0]?.copy !== undefined || moved.notDeleted.length + moved.goneKept.length > 0;
+
+describe("a move whose old entry another device ends meanwhile", () => {
+  it.each([
+    ["few", FEW],
+    ["no", NONE],
+  ])(
+    "leaves one entry when it moves it too, or names both, with %s files",
+    {
+      timeout: 60_000,
+    },
+    async (_name, phases) => {
+      const both = { gone: 0 };
+      await atEveryRequest(
+        async (o, colleague) => {
+          await fresh(o, colleague);
+          await colleague.moveEntries(o.buero, [o.entryId], o.books, carrier(o));
+        },
+        async (o, names, moved, at) => {
+          const { entries, trashed } = await found(o);
+          const all = [...entries, ...trashed];
+          expect(all.length, at).toBeGreaterThan(0);
+          if (all.length > 1) expect(told(moved), at).toBe(true);
+          both.gone += moved.gone.length;
+          if (moved.gone.length > 0) expect(all.length, at).toBe(1);
+          const whole = entries.filter((e) => password(e.content) !== undefined);
+          for (const entry of whole) await expectWhole(o, entry, names, at);
+        },
+        phases,
+      );
+      expect(both.gone).toBeGreaterThan(0);
+    },
+  );
+
+  it.each([
+    ["few", FEW],
+    ["no", NONE],
+  ])(
+    "lets nothing deleted for good live on unnamed, with %s files",
+    {
+      timeout: 60_000,
+    },
+    async (_name, phases) => {
+      const all = { gone: 0 };
+      const deleted = new Set<Office>();
+      await atEveryRequest(
+        async (o, colleague) => {
+          await fresh(o, colleague);
+          if (!colleague.entries().some((e) => e.idText === o.entryId)) return;
+          expect((await colleague.purgeEntry(o.buero, o.entryId)).ok).toBe(true);
+          deleted.add(o);
+        },
+        async (o, _names, moved, at) => {
+          const { entries, trashed } = await found(o);
+          const left = entries.length + trashed.length;
+          if (left > 0 && deleted.has(o)) expect(told(moved), at).toBe(true);
+          if (moved.gone.length > 0) expect(left, at).toBe(0);
+          all.gone += moved.gone.length;
+        },
+        phases,
+      );
+      expect(all.gone).toBeGreaterThan(0);
+    },
+  );
+});
+
+describe("a tombstone that may be this device's own", () => {
+  it.each([2, 0])(
+    "attack: never costs the only copy when its answer is lost or a conflict, with %i files",
+    async (count) => {
+      const conflict = async () => ({ ok: false as const, current: undefined });
+      /** The app hears of its own tombstone over the live channel, not from the answer */
+      const heard = (o: Office) => async () => {
+        await o.store.pullVault(o.buero);
+        throw new TypeError("Failed to fetch");
+      };
+      for (const instead of [() => conflict, heard]) {
+        const { o, names } = await manyFiles(count);
+        o.state.deleted = instead(o);
+        const moved = await move(o, carrier(o));
+        o.state.deleted = undefined;
+        const { entries } = await found(o);
+        expect(entries.map((e) => e.vault)).toEqual([o.books]);
+        for (const entry of entries) await expectWhole(o, entry, names);
+        expect([moved.moved.length, moved.gone.length, told(moved)]).toEqual([1, 0, true]);
+      }
+    },
+  );
 });
 
 describe("a move of many files that ends early", () => {

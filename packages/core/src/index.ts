@@ -326,6 +326,7 @@ export {
   type Refused,
   rekey,
   rotateEntries,
+  type Settled,
   type SyncContext,
   sync,
 } from "./sync/device.ts";
