@@ -183,6 +183,29 @@ describe("a reference with IDs", () => {
   });
 });
 
+describe("a name that is written like an ID", () => {
+  // 22 letters, the last one g: counts as an ID, though Anna meant the title or the name
+  const NAME = "Heizungsanlagenwartung";
+
+  it.each([
+    [`kennwort://Büro/${NAME}/password`, "Einträge: mit kennwort search"],
+    [`kennwort://${NAME}/DATEV/password`, "Tresore: in der Adresse des Tresors in der Web-App"],
+  ])("is explained when nothing has this ID: %s", async (reference, help) => {
+    const ran = await running(["--yes", "--", "psql"], {
+      env: { A: reference },
+      entries: [{ ...datev, title: NAME }],
+      vaultNames: new Map([
+        ["v-buero", "Büro"],
+        ["v-x", NAME],
+      ]),
+    });
+    expect(ran.code).toBe(4);
+    expect(ran.started).toEqual([]);
+    expect(ran.err.slice(1)).toEqual([expect.stringContaining(`als ID gelesen: ${NAME}`)]);
+    expect(ran.err[1]).toContain(help);
+  });
+});
+
 describe("kennwort run starts nothing", () => {
   it.each([
     [

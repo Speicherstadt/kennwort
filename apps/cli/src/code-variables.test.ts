@@ -19,6 +19,7 @@ describe("variables whose value is run as code", () => {
     "GIT_SSH_COMMAND",
     "GIT_CONFIG_KEY_0",
     "EDITOR",
+    "MANPAGER",
     "npm_config_script_shell",
     "NPM_CONFIG_USERCONFIG",
     "GNUMAKEFLAGS",
