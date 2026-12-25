@@ -11,7 +11,7 @@ import { type Browser, type BrowserContext, expect, type Page, test } from "@pla
 import { newDevice, PASSPHRASE, setUpCompany, unlock } from "../account.ts";
 import { addEntry } from "../entries.ts";
 import { launchExtension, openPopup } from "../extension.ts";
-import { connectPopup, settle } from "./capture.ts";
+import { addWifi, connectPopup, settle } from "./capture.ts";
 
 const root = join(import.meta.dirname, "..", "..");
 const images = join(root, "apps", "extension", "store", "images");
@@ -28,7 +28,8 @@ const TEXTS = {
   de: {
     locale: "de-DE",
     portal: "Großhandel Portal",
-    others: ["Hausbank", "Buchhaltung", "Büro-WLAN"],
+    others: ["Hausbank", "Buchhaltung"],
+    wifi: "Büro-WLAN",
     title: "Kundenportal",
     lead: "Bestellungen, Lieferscheine und Rechnungen",
     username: "Benutzername",
@@ -42,7 +43,8 @@ const TEXTS = {
   en: {
     locale: "en-US",
     portal: "Wholesale portal",
-    others: ["Bank", "Accounting", "Office Wi-Fi"],
+    others: ["Bank", "Accounting"],
+    wifi: "Office Wi-Fi",
     title: "Customer portal",
     lead: "Orders, delivery notes and invoices",
     username: "Username",
@@ -107,6 +109,7 @@ const setUp = async (browser: Browser, t: Texts) => {
       username: "weber-haustechnik",
       password: `Rohr-Ventil-${index}!`,
     });
+  await addWifi(web, { title: t.wifi, ssid: "Weber-Buero", password: "Heizung-Wasser-Licht-42" });
   await web.context().close();
   const { accountId } = JSON.parse(owner.device) as { accountId: string };
   return { accountId, secretKey: owner.secretKey };
