@@ -55,7 +55,8 @@ export const PolicySection = (props: { session: Session; api: PolicyDeps; canEdi
     setBusy(false);
     setStatus(saved ? "saved" : "failed");
     await client.invalidateQueries({ queryKey: queryKeys.policy });
-    if (saved) setTyped((now) => (Number(now) === value ? undefined : now));
+    // Not loaded again, the field would fall back to the old time next to "saved"
+    if (saved && loaded.data?.ok) setTyped((now) => (Number(now) === value ? undefined : now));
   };
   return (
     <section aria-labelledby="policy-title" class={panelClass}>

@@ -1,6 +1,7 @@
 import {
   applyPolicy,
   loadPolicy,
+  type PolicyAccount,
   type PolicyDeps,
   saveLockTime,
 } from "@kennwort/client/policy/policy.ts";
@@ -114,6 +115,26 @@ describe("applyPolicy", () => {
     expect(j.scheduled.at(-1)).toBe(60_000);
     j.session.touch();
     expect(j.scheduled.at(-1)).toBe(60_000);
+  });
+
+  it("does not bring one account's newer policy to the next account on the device", async () => {
+    const j = await jonas();
+    const s = companyServer(j, signed(j.root, 5, 60));
+    let current = j.opened;
+    const set: number[] = [];
+    const session: PolicyAccount = {
+      opened: () => current,
+      setLockAfter: (ms) => set.push(ms),
+      updateState: async () => ({ ok: false, error: "unreachable" }),
+    };
+    await applyPolicy(s.api, session);
+    current = {
+      ...j.opened,
+      accountId: new Uint8Array(16).fill(9),
+      state: { ...j.opened.state, policy: 0, policyLock: 2 },
+    };
+    await applyPolicy({ ...s.api, company: async () => undefined }, session);
+    expect(set).toEqual([60 * 60_000, 2 * 60_000]);
   });
 
   it("keeps ten minutes while the company has no policy", async () => {

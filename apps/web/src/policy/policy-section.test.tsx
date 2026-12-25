@@ -27,11 +27,13 @@ const show = async (canEdit: boolean, policy: (root: Uint8Array) => Policy | nul
   const s = server(c, []);
   const saved: Policy[] = [];
   let gate = Promise.resolve();
+  let answersAfterSave = Number.POSITIVE_INFINITY;
   let served = policy(c.opened.state.rootSecretKey ?? new Uint8Array());
   const api = {
     ...s.api,
     company: async () => {
       await gate;
+      if (saved.length > 0 && answersAfterSave-- <= 0) return undefined;
       return {
         id: COMPANY,
         rootPublicKey: c.rootPublicKey,
@@ -63,7 +65,32 @@ const show = async (canEdit: boolean, policy: (root: Uint8Array) => Policy | nul
     await settle();
     return answer.resolve;
   };
-  return { root, saved, reload };
+  /** The server saves the next policy, applies it, and then no longer answers which is in force */
+  const awayAfterSave = () => {
+    answersAfterSave = 1;
+  };
+  /** Another device saved a policy */
+  const serve = (next: Policy) => {
+    served = next;
+  };
+  return { root, saved, reload, awayAfterSave, serve, rootKey: c.opened.state.rootSecretKey };
+};
+
+const enter = (root: HTMLElement, value: string) => {
+  const field = root.querySelector<HTMLInputElement>("input[type=number]");
+  if (!field) throw new Error("no field");
+  field.value = value;
+  field.dispatchEvent(new Event("input", { bubbles: true }));
+  flush();
+  return field;
+};
+const submit = (root: HTMLElement) =>
+  root
+    .querySelector("form")
+    ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+const loadedAgain = async () => {
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  await settle();
 };
 
 describe("PolicySection", () => {
@@ -117,6 +144,35 @@ describe("PolicySection", () => {
     await settle();
     expect(saved.map((p) => p.lockAfterMinutes)).toEqual([1]);
     expect(field.value).toBe("1");
+  });
+
+  it("keeps the saved time in the field when the policy does not load again", async () => {
+    const { root, saved, awayAfterSave } = await show(true);
+    const field = enter(root, "1");
+    awayAfterSave();
+    submit(root);
+    await loadedAgain();
+    expect(saved.map((p) => p.lockAfterMinutes)).toEqual([1]);
+    expect(field.value).toBe("1");
+  });
+
+  it("shows the time another device set once its own is saved", async () => {
+    const { root, saved, serve, reload, rootKey } = await show(true);
+    const field = enter(root, "3");
+    submit(root);
+    await loadedAgain();
+    if (!rootKey || !saved[0]) throw new Error("not saved");
+    serve(
+      signPolicy(rootKey, {
+        companyId: bytes(16).parse(COMPANY),
+        version: 2,
+        lockAfterMinutes: 7,
+        companyRecovery: { enabled: false },
+      }),
+    );
+    (await reload())();
+    await loadedAgain();
+    expect(field.value).toBe("7");
   });
 
   it("saves nothing outside one to sixty minutes", async () => {
