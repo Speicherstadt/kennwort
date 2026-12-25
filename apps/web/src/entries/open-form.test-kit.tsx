@@ -28,7 +28,7 @@ export const TOTP = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
 export const router: EntryContent = {
   type: "login",
   title: "Router",
-  tags: ["Büro"],
+  tags: ["Büro"], // i18n-ignore: test data
   favorite: false,
   history: [],
   // Written on a device in English: opening the form in German changes no name
@@ -36,7 +36,7 @@ export const router: EntryContent = {
     { id: "username", name: "Username", value: "admin", kind: "text" },
     { id: "password", name: "Password", value: "alt-1", kind: "secret" },
     { id: "website", name: "Website", value: "https://r.example ", kind: "url" },
-    { id: "c-note", name: "Hinweis", value: "Keller", kind: "note" },
+    { id: "c-note", name: "Hinweis", value: "Keller", kind: "note" }, // i18n-ignore: test data
   ],
 };
 export const withValues = (values: Record<string, string>, more: Partial<EntryContent> = {}) => ({
@@ -96,7 +96,7 @@ export const formOpen = async (first: EntryContent = router) => {
   setLocale("de", { reload: false });
   const w = await jonasWithVaults();
   const { session } = w.c;
-  const vault = await newVault(w.api, session, "Büro");
+  const vault = await newVault(w.api, session, "Büro"); // i18n-ignore: test data
   const books = await newVault(w.api, session, "Buchhaltung");
   const loaded = await loadVaults(w.api, session);
   if (!vault.ok || !books.ok || !loaded.ok) throw new Error("no vault");
