@@ -17,7 +17,7 @@
 import { EXPIRES_FIELD, isDay, utcDayOf } from "../expiry.ts";
 import { err } from "../result.ts";
 import { fromBase64 } from "./base64.ts";
-import { custom, type DraftField, known, login } from "./entry.ts";
+import { custom, type DraftField, historyTime, known, login } from "./entry.ts";
 import { type FoundFile, fileField, withFiles } from "./files.ts";
 import { gunzip } from "./gunzip.ts";
 import { decodeText } from "./text.ts";
@@ -82,7 +82,7 @@ const historyOf = (entry: XmlElement, current: string) =>
     .map((old) => ({
       fieldId: "password",
       value: stringValue(stringsOf(old), "Password"),
-      replacedAt: timeOf(childText(child(old, "Times"), "LastModificationTime")),
+      replacedAt: historyTime(timeOf(childText(child(old, "Times"), "LastModificationTime"))),
     }))
     .filter((old) => old.value !== "" && old.value !== current);
 

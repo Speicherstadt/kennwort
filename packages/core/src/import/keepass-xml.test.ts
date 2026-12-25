@@ -27,7 +27,7 @@ describe("KeePass XML (K-502)", () => {
         ],
         tags: ["Bank", "Büro"],
         history: [
-          ["password", "Sp@rkasse-2025!", 1762157700000],
+          ["password", "Sp@rkasse-2025!", 1762157700],
           ["password", "Sp@rkasse-2024!", 0],
         ],
       },
@@ -113,10 +113,10 @@ describe("KeePass XML (K-502)", () => {
     </Entry></Group></Root></KeePassFile>`;
     const result = parseKeePassXml(xml);
     expect(result.ok && result.value[0]?.content.history.map((h) => h.replacedAt)).toEqual([
-      1_762_157_700_000,
-      1_762_157_701_000,
+      1_762_157_700,
+      1_762_157_701,
       0,
-      (Number(BigInt(1_700_000_000 + 62_135_596_800) & 0xffffffffffffn) - 62_135_596_800) * 1000,
+      Number(BigInt(1_700_000_000 + 62_135_596_800) & 0xffffffffffffn) - 62_135_596_800,
       0,
     ]);
   });
