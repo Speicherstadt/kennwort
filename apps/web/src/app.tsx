@@ -11,6 +11,7 @@ import { getLocale, type Locale, setLocale } from "@kennwort/ui";
 import type { JSX } from "@solidjs/web";
 import { QueryClientProvider } from "@tanstack/solid-query";
 import { createMemo, createSignal, Match, onSettled, Show, Switch, untrack } from "solid-js";
+import { InvitePage } from "./account/invite-page.tsx";
 import { renewPage } from "./account/renew-route.tsx";
 import { readDeviceLink, UnlockPage, WelcomePage } from "./account/unlock-page.tsx";
 import {
@@ -46,12 +47,11 @@ import { createNotifications } from "./notifications/notifications-wiring.tsx";
 import type { LocalCopy } from "./offline/local-copy.ts";
 import { OfflineNotice } from "./offline/offline-notice.tsx";
 import { createOfflineView } from "./offline/offline-view.ts";
+import { OidcPage } from "./oidc/oidc-page.tsx";
 import { createOidcName } from "./oidc/sign-in-button.tsx";
 import {
   AddDevicePage,
   CompaniesPage,
-  InvitePage,
-  OidcPage,
   PairPage,
   PassphrasePage,
   RecoverCompanyPage,
