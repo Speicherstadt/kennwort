@@ -163,7 +163,7 @@ export const BiometricSection = (props: { biometric: BiometricUnlock }) => {
     else setError(turnOnErrorText(result.error));
   };
   return (
-    <Show when={usable() && usable() !== "unsupported"}>
+    <Show when={on() || (usable() && usable() !== "unsupported")}>
       <section aria-labelledby="biometric-title" class={panelClass}>
         <h2 id="biometric-title" class={panelTitleClass}>
           {m.biometric_title()}

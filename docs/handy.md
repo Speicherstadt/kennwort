@@ -239,14 +239,29 @@ phone.
 
 Fingerprint and face need a real phone with Android 11 or later, too. A person checks before a release:
 
-1. Turn it on, lock, and unlock with the finger; cancel once and type the passphrase instead.
+1. Turn it on, lock, and unlock with the finger; cancel once and type the passphrase instead. Lock again
+   and press the home button while Android's dialog is up: back in the app, it asks again or shows the
+   button, and the passphrase works.
 2. Tap with a finger the phone does not know until Android locks the sensor: the lock screen says so,
    and the passphrase works.
 3. Restart the phone: the passphrase is needed, then Android asks for the finger, then the finger unlocks.
-4. Enrol another finger in Android's settings: the lock screen says so, and it is off.
-5. Turn it on again, sign the phone out from another device: the finger no longer opens Kennwort.
-6. Turn it on again, open a sign-in form in another app, choose **Fill with Kennwort** and unlock with
+4. Enrol another finger in Android's settings: the lock screen says so, and it is off. Turn it on
+   again and remove all fingers and faces, then once more and switch off the screen lock: off both times.
+5. Turn it on again and off in the settings, lock: the app asks for the passphrase alone.
+6. Turn it on again, lock, and switch to flight mode: the finger opens the entries to read. Switch
+   flight mode off: within half a minute the app is online again.
+7. Lock, switch to flight mode, unlock with the finger, sign the phone out from another device and
+   switch flight mode off: the app locks within half a minute and says that the phone was signed out.
+   The finger no longer opens Kennwort.
+8. Turn it on again and change the passphrase, on the phone and once on another device: off both times,
+   and only the new passphrase unlocks.
+9. Turn it on again, open a sign-in form in another app, choose **Fill with Kennwort** and unlock with
    the finger.
+10. The 7 days: setting the phone's clock changes nothing, as the app counts the time since boot, and
+    that is worth trying: the finger still unlocks. To see the period end without waiting, build a debug APK with
+    `PASSPHRASE_EVERY_MS` in `apps/web/src/mobile/biometric.ts` set to a few minutes: it asks for the
+    passphrase after that. This checks the rule on the phone, not the number; a test checks the 7 days.
+    Otherwise leave the phone on for 7 days without typing the passphrase.
 
 ### iOS on a Mac { #ios-auf-einem-mac }
 

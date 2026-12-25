@@ -29,7 +29,12 @@ import { constantTimeEqual, overwritten } from "@kennwort/crypto";
 import { m } from "@kennwort/ui";
 import { createSignal } from "solid-js";
 import type { DeviceAccount } from "../session/device.ts";
-import { type AccountCopy, keepAccount, withKeptState } from "../session/offline-unlock.ts";
+import {
+  type AccountCopy,
+  keepAccount,
+  withKeptState,
+  withServedState,
+} from "../session/offline-unlock.ts";
 import type { NativeBiometric, NativeError, NativeStatus } from "./biometric-native.ts";
 import {
   type BiometricRecord,
@@ -68,15 +73,23 @@ export type BiometricParts = {
   derive: Derive | undefined;
   opened: () => Opened | undefined;
   open: (value: Opened) => void;
+  setOpened: (value: Opened) => void;
+  lock: () => void;
   device: () => DeviceAccount | undefined;
 };
 /** The plugin, the calls to the server and this device's ID (P-04) */
 export type BiometricPlatform = { native: NativeBiometric; call: Call; deviceId: string };
 
+/** By its AK, an account the finger opened without the server: the session that waits for it */
+type Offline = WeakMap<Uint8Array, Pick<BiometricContent, "token" | "passphraseBox">>;
 type Boxed = Extract<BiometricRecord, { box: Uint8Array }>;
 
 const fail = (error: BiometricError) => ({ ok: false as const, error });
 const DONE = { ok: true as const };
+
+/** Whether the record is still the one read before a wait */
+const same = (a: BiometricRecord | undefined, b: BiometricRecord | undefined) =>
+  JSON.stringify(a) === JSON.stringify(b);
 
 /**
  * What the record is worth now. A key the Keystore destroyed counts before anything else: also
@@ -139,7 +152,7 @@ const createRecord = ({ native }: BiometricPlatform, { storage, device }: Biomet
     const record = own();
     const status = record && (await native.status(record.accountId));
     // Signed out, turned off or sealed anew while the plugin was asked: judge what is there now
-    if (JSON.stringify(record) !== JSON.stringify(own())) return refresh();
+    if (!same(record, own())) return refresh();
     const next = judge(record, status);
     if (record && next.state === "off" && next.reason) await end(next.reason);
     // The key stays until the passphrase, as the witness of a finger enrolled in between
@@ -162,13 +175,14 @@ const sealer =
     const { boot, elapsed: typed } = status;
     const aad = biometricAad({ accountId: opened.accountId, deviceId, boot, typed });
     const plain = biometricPlain(opened.accountKey, opened.token, wrapped);
+    const before = readBiometric(parts.storage);
     const sealed = await native.seal(accountId, aad, plain, {
       title: m.biometric_prompt_confirm(),
       cancel: m.biometric_prompt_cancel(),
     });
     plain.fill(0);
-    // Signed out meanwhile: the key just made goes too
-    if (parts.device()?.accountId !== accountId) {
+    // Signed out or turned off meanwhile: the key just made goes too
+    if (parts.device()?.accountId !== accountId || !same(before, readBiometric(parts.storage))) {
       await native.drop(accountId);
       return fail("locked");
     }
@@ -179,9 +193,15 @@ const sealer =
   };
 
 /** Opens the box with the finger and the account with what is in it */
-const unlocker = (platform: BiometricPlatform, parts: BiometricParts, records: Records) => {
-  const over = async (reason: OffReason) => {
-    await records.end(reason);
+const unlocker = (
+  platform: BiometricPlatform,
+  parts: BiometricParts,
+  records: Records,
+  openedOffline: Offline,
+) => {
+  /** Ends the box this was about, not one sealed after the passphrase meanwhile */
+  const over = async (record: Boxed, reason: OffReason) => {
+    if (same(record, records.own())) await records.end(reason);
     return fail("passphrase-needed");
   };
   const openBox = async (record: Boxed) => {
@@ -194,31 +214,36 @@ const unlocker = (platform: BiometricPlatform, parts: BiometricParts, records: R
       cancel: m.biometric_prompt_cancel(),
     });
     if (!plain.ok)
-      return plain.error === "invalidated" ? over("biometrics-changed") : fail(plain.error);
+      return plain.error === "invalidated" ? over(record, "biometrics-changed") : fail(plain.error);
     const content = readBiometricPlain(plain.value);
     plain.value.fill(0);
     return content.ok ? { ok: true as const, value: content.value } : fail("failed");
   };
   const openAccount = async (
-    accountId: string,
+    record: Boxed,
     { accountKey, token, passphraseBox }: BiometricContent,
   ): Promise<Outcome> => {
+    const { accountId } = record;
     const served = await storedWith(platform.call, token);
-    if (served === "signed-out") return over("signed-out");
+    if (served === "signed-out") return over(record, "signed-out");
     if (served === "failed") return fail("failed");
     const stored = served === "unreachable" ? await parts.copy?.keys(accountId) : served;
     if (!stored) return fail("unreachable");
     if (encodeBytes(stored.accountId) !== accountId) return fail("failed");
-    if (retiredBoxId(stored.unlock.passphrase) !== passphraseBox) return over("passphrase-changed");
+    if (retiredBoxId(stored.unlock.passphrase) !== passphraseBox)
+      return over(record, "passphrase-changed");
     const unlocked = unlockWithAccountKey(accountKey, stored);
     if (!unlocked.ok) return fail("failed");
     const merged = await withKeptState(parts.copy, stored.accountId, unlocked.value);
     // The state this device kept saw the served box replaced: the server plays it back (E-07)
-    if (playedBack(merged.state, stored)) return over("passphrase-changed");
+    if (playedBack(merged.state, stored)) return over(record, "passphrase-changed");
     if (parts.opened()) return fail("locked");
-    const opened = { ...merged, accountId: stored.accountId, token };
+    // Without the server there is no token yet, as after the passphrase: the app counts as offline
+    const online = stored === served;
+    const opened = { ...merged, accountId: stored.accountId, token: online ? token : "" };
+    if (!online) openedOffline.set(accountKey, { token, passphraseBox });
     parts.open(opened);
-    if (stored === served) void keepAccount(parts.copy, stored, opened);
+    if (online) void keepAccount(parts.copy, stored, opened);
     return DONE;
   };
   return async (): Promise<Outcome> => {
@@ -227,12 +252,52 @@ const unlocker = (platform: BiometricPlatform, parts: BiometricParts, records: R
     if (state !== "ready" || !record || !("box" in record)) return fail("passphrase-needed");
     const content = await openBox(record);
     if (!content.ok) return content;
-    const result = await openAccount(record.accountId, content.value);
+    const result = await openAccount(record, content.value);
     // AK is the open account's now, or it is overwritten
     if (!result.ok) content.value.accountKey.fill(0);
     return result;
   };
 };
+
+/**
+ * The account the finger opened from the offline copy, once the server answers again: its session
+ * goes on and its account state is merged in, as after the passphrase (reconnectWith, session.ts).
+ * A session or passphrase that ended elsewhere locks it, and key and box go. Undefined for an
+ * account that was opened another way
+ */
+const reconnecter =
+  (platform: BiometricPlatform, parts: BiometricParts, records: Records, openedOffline: Offline) =>
+  (): Promise<boolean> | undefined => {
+    const current = parts.opened();
+    const held = current && openedOffline.get(current.accountKey);
+    if (!held) return undefined;
+    const over = async (reason: OffReason) => {
+      const ended = records.end(reason);
+      parts.lock();
+      await ended;
+      return false;
+    };
+    const run = async () => {
+      const stored = await storedWith(platform.call, held.token);
+      // Locked or opened anew meanwhile: that account and its box are not these any more
+      if (parts.opened() !== current) return false;
+      if (stored === "signed-out") return over("signed-out");
+      if (typeof stored === "string") return false;
+      if (encodeBytes(stored.accountId) !== encodeBytes(current.accountId)) return false;
+      const state = withServedState(current, stored);
+      if (
+        retiredBoxId(stored.unlock.passphrase) !== held.passphraseBox ||
+        playedBack(state, stored)
+      )
+        return over("passphrase-changed");
+      const next = { ...current, token: held.token, state };
+      openedOffline.delete(current.accountKey);
+      parts.setOpened(next);
+      await keepAccount(parts.copy, stored, next);
+      return true;
+    };
+    return run();
+  };
 
 /** Turning on in the open account, after the passphrase was typed and checked */
 const turnerOn =
@@ -268,6 +333,7 @@ const turnerOn =
 export const connectBiometric = (platform: BiometricPlatform) => (parts: BiometricParts) => {
   const records = createRecord(platform, parts);
   const seal = sealer(platform, parts, records);
+  const openedOffline: Offline = new WeakMap();
   /**
    * The passphrase was typed: the server ended the session the box holds, so it goes, and a new one
    * follows with the finger. Without the server there is no session to seal yet
@@ -279,6 +345,9 @@ export const connectBiometric = (platform: BiometricPlatform) => (parts: Biometr
     // Another account on this device, or a reason the person has now seen
     if (record.accountId !== accountId || "off" in record) return records.end();
     const status = await platform.native.status(accountId);
+    // Turned off or signed out while the plugin was asked: it stays off
+    const now = readBiometric(parts.storage);
+    if (!now || "off" in now || now.accountId !== accountId) return;
     const { state } = judge({ accountId, wait: "unconfirmed" }, status);
     if (state === "off") return records.end("biometrics-changed");
     records.write({ accountId, wait: "unconfirmed" });
@@ -298,7 +367,8 @@ export const connectBiometric = (platform: BiometricPlatform) => (parts: Biometr
     turnOff: () => records.end(),
     /** The app turns it off: passphrase replaced, keys renewed; without a reason: signed out */
     end: records.end,
-    unlock: unlocker(platform, parts, records),
+    unlock: unlocker(platform, parts, records, openedOffline),
+    reconnect: reconnecter(platform, parts, records, openedOffline),
     passphraseTyped,
   };
 };

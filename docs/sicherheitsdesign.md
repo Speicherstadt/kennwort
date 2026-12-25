@@ -4361,7 +4361,9 @@ After the check the app takes AK and session token from the box and loads the ci
 token. No sign-in key is in the box: the biometric check continues the device's session, it cannot make a new
 one, nor change the passphrase. Key block, account state, the merging with the kept account state and
 the check for a replayed wrapped AK are the same as for every unlocking (P-03, E-07). If the server gives no
-answer, the app opens its offline copy with AK ([P-22](#p-22-offline-kopie)).
+answer, the app opens its offline copy with AK ([P-22](#p-22-offline-kopie)). It then counts as offline, as after the
+passphrase, until the server has taken the token: only then is the account state merged and written. If the server refuses the
+token, or the passphrase was changed elsewhere, the app locks, and key and box go.
 
 **When the passphrase is needed again.** The lock screen says which of these it is:
 

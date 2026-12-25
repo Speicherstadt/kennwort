@@ -210,6 +210,16 @@ describe("the settings", () => {
     expect(root.querySelector('[role="alert"]')?.textContent).toBe(m.error_wrong_passphrase());
   });
 
+  it("stays to turn off while it is on, even if Android no longer allows it", async () => {
+    const waiting = { state: "waiting", reason: "unavailable" } as const;
+    const { calls, toggle } = await section(waiting, undefined, "unsupported");
+    expect(toggle()?.checked).toBe(true);
+    expect(toggle()?.disabled).toBe(false);
+    toggle()?.click();
+    await settle();
+    expect(calls).toEqual(["turnOff"]);
+  });
+
   it("asks to set up a finger first, and is not there on a phone that cannot", async () => {
     const none = await section({ state: "off" }, undefined, "none");
     expect(none.toggle()?.disabled).toBe(true);

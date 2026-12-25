@@ -1,10 +1,10 @@
 // #277, P-30: every rule of unlocking with fingerprint or face, with a phone and a Keystore in memory
-import { bytes, encodeBytes, type Stored } from "@kennwort/core";
+import { bytes, encodeBytes, retiredBoxId, type Stored, sealState } from "@kennwort/core";
 import { flush } from "solid-js";
 import { describe, expect, it } from "vitest";
 import { changeOwnPassphrase } from "../account/passphrase-change.ts";
 import { derive, PASSPHRASE } from "../session/session.test-kit.ts";
-import { HOUR, jonasPhone, RECORD } from "./biometric.test-kit.ts";
+import { HOUR, held, jonasPhone, RECORD } from "./biometric.test-kit.ts";
 import { PASSPHRASE_EVERY_MS } from "./biometric.ts";
 
 const NEW = "Rohr Zange Ventil Kessel";
@@ -262,6 +262,34 @@ describe("what turns it off", () => {
     expect(biometric.state()).toEqual({ state: "off" });
   });
 
+  it("signing out or turning off while the status after a typed passphrase is awaited", async () => {
+    for (const how of ["forget", "turnOff"] as const) {
+      const { session, biometric, phone, turnedOn, storage, idle } = await jonasPhone();
+      await turnedOn();
+      const status = held();
+      phone.statusAfter = status.wait;
+      await session.unlock(PASSPHRASE);
+      if (how === "forget") session.forget();
+      else await biometric.turnOff();
+      status.go();
+      await idle();
+      expect(phone.asked.filter((what) => what === "seal")).toHaveLength(1);
+      expect(phone.keys.size).toBe(0);
+      expect(storage.getItem(RECORD)).toBeNull();
+      expect(biometric.state()).toEqual({ state: "off" });
+    }
+  });
+
+  it("turning off while the dialog after a typed passphrase is up", async () => {
+    const { session, biometric, phone, turnedOn, storage, idle } = await jonasPhone();
+    await turnedOn();
+    phone.during = () => void biometric.turnOff();
+    await session.unlock(PASSPHRASE);
+    await idle();
+    expect(phone.keys.size).toBe(0);
+    expect(storage.getItem(RECORD)).toBeNull();
+  });
+
   it("signing this device out while the dialog is up", async () => {
     const { session, biometric, phone, storage, idle } = await jonasPhone();
     phone.during = () => {
@@ -366,6 +394,80 @@ describe("what turns it off", () => {
   });
 });
 
+describe("opened with the finger while the server was away", () => {
+  const offline = async () => {
+    const phone = await jonasPhone();
+    await phone.turnedOn();
+    phone.net.online = false;
+    expect(await phone.biometric.unlock()).toEqual({ ok: true });
+    flush();
+    return phone;
+  };
+
+  it("counts as offline until the server took the session, then merges its state", async () => {
+    const { session, net, server, requests } = await offline();
+    // Another device changed the account state meanwhile
+    const other = session.opened();
+    const stored = await server.keys("signed-in-0");
+    if (!other || !stored) throw new Error("not open");
+    expect(await session.reconnect()).toBe(false);
+    expect(session.opened()?.token).toBe("");
+    const elsewhere = retiredBoxId(new Uint8Array(72));
+    const merged = { ...other.state, retiredUnlock: [elsewhere] };
+    const counter = stored.stateCounter + 1;
+    const state = sealState(other.accountKey, other.accountId, counter, merged);
+    net.lie = { ...stored, state, stateCounter: counter };
+    net.online = true;
+    const before = requests.length;
+    expect(await session.reconnect()).toBe(true);
+    flush();
+    expect(requests.length).toBe(before + 1);
+    expect(session.opened()?.token).toBe("signed-in-0");
+    expect(session.opened()?.state.retiredUnlock).toContain(elsewhere);
+    // Online now: nothing more to ask
+    expect(await session.reconnect()).toBe(true);
+    expect(requests.length).toBe(before + 1);
+  });
+
+  it("signed out elsewhere: locks, and key and box go", async () => {
+    const { session, biometric, net, phone, record, idle } = await offline();
+    const key = session.opened()?.accountKey;
+    net.online = true;
+    net.signedOut = true;
+    expect(await session.reconnect()).toBe(false);
+    await idle();
+    expect(session.opened()).toBeUndefined();
+    expect(zeros(key)).toBe(true);
+    expect(record().box).toBeUndefined();
+    expect(phone.keys.size).toBe(0);
+    expect(biometric.state()).toEqual({ state: "off", reason: "signed-out" });
+  });
+
+  it("an error of the server changes nothing, and the next try goes on", async () => {
+    const { session, net, record } = await offline();
+    net.online = true;
+    net.broken = true;
+    expect(await session.reconnect()).toBe(false);
+    flush();
+    expect(session.opened()?.token).toBe("");
+    expect(record().box).toBeDefined();
+    net.broken = false;
+    expect(await session.reconnect()).toBe(true);
+  });
+
+  it("a new passphrase elsewhere: locks and turns off", async () => {
+    const { session, biometric, net, server, idle } = await offline();
+    const stored = (await server.keys("signed-in-0")) as Stored;
+    const passphrase = Uint8Array.from(stored.unlock.passphrase, (byte) => byte ^ 1);
+    net.lie = { ...stored, unlock: { ...stored.unlock, passphrase } };
+    net.online = true;
+    expect(await session.reconnect()).toBe(false);
+    await idle();
+    expect(session.opened()).toBeUndefined();
+    expect(biometric.state()).toEqual({ state: "off", reason: "passphrase-changed" });
+  });
+});
+
 describe("a box that is not the one sealed", () => {
   it("changed, cut or of another version opens nothing", async () => {
     const { session, biometric, turnedOn, record, tamper } = await jonasPhone();
@@ -449,13 +551,34 @@ describe("when it does not work this time", () => {
     expect(await biometric.unlock()).toEqual({ ok: true });
   });
 
+  it("a late refusal of the old session leaves the box sealed after the passphrase", async () => {
+    const { session, biometric, phone, turnedOn, net, idle, record } = await jonasPhone();
+    await turnedOn();
+    const answer = held();
+    net.signedOut = true;
+    net.answerAfter = answer.wait;
+    const finger = biometric.unlock();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    phone.elapsed += HOUR;
+    await session.unlock(PASSPHRASE);
+    await idle();
+    expect(biometric.state()).toEqual({ state: "ready" });
+    const { box } = record();
+    answer.go();
+    expect((await finger).ok).toBe(false);
+    await idle();
+    expect(record().box).toBe(box);
+    expect(phone.keys.size).toBe(1);
+    expect(biometric.state()).toEqual({ state: "ready" });
+  });
+
   it("without the server the finger opens the offline copy", async () => {
     const { session, biometric, turnedOn, net, copy } = await jonasPhone();
     await turnedOn();
     net.online = false;
     expect(await biometric.unlock()).toEqual({ ok: true });
     flush();
-    expect(session.opened()?.token).toBe("signed-in-0");
+    expect(session.opened()?.token).toBe("");
     session.lock();
     flush();
     await copy.forget();

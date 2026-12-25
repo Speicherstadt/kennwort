@@ -27,6 +27,8 @@ export const fakePhone = () => {
     refuses: undefined as NativeError | undefined,
     /** Runs while Android's dialog is up */
     during: () => {},
+    /** Holds back the next answer about the status, taken before; for what happens meanwhile */
+    statusAfter: undefined as Promise<void> | undefined,
     asked: [] as string[],
     /** The very arrays handed to the webview and taken from it, to see them overwritten */
     plain: [] as Uint8Array[],
@@ -44,7 +46,9 @@ export const fakePhone = () => {
     status: async (account) => {
       const held = keys.get(account);
       const key = held ? (held.valid ? "valid" : "invalidated") : "missing";
-      return { usable: phone.usable, key, boot: phone.boot, elapsed: phone.elapsed };
+      const now = { usable: phone.usable, key, boot: phone.boot, elapsed: phone.elapsed } as const;
+      await phone.statusAfter;
+      return now;
     },
     seal: async (account, aad, plain) => {
       phone.asked.push("seal");
@@ -94,6 +98,12 @@ const wire = ({ accountId, accountSalt, keyBlock, state, stateCounter, unlock }:
   unlock: { passphrase: encodeBytes(unlock.passphrase), recovery: encodeBytes(unlock.recovery) },
 });
 
+/** Something that happens only when `go` is called */
+export const held = () => {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  return { wait: promise, go: () => resolve() };
+};
+
 /** The box as the app's storage holds it */
 export const RECORD = "kennwort-biometric";
 
@@ -106,6 +116,8 @@ export const jonasPhone = async () => {
     broken: false,
     /** The server plays these ciphertexts back */
     lie: undefined as Stored | undefined,
+    /** Holds back the server's next answer to the token of the box, given before */
+    answerAfter: undefined as Promise<void> | undefined,
   };
   const unreachable = { ok: false as const, error: "unreachable" as const };
   const api = {
@@ -118,7 +130,10 @@ export const jonasPhone = async () => {
   const call: Call = async (method, path, body, token) => {
     requests.push(JSON.stringify([method, path, body ?? null, token ?? null]));
     if (!net.online) return { status: 0, json: undefined };
-    if (net.signedOut) return { status: 401, json: { error: "unauthorized" } };
+    if (net.signedOut) {
+      await net.answerAfter;
+      return { status: 401, json: { error: "unauthorized" } };
+    }
     if (net.broken) return { status: 502, json: undefined };
     const stored = net.lie ?? (await server.keys(token ?? ""));
     return stored ? { status: 200, json: wire(stored) } : { status: 401, json: undefined };

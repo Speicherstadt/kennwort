@@ -220,7 +220,7 @@ const unlockWith =
  * together: with every lock goes a vault on its way to another company, which holds decrypted
  * contents, and the offline copy is the home's again
  */
-const accountsInMemory = (deps: SessionDeps) => {
+const accountsInMemory = (deps: SessionDeps, device: () => DeviceAccount | undefined) => {
   let reset = () => {};
   const lock = createLock(deps, () => reset());
   const updateState = followingPassphrase(
@@ -229,19 +229,23 @@ const accountsInMemory = (deps: SessionDeps) => {
     lock.opened,
     stateUpdater(lock.opened, lock.setOpened, deps.copy),
   );
-  const again = oneAtATime(lock.opened, () => reconnectWith(deps, lock.opened, lock.setOpened));
+  const { storage, copy, derive } = deps;
+  const biometric = deps.biometric?.({ ...lock, storage, copy, derive, device });
+  const again = oneAtATime(
+    lock.opened,
+    () => biometric?.reconnect() ?? reconnectWith(deps, lock.opened, lock.setOpened),
+  );
   const companies = createCompanies({ ...deps, reconnect: again }, lock, updateState);
   reset = companies.reset;
-  return { ...lock, updateState, companies, reconnect: again };
+  return { ...lock, updateState, companies, reconnect: again, biometric };
 };
 
 export const createSession = (deps: SessionDeps) => {
-  const { opened, setOpened, lock, touch, open, setLockAfter, updateState, companies, reconnect } =
-    accountsInMemory(deps);
   const { device, setDevice, remember } = deviceMemory(deps);
+  const accounts = accountsInMemory(deps, device);
+  const { opened, setOpened, lock, touch, open, setLockAfter, updateState } = accounts;
+  const { companies, reconnect, biometric } = accounts;
   const passkey = createPasskeyUnlock(deps, { opened, open, updateState, device });
-  const { storage, copy, derive } = deps;
-  const biometric = deps.biometric?.({ storage, copy, derive, opened, open, device });
   /** Opened with a token from the server: its ciphertexts are kept for unlocking offline */
   const openAndKeep = (value: Opened) => {
     open(value);
