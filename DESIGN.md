@@ -123,8 +123,10 @@ der Dialog bleibt mit „Wird abgebrochen“, bis er weiß, ob im Ziel etwas lie
 
 **Mehrere Einträge**: „Auswählen“ (Ghost-Knopf neben „Neu“, mit `aria-pressed`, dann „Fertig“)
 macht aus der Liste eine Liste von Checkboxen; was die Person nicht ändern darf, ist ausgegraut.
-Darunter klebt eine umrandete Leiste mit „N ausgewählt“, „Verschieben …“ und „Löschen …“ (`danger`),
-beide erst mit einer Auswahl benutzbar.
+Darüber klebt eine umrandete Leiste mit „N ausgewählt“, „Alle N auswählen“ (Ghost-Knopf, sind alle gewählt
+„Auswahl aufheben“; gilt für das Suchergebnis), „Verschieben …“ und „Löschen …“ (`danger`),
+beide erst mit einer Auswahl benutzbar. Sie steht vor den Zeilen, damit die Tastatur nicht erst durch alle muss.
+Umschalt und Klick oder Leertaste nehmen alle Zeilen seit der zuletzt gewählten mit.
 
 **Eintrag bearbeiten und anlegen**: kein Dialog, sondern ein Formular an Ort und Stelle im Bereich
 des Eintrags, mittig in derselben Spalte wie die Anzeige (nichts springt beim Öffnen; zwei Spalten nur, wenn der Eintrag Zugriff und Verlauf zeigt), mit demselben Kopf

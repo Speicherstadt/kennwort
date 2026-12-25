@@ -250,9 +250,10 @@ do not close the dialog or lock Kennwort before it has arrived.
 
 ### Several entries at once { #mehrere-eintrage-auf-einmal }
 
-**Select** above the list turns each row into a checkbox. Below the list it then says how
+**Select** above the list turns each row into a checkbox. Above the rows it then says how
 many are selected, with **Move …** and **Delete …** for all of them together, for example to clean up after an
-import. You can only select what you may change; **Done** ends the selection.
+import. **Select all** takes every entry the list shows, so search first to select only the matches. To select a run of
+rows, tick the first one, hold Shift and click the last one, or press Shift and the space bar on it. You can only select what you may change; **Done** ends the selection.
 If only some of them get through, the dialog says how many entries are in the trash or which ones were not
 moved; a second attempt sends only the remaining ones.
 

@@ -1526,6 +1526,8 @@
   "list_select_done": "Done",
   "list_copy": "Copy from the list",
   "list_selected": "{count} selected",
+  "list_select_all": "Select all {count}",
+  "list_select_none": "Clear selection",
   "trash_delete_many_title": "Delete {count} entries?",
   "trash_delete_many_text": "The entries go to the trash of their vault. You can restore them from there for {days} days; after that they are deleted for good.",
   "trash_partial": "Only {done} of {count} entries are in the trash; the others could not be deleted. Try again.",

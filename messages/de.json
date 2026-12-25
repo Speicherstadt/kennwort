@@ -1526,6 +1526,8 @@
   "list_select_done": "Fertig",
   "list_copy": "Aus der Liste kopieren",
   "list_selected": "{count} ausgewählt",
+  "list_select_all": "Alle {count} auswählen",
+  "list_select_none": "Auswahl aufheben",
   "trash_delete_many_title": "{count} Einträge löschen?",
   "trash_delete_many_text": "Die Einträge kommen in den Papierkorb ihres Tresors. Dort kannst du sie {days} Tage lang wiederherstellen, danach werden sie endgültig gelöscht.",
   "trash_partial": "Nur {done} von {count} Einträgen sind im Papierkorb; die übrigen ließen sich nicht löschen. Versuch es noch einmal.",

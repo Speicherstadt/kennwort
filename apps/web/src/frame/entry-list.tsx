@@ -151,6 +151,8 @@ const Filters = (props: {
 const Rows = (props: {
   label: string;
   entries: ShownEntry[];
+  /** The whole list, of which `entries` are only a part while it is still being drawn */
+  all: ShownEntry[];
   items: ListItem[];
   places: ReadonlyMap<string, number>;
   selected: string | undefined;
@@ -174,7 +176,13 @@ const Rows = (props: {
     }
   >
     {(bulk) => (
-      <SelectList label={props.label} entries={props.entries} bulk={bulk()} onDone={props.onDone} />
+      <SelectList
+        label={props.label}
+        entries={props.entries}
+        all={props.all}
+        bulk={bulk()}
+        onDone={props.onDone}
+      />
     )}
   </Show>
 );
@@ -336,6 +344,7 @@ export const EntryList = (props: {
           <Rows
             label={listTitle(filter(), props.vaults)}
             entries={drawn()}
+            all={shown()}
             items={items()}
             places={places()}
             selected={props.selected}
