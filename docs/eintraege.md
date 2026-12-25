@@ -103,6 +103,10 @@ the title, custom fields and fields that both kinds have (such as the password) 
 you wrote in a field that the new kind does not have becomes a custom field. Kennwort
 encrypts the entry on your device and then shows it.
 
+The vault you have open is preselected. If you may not edit there, Kennwort asks you to choose one.
+The chosen vault never changes by itself: if it is deleted while you type, or you lose access,
+nothing is saved until you choose another one. The same goes for importing and moving entries.
+
 ## Changing an entry { #einen-eintrag-andern }
 
 In an entry, **Edit** opens the same form in place, with the current

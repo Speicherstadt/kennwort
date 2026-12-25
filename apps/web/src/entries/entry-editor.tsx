@@ -20,8 +20,8 @@ import { DiscardDialog } from "./entry-discard.tsx";
 import { FieldValue, OwnField } from "./entry-fields.tsx";
 import { type EntryInput, type InputField, withType } from "./entry-input.ts";
 import { TagsInput } from "./entry-tags.tsx";
+import { createTarget, TargetChoice, type TargetVault } from "./target-vault.tsx";
 
-export type EditorVault = { idText: string; name: string };
 /** `gone`: the entry changed here, or its vault, is not there any more */
 type EditorError = SaveError | "gone";
 type Saved = { ok: true; value: string } | { ok: false; error: EditorError };
@@ -222,7 +222,9 @@ export const EntryEditor = (props: {
   title: string;
   initial: EntryInput;
   /** The vaults to choose from for a new entry; none for a change, whose type stays */
-  vaults?: EditorVault[] | undefined;
+  vaults?: TargetVault[] | undefined;
+  /** The vault on screen: a new entry goes there, or where the user says if it cannot */
+  opened?: string | undefined;
   onSave: (input: EntryInput, vaultIdText: string | undefined) => Promise<Saved>;
   onClose: (savedId?: string) => void;
   /** Holds a link back while there are unsaved changes */
@@ -243,23 +245,23 @@ export const EntryEditor = (props: {
     latest = change(latest);
     setInput(latest);
   };
-  // Unset until chosen, so the first vault shows even when the vaults arrive after the editor opened
-  const [chosenVault, setVault] = createSignal<string>();
-  let vaultChosen = false;
-  const vault = () => chosenVault() ?? props.vaults?.[0]?.idText ?? "";
+  const target = createTarget(
+    () => props.vaults ?? [],
+    () => props.opened,
+  );
   const { asking, setAsking, leave, close } = createLeaving({
-    changed: () => vaultChosen || JSON.stringify(latest) !== started,
+    changed: () => target.chosen() || JSON.stringify(latest) !== started,
     onClose: (savedId) => props.onClose(savedId),
     guard: props.guard,
   });
   const saving = createSaving({
     offline: () => props.offline === true,
-    save: () => props.onSave(latest, props.vaults ? vault() : undefined),
+    save: () => props.onSave(latest, props.vaults ? target.id() : undefined),
     onSaved: close,
   });
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
-    if (latest.title.trim()) void saving.run();
+    if (latest.title.trim() && (!props.vaults || target.id())) void saving.run();
   };
   return (
     <>
@@ -289,28 +291,18 @@ export const EntryEditor = (props: {
               <h2 class={sectionTitleClass}>{m.entry_editor_basics()}</h2>
               <div class={sectionBodyClass}>
                 <Show when={props.vaults}>
-                  {(vaults) => (
-                    <div class="grid gap-3 sm:grid-cols-2">
-                      <Choice
-                        label={m.entry_editor_vault()}
-                        value={vault()}
-                        options={vaults().map((v) => ({ value: v.idText, label: v.name }))}
-                        onChange={(id) => {
-                          vaultChosen = true;
-                          setVault(id);
-                        }}
-                      />
-                      <Choice
-                        label={m.entry_editor_type()}
-                        value={input().type}
-                        options={typeChoices(input().type).map((t) => ({
-                          value: t,
-                          label: typeLabel(t),
-                        }))}
-                        onChange={(type) => update((now) => withType(now, type as EntryType))}
-                      />
-                    </div>
-                  )}
+                  <div class="grid gap-3 sm:grid-cols-2">
+                    <TargetChoice label={m.entry_editor_vault()} target={target} />
+                    <Choice
+                      label={m.entry_editor_type()}
+                      value={input().type}
+                      options={typeChoices(input().type).map((t) => ({
+                        value: t,
+                        label: typeLabel(t),
+                      }))}
+                      onChange={(type) => update((now) => withType(now, type as EntryType))}
+                    />
+                  </div>
                 </Show>
                 <Input
                   label={m.entry_editor_title()}
@@ -342,7 +334,7 @@ export const EntryEditor = (props: {
           </div>
         </div>
         <ActionBar
-          unsaved={JSON.stringify(input()) !== started || chosenVault() !== undefined}
+          unsaved={JSON.stringify(input()) !== started || target.chosen()}
           locked={saving.locked()}
           onCancel={() => leave(() => close())}
         />

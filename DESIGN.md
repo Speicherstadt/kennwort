@@ -109,8 +109,10 @@ des Eintrags, mittig in derselben Spalte wie die Anzeige (nichts springt beim Ö
 (Zeichen, Titel) und denselben Abschnitten (Überschrift klein in Großbuchstaben, darunter eine Karte mit einer Zeile je Feld, Trennlinien und grauen Labels wie in der Anzeige);
 am Handy ein eigener Screen ohne Liste. Titel (`h1`, „Neuer Eintrag“ oder „Eintrag
 bearbeiten“) mit dem Tastenhinweis darunter (erst ab `md`, wie das Kürzel der Suche: am Handy gibt es
-keine Tastatur dafür), dann Panels: Allgemein (Tresor und Art beim Anlegen,
-Titel), Felder (mit „Feld hinzufügen“ als Ghost-Knopf), Tags. Ein geheimes Feld ist verdeckt und hat
+keine Tastatur dafür), dann Panels: Allgemein (Tresor und Art beim Anlegen; vorausgewählt ist der
+geöffnete Tresor. Kann man dort nicht schreiben oder fällt der gezeigte weg, steht „Tresor wählen“ mit
+einem Hinweis in `--danger` darunter und nichts wird gespeichert, bis man wählt; nie rückt still ein
+anderer nach, auch nicht beim Import und beim Verschieben. Titel), Felder (mit „Feld hinzufügen“ als Ghost-Knopf), Tags. Ein geheimes Feld ist verdeckt und hat
 rechts ein Auge (Ghost-Icon-Knopf mit `aria-pressed`, „… aufdecken“/„… verdecken“); aufgedeckt steht
 es in Geist Mono. Der Zauberstab daneben erzeugt ein Passwort, deckt es auf und zeigt darunter auf
 `--muted` Länge und Zeichenarten des Generators. Icon-Knöpfe neben Feldern sind am Handy 44 px.

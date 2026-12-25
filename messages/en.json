@@ -313,6 +313,8 @@
   "entry_new_title": "New entry",
   "entry_change_title": "Edit entry",
   "entry_editor_vault": "Vault",
+  "target_vault_unset": "Choose a vault",
+  "target_vault_lost": "You cannot write to this vault, or not any more. Choose another one.",
   "entry_editor_title": "Title",
   "entry_editor_save": "Save",
   "entry_editor_read_only": "You may only read in this vault.",

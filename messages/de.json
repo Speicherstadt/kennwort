@@ -313,6 +313,8 @@
   "entry_new_title": "Neuer Eintrag",
   "entry_change_title": "Eintrag bearbeiten",
   "entry_editor_vault": "Tresor",
+  "target_vault_unset": "Tresor wählen",
+  "target_vault_lost": "In diesen Tresor kannst du nicht oder nicht mehr schreiben. Wähle einen anderen.",
   "entry_editor_title": "Titel",
   "entry_editor_save": "Speichern",
   "entry_editor_read_only": "In diesem Tresor darfst du nur lesen.",
