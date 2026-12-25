@@ -1,7 +1,7 @@
 /**
  * The rail on the desktop: the sections and the notifications as icons with their short names
  * below, as in the phone's tab bar (#272); at the bottom „Sperren“ (Strg/Cmd+L) and the account,
- * which stay when a low window scrolls the rest. As wide as the longest name needs. Tooltips only
+ * which stay when a low window scrolls the rest; before that the items move closer together. As wide as the longest name needs. Tooltips only
  * for what the names do not say. No logo: a lock up top read as a second lock button.
  */
 import { cn, Icon, m, Tooltip } from "@kennwort/ui";
@@ -14,7 +14,7 @@ import { isSection, sections } from "./sections.ts";
 
 // The 11 px of the tab bar in rem, so that the names follow the browser's font size
 const itemClass =
-  "relative grid justify-items-center gap-0.5 rounded-lg px-1 py-1.5 text-[0.6875rem] leading-normal whitespace-nowrap";
+  "relative grid justify-items-center gap-0.5 rounded-lg px-1 py-1.5 text-[0.6875rem] leading-normal whitespace-nowrap [@media(height<32rem)]:py-0.5";
 
 /** An item of the rail that leads somewhere or does something; the bell looks the same */
 export const railItemClass = (current: boolean) =>
@@ -56,7 +56,7 @@ export const Rail = (props: {
       aria-label={m.nav_main()}
       class="hidden shrink-0 flex-col border-r border-border bg-muted py-2 md:flex"
     >
-      <div class="grid min-h-0 flex-1 content-start gap-1 overflow-y-auto p-1 [scrollbar-width:none]">
+      <div class="scroll-hint grid min-h-0 flex-1 content-start gap-1 overflow-y-auto p-1 [scrollbar-width:none] [@media(height<32rem)]:gap-0">
         <For each={sections}>
           {(section) => (
             <Link
@@ -73,7 +73,7 @@ export const Rail = (props: {
         </For>
         {props.bell?.()}
       </div>
-      <div class="grid gap-1 border-t border-border p-1">
+      <div class="grid gap-1 border-t border-border p-1 [@media(height<32rem)]:gap-0">
         <Tooltip text={m.lock_shortcut()}>
           {(trigger) => (
             <button

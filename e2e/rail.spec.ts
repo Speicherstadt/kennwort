@@ -106,9 +106,44 @@ test("shows the English names whole", async ({ page, open }) => {
   await expectWhole(page, english);
 });
 
+// A phone held sideways: the items move closer together, so none hides behind the edge
+test("a low window shows every item, and the unread count", async ({ page, browser }) => {
+  await setUpCompany(page);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expectWhole(page, german);
+  await annaJoins(page, browser);
+  const bell = railOf(page).getByRole("link", { name: "Mitteilungen, 1 ungelesen" });
+  await expect(bell).toBeInViewport({ ratio: 1 });
+});
+
+test("the edge of the rail shows that there is more to scroll to", async ({ page, open }) => {
+  await open("/entries");
+  const scroller = railOf(page).locator("> div").first();
+  /** The padding beside the items, just above or below the edge: plain, or with the hint */
+  const edge = async (side: "top" | "bottom") => {
+    const box = await boxOf(scroller);
+    const y = side === "top" ? box.top : box.bottom - 8;
+    const image = await page.screenshot({ clip: { x: 1, y, width: 2, height: 8 } });
+    return image.toString("base64");
+  };
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const plain = await edge("bottom");
+    expect(await edge("top")).toBe(plain);
+    await page.setViewportSize({ width: 844, height: 280 });
+    expect(await edge("top")).toBe(plain);
+    expect(await edge("bottom")).not.toBe(plain);
+    await scroller.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    await expect.poll(() => edge("bottom")).toBe(plain);
+    expect(await edge("top")).not.toBe(plain);
+    await scroller.evaluate((el) => el.scrollTo(0, 0));
+  }
+});
+
 test("a window too low for all items scrolls them and keeps the lock", async ({ page, open }) => {
   await open("/entries");
-  await page.setViewportSize({ width: 844, height: 390 });
+  await page.setViewportSize({ width: 844, height: 280 });
   await expect(railOf(page).getByRole("button", { name: "Sperren" })).toBeInViewport({ ratio: 1 });
   const bell = railOf(page).getByRole("link", { name: "Mitteilungen" });
   await bell.focus();
