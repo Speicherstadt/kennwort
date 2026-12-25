@@ -168,7 +168,7 @@ const OpenedFrame = (props: {
         exportPage={exportPage(exporting, files.transfer)}
         canExport={exporting.allowed()}
         auditPage={auditPage(props, store, exporting.allowed)}
-        privacyPage={privacyPage(props, store, exporting.allowed)}
+        privacyPage={privacyPage(props, exporting.allowed)}
         emergencyPage={emergencyPage(props, shownVaults)}
         renewPage={renewPage(props, store, reload)}
         passphrasePage={passphrasePage(props)}
@@ -185,6 +185,7 @@ const OpenedFrame = (props: {
       {actions.dialogs()}
       <RotationNotice vaults={shownVaults()} />
       {entries.cutSaveNotice()}
+      {entries.conflictNotice()}
       <EmergencyNotice api={props.api} session={props.session} nav={props.nav} />
       {notifications.live(entries.pullVault)}
       {props.autofill?.({ entries: allEntries, onSave: inPane(props.nav, entries.startNewLogin) })}
