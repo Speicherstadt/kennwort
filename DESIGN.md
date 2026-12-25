@@ -86,6 +86,17 @@ als Ghost-Icon-Knöpfe mit Tooltip; eine Adresse, die sich mit `http`/`https` ö
 und – sobald der Bereich mindestens 768 px breit ist (Container-Query, nicht die Fensterbreite) –
 rechts Zugriff und Verlauf.
 
+**Dateien am Eintrag** (vor dem Verlauf): eine Karte „Dateien“ wie die Felder, eine Zeile je Datei mit
+Icon nach der Endung, dem ganzen Namen (bricht um, wird nie gekürzt: jede Endung bleibt sichtbar) und
+klein der Größe; rechts die Icon-Knöpfe Ansehen (nur, wo es eine Vorschau geben kann),
+Herunterladen und Löschen. Was hochlädt, steht als eigene Zeile darunter: der Schritt in Worten, ein schmaler
+Balken in `--primary`, Abbrechen. Scheitert etwas, steht der Grund in `--danger` in derselben Zeile,
+beim Hochladen mit „noch einmal versuchen“. Unten „Datei hinzufügen“ (Ghost-Knopf mit Büroklammer) und klein die
+Grenze; zieht man Dateien darüber, bekommt die Karte einen gestrichelten Rahmen auf `--muted` und sagt „Dateien hier ablegen“.
+Offline sind die Knöpfe grau, und die Karte sagt warum. Wer nur liest, sieht die Karte nur, wenn es
+Dateien gibt. Die Vorschau ist ein Dialog `lg`: ein Bild als Standbild, eingepasst, oder
+reiner Text in Geist Mono; nie eine Seite, kein PDF. Löschen fragt (`sm`, `destructive`) und nennt die 30 Tage.
+
 **Eintrag löschen**: „Löschen …“ fragt in einem Dialog `sm` (`destructive`, „Abbrechen“ hat den
 Fokus) und legt den Eintrag in den Papierkorb seines Tresors. Unter der Liste eines Tresors und
 unter „Alle Einträge“ steht dann, als Ghost-Knopf in `--muted-foreground` mit Papierkorb-Icon,
