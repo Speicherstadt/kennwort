@@ -45,6 +45,7 @@ import { SecretPage } from "./links/secret-page.tsx";
 import { createInvitationLinks } from "./members/invitation-links.ts";
 import type { MemberExits } from "./members/member-exit.tsx";
 import { createOwnStatus } from "./members/own-status.ts";
+import type { BiometricViews } from "./mobile/biometric-views.tsx";
 import type { Navigation, TakenFragment } from "./navigation.ts";
 import { createNotifications } from "./notifications/notifications-wiring.tsx";
 import type { LocalCopy } from "./offline/local-copy.ts";
@@ -87,6 +88,7 @@ const OpenedFrame = (props: {
   onLocale: (next: Locale) => void;
   switcher: CompanySwitcher;
   autofill: AutofillHost | undefined;
+  biometric: BiometricViews | undefined;
 }) => {
   const queries = createAccountQueries();
   const { entries, sharing, exits, store, exporting, links, loads } = createStores(props);
@@ -224,6 +226,8 @@ export const App = (props: {
   fetchLink?: LinkApi["fetchLink"];
   /** The mobile app's autofill picker (K-802), shown only inside the opened account */
   autofill?: AutofillHost | undefined;
+  /** The mobile app's fingerprint and face (#277); without it, as in the browser, nothing shows */
+  biometric?: BiometricViews | undefined;
 }) => {
   const [otherAccount, setOtherAccount] = createSignal(false);
   const [locale, setShownLocale] = createSignal(getLocale());
@@ -283,6 +287,7 @@ export const App = (props: {
                   session={props.session}
                   link={readDeviceLink(hashFor(shown, "unlock"))}
                   onUnlocked={() => props.nav.replace("/entries")}
+                  biometric={props.biometric}
                 />
               )}
             </Show>
@@ -348,7 +353,12 @@ export const App = (props: {
                 <WelcomePage nav={props.nav} onUnlock={() => setOtherAccount(true)} oidc={oidc()} />
               }
             >
-              <UnlockPage nav={props.nav} session={props.session} oidc={oidc()} />
+              <UnlockPage
+                nav={props.nav}
+                session={props.session}
+                oidc={oidc()}
+                biometric={props.biometric}
+              />
             </Show>
           </Match>
           <Match when={props.session.opened()}>
@@ -371,6 +381,7 @@ export const App = (props: {
                       onLocale={changeLocale}
                       switcher={switcher}
                       autofill={props.autofill}
+                      biometric={props.biometric}
                     />
                   </>
                 );
