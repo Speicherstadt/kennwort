@@ -5,7 +5,7 @@
  */
 import { expect, type Locator, type Page } from "@playwright/test";
 import { setUpCompany, test } from "./account.ts";
-import { annaJoins } from "./company.ts";
+import { annaJoins, createVault, openVaults } from "./company.ts";
 import { addEntry, unique } from "./entries.ts";
 
 test.use({ locale: "de-DE" });
@@ -87,7 +87,11 @@ test("the narrower list on a tablet keeps the selected count free of the buttons
   open,
 }) => {
   await page.setViewportSize({ width: 768, height: 1024 });
+  // „Verschieben …“ needs a second vault to move to
   await open("/entries");
+  await openVaults(page);
+  await createVault(page, unique("Lager"));
+  await railOf(page).getByRole("link", { name: "Einträge" }).click();
   await addEntry(page, { title: unique("Router") });
   await page.getByRole("button", { name: "Auswählen" }).click();
   await page.getByRole("checkbox").first().check();
