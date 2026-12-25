@@ -5,7 +5,7 @@
  * good. It also knows when the device last had the vault list from the server.
  */
 import { createSignal } from "solid-js";
-import type { KeyValue } from "./key-value.ts";
+import type { Held, KeyValue } from "./key-value.ts";
 
 export const createCopyScope = (store: KeyValue, now: () => number) => {
   const [syncedAt, setSyncedAt] = createSignal<number | undefined>();
@@ -32,6 +32,12 @@ export const createCopyScope = (store: KeyValue, now: () => number) => {
   /** Whether the store is still this account's: another tab may have opened another one */
   const holds = async (id: string | undefined) =>
     id !== undefined && account === id && (await store.get("account")) === id;
+  /**
+   * Every write inside a task goes through here: the store takes it only while it is still this
+   * account's, however long the task took (another tab may have opened another account meanwhile)
+   */
+  const write = (key: string, value: string, held: Held = {}) =>
+    store.set(key, value, { account, ...held });
   const load = async () => {
     if (loaded) return;
     loaded = true;
@@ -54,10 +60,11 @@ export const createCopyScope = (store: KeyValue, now: () => number) => {
         return !suspended && (await holds(account)) ? task() : otherwise;
       }),
     holds,
+    write,
     /** Inside a task: the server's vault list just came, so this is the last sync */
     synced: async () => {
       const at = now();
-      await store.set("synced", String(at));
+      await write("synced", String(at));
       setSyncedAt(at);
     },
     /** The account this device opens now: another account's copy is emptied first */
@@ -66,8 +73,7 @@ export const createCopyScope = (store: KeyValue, now: () => number) => {
       return serial(async () => {
         await load();
         if (await holds(id)) return;
-        await store.clear();
-        await store.set("account", id);
+        await store.clear({ account: id });
         account = id;
         setSyncedAt(undefined);
       });

@@ -109,9 +109,9 @@ const accountPart = (store: KeyValue, scope: ReturnType<typeof createCopyScope>)
         undefined,
       ),
     keepKeys: (id: string, stored: Stored) =>
-      scope.forAccount(
+      scope.forAccount<void>(
         id,
-        () => store.set("keys", JSON.stringify(storedToWire(stored))),
+        async () => void (await scope.write("keys", JSON.stringify(storedToWire(stored)))),
         undefined,
       ),
     state: (id: string) => scope.forAccount(id, keptState, undefined),
@@ -128,7 +128,7 @@ const accountPart = (store: KeyValue, scope: ReturnType<typeof createCopyScope>)
           keptExclusively(async () => {
             const kept = merged(await keptState());
             if (!kept) return;
-            await store.set(
+            await scope.write(
               "state",
               JSON.stringify({ counter: kept.counter, sealed: encodeBytes(kept.sealed) }),
             );
@@ -176,9 +176,11 @@ const recordsPart = (store: KeyValue, scope: ReturnType<typeof createCopyScope>)
             const kept = await withOffered(await parsedRecords(parseJson(text)), records, check);
             if (!kept && (text !== undefined || records.length > 0)) return;
             const next = await recordsText(kept ?? []);
-            if (deleted.has(vaultIdText) || !(await scope.holds(accountIdText))) return;
-            // Another tab may have kept newer records meanwhile: then on top of those
-            if ((await store.get(key)) === text) return store.set(key, next);
+            if (deleted.has(vaultIdText)) return;
+            if (await scope.write(key, next, { [key]: text })) return;
+            // Another tab kept newer records meanwhile: then on top of those. Otherwise the copy
+            // is another account's by now, or the device keeps nothing more
+            if (!(await scope.holds(accountIdText)) || (await store.get(key)) === text) return;
           }
         },
         undefined,
@@ -193,8 +195,8 @@ const recordsPart = (store: KeyValue, scope: ReturnType<typeof createCopyScope>)
         accountIdText,
         async () => {
           deleted.add(vaultIdText);
-          await store.set(`records:${vaultIdText}`, "[]");
-          await store.set(`read:/api/vaults/${vaultIdText}/keys`, JSON.stringify({ keys: [] }));
+          await scope.write(`records:${vaultIdText}`, "[]");
+          await scope.write(`read:/api/vaults/${vaultIdText}/keys`, JSON.stringify({ keys: [] }));
         },
         undefined,
       ),

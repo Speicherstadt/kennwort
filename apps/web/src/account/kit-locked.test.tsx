@@ -102,6 +102,37 @@ describe("the kit still on screen when the account locks", () => {
     expectGone(keys);
   });
 
+  it("warns before the lock when the device could not remember the account, and says so after", async () => {
+    const full = {
+      ...memory(),
+      setItem: () => {
+        throw new DOMException("full", "QuotaExceededError");
+      },
+    };
+    for (const [storage, remembered] of [
+      [memory(), true],
+      [full, false],
+    ] as const) {
+      const session = createSession({ api: fakeApi(), storage, derive });
+      const p = mount(() => <SetupPage nav={{ go: () => {} } as never} session={session} />);
+      p.fill(["richtiger-code", "Fliesen Krüger", "Mia Krüger", PASSPHRASE, PASSPHRASE]);
+      await settle();
+      const keys = p.kept();
+      expect(keys[0]).toMatch(/^K1-/);
+      const warning = p.root.querySelector('[role="alert"]')?.textContent;
+      if (remembered) expect(warning).toBeUndefined();
+      else
+        expect(warning).toContain("konnte sich dein Konto nicht merken. Sichere das Blatt jetzt");
+      session.lock();
+      flush();
+      expectGone(keys);
+      expect(p.root.textContent?.includes("Geräteschlüssel vom gesicherten Blatt")).toBe(
+        !remembered,
+      );
+      dispose();
+    }
+  });
+
   it("is never shown for an account that locked before it could be", async () => {
     const session = createSession({ api: fakeApi(), storage: memory(), derive });
     const keys = {
@@ -180,5 +211,7 @@ describe("the kit still on screen when the account locks", () => {
     last?.run();
     flush();
     expectGone(keys);
+    // Nobody confirmed them yet: until then the keys cannot be renewed (P-12)
+    expect(p.root.textContent).toContain("Sobald du in der Firma bestätigt bist");
   });
 });

@@ -113,18 +113,25 @@ export const createPopupAccount = (deps: PopupAccountDeps) => {
   const schedule = deps.schedule ?? ((run, ms) => setTimeout(run, ms));
   const cancel = deps.cancel ?? ((handle) => clearTimeout(handle as number));
   /** The keys leave this page's memory; a save under way has a moment left (closing.ts) */
-  const close = () => {
-    closeAccount(shown.now.opened, { schedule, cancel, now });
+  const letGo = (value: Opened | undefined) => {
+    closeAccount(value, { schedule, cancel, now });
     shown.setOpened(undefined);
+  };
+  /** Once closed, this page opens nothing more: what still comes from the server is dropped */
+  const page: { closed?: true } = {};
+  const close = () => {
+    page.closed = true;
+    letGo(shown.now.opened);
   };
   /** Locks: the keys leave the session area and the memory; the device stays */
   const lock = async () => {
-    close();
+    letGo(shown.now.opened);
     shown.setPhase(shown.now.device ? "locked" : "connect");
     await Promise.all([store.clearKeys(), timer.stop()]);
   };
   const timer = createLockTimer({ alarms: deps.alarms, now, schedule, cancel }, () => void lock());
   const open = (value: Opened) => {
+    if (page.closed) return letGo(value);
     shown.setOpened(value);
     shown.setPhase("open");
     // The lock time the account state remembers from the last valid policy, until it loads

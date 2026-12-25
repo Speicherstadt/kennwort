@@ -113,4 +113,48 @@ describe("a write that ends after another account was opened", () => {
     await here.useAccount(JONAS);
     expect([...store.data]).toEqual([["account", JONAS]]);
   });
+
+  it.each([1, 2, 3, 4, 5, 6, 7])(
+    "leaves nothing of it when another tab opens one at step %i",
+    async (at) => {
+      const store = memoryKeyValue();
+      const there = createLocalCopy(store, () => 1);
+      const steps = { counting: false, done: 0 };
+      const step = async () => {
+        if (!steps.counting) return;
+        steps.done += 1;
+        if (steps.done === at) await there.useAccount(ANNA);
+      };
+      const here = createLocalCopy(
+        {
+          get: async (key) => {
+            const value = await store.get(key);
+            await step();
+            return value;
+          },
+          set: async (...write) => {
+            await step();
+            return store.set(...write);
+          },
+          clear: store.clear,
+        },
+        () => 1,
+      );
+      await here.useAccount(JONAS);
+      steps.counting = true;
+      await here.keepRecords(JONAS, VAULT, [record], () => true);
+      await here.fetch(async () => Response.json(weber))("/api/vaults");
+      await here.forgetVault(JONAS, VAULT);
+      expect(steps.done).toBeGreaterThanOrEqual(at);
+      expect([...store.data]).toEqual([["account", ANNA]]);
+    },
+  );
+
+  it("ends when the device keeps nothing more", async () => {
+    const store = memoryKeyValue();
+    const copy = createLocalCopy({ ...store, set: async () => false }, () => 1);
+    await copy.useAccount(JONAS);
+    await copy.keepRecords(JONAS, VAULT, [record], () => true);
+    expect([...store.data]).toEqual([["account", JONAS]]);
+  });
 });

@@ -1,9 +1,11 @@
-import { writing } from "@kennwort/client/session/closing.ts";
+vi.mock("@kennwort/client/session/closing.ts", { spy: true });
+
+import * as closingModule from "@kennwort/client/session/closing.ts";
 import type { Opened } from "@kennwort/client/session/open-account.ts";
 import { flush } from "solid-js";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { KEYS_ITEM } from "../session-keys.ts";
-import { popupSetup as setup } from "./popup.test-kit.ts";
+import { PASSPHRASE, popupSetup as setup } from "./popup.test-kit.ts";
 
 // P-03 in the extension: the prompt saves entries, and the popup beside it may lock meanwhile
 
@@ -17,7 +19,7 @@ const saving = async () => {
   flush();
   const opened = s.account.opened() as Opened;
   const { promise, resolve } = Promise.withResolvers<void>();
-  const saved = writing(opened, async ({ ended }) => {
+  const saved = closingModule.writing(opened, async ({ ended }) => {
     await promise;
     return ended();
   });
@@ -57,5 +59,44 @@ describe("locking the extension", () => {
     s.resolve();
     expect(await s.saved).toBe(false);
     expect(isZero(s.signingKey)).toBe(true);
+  });
+
+  it("opens nothing more once closed, though the server answers only then", async () => {
+    const s = setup();
+    await s.account.connect(s.input);
+    const [gate, asked] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
+    const { keys } = s.server.api;
+    s.server.api.keys = async (token) => {
+      asked.resolve();
+      const stored = await keys(token);
+      await gate.promise;
+      return stored;
+    };
+    const closing = vi.mocked(closingModule.closeAccount);
+    const prompt = s.reopen();
+    const restoring = prompt.restore();
+    await asked.promise;
+    await s.account.lock();
+    prompt.close();
+    closing.mockClear();
+    gate.resolve();
+    await restoring;
+    flush();
+    expect(prompt.opened()).toBeUndefined();
+    const dropped = closing.mock.calls[0]?.[0] as Opened;
+    expect(isZero(dropped.accountKey)).toBe(true);
+    expect(isZero(dropped.keyBlock.ed.secretKey)).toBe(true);
+  });
+
+  it("drops an unlock that ends after it was closed", async () => {
+    const s = setup();
+    await s.account.connect(s.input);
+    const prompt = s.reopen();
+    await prompt.restore();
+    const unlocking = prompt.unlock(PASSPHRASE);
+    prompt.close();
+    await unlocking;
+    flush();
+    expect(prompt.opened()).toBeUndefined();
   });
 });

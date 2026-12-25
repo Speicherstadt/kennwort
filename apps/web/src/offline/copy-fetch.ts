@@ -53,7 +53,7 @@ export const createCopyFetch = (store: KeyValue, scope: CopyScope) => {
       if (scope.turn() !== asked) return;
       const kept = withoutNames(path, text);
       if (kept === undefined) return;
-      await store.set(`read:${path}`, kept);
+      await scope.write(`read:${path}`, kept);
       if (path === "/api/vaults") await scope.synced();
     }, undefined);
   const kept = (path: string, asked: number) =>

@@ -10,6 +10,7 @@ import { formatRecoveryKey, formatSecretKey } from "@kennwort/crypto";
 import { Button, Checkbox, getLocale, Icon, m } from "@kennwort/ui";
 import { Download, Printer } from "@kennwort/ui/icons";
 import { createMemo, createSignal, Show, untrack } from "solid-js";
+import { alertClass } from "../blocks/blocks.tsx";
 import { companyName } from "../companies/company-name.ts";
 import { type KitContent as KitData, kitPdf } from "../kit/kit-pdf.ts";
 import { canPrint, KitSheet } from "../kit/kit-sheet.tsx";
@@ -80,8 +81,19 @@ type KitProps = {
   /** The signed name of the company (company-name.ts, #178); no line while not known */
   company: string | undefined;
   onDone: () => void;
+  /** Whether this device keeps the Secret Key: without it only the kit opens the account again */
+  remembered: boolean;
   /** The browser's print dialog; tests pass their own */
   print?: () => void;
+};
+
+/** Whether the device kept these keys; a full or closed storage does not (session/device.ts) */
+export const isRemembered = (session: Pick<Session, "device">, keys: NewKeys) => {
+  const device = session.device();
+  return (
+    device?.accountId === encodeBytes(keys.accountId) &&
+    formatSecretKey(device.secretKey) === formatSecretKey(keys.secretKey)
+  );
 };
 
 /** The kit's keys, printing, the PDF and the confirmation, on whatever the page puts them */
@@ -93,6 +105,11 @@ export const KitContent = (props: KitProps) => {
       <p class="text-[13px] text-muted-foreground">
         {m.kit_text()} {m.kit_once()}
       </p>
+      <Show when={!props.remembered}>
+        <p role="alert" class={alertClass}>
+          {m.kit_not_remembered()}
+        </p>
+      </Show>
       <dl class="grid gap-4">
         <Show when={props.company}>
           {(company) => (
@@ -145,10 +162,22 @@ const createStillOpen = (session: Pick<Session, "opened">) => {
   return createMemo(() => own !== undefined && session.opened()?.accountKey === own);
 };
 
+type AfterLock = {
+  /** Someone who joined and nobody confirmed yet: new keys only after that (P-12) */
+  joined?: boolean | undefined;
+  onUnlock: () => void;
+};
+
 /** In the kit's place after a lock: where the person gets another one (P-12) */
-const LockedKit = (props: { onUnlock: () => void }) => (
+const LockedKit = (props: AfterLock & { remembered: boolean }) => (
   <Card title={m.kit_locked_title()}>
-    <p class="text-[13px]">{m.kit_locked_text()}</p>
+    <p class="text-[13px]">
+      {!props.remembered
+        ? m.kit_locked_forgotten()
+        : props.joined
+          ? m.kit_locked_joined()
+          : m.kit_locked_text()}
+    </p>
     <Button variant="primary" class="w-fit" onClick={() => props.onUnlock()}>
       {m.unlock_submit()}
     </Button>
@@ -157,13 +186,24 @@ const LockedKit = (props: { onUnlock: () => void }) => (
 
 /** The kit of the account open now; locking takes it off the page and out of the printed sheet */
 export const Kit = (
-  props: KitProps & { session: Pick<Session, "opened">; onUnlock: () => void },
+  props: Omit<KitProps, "remembered"> & AfterLock & { session: Pick<Session, "opened" | "device"> },
 ) => {
   const open = createStillOpen(untrack(() => props.session));
+  const remembered = () => isRemembered(props.session, props.keys);
   return (
-    <Show when={open()} fallback={<LockedKit onUnlock={props.onUnlock} />}>
+    <Show
+      when={open()}
+      fallback={
+        <LockedKit remembered={remembered()} joined={props.joined} onUnlock={props.onUnlock} />
+      }
+    >
       <Card title={m.kit_title()}>
-        <KitContent keys={props.keys} company={props.company} onDone={props.onDone} />
+        <KitContent
+          keys={props.keys}
+          company={props.company}
+          remembered={remembered()}
+          onDone={props.onDone}
+        />
       </Card>
     </Show>
   );
