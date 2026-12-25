@@ -49,8 +49,11 @@ const EntryRow = (props: { entry: ShownEntry; toasts: Toasts; codes: Codes }) =>
       <Mark mark={entryMark(props.entry)} size={15} class="text-sm" />
     </span>
     <span class="grid min-w-0 flex-1">
-      <span class="flex items-center gap-1 truncate text-[13px] font-medium">
-        {props.entry.title}
+      <span class="flex items-center gap-1 text-[13px] font-medium">
+        {/* An element of its own: a text right in a flex row is cut off without the ellipsis */}
+        <span class="truncate" title={props.entry.title}>
+          {props.entry.title}
+        </span>
         <Show when={props.entry.favorite}>
           <Icon icon={Star} size={12} label={m.detail_favorite()} class="shrink-0 text-warning" />
         </Show>

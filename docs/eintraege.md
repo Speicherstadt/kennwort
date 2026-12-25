@@ -290,7 +290,7 @@ that you can see, entries whose secret fields could be read by someone who has l
 vault, and entries that [expire](#ablaufdatum) in at most 30 days or have
 expired. The sidebar shows the count. In narrower windows, look for the filter “To change · N”
 (without a number as long as there are none). In
-the list they carry the badge “change”, and the entry says why: “The password is weak
+the other lists they carry the badge “change”, in this one only those that expire within 7 days or have expired, and the entry says why: “The password is weak
 …”, “The same password is used in N entries.” with links to the other entries, “Anna had access until Nov 20, 2026. Change:
 Password.” or “Expires in 12 days, on Dec 31, 2026.” As soon as you change the password or extend the
 expiry date, the entry disappears from the list.

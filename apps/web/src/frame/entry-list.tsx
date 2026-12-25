@@ -271,7 +271,10 @@ export const EntryList = (props: {
   // browser place the whole page once more
   const filter = createMemo(() => props.filter, { equals: sameFilter });
   const shown = createMemo(() => shownEntries(all(), filter(), search()));
-  const row = createRows((id) => props.vaultName?.(id) ?? m.vaults_unnamed());
+  const row = createRows(
+    (id) => props.vaultName?.(id) ?? m.vaults_unnamed(),
+    () => filter().kind === "to-change",
+  );
   const drawn = createPortions(shown);
   const items = createMemo(() => drawn().map(row));
   const places = createMemo(() => new Map(shown().map((entry, at) => [entry.id, at])));
