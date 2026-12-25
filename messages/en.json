@@ -50,7 +50,7 @@
   "field_open": "Open {field}",
   "field_copied": "{field} copied",
   "field_copied_clearing": "{field} copied. The clipboard is cleared after 30 seconds only if Kennwort is in the foreground.",
-  "field_copied_clearing_click": "{field} copied. After 30 seconds, your next click in Kennwort clears the clipboard; without a click the copy stays.",
+  "field_copied_clearing_click": "{field} copied. After 30 seconds, your next click in Kennwort clears the whole clipboard, even what you copied later. Without a click the copy stays.",
   "field_reveal": "Reveal {field}",
   "field_hide": "Hide {field}",
   "generator_intro": "Creates strong passwords and passphrases.",

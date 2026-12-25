@@ -419,10 +419,10 @@ describe("copyText", () => {
       "copy",
     );
     expect(m.field_copied_clearing_click({ field: "Passwort" }, { locale: "de" })).toBe(
-      "Passwort kopiert. Nach 30 Sekunden leert dein nächster Klick in Kennwort die Zwischenablage, ohne Klick bleibt die Kopie.",
+      "Passwort kopiert. Nach 30 Sekunden leert dein nächster Klick in Kennwort die ganze Zwischenablage, auch später Kopiertes. Ohne Klick bleibt die Kopie.",
     );
     expect(m.field_copied_clearing_click({ field: "Password" }, { locale: "en" })).toBe(
-      "Password copied. After 30 seconds, your next click in Kennwort clears the clipboard; without a click the copy stays.",
+      "Password copied. After 30 seconds, your next click in Kennwort clears the whole clipboard, even what you copied later. Without a click the copy stays.",
     );
   });
 

@@ -50,7 +50,7 @@
   "field_open": "{field} öffnen",
   "field_copied": "{field} kopiert",
   "field_copied_clearing": "{field} kopiert. Die Zwischenablage leert sich nach 30 Sekunden nur, wenn Kennwort im Vordergrund ist.",
-  "field_copied_clearing_click": "{field} kopiert. Nach 30 Sekunden leert dein nächster Klick in Kennwort die Zwischenablage, ohne Klick bleibt die Kopie.",
+  "field_copied_clearing_click": "{field} kopiert. Nach 30 Sekunden leert dein nächster Klick in Kennwort die ganze Zwischenablage, auch später Kopiertes. Ohne Klick bleibt die Kopie.",
   "field_reveal": "{field} aufdecken",
   "field_hide": "{field} verdecken",
   "generator_intro": "Erzeugt starke Passwörter und Passphrasen.",
