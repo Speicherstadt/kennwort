@@ -76,7 +76,7 @@ const Row = (props: {
   </li>
 );
 
-const UploadRow = (props: { upload: Upload; store: FileStore; offline: boolean }) => {
+const UploadRow = (props: { upload: Upload; store: FileStore }) => {
   const failed = () => props.upload.step === "failed";
   const name = () => props.upload.name;
   return (
@@ -86,11 +86,11 @@ const UploadRow = (props: { upload: Upload; store: FileStore; offline: boolean }
       failed={failed()}
       percent={props.upload.step === "uploading" ? props.upload.percent : undefined}
     >
+      {/* Offline too: one lost request makes the app offline, and trying again asks the server */}
       <Show when={failed() && props.upload.error !== "too-large"}>
         <TooltipIconButton
           class={buttonSize}
           label={m.file_retry({ name: name() })}
-          disabled={props.offline}
           onClick={() => props.store.retry(props.upload.key)}
         >
           <Icon icon={RefreshCw} />
@@ -348,7 +348,7 @@ export const FilesCard = (props: {
               )}
             </For>
             <For each={uploads()} keyed={(upload) => upload.key}>
-              {(upload) => <UploadRow upload={upload()} store={store} offline={props.offline} />}
+              {(upload) => <UploadRow upload={upload()} store={store} />}
             </For>
           </ul>
         </Show>
