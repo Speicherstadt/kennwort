@@ -6,8 +6,13 @@
  * "Rechnung.pdf.exe": what the file is must be there to see.
  */
 
-/** Controls, format characters (bidi overrides, zero-width), lone surrogates, line separators */
-const UNSEEN = /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/gu;
+/**
+ * Controls, format characters (bidi overrides, zero-width), lone surrogates, line separators, and
+ * whatever else Unicode has a device show nothing for, letters like U+3164 among them
+ */
+const UNSEEN = /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/gu;
+/** Spaces of any width, and the empty Braille pattern, which looks like one and is none */
+const SPACES = /[\s\u2800]+/g;
 /** What Windows refuses in a name; the separators / and \ are gone before */
 const REFUSED = /[<>:"|?*]/g;
 /** Names Windows keeps for devices, with or without an ending (Microsoft, "Naming Files") */
@@ -39,7 +44,7 @@ const shortened = (name: string) => {
 export const safeFileName = (name: string, fallback: string): string => {
   const last = name.normalize("NFC").replace(UNSEEN, "").split(/[/\\]/).at(-1) ?? "";
   const plain = last
-    .replace(/\s+/g, " ")
+    .replace(SPACES, " ")
     .replace(REFUSED, "_")
     // Windows drops dots and spaces at the end, and with them what the name seemed to be
     .replace(/[. ]+$/, "")

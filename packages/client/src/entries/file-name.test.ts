@@ -35,6 +35,11 @@ describe("the name a file is shown and saved under", () => {
     expect(safe("Rechnung\u202efdp.exe")).toBe("Rechnungfdp.exe");
     expect(safe("Foto\u2066gpj\u2069.scr")).toBe("Fotogpj.scr");
     expect(safe("Rechnung.pdf\u200b\u200b.exe")).toBe("Rechnung.pdf.exe");
+    // Letters a device shows nothing for, and the empty Braille pattern
+    for (const letter of ["\u3164", "\u115f", "\u1160", "\uffa0", "\ufe0f", "\u034f", "\u{e0100}"])
+      expect(safe(`Rechnung.pdf${letter.repeat(60)}.exe`)).toBe("Rechnung.pdf.exe");
+    expect(safe(`Rechnung.pdf${"\u2800".repeat(60)}.exe`)).toBe("Rechnung.pdf .exe");
+    expect(safe("\u3164\u2800")).toBe("Datei");
     // Pushed out of sight with spaces of any width
     expect(safe(`Rechnung.pdf${" \u00a0\u2003".repeat(60)}.exe`)).toBe("Rechnung.pdf .exe");
     // Windows would drop the dots and spaces, and run it
