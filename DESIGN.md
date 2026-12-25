@@ -69,7 +69,7 @@ Mitteilungen (Zähler als Badge rechts neben dem Symbol), jeder Punkt mit seinem
 wie in der Tab-Leiste am Handy; die Rail ist so breit, wie der längste Name braucht. Unten abgesetzt „Sperren“
 (Tooltip „Strg+L“, Strg/Cmd+L sperrt überall) und „Konto“ (Tooltip: wessen); in einem niedrigen Fenster (unter 512 px)
 rücken die Punkte zusammen; reicht auch das nicht, scrollen die oberen, „Sperren“ und „Konto“ bleiben stehen, und
-ein Schatten am Rand zeigt, solange dahinter noch etwas ist (`scroll-hint`). Tooltips zeigen nur, was nicht schon dasteht · Seitenleiste (232 px,
+ein Schatten am Rand zeigt, solange dahinter noch etwas ist (`scroll-hint`). Tooltips zeigen nur, was nicht schon dasteht, in einer Zeile, und verdecken keinen Knopf der nächsten Zeile · Seitenleiste (232 px,
 ab `lg`) mit Firma (ihr signierter Name, umbrechend; ohne einen „Eigene Firma“, nie Demodaten), „Alle Einträge“, „Favoriten“, „Zum Ändern“, „Mit mir geteilt“ (sobald jemand
 etwas geteilt hat), Tresoren (der persönliche zuerst, geteilte mit Users-Icon und Zahl der Personen), unten der
 Hinweis zur Verschlüsselung · Liste (340 px, unter `xl` 312 px, damit dem Eintrag neben der Rail genug Platz bleibt) mit Titel, Suche (`/`; bei jedem geöffneten Tresor, auch dem persönlichen, rechts

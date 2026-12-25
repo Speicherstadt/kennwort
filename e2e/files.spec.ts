@@ -72,12 +72,10 @@ test.describe("files of an entry", { tag: "@phone" }, () => {
     await axe(page);
     await page.keyboard.press("Escape");
     await expect(look).toBeHidden();
-    // The focus is back on the button, whose tooltip lies over the next row until Esc puts it away
-    await page.keyboard.press("Escape");
-
+    // The focus is back on the button; its tooltip leaves the buttons of the next row free
+    await expect(page.getByRole("tooltip", { name: "Ansehen" })).toBeVisible();
     await page.getByRole("button", { name: "Portliste.csv ansehen" }).click();
     await expect(page.getByRole("dialog", { name: "Portliste.csv" })).toContainText("Port 2;Lager");
-    await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
 
     await attach(page, [textFile("Portliste lang.csv", list)]);

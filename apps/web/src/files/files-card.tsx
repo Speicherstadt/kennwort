@@ -91,6 +91,7 @@ const UploadRow = (props: { upload: Upload; store: FileStore }) => {
         <TooltipIconButton
           class={buttonSize}
           label={m.file_retry({ name: name() })}
+          tip={m.file_retry_short()}
           onClick={() => props.store.retry(props.upload.key)}
         >
           <Icon icon={RefreshCw} />
@@ -100,6 +101,7 @@ const UploadRow = (props: { upload: Upload; store: FileStore }) => {
       <TooltipIconButton
         class={buttonSize}
         label={failed() ? m.file_dismiss({ name: name() }) : m.file_cancel({ name: name() })}
+        tip={failed() ? m.file_dismiss_short() : m.file_cancel_short()}
         disabled={props.upload.step === "saving"}
         onClick={() => props.store.cancel(props.upload.key)}
       >
@@ -148,6 +150,7 @@ const FileRow = (props: {
           <TooltipIconButton
             class={buttonSize}
             label={m.file_cancel({ name: name() })}
+            tip={m.file_cancel_short()}
             onClick={() => props.store.cancelDownload(props.file.fieldId)}
           >
             <Icon icon={X} />
@@ -158,6 +161,7 @@ const FileRow = (props: {
           <TooltipIconButton
             class={buttonSize}
             label={m.file_view({ name: name() })}
+            tip={m.file_view_short()}
             disabled={props.offline}
             onClick={() => void props.store.view(props.entry, props.file)}
           >
@@ -168,6 +172,7 @@ const FileRow = (props: {
           <TooltipIconButton
             class={buttonSize}
             label={m.file_download({ name: name() })}
+            tip={m.file_download_short()}
             disabled={props.offline}
             onClick={() => void props.store.save(props.entry, props.file)}
           >
@@ -179,6 +184,7 @@ const FileRow = (props: {
             <TooltipIconButton
               class={buttonSize}
               label={m.file_remove({ name: name() })}
+              tip={m.file_remove_short()}
               disabled={props.offline}
               onClick={() => remove()()}
             >
