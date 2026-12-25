@@ -22,7 +22,7 @@ import { supersededOf } from "../account/rekey.ts";
 import type { Db } from "../db/database.ts";
 import { accountKeys, accounts, companies, rootChanges, vaultLog } from "../db/schema.ts";
 
-type Member = { role: string; validUntil: number };
+type Member = { role: LogEntry["role"]; validUntil: number };
 
 /** What a log entry says about who is in the vault */
 type Step = Pick<LogEntry, "action" | "role" | "validUntil"> & { accountId: string };
