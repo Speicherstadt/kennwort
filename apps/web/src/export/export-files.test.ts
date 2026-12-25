@@ -132,6 +132,14 @@ describe("an export with files that ends early", () => {
     expect([none.outcome, none.saved]).toEqual([{ ok: false, error: "no-worker" }, []]);
   }, 30_000);
 
+  it("loads no file while a vault is not all here: neither its entries nor their files (#293)", async () => {
+    const { o } = await withTwo();
+    o.state.asked = [];
+    const early = await exportOffice(o, { unready: () => [o.buero] });
+    expect(early.outcome).toEqual({ ok: false, error: "unready" });
+    expect([early.order, early.saved, o.state.asked]).toEqual([[], [], []]);
+  }, 30_000);
+
   it("writes and loads nothing when the log refuses the export", async () => {
     const { o } = await withTwo();
     o.state.asked = [];

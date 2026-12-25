@@ -36,6 +36,7 @@ import {
   MIN_PASSPHRASE,
   runExport,
   vaultsIn,
+  waitingFor,
 } from "./export.ts";
 import { type FileProgress, filesIn } from "./export-files.ts";
 import { BusyStep, CsvWarning, DoneStep, FilesChoice, FilesLeft } from "./export-steps.tsx";
@@ -73,6 +74,8 @@ const errorText = (outcome: Extract<ExportOutcome, { ok: false }>) =>
     ? m.export_error_unreachable({ file: outcome.file })
     : {
         empty: m.export_error_empty,
+        // The form itself says which vaults it waits for
+        unready: () => undefined,
         refused: m.export_error_refused,
         failed: m.export_error_failed,
         stopped: m.export_error_stopped,
@@ -82,6 +85,18 @@ const errorText = (outcome: Extract<ExportOutcome, { ok: false }>) =>
 
 const outcomeState = (outcome: ExportOutcome, csv: boolean): State =>
   outcome.ok ? { state: "done", outcome, csv } : { state: "form", error: errorText(outcome) };
+
+/** Which vaults still load or do not answer: a file without their entries would look complete */
+const Waiting = (props: { names: string[] }) => (
+  <Show when={props.names.length > 0}>
+    <p
+      role="status"
+      class="rounded-lg border border-warning bg-warning-surface px-3 py-2 text-[13px] text-warning"
+    >
+      {m.export_waiting({ vaults: props.names.join(", ") })}
+    </p>
+  </Show>
+);
 
 const FormatChoice = (props: { value: ExportFormat; onChange: (format: ExportFormat) => void }) => {
   const id = createUniqueId();
@@ -139,6 +154,7 @@ const ExportForm = (props: {
   /** Whether there are files this export could take along */
   const takes = () =>
     format() === "kennwort-json" && props.deps.files !== undefined && files().count > 0;
+  const waiting = () => waitingFor(scopeOf(scope()), props.deps).map((vault) => vault.name);
   const submit = (form: HTMLFormElement) => {
     const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement | null;
     const passphrase = field("passphrase")?.value ?? "";
@@ -224,7 +240,8 @@ const ExportForm = (props: {
       />
       <p class="text-xs text-muted-foreground">{m.export_audit_hint()}</p>
       <Alert text={missing() ?? props.error} />
-      <Button type="submit" variant="primary" class="w-fit">
+      <Waiting names={waiting()} />
+      <Button type="submit" variant="primary" class="w-fit" disabled={waiting().length > 0}>
         {m.export_start()}
       </Button>
     </form>
