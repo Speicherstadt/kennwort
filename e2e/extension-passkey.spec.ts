@@ -339,6 +339,7 @@ test.describe
       await expect(popup.getByRole("listitem").first()).toHaveText(/Weber Portal/, {
         timeout: 30_000,
       });
+      await expect(popup.getByRole("listitem").filter({ hasText: /Weber Portal/ })).toHaveCount(1);
       await popup.close();
       const areas = await (await extensionWorker(context)).evaluate(async () => {
         const chrome = (globalThis as unknown as { chrome: Chrome }).chrome;
