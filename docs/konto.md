@@ -201,8 +201,9 @@ of it does not open your account.
 ## Unlock { #entsperren }
 
 Your device remembers the account ID and Secret Key, never the passphrase. To unlock, the passphrase is
-therefore enough. On a new device, or for an account other than the remembered one, you choose **Another
-account** and enter the account ID, Secret Key and passphrase, or you scan the QR code on the recovery kit.
+therefore enough. On a new device you choose **Sign in with the recovery kit**, for an account other than the
+remembered one **Another account**. Then you enter the account ID, Secret Key and passphrase, or you scan the QR
+code on the recovery kit.
 
 A device remembers one account. If you open another one, it forgets the previous one: to get back into that
 account on this device, you need **its recovery kit**, because the passphrase alone is not enough any more. **Back to the
@@ -325,6 +326,12 @@ filled in on a known device) and the Recovery Key from the recovery kit, and cho
 passphrase. Kennwort then shows a new recovery kit; nobody can sign in any more with the old Recovery Key and the
 old passphrase. Print the new one again or save it as a PDF and keep it
 safe.
+
+If the server later delivers the state with the forgotten passphrase again, every device that already
+knows of the new one stays locked, as after [changing the passphrase](#passphrase-andern). It is best to
+reset the passphrase on the device you last unlocked with it and with a connection, and not with a
+passkey since: its [offline copy](#ohne-verbindung) holds the state that applied until then, even if
+the server delivers a wrong one during the reset ([Security design](sicherheitsdesign.md#p-12-recovery-kit)).
 
 !!! warning "If the sheet has fallen into the wrong hands"
     The new Recovery Key blocks signing in with the old one. But whoever obtained a copy of your account's
