@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { idKey } from "../membership/verify-log.ts";
 import { type Device, edit, emptyDevice, type Known, pull, sync } from "./device.ts";
 import { memoryServer } from "./memory-server.ts";
-import { leaving, moveIn } from "./move.ts";
+import { leaving, moveIn, moveOn } from "./move.ts";
 import { anna, bank, contextFor, id, jonas } from "./test/fixtures.ts";
 import { purge } from "./trash.ts";
 
@@ -34,6 +34,33 @@ describe("an entry arriving from another vault", () => {
     const known = (await sync(waiting, server, contextFor(jonas))).device;
     expect(moveIn(known, e1, marked)).toBe(known);
     expect(moveIn(known, id(0xe2), marked).queue.length).toBe(1);
+  });
+});
+
+describe("an entry arriving in steps (#195)", () => {
+  const trashed = { ...marked, trashedAt: 1_800_000_100 };
+
+  it("is built up in the trash with its marks, and comes out of it with the last step", async () => {
+    const server = memoryServer();
+    const first = moveOn(emptyDevice(), e1, trashed);
+    expect(first.queue).toEqual([{ entryId: e1, base: undefined, content: trashed }]);
+    const stored = (await sync(first, server, contextFor(jonas))).device;
+    const other = edit(stored, id(0xe2), bank);
+    const step = moveOn(other, e1, { ...trashed, title: "halb" });
+    const last = moveOn(step, e1, marked);
+    expect(last.queue).toEqual([
+      other.queue[0],
+      { entryId: e1, base: { version: 1, content: trashed }, content: marked },
+    ]);
+    await sync(last, server, contextFor(jonas));
+    const laptop = await pull(emptyDevice(), server, contextFor(anna));
+    expect(laptop.device.known.get(idKey(e1))).toMatchObject({ version: 2, content: marked });
+  });
+
+  it("writes over no entry that is not on its way in", async () => {
+    const server = memoryServer();
+    const known = (await sync(edit(emptyDevice(), e1, bank), server, contextFor(jonas))).device;
+    expect(moveOn(known, e1, marked)).toBe(known);
   });
 });
 
