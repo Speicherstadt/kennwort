@@ -1893,7 +1893,8 @@ signature = F-03(author, "entry", vault ID, entry ID, version, epoch, SHA-512/25
   good or moved elsewhere. The client then deletes its copy in the target, at the version it wrote and
   no other (`purgeVersion`), so that nothing deleted lives on there and no entry is in two places. If the
   answer to the client's own tombstone was lost, or was a conflict, the tombstone may be its own, and the copy
-  the only one left: it stays, and the client names it. Whoever could read the entry in the old vault still knows its content; moving
+  the only one left: it stays, and the client names it. The same goes for a copy the client could not
+  delete or that someone changed since. Whoever could read the entry in the old vault still knows its content; moving
   into a smaller circle changes no password.
 - **Period in the trash**: 30 days after `trashedAt` no client shows the entry any more; the web app
   (also as the phone app) of a member who may edit writes the tombstone as soon as it loads the
