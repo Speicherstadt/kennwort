@@ -219,19 +219,12 @@ const resaveAll = async (
   return undefined;
 };
 
-/** What keeps entries from being written, but never someone in the vault who is to leave it */
-const ENTRIES_ONLY: readonly ExitError[] = [
-  "versions",
-  "storage",
-  "too-large",
-  "missing-file",
-  "not-saved",
-];
-
 /**
  * Takes these people out of the vault and rotates its key (P-11); with nobody to remove, only the
  * rotation a removal still owes. Where their entries cannot be signed anew otherwise, a rotation
- * goes first and does it: once at most, and the removal follows whatever it left unwritten.
+ * goes first and does it: once at most, and the removal follows whatever became of it. What stops
+ * the removal too, the removal says itself; nothing else may keep someone in the vault, such as
+ * renewed keys nobody confirmed, which take no new vault key.
  */
 export const exitVault = async (
   deps: ExitDeps,
@@ -244,7 +237,8 @@ export const exitVault = async (
   if (!held) return removeAndRewrite(deps, stores, vault, trust, remove);
   if (held !== "rotation-first") return { ok: false, error: held };
   const rotated = await removeAndRewrite(deps, stores, vault, trust, []);
-  if (!rotated.ok && !ENTRIES_ONLY.includes(rotated.error)) return rotated;
+  if (!rotated.ok && (rotated.error === "unreachable" || rotated.error === "locked"))
+    return rotated;
   const loaded = await stores.reload();
   const next = loaded?.vaults.find((v) => v.idText === vault.idText);
   if (!loaded || !next) return { ok: false, error: "unreachable" };

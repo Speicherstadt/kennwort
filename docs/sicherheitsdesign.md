@@ -2270,8 +2270,10 @@ Residual risks:
   server, but the app offers no way to them.
 - **Two key changes in a row:** the key of the first one is also wrapped to those the second one removes. If the
   exit breaks off in between, the vault can be written in again, and together with the server they
-  could read what is written until the next manager's client removes them. The honest server gives them nothing,
-  and these versions get their mark.
+  could read what is written until the next manager's client removes them. From an honest server, someone whose
+  account is gone gets nothing; someone still active in the company, as before the removal, keeps their access until
+  then. These versions get their mark. If the first change fails, for example because someone's renewed keys
+  are not confirmed yet, the removal follows all the same.
 - **Entry hidden before the change:** `rotateEntries` re-encrypts only the entries that
   the rotating device knows. If the server withholds an entry from this device, it stays in
   the old epoch until a manager's client sees and rewrites it or someone changes it;
