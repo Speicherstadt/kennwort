@@ -62,13 +62,29 @@ test.describe("open invitations", { tag: "@phone" }, () => {
 
     // Max opens the link he got before: the server knows no such invitation any more
     const max = await newDevice(browser);
+    const sentByMax: string[] = [];
+    max.on("request", (request) =>
+      sentByMax.push(
+        `${request.url()} ${JSON.stringify(request.headers())} ${request.postData() ?? ""}`,
+      ),
+    );
     await max.goto(link);
+    // #326: who invites and to which company, from the part of the link no server sees
+    const names = max.getByTestId("invite-names");
+    await expect(names).toContainText(/Eingeladen von.+Firma/);
+    await expect(names).toContainText("geprüft ist es nicht");
     await max.getByLabel("Passphrase", { exact: true }).fill("Max Werkstatt Rohr Zange");
     await max.getByLabel("Passphrase wiederholen").fill("Max Werkstatt Rohr Zange");
     const answer = max.waitForResponse((response) => response.url().endsWith("/accept"));
     await max.getByRole("button", { name: "Konto anlegen" }).click();
     expect((await answer).status()).toBe(410);
     await expect(max.getByRole("alert")).toHaveText("Diese Einladung gilt nicht mehr.");
+    for (const name of [fragment.get("by"), fragment.get("company")])
+      for (const request of sentByMax) {
+        expect(name).toBeTruthy();
+        expect(request).not.toContain(name ?? "");
+        expect(request).not.toContain(encodeURIComponent(name ?? ""));
+      }
     await openMembers(page);
     await expect(page.getByRole("list", { name: "Mitglieder" }).getByRole("listitem")).toHaveCount(
       1,

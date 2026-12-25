@@ -60,8 +60,14 @@ const inviting =
     links: InvitationLinks,
     made: () => Promise<unknown>,
   ) =>
-  async (label: string) => {
-    const invited = await invite(props.api, props.session, label, props.origin);
+  async (label: string, me: MemberView | undefined) => {
+    const invited = await invite(
+      props.api,
+      props.session,
+      label,
+      props.origin,
+      me?.name ?? undefined,
+    );
     if (!invited) return undefined;
     links.keep(encodeBytes(invited.id), invited.link);
     await made();
@@ -203,6 +209,7 @@ export const MembersPage = (props: {
       const done = await confirm(props.api, props.session, view, me, ready()?.views);
       return done.ok ? undefined : confirmText(done.error);
     });
+  const doInvite = inviting(props, links, refresh);
   const renewal = createRenewedCheck(props, act);
   const naming = createNaming(props, refresh);
   const doRole = (view: MemberView, role: MemberView["role"]) =>
@@ -224,7 +231,7 @@ export const MembersPage = (props: {
               <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start">
                 <div class="grid content-start gap-6">
                   <Show when={mayInvite(list().me)}>
-                    <InviteForm onInvite={inviting(props, links, refresh)} />
+                    <InviteForm onInvite={(label) => doInvite(label, list().me)} />
                     <OpenInvitations session={props.session} api={props.api} links={links} />
                   </Show>
                   <Show when={problem()}>

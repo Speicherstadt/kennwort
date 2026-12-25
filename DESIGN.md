@@ -163,6 +163,11 @@ verwerfen?“ mit „Weiter bearbeiten“ (Fokus) und „Verwerfen“ in `--dang
 oben. Das Notfall-Blatt danach (Seite, Druck und PDF) nennt zuerst die Firma; nach einer Einladung oder über den
 Anmeldedienst erst, wenn ihre Richtlinie geprüft ist, bis dahin fehlt die Zeile.
 
+**Einladung annehmen**: Über der Passphrase stehen in `--muted` „Eingeladen von“ und „Firma“ aus dem Link, darunter
+„So steht es im Link, geprüft ist es nicht.“ Kein Häkchen, kein Schild, keine Farbe, die Vertrauen verspricht. Fehlt
+ein Name, fehlt seine Zeile; fehlen beide, fehlt die Fläche. Heißt die Firma laut Unterschrift anders als im Link, steht
+das als Fehler über dem Notfall-Blatt.
+
 **Entsperren**: Mit Maus steht der Cursor gleich im ersten leeren Feld (`createStartFocus`), am Handy nicht, sonst
 ginge die Tastatur auf. Ein Gerät ohne gemerktes Konto bietet „Mit Notfall-Blatt anmelden“ an, so heißt dann auch die
 Seite; „Anderes Konto“ steht nur dort, wo schon eins gemerkt ist. Ein leeres Feld nennt der Fehler beim Namen.

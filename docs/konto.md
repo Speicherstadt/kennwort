@@ -150,7 +150,11 @@ An owner or admin sends you an invitation link. It is valid for seven days and o
 it, choose a passphrase and save your recovery kit. You do not enter your name yourself:
 whoever invited you provided it, and it is signed once that person confirms you. The part of the link after `#` never reaches the
 server. It contains the fingerprint of the company key, by which your device recognizes the company,
-and a secret with which your device binds your keys to this invitation. Only when the
+and a secret with which your device binds your keys to this invitation. It also says who invites you
+and to which company, and the page shows both. This is only what the link says: whoever makes a
+link can write any name into it. So only accept an invitation you expect, from a channel you trust. If
+the company later turns out to have another name than in the link, the page says so above your kit;
+ask whoever invited you before you save anything. Only when the
 inviter's device has checked this binding does it confirm your keys for the company; a
 key slipped in by the server lacks it.
 
