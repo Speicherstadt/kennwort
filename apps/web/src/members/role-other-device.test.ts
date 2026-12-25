@@ -1,12 +1,6 @@
-import { withCertificates } from "@kennwort/client/root/certificates.ts";
-import {
-  acceptRootChange,
-  checkMembers,
-  checkPolicy,
-  isCertified,
-  rotateRoot,
-} from "@kennwort/core";
+import { checkPolicy, isCertified } from "@kennwort/core";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { laptopReplacesRoot } from "./laptop.test-kit.ts";
 import {
   annaRow,
   jonasCompany,
@@ -26,31 +20,10 @@ const at = (m: number) => {
   return (START + m * 60_000) / 1000;
 };
 
-/** Jonas's laptop replaces the root at 10, as replaceRoot leaves it in the account state */
-const laptopReplacesRoot = async (
-  jonas: Awaited<ReturnType<typeof jonasCompany>>,
-  s: ReturnType<typeof server>,
-  rows: Row[],
-) => {
-  const now = at(10);
-  const before = jonas.session.opened() as NonNullable<ReturnType<typeof jonas.session.opened>>;
+const standard = (jonas: Awaited<ReturnType<typeof jonasCompany>>) => {
   const policy = checkPolicy(jonas.rootPublicKey, jonas.certificate.companyId, 0, null);
   if (!policy.ok) throw new Error(policy.error);
-  const rotation = rotateRoot({
-    rootSecretKey: before.state.rootSecretKey as Uint8Array,
-    companyId: jonas.certificate.companyId,
-    views: checkMembers(jonas.rootPublicKey, rows),
-    policy: policy.value,
-    now,
-    seen: before.state.certificates,
-  });
-  await s.api.replaceRoot("t", rotation);
-  const accepted = acceptRootChange(before.state, [rotation.change], rotation.rootSecretKey);
-  if (!accepted) throw new Error("not accepted");
-  s.state.otherDeviceWrites(before.accountKey, {
-    ...withCertificates(accepted, rotation.certificates),
-    policy: rotation.policy.version,
-  });
+  return policy.value;
 };
 
 it.each([
@@ -72,7 +45,7 @@ it.each([
   });
   rows[1] = { ...row, certificate: s.certified[0] as never, invitation: null };
   const { listed } = await loadListed(api, jonas, row);
-  await laptopReplacesRoot(jonas, s, rows);
+  await laptopReplacesRoot(jonas, s, rows, at(10), standard(jonas));
   at(20);
   if (tries) expect(await setRole(api, jonas.session, listed, "admin")).toBe("stale");
   else await jonas.session.updateState(api, (state) => state);
@@ -96,7 +69,7 @@ it("does not count a demotion under the replaced root, whatever the server claim
   expect(await setRole(s.api, jonas.session, member.listed, "admin")).toBe("ok");
   const { listed } = await loadListed(s.api, jonas, row);
   expect(listed.role).toBe("admin");
-  await laptopReplacesRoot(jonas, s, rows);
+  await laptopReplacesRoot(jonas, s, rows, at(10), standard(jonas));
   const roots = s.calls.filter((call) => call === "root").length;
   at(20);
   const lying: MembersDeps = { ...s.api, changeRole: async () => "ok" };
