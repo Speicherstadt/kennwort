@@ -215,17 +215,16 @@ const vaultStates = () => {
   const [states, setStates] = createSignal<VaultState[]>([]);
   // A plain mirror of the signal: Solid 2 hands back the old value until the next flush, and a
   // save or a pull must build on the state as it is right now
-  let mirror: VaultState[] = [];
-  const all = () => mirror;
+  let all: VaultState[] = [];
   const write = (next: VaultState[]) => {
-    mirror = next;
+    all = next;
     setStates(next);
   };
   /** Changes one vault's state as it is now, never a copy read before an await */
   const update = (vaultIdText: string, change: (state: VaultState) => VaultState) =>
-    write(mirror.map((s) => (s.vault.idText === vaultIdText ? change(s) : s)));
-  const current = (vaultIdText: string) => mirror.find((s) => s.vault.idText === vaultIdText);
-  return { states, all, write, update, current };
+    write(all.map((s) => (s.vault.idText === vaultIdText ? change(s) : s)));
+  const current = (vaultIdText: string) => all.find((s) => s.vault.idText === vaultIdText);
+  return { states, all: () => all, write, update, current };
 };
 
 /**
