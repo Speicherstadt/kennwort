@@ -57,6 +57,8 @@ const ROLES: Record<string, "member" | "admin"> = {
 };
 /** Routes of a vault, for its members */
 const IN_VAULT = [
+  "POST /api/vaults/:vaultId/entries/:entryId/attachments",
+  "PUT /api/vaults/:vaultId/entries/:entryId/attachments/:id/chunks/:index",
   "POST /api/vaults/:vaultId/log",
   "PUT /api/vaults/:vaultId/entries/:entryId/shares",
   "PUT /api/vaults/:vaultId/records",
