@@ -323,6 +323,45 @@ describe("the trash of a vault", () => {
     expect(w.real.pull().some(isTombstone)).toBe(false);
   });
 
+  it("brings back an entry whose tombstone, by age or by hand, never reached the server (#323)", async () => {
+    const w = await buero();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    await w.phone.trashEntry(w.vault, w.bank);
+    vi.setSystemTime(Date.now() + 31 * DAY);
+    const store = await w.open();
+    const deletions = [store.purgeExpired, () => store.purgeEntry(w.vault, w.bank)];
+    for (const deleteForGood of deletions) {
+      w.lieWith(() => {
+        throw new Error("offline");
+      });
+      await deleteForGood();
+      // Nor does a try to restore while still offline leave a tombstone behind
+      expect((await store.restoreEntry(w.vault, w.bank)).ok).toBe(false);
+      w.lieWith(undefined);
+      expect((await store.restoreEntry(w.vault, w.bank)).ok).toBe(true);
+      expect(w.titles(store).entries).toContain("Sparkasse");
+      expect(w.real.pull().some(isTombstone)).toBe(false);
+      await store.trashEntry(w.vault, w.bank);
+    }
+  });
+
+  it("brings back an entry while its tombstone by age is still on the way and gets lost (#323)", async () => {
+    const w = await buero();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    await w.phone.trashEntry(w.vault, w.bank);
+    vi.setSystemTime(Date.now() + 31 * DAY);
+    const store = await w.open();
+    const fail = w.holdNextPull();
+    const purging = store.purgeExpired();
+    // Long enough for the tombstone to be queued and its sync to ask the server
+    for (const _ of Array.from({ length: 50 })) await Promise.resolve();
+    expect((await store.restoreEntry(w.vault, w.bank)).ok).toBe(true);
+    fail(undefined as never);
+    await purging;
+    expect(w.titles(store).entries).toContain("Sparkasse");
+    expect(w.real.pull().some(isTombstone)).toBe(false);
+  });
+
   it("says for an export which entries are here only in an older version (#323)", async () => {
     const w = await buero();
     const laptop = await w.open();
