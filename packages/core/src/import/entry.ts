@@ -62,6 +62,10 @@ export const custom = (name: string, value: string, kind: Kind = "text"): DraftF
   kind,
 });
 
+/** When an earlier value was replaced: whole Unix seconds, 0 where the export's date says nothing */
+export const historyTime = (milliseconds: number) =>
+  Math.max(0, Math.floor(milliseconds / 1000) || 0);
+
 const filled = (value: string | undefined): value is string =>
   value !== undefined && value.trim() !== "";
 
@@ -71,11 +75,16 @@ const unixLines = (value: string) => value.replace(/\r\n?/g, "\n");
 /** Unique IDs: own fields count up as `field-1`, `field-2`; a taken ID gets `-2`, `-3` */
 const withIds = (fields: DraftField[]): Field[] => {
   const used = new Set<string>();
+  /** How far each ID has counted: from the start again would be quadratic in a file from outside */
+  const counted = new Map<string, number>();
   let own = 0;
   return fields.map((field) => {
     const base = field.id ?? `field-${++own}`;
     let id = base;
-    for (let n = 2; used.has(id); n++) id = `${base}-${n}`;
+    for (let n = counted.get(base) ?? 2; used.has(id); n++) {
+      id = `${base}-${n}`;
+      counted.set(base, n + 1);
+    }
     used.add(id);
     return { id, name: field.name, value: unixLines(field.value), kind: field.kind };
   });

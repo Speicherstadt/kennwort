@@ -289,6 +289,8 @@ const changeRole = (db: Db, now: () => number) =>
     const member = scope.account(c.req.param("id") ?? "");
     if (!member) return refuse(c, "not-found", 404);
     if (member.id === me.id) return refuse(c, "own-role", 409);
+    // Leaving took the root key back; a role would store it for them once more
+    if (member.leftAt !== null) return refuse(c, "left", 409);
     const parsed = RoleChange.safeParse(body);
     if (!parsed.success) return refuse(c, "invalid", 400);
     const keys = db.select().from(accountKeys).where(eq(accountKeys.accountId, member.id)).get();

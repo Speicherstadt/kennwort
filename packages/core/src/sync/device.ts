@@ -22,6 +22,7 @@ import {
 } from "./record.ts";
 import { taking } from "./take.ts";
 import { inTurns } from "./turns.ts";
+import { joined } from "./waiting.ts";
 
 /**
  * An entry as the device knows it; key is the entry key it was opened or sealed with, kept only in
@@ -38,6 +39,8 @@ export type Known = {
 };
 /** Someone who left: their account (base64url), when, and the epochs whose vault key they held */
 export type Exposure = { account: string; at: number; epochs: readonly number[] };
+/** A version of an entry a change started from */
+export type EditBase = { version: number; content: EntryContent };
 /**
  * A change; base is the version it started from, absent for a new entry. rekey seals it under a
  * new entry key, whatever key a pull brings meanwhile: revoking a share (P-10). exposedTo marks the
@@ -47,7 +50,7 @@ export type Exposure = { account: string; at: number; epochs: readonly number[] 
  */
 export type Pending = {
   entryId: Uint8Array;
-  base: { version: number; content: EntryContent } | undefined;
+  base: EditBase | undefined;
   content: EntryContent;
   rekey?: true;
   gone?: true;
@@ -97,21 +100,36 @@ const carryMarks = (previous: EntryContent | undefined, content: EntryContent) =
 
 /**
  * Queues a change; a second change to the same entry before a sync keeps the first one's base. An
- * entry that is gone, or about to be, takes no change
+ * entry that is gone, or about to be, takes no change. `from` is the version the person saw when
+ * they began, for a form that was open while the device pulled a newer one: the sync then merges
+ * against it, and what they left alone does not count as theirs (issue #321). A change that waited
+ * goes along with it (waiting.ts).
  */
-export const edit = (device: Device, entryId: Uint8Array, content: EntryContent): Device => {
+export const edit = (
+  device: Device,
+  entryId: Uint8Array,
+  content: EntryContent,
+  from?: EditBase,
+  now = Math.floor(Date.now() / 1000),
+): Device => {
   const queued = device.queue.find((op) => idKey(op.entryId) === idKey(entryId));
   const known = device.known.get(idKey(entryId));
   if (queued?.gone || known?.gone) return device;
   if (queued) {
-    const next = carryMarks(queued.content, content);
+    const next = from
+      ? joined(
+          { base: queued.base ?? from, content: queued.content },
+          { base: from, content: carryMarks(from.content, content) },
+          now,
+        )
+      : { content: carryMarks(queued.content, content) };
     return {
       ...device,
-      queue: device.queue.map((op) => (op === queued ? { ...op, content: next } : op)),
+      queue: device.queue.map((op) => (op === queued ? { ...op, ...next } : op)),
     };
   }
-  const base = known && { version: known.version, content: known.content };
-  const op = { entryId, base, content: carryMarks(known?.content, content) };
+  const base = from ?? (known && { version: known.version, content: known.content });
+  const op = { entryId, base, content: carryMarks(base?.content, content) };
   return { ...device, queue: [...device.queue, op] };
 };
 
@@ -200,6 +218,11 @@ export const inVersionOrder = <R extends { entryId: Uint8Array; version: number 
   );
 };
 
+/** Throws once the account was locked: what is under way ends there */
+const assertUnlocked = (locked: (() => boolean) | undefined) => {
+  if (locked?.()) throw new Error("locked"); // i18n-ignore: never shown
+};
+
 /**
  * Checks the server's records in turns, so a large vault does not hold up the page (#293). Once
  * `locked` holds it opens nothing more and rejects: what it has opened so far is dropped with it.
@@ -214,14 +237,11 @@ export const pull = async (
   const refused: Refused[] = [];
   const records = await server.pull();
   const take = taking(ctx, known, refused);
-  const unlocked = () => {
-    if (locked?.()) throw new Error("locked"); // i18n-ignore: never shown
-  };
   await inTurns(inVersionOrder(records), (record) => {
-    unlocked();
+    assertUnlocked(locked);
     take(record);
   });
-  unlocked();
+  assertUnlocked(locked);
   // Deleting is a signed tombstone (P-09); an entry that just vanishes is hidden, not gone
   const shown = new Set(records.map((record) => idKey(record.entryId)));
   for (const mine of device.known.values())
@@ -322,12 +342,14 @@ const pushChange = async (
   server: SyncServer,
   ctx: SyncContext,
   seen: Refused[][],
+  locked: (() => boolean) | undefined,
 ) => {
   let state = start;
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     const current = state.device.known.get(idKey(op.entryId));
     if (isSettled(op, current)) return { state, done: true, settled: true };
     const version = Math.max(current?.version ?? 0, refusedAbove(state.refused, op.entryId)) + 1;
+    assertUnlocked(locked);
     const next = nextVersion(op, ctx, current, version);
     const pushed = await pushNaming(server, next.record, next.known.content, current?.content);
     if (pushed.ok) {
@@ -336,19 +358,23 @@ const pushChange = async (
     }
     // No conflict to pull and merge: the server takes no such record, whatever its version
     if ("refused" in pushed) return { state, done: false, limit: pushed.refused };
-    state = await pull(state.device, server, ctx);
+    state = await pull(state.device, server, ctx, locked);
     seen.push(state.refused);
   }
   return { state, done: false };
 };
 
-/** Pulls, then pushes every queued change; what the server keeps refusing stays queued */
+/**
+ * Pulls, then pushes every queued change; what the server keeps refusing stays queued. Once `locked`
+ * holds it opens, seals and sends nothing more and rejects (P-03).
+ */
 export const sync = async (
   device: Device,
   server: SyncServer,
   ctx: SyncContext,
+  locked?: () => boolean,
 ): Promise<Pulled> => {
-  let state: Pulled = await pull(device, server, ctx);
+  let state: Pulled = await pull(device, server, ctx, locked);
   // Never a new version under a key the log has moved on from: whoever left may hold it (E-26)
   if (ctx.ring.epoch !== ctx.log.epoch) return { ...state, blocked: "stale-key" };
   // Nor under the current key while a rotation is due: whoever left holds that one too (P-11)
@@ -358,7 +384,7 @@ export const sync = async (
   const limits: PushRefusal[] = [];
   const settled: Uint8Array[] = [];
   for (const op of state.device.queue) {
-    const result = await pushChange(state, op, server, ctx, seen);
+    const result = await pushChange(state, op, server, ctx, seen, locked);
     state = result.state;
     if (!result.done) left.push(op);
     if (result.limit) limits.push(result.limit);

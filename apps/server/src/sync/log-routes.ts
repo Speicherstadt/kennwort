@@ -46,7 +46,7 @@ type WrappedKeys = NonNullable<z.infer<typeof LogAppend>["wrappedKeys"]>;
 
 type Deps = { db: Db; now: () => number; notify?: Notify };
 type Row = typeof vaultLog.$inferSelect;
-type Refusal = "stale" | "forbidden" | "invalid";
+type Refusal = "stale" | "forbidden" | "invalid" | "left";
 
 const store = (deps: Deps) => {
   const { db } = deps;
@@ -90,6 +90,9 @@ const keysFitMembers = (entries: LogEntry[], keys: WrappedKeys) => {
   );
 };
 
+const hasLeft = (c: Context<TenantEnv>, accountId: Uint8Array) =>
+  c.var.scope.account(encodeBytes(accountId))?.leftAt != null;
+
 /** Why this entry may not follow the stored ones; undefined when it may */
 const refusal = (
   s: Store,
@@ -116,6 +119,9 @@ const refusal = (
   }
   const refused = chainRefusal(s.db, companyId, entry.vaultId, [...entries, entry], s.seconds());
   if (refused) return refused;
+  // Whoever left can never use it, and a vault handed over to them has nobody left to manage it
+  const gives = entry.action === "add" || (entry.action === "role" && entry.role === "manage");
+  if (gives && hasLeft(c, entry.accountId)) return "left";
   return wrappedKeys && !keysFitMembers([...entries, entry], wrappedKeys) ? "invalid" : undefined;
 };
 
@@ -248,7 +254,7 @@ const append = (s: Store, deps: Deps) =>
       if (stored.refused === "stale")
         return reply(c, StaleLogWire, { error: "stale", seq: stored.seq }, 409);
       if (stored.refused === "forbidden") return refuse(c, "forbidden", 403);
-      if (stored.refused) return refuse(c, "invalid", 400);
+      if (stored.refused) return refuse(c, stored.refused, 400);
       announce(c, deps, entry, vaultId, stored.heard);
       return reply(c, SeqWire, { seq: stored.seq }, 201);
     },

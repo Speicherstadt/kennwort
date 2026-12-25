@@ -153,7 +153,7 @@ does not exist.
 | E-04 | `packages/core/src/adversary/emergency.test.ts`, `packages/client/src/emergency/emergency.test.ts` | waiting time running, objected to, not one's own request, replayed |
 | E-05 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/root-check.test.ts`, `packages/core/src/adversary/emergency.test.ts`, `apps/server/src/account/emergency.test.ts`, `packages/core/src/adversary/name-swap.test.ts`, `apps/server/src/adversary/name-attacks.test.ts` | uncertified author, not for me; swapped names: the signed name stays with the key, one that is only claimed is shown as “Name unconfirmed” |
 | E-06 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/account-deletion.test.ts`, `packages/core/src/adversary/handover.test.ts`, `packages/core/src/membership/vault-life.test.ts`, `apps/server/src/adversary/vault-life-attacks.test.ts` | not a manager, wrong signature; also for renaming and deleting a vault |
-| E-07 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/exit.test.ts`, `packages/core/src/adversary/account-deletion.test.ts`, `packages/core/src/adversary/handover.test.ts`, `apps/web/src/session/offline-unlock.test.ts`, `apps/extension/src/account/popup-restart.test.ts`, `apps/server/src/adversary/passphrase-attacks.test.ts`, `apps/web/src/session/session-passphrase.test.ts`, `packages/core/src/account/change-passphrase.test.ts`, `apps/extension/src/account/popup-account.test.ts`, `apps/cli/src/account.test.ts`, `apps/server/src/adversary/vault-life-attacks.test.ts`, `apps/web/src/vaults/vault-life.test.ts` | gap, rollback, newer or unknown epoch; replayed name, faked or withdrawn deletion of a vault; a retired wrapped AK after a new passphrase: retired, stays locked |
+| E-07 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/exit.test.ts`, `packages/core/src/adversary/account-deletion.test.ts`, `packages/core/src/adversary/handover.test.ts`, `apps/web/src/session/offline-unlock.test.ts`, `apps/extension/src/account/popup-restart.test.ts`, `apps/server/src/adversary/passphrase-attacks.test.ts`, `apps/server/src/adversary/forgotten-passphrase-attacks.test.ts`, `apps/web/src/session/session-passphrase.test.ts`, `packages/core/src/account/change-passphrase.test.ts`, `packages/core/src/account/renew.test.ts`, `apps/web/src/session/recover.known-state.test.ts`, `apps/extension/src/account/popup-account.test.ts`, `apps/cli/src/account.test.ts`, `apps/server/src/adversary/vault-life-attacks.test.ts`, `apps/web/src/vaults/vault-life.test.ts` | gap, rollback, newer or unknown epoch; replayed name, faked or withdrawn deletion of a vault; a retired wrapped AK after a new passphrase: retired, stays locked |
 | E-08 | `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/epoch-order.test.ts`, `packages/core/src/adversary/handover.test.ts`, `packages/core/src/account/merge-fork.test.ts` | fork, older epoch, not an editor |
 | E-09 | `packages/core/src/adversary/catalog.test.ts`, `apps/web/src/pairing/pairing.test.ts`, `apps/server/src/auth/pairing.test.ts`, `apps/server/src/adversary/pairing-attacks.test.ts`, `apps/web/src/account/add-device-page.test.tsx`, `apps/web/src/recovery/recovery.test.ts` | a device of the server gets no AK: the fingerprint from the QR code does not match, the package does not open without the pairing secret. A device whose link someone sends does not get one either: wrong device code, wrong passphrase, no package before the confirmation. Kennwort has no device keys that anything would be shared to; sharing goes only to certified account keys (E-05) |
 | E-10 | `packages/core/src/adversary/eth.test.ts`, `apps/server/src/adversary/root-attacks.test.ts`, `packages/core/src/membership/root-change.test.ts`, `packages/core/src/membership/verify-log.root.test.ts`, `apps/server/src/account/root.test.ts` | uncertified signer, fork, replaced root key |
@@ -298,7 +298,9 @@ login      = kdf(p₁, secretKey (16 bytes), "kennwort/login/v1", account ID)
 ```
 
 The account ID goes in here as its 16 bytes, not as its Base64url text, under which the server
-keeps it; only the signature of the sign-in names the text, just as the server checks it.
+keeps it. Only the signatures of the sign-in and those with the purposes `passphrase-change`,
+`unlock-renewal`, `unlock-renewal-account`, `key-block` and `delete-account` name the text, just as the
+server checks it.
 
 The parameters belong to the format version and are not in the database; the server cannot
 lower them (E-18). Stronger parameters are called v2. The salt is exactly 16 bytes, as libsodium
@@ -647,6 +649,32 @@ an error (E-17). Implemented in `packages/core/src/account/biometric-box.ts` (AA
 `packages/crypto/vectors/biometric-box-v1.json` are made without the code they check (AES-GCM and
 SHA-512/256 from `node:crypto`, `generate-biometric-box.ts`).
 
+### F-18 Encrypted export with files v1 { #f-18-verschlusselter-export-mit-dateien-v1 }
+
+```text
+key    = as in F-13, with the label "kennwort/export-archive/v1" and a salt of its own
+head   = "kennwort-archive" (16 bytes, ASCII) ‖ 0x01 ‖ salt (16) ‖ length of index (u32, big-endian)
+index  = F-01(key, content, purpose "export-archive", context 1, salt)
+file   = head ‖ index ‖ chunks of every file (F-16), in the order the index names
+place  = vault ID: the salt, entry ID: 16 zero bytes   (AAD of the chunks)
+```
+
+The content is the JSON of [F-13](#f-13-verschlusselter-export-v1) plus `files`, the attachment IDs in their order. The
+export opens each file and seals it again as [F-16](#f-16-anhang-v1) under an ID and a key made for this export, and
+the field of the entry carries the new reference: no key of a file on the server leaves with the export. Nothing
+here is a new primitive, and only one file at a time is in memory; F-13 in one JSON would need all of them at once.
+
+- **Swapped, changed or from another export:** the digest in the reference and the salt in the AAD do not match.
+- **Cut or appended:** the length of the whole must be exactly the head, the index and what the sizes in it add up to.
+- **A lying index** (an ID named twice or without a field, or a field with a reference whose file is not in the order) is
+  refused as a whole. A file the export could not load has no such reference: its field says `{}`, and the import names it.
+
+What does not open is never saved; the import names the file and brings its entry without it. The sizes and the
+number of files are visible from the length alone only as a sum. Limits, for writing and reading: 1 GiB of files after
+padding, 10,000 files, 64 MiB of index, 25 MiB a file. F-13 stays as it is: it is written when no file comes along, and
+always read. Implemented in `packages/crypto/src/export-archive.ts` and `packages/core/src/export/archive.ts`, test
+vectors in `packages/crypto/vectors/export-archive-v1.json`.
+
 ## Key hierarchy { #schlusselhierarchie }
 
 ```text
@@ -682,8 +710,9 @@ company root key, known key bundles, the latest head of every membership log,
 the highest version of every entry shared with the account ([P-10](#p-10-einzelnen-eintrag-teilen)), the invitations that the account has certified, together with the account
 for each, per account the issue date of the newest certificate it has seen, and the
 highest version of the company policy with its lock time and its company name (`companyName`) and the confirmed changes of the
-root key (`retiredRoots`, P-07), plus the name of every wrapped AK that a passphrase changed in the
-settings has retired (`retiredUnlock`, [P-03](#p-03-entsperren)); also the length and last hash of the
+root key (`retiredRoots`, P-07), plus the name of every wrapped AK that a new passphrase has
+retired, changed in the settings ([P-03](#p-03-entsperren)) or set with the Recovery Key
+([P-12](#p-12-recovery-kit); `retiredUnlock`); also the length and last hash of the
 audit log as the account last checked it, and how often a person has accepted a new state (`auditSeen`, [P-20](#p-20-audit-log)); also the access data for the account's further companies
 (`linked`, [P-27](#p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten)); also, not a check but a
 setting that should not be on the disk in plaintext on any device: the hosts for which the extension never offers
@@ -859,306 +888,286 @@ log and audit entry) and `packages/core/src/auth/sign-in.ts` (the device's side)
 | Company recovery | F-02 to the company recovery key ([P-13](#p-13-firmen-recovery)) |
 | Fingerprint or face, only in the Android app and only on the device where it was turned on | a key in the Android Keystore (F-17, [P-30](#p-30-entsperren-mit-biometrie)) |
 
-The client loads the matching ciphertext, derives the key and decrypts AK; the AAD
-names account and way, a ciphertext of another account or way fails. Which ways exist
-is determined by the client from its last known state: a new way that the server reports counts
-only once an unlocked device has created it (E-01, E-03). After idle time, the client locks
-and deletes all keys from memory; the web app after ten minutes without a keystroke or
-click, and when locking it overwrites AK.
+- **Binding:** The AAD names account and way; a ciphertext of another account or way fails.
+- **Which ways exist** the client takes from its last known state. A new way that the server reports counts
+  only once an unlocked device has created it (E-01, E-03).
+- **One derivation:** Sign-in key and unlock key come from one run of Argon2id (F-05). They stay in memory
+  until AK is open or the attempt has failed, then they are overwritten. If the server names another salt or
+  account with the ciphertexts than at the sign-in, the client derives them anew.
+- **Locking:** After idle time, the client deletes all keys from memory; the web app after ten minutes without
+  a keystroke or click, and it overwrites AK. Ten minutes are the default; the company policy (F-07) can set
+  1 to 60 minutes instead.
+- **Saving while locking:** Locking also overwrites the Ed25519 key that signs entries
+  (`packages/client/src/session/closing.ts`). Only a save already under way keeps it, for two seconds at most:
+  then, or as soon as the page is left, the client ends the save and its request and overwrites the key. No new
+  save begins after locking, and one that began before never goes on under the keys of a later unlock. Signing
+  rejects a key of all zeros. If a save from the editor may not have arrived, the app says so after unlocking,
+  without naming the entry.
+- **A request under way opens nothing after locking**, with one exception: setup, an invitation and recovery
+  still open the account they made or recovered, since its new kit has not been shown yet.
+- **After locking, nothing more is sealed with AK.** Steps that need AK after waiting for the server or the
+  authenticator (account state, key block after a change of the root, passkey, deposit for company recovery,
+  new vault) check whether it has been overwritten, and then abort without uploading anything. In addition,
+  every function that seals or opens with AK or passes it on (also for invitation, pairing package and
+  emergency access) rejects a key of all zeros.
+- **On the device** stay account ID and Secret Key (web app: `localStorage`, during a renewal of the keys also
+  the new one, [P-12](#p-12-recovery-kit); extension: below), never the
+  passphrase and never AK in plaintext. The Android app keeps AK sealed under a Keystore key only if the
+  person turns that on ([P-30](#p-30-entsperren-mit-biometrie)); otherwise the mobile app unlocks like the web
+  app.
+- **Why the Secret Key:** A server that guesses passphrases has only its own data and must also guess these
+  128 bits. Whoever has the device still needs the passphrase.
+- **Without the server**, the web app unlocks from its offline copy ([P-22](#p-22-offline-kopie)). The
+  extension has none and needs the server.
 
-With the passphrase, the sign-in key and the unlock key come from one run of Argon2id (F-05). Unlocking keeps
-both in memory until AK is open or the attempt has failed and then overwrites them. If the server names another salt
-or account with the ciphertexts than at the sign-in, the client derives them anew.
+**Extension (K-402).** The popup lives only as long as it is open. AK and the session token are therefore in
+`chrome.storage.session` (only for the extension itself, `TRUSTED_CONTEXTS`), and an alarm of the browser
+carries the lock time: when it goes off, the service worker deletes both. A new popup takes them only while
+the alarm is running, and opens key block and account state anew from the server's ciphertexts. When locking,
+the popup overwrites AK in memory. The code is the web app's (`packages/client/src/session/unlock.ts`).
 
-After locking, nothing more is sealed with AK. The steps that seal with AK or derive from it after waiting for the
-server or the authenticator (writing the account state,
-key block after a change of the root, setting up a passkey, deposit for
-company recovery, new vault) check afterwards whether AK has been overwritten, and abort without
-uploading anything. In addition, all functions that seal with AK, open with it or pass it on
-(account state, key block, wrapping for passkey, passphrase and Recovery Key, invitation,
-pairing package, deposit, emergency access) reject a key of all zeros.
+**On the disk** the extension keeps two items. For each, a single source file names the storage, exactly once,
+and accepts only that item. The rule against storage on the disk (`apps/extension/build/storage-rules.ts`)
+allows nothing else, in the source and in the finished bundle.
 
-The device remembers account ID and Secret Key (in the web app in `localStorage`, in the extension in
-the IndexedDB of its own origin), never the passphrase and never AK in plaintext; the Android app keeps AK
-sealed under a Keystore key only if the person turns on unlocking with fingerprint or face
-([P-30](#p-30-entsperren-mit-biometrie)). If the server
-does not answer, the web app unlocks from its offline copy ([P-22](#p-22-offline-kopie)); the
-extension has none, it needs the server. The Secret Key is the second factor against a
-server that guesses passphrases: whoever has only the server's data must also guess 128 bits of Secret
-Key. Whoever has the device still needs the passphrase.
+| | Account state | Account of this device (issue #269) |
+| --- | --- | --- |
+| Where | `kennwort-state` in `chrome.storage.local` | database `kennwort-remembered` in the IndexedDB of the extension's origin |
+| What | the account state it last saw or wrote, sealed under AK (F-01), and its counter | server, account ID, Secret Key and device ID, **in plaintext**, after a successful unlock |
+| Source file | `apps/extension/src/disk-state.ts` | `apps/extension/src/device-disk.ts`; accepts three times 16 bytes and an origin the extension may connect to, so no passphrase, AK, token or private key fits in |
+| Purpose | a server that replays an older state does not set the extension back (E-07, E-13) | after a restart of the browser the passphrase is enough |
 
-In the extension (K-402), the popup lives only as long as it is open. That is why AK and the
-session token are in `chrome.storage.session` (only for the extension itself, `TRUSTED_CONTEXTS`), and an
-alarm of the browser carries the lock time: when it goes off, the service worker deletes both. A new popup
-takes them only as long as the alarm is still running, and with AK opens the key block and the
-account state anew from the server's ciphertexts. When locking, the popup overwrites AK in memory.
-Unlocking uses the same code as in the web app (`packages/client/src/session/unlock.ts`).
+*Account state.* Format and key are the same as on the server, in the web app's offline copy and in the CLI's
+`state.json`. It holds everything listed under [Key hierarchy](#schlusselhierarchie), for the owner also the
+company's private root key (P-07) and, with several companies, the access data for the further ones (`linked`,
+P-27: account ID, Secret Key and the generated passphrase). None of it opens without AK, that is, without
+passphrase and Secret Key. The item survives locking and a restart, AK and session token do not. At every
+unlock and every opening of the popup, the extension merges it into the account state that the server delivers
+(`packages/client/src/session/kept-state.ts`, like web app and CLI).
 
-**What the extension keeps on the disk.** Two things, in two places. The first is one item in
-`chrome.storage.local` (`kennwort-state`): the account state that it last saw or wrote, sealed under AK,
-and its counter. This is an F-01 ciphertext in the same format and under the same
-key as the one that the server holds and that the web app keeps in its offline copy and the CLI in
-`state.json`. What is there sealed is
-everything that is in the account state (key hierarchy above): besides the check states, also the hosts
-from “Never for this site”, for the owner the company's private root key (P-07) and, with
-several companies, the access data for the further ones (`linked`, P-27: account ID, Secret Key and the generated
-passphrase). None of it opens without AK, and AK is available only with passphrase and Secret Key;
-the passphrase is not on the disk. The item survives
-locking and a restart of the browser, and at every unlock and every opening of the popup the extension
-merges it into the account state that the server delivers
-(`packages/client/src/session/kept-state.ts`, like web app and CLI): an older one that the server
-replays does not set it back (E-07, E-13). AK and session token stay in `chrome.storage.session` and
-are gone after a restart.
-A single file names the storage area (`apps/extension/src/disk-state.ts`), exactly once; what it
-hands out accepts only this item of counter and ciphertext. The rule against storage on the
-disk (`apps/extension/build/storage-rules.ts`) allows this place and the one below, nothing else, in
-the source and in the finished bundle. Unlike the session area, `chrome.storage.local` is open to the extension's content
-scripts by default. At every unlock and every opening of the popup, the extension asks the browser
-to close it (`setAccessLevel`) before it writes the item; where the
-browser cannot do that for this area (Firefox, Chrome and Edge before 140, Safari before 27.2, below
-“Per browser”), it stays open, and a failure does not hold up the writing. A content script of the extension, or whoever takes over its process, can
-read, delete or replace the item there with an older copy; it gets no more than the
-ciphertext.
+By default, the extension's content scripts can read `chrome.storage.local`. At every unlock and
+every opening of the popup, before it writes, the extension asks the browser to close it (`setAccessLevel`). Where the browser cannot do that for this area
+(Firefox, Chrome and Edge before 140, Safari before 27.2), it stays open, and the item is written all the
+same. A content script, or whoever takes over its process, can read, delete or replace the item there with an
+older copy; it gets no more than the ciphertext.
 
-The second is the account of this device, so that after a restart of the browser the passphrase is
-enough, as in the web app (issue #269): server, account ID, Secret Key and device ID **in plaintext**, in the
-IndexedDB of the extension's origin (database `kennwort-remembered`), written after a successful unlock.
-Because `chrome.storage.local` is open to content scripts in some browsers, they are not there: IndexedDB
-belongs to an origin, and a content script that opens a database gets the one of the web page it runs in,
-never the extension's ([Chrome, Storage and
-cookies](https://developer.chrome.com/docs/extensions/develop/concepts/storage-and-cookies)). Again a single file names the database
-(`apps/extension/src/device-disk.ts`), exactly once; what it hands out accepts only these four values
-in their exact form (three times 16 bytes, and an origin the extension may connect to), so neither
-passphrase nor AK, token or private key fits in. While the browser runs, a copy is in
-`chrome.storage.session`, from which the inline menu and the bar read too. “Another account” deletes
-both and says so if the disk does not let go; a popup that is still unlocking the forgotten account
-in another window does not bring it back. Where the browser gives no database (some private
-windows), the extension forgets the account when the browser closes. If the Secret Key was changed on another
-device (renewal, recovery), unlocking fails like a wrong passphrase; the popup says that both are possible and
-offers to enter the new Secret Key.
+*Account of this device.* It is in IndexedDB because a content script that opens a database gets the one of
+the web page it runs in, never the extension's ([Chrome, Storage and
+cookies](https://developer.chrome.com/docs/extensions/develop/concepts/storage-and-cookies)). While the
+browser runs, a copy for popup, inline menu and bar is in `chrome.storage.session`.
+
+- “Another account” deletes both and says so if the disk does not let go; a popup still unlocking the
+  forgotten account in another window does not bring it back.
+- Where the browser gives no database (some private windows), the extension forgets the account when the
+  browser closes.
+- If the Secret Key was changed on another device (renewal, recovery), unlocking fails like a wrong
+  passphrase; the popup says that both are possible and offers to enter the new Secret Key.
 
 What this defends against and what it does not:
 
-- **Defended against:** After locking or a restart of the browser, the server delivers an
-  older account state, and `chrome.storage.local` is as the extension left it. This is
-  achieved by the merging, not by the counter: per field the higher state wins, a contradiction
-  (different root key, different bundle, different hash at the same position of a log) is an
-  attack. The extension does not reject an account state because its counter is lower.
-  Merging also happens when writing the item: popup, inline menu and bar merge their
-  state with the existing item instead of replacing it, one after the other (Web
-  Locks), so that none takes back what another has seen before, even if the server still delivers
-  it the older state. The same goes for the tabs of the web app with their offline copy and the
-  commands of the CLI with `state.json`. Two limits: if locking happens before the server has answered
-  a write, AK is overwritten and nothing can be merged; then the
-  existing item stays (without one, nothing is stored, nothing is sealed under the overwritten
-  key), and the server delivers the written state at the next unlock. And
-  where there are no Web Locks (a page without a secure context; two commands of the CLI, which only read and write without
-  a pause), of two that write at the same instant, one can replace
-  what the other stored at that instant.
-- **What the counter achieves:** It is in the AAD of the ciphertext. A remembered ciphertext under
-  another counter or from another account does not open and counts as none; and the
-  server accepts an account state only under the next counter, so that two devices do not
-  overwrite each other. It does not prove freshness: ciphertext and counter of an older state still
-  match each other.
-- **Not defended against, item gone:** If `kennwort-state` is deleted (extension removed and
-  reinstalled, different profile, “Another account”, another account connected; clearing
-  the browser data leaves an extension's storage in place in Chrome, Edge and Firefox) or damaged, the extension is a
-  new device: if the server then delivers an older
-  account state, it loses the states that are newer than that one.
-- **Not defended against, item set back:** Whoever can write to the disk puts an older copy
-  of the item back. Together with a server that replays to match, this sets the
-  extension back to that older state. A browser has no counter that someone with write access to the
-  profile cannot turn back; the same applies to the offline copy of the
-  web app and `state.json` of the CLI.
-- **Not defended against, someone else has the device:** Whoever can read the browser's profile (a
-  stolen device without disk encryption, a copy or backup of the profile, malware running as the user) reads the Secret Key.
-  After that only the passphrase protects the account: they can try passphrases at the server, which
-  slows them down per source ([P-02](#p-02-anmelden)). Offline, where nothing but Argon2id slows the
-  guessing, they need something to check a guess against: the server's data, or the answer to one
-  unlock (next point). `kennwort-state` does not help them guess, it opens only under AK. This
-  is the price of not typing in the Secret Key after every restart, and the same as in the web app
-  (`localStorage`) and the CLI (`device.json`). Against it help a strong passphrase, disk encryption, and
-  [renewing the keys](#schlussel-erneuern-nach-einem-kit-in-fremden-handen-k-307-teil-e) after a loss.
-  Deleted values can stay in the browser's files until it overwrites them.
-- **Not defended against, a planted server:** Whoever knows the Secret Key and can also write to the
-  profile, or gets the person to connect the extension to their address, has the extension sign in at a
-  server of theirs. The person's next attempt to unlock there gives them a signature under a salt and a
-  challenge they chose, and with the Secret Key they can check guesses of the passphrase against it offline,
-  without any data of the real server. The passphrase itself is not sent. The only sign is the server's host
-  above the passphrase field. The same goes for the server in the CLI's `device.json` and for the one the
-  mobile app keeps. The web app keeps no server address: it signs in only at the origin it was loaded from,
-  so there it takes control over that origin, and whoever has that delivers the app's code as well.
-- **Visible on the disk:** which server and which account the extension belongs to, the counter (how
-  often the account has written its account state) and the size of the ciphertext, not its content.
+- **Defended against:** After locking or a restart, the server delivers an older account state, and
+  `chrome.storage.local` is as the extension left it. The merging achieves this, not the counter: per field
+  the higher state wins, and a contradiction (different root key, different bundle, different hash at the same
+  position of a log) is an attack. A lower counter alone is no reason to reject an account state.
+- **Merging when writing:** Popup, inline menu and bar merge their state into the existing item, one after the
+  other (Web Locks), so that none takes back what another has seen. The same goes for the tabs of the web app
+  with their offline copy and the commands of the CLI with `state.json`. Two limits:
+    - If locking happens before the server has answered a write, nothing can be merged. The existing item
+      stays (without one, nothing is stored, and nothing is sealed under the overwritten key), and the server
+      delivers the written state at the next unlock.
+    - Without Web Locks (a page without a secure context; two commands of the CLI, which only read and write
+      without a pause), of two that write at the same instant, one can replace what the other stored.
+- **What the counter achieves:** It is in the AAD: a remembered ciphertext under another counter or from
+  another account does not open and counts as none. The server accepts an account state only under the next
+  counter, so that two devices do not overwrite each other. It does not prove freshness: ciphertext and
+  counter of an older state still match.
+- **Not defended against, item gone:** If `kennwort-state` is damaged or deleted (extension reinstalled,
+  different profile, “Another account”, another account connected; clearing the browser data leaves an
+  extension's storage in place in Chrome, Edge and Firefox), the extension is a new device: if the server then
+  delivers an older account state, it loses the newer states.
+- **Not defended against, item set back:** Whoever can write to the disk puts an older copy of the item back.
+  Together with a server that replays to match, this sets the extension back. A browser has no counter that
+  someone with write access to the profile cannot turn back; the same applies to the web app's offline copy
+  and the CLI's `state.json`.
+- **Not defended against, someone else has the device:** Whoever can read the browser's profile (a stolen
+  device without disk encryption, a copy or backup, malware running as the user) reads the Secret Key. After
+  that only the passphrase protects the account.
+    - At the server, they can try passphrases, slowed down per source ([P-02](#p-02-anmelden)).
+    - Offline, only Argon2id slows them down, but they need something to check a guess against: the server's
+      data, or the answer to one unlock (next point). `kennwort-state` does not help, it opens only under AK.
+    - This is the price of not typing in the Secret Key after every restart, and the same as in the web app
+      (`localStorage`) and the CLI (`device.json`). A strong passphrase, disk encryption and [renewing the
+      keys](#schlussel-erneuern-nach-einem-kit-in-fremden-handen-k-307-teil-e) after a loss help. Deleted
+      values can stay in the browser's files until it overwrites them.
+- **Not defended against, a planted server:** Whoever knows the Secret Key and can write to the profile, or
+  gets the person to connect the extension to their address, has the extension sign in at a server of theirs.
+  The next attempt to unlock there gives them a signature under a salt and a challenge they chose. With the
+  Secret Key they can check guesses of the passphrase against it offline, without any data of the real server.
+  The passphrase itself is not sent. The only sign is the server's host above the passphrase field. The same
+  goes for the server in the CLI's `device.json` and for the one the mobile app keeps. The web app signs in
+  only at the origin it was loaded from, and whoever controls that delivers the app's code as well.
+- **Visible on the disk:** which server and which account the extension belongs to, the counter (how often the
+  account has written its account state) and the size of the ciphertext.
 
-Tested in `apps/extension/src/account/popup-restart.test.ts` (after a restart, that is, with an empty
-session area, a server that delivers the older account state does not set the extension back;
-only the item of counter and ciphertext is in `chrome.storage.local`; the two cases of a missing or reset item
-are recorded as tests), `apps/extension/src/account/popup-account.test.ts` (popup and menu
-write, even at the same time, without taking each other's state back), `apps/extension/src/disk-state.test.ts`
-and `apps/extension/src/storage-guard.test.ts`; for the remembered account
-`apps/extension/src/device-disk.test.ts`, `apps/extension/src/account/remembered-device.test.ts` (several
-popups, a failing database, an old Secret Key) and `e2e/extension-popup.spec.ts` (a real restart of
-Chromium, and the content script finds only the page's databases); for web app and CLI
+Tested in `apps/extension/src/account/popup-restart.test.ts` (replay after a restart; also records the missing
+and the reset item), `apps/extension/src/account/popup-account.test.ts` (popup and menu write at the same
+time), `apps/extension/src/disk-state.test.ts`, `apps/extension/src/device-disk.test.ts`,
+`apps/extension/src/storage-guard.test.ts`, `apps/extension/src/account/remembered-device.test.ts` (several
+popups, a failing database, an old Secret Key) and `e2e/extension-popup.spec.ts` (a real restart of Chromium;
+the content script finds only the page's databases); for web app and CLI
 `apps/web/src/offline/local-copy.test.ts` and `apps/cli/src/state-file.test.ts`.
 
-**Unlocking with a passkey (K-707).** While unlocked, a device sets up a passkey under **Settings → Unlock
-with a passkey**: it registers it with Better Auth (WebAuthn, attestation “none”) and
-in doing so queries the PRF extension for a random `credSalt` (32 bytes) of this passkey (WebAuthn
-Level 3, `prf.eval.first`; if the registration returns only `enabled`, a second ceremony
-for the same passkey follows). With the PRF output it seals AK according to the table above
-(`sealAccountKey`, way `passkey`, the credential ID in the AAD) and overwrites the output right after that.
-Only the credential ID and the sealed AK go to the server (`PUT /api/account/unlock-passkeys`,
-73 bytes, only for a passkey of this account and only once); the account state names the passkey with
-its `credSalt` and the date (`passkeys`, with a tombstone on removal like `linked`). Besides account ID and Secret Key, the device
-remembers the credential ID and the `credSalt` (`kennwort-passkey`
-in `localStorage`), neither of them a secret; the server does not know the `credSalt`. Signing in with
-the passkey (P-02) and unlocking are one ceremony: the lock screen offers **Unlock with
-passkey** only for the account that the device knows, requests exactly this passkey with PRF for its
-`credSalt`, signs in to Better Auth with the response, loads the ciphertexts and opens AK.
-After that, the account state must name this passkey with exactly this `credSalt`, and after
-merging with the account state that the device has kept, it still must; otherwise the device stays
-locked and forgets the passkey (E-01, E-03, E-07). Passphrase and Secret Key remain alongside.
+**Unlocking with a passkey (K-707).** An unlocked device sets it up under **Settings → Unlock with a
+passkey**:
 
-- **What never goes to the server:** the PRF output, AK and everything derived from them. The client writes the response to
-  Better Auth itself (`packages/client/src/session/webauthn-json.ts`), with empty
+1. It registers the passkey with Better Auth (WebAuthn, attestation “none”) and queries PRF for a new
+   `credSalt` (WebAuthn Level 3, `prf.eval.first`; if the registration returns only `enabled`, a second
+   ceremony follows).
+2. It seals AK (`sealAccountKey`, way `passkey`, the credential ID in the AAD) and overwrites the PRF output.
+3. Only the credential ID and the sealed AK go to the server (`PUT /api/account/unlock-passkeys`, 73 bytes,
+   only for a passkey of this account and only once). The account state names the passkey with its `credSalt`
+   and the date (`passkeys`, with a tombstone on removal like `linked`).
+4. The device remembers credential ID and `credSalt` (`kennwort-passkey` in `localStorage`), neither of them a
+   secret; the server does not know the `credSalt`.
+
+Signing in (P-02) and unlocking are one ceremony: the lock screen offers **Unlock with passkey** only for the
+account that the device knows, and requests exactly this passkey. The account state must name it with exactly
+this `credSalt`, also after merging with the state that the device has kept; otherwise the device stays locked
+and forgets the passkey (E-01, E-03, E-07). Passphrase and Secret Key remain alongside.
+
+- **What never goes to the server:** the PRF output, AK and everything derived from them. The client writes
+  the response to Better Auth itself (`packages/client/src/session/webauthn-json.ts`), with empty
   `clientExtensionResults`: the browser's `toJSON()` would carry the PRF output along.
-- **Without PRF** (browser or authenticator): if there is no PRF response at all after the registration, the
-  client aborts before the server has registered anything; the passkey remains only on the authenticator and
-  opens nothing. If a later step fails (storing the sealed AK, account state), the
-  client deletes the passkey again.
-- **Removing:** first from the account state, then on the server with the sealed AK
-  (`DELETE /api/account/unlock-passkeys/:credentialId`, deletes the passkey at Better Auth and, through
-  `ON DELETE CASCADE`, the sealed AK).
-- **Passphrase and AK:** With a new passphrase, whether changed in the settings
-  (below) or after the Recovery Key (P-12), AK stays the same, and the passkey keeps unlocking. New keys (P-12, `PUT /api/account/rekey`) delete all passkeys
-  of the account and thus every sealed AK; the renewing device forgets its passkey, the
-  others at the latest on the next attempt.
-- **Origin:** The web app allows WebAuthn only for itself (`Permissions-Policy`), and Better Auth
-  checks origin and rpId. The passkey is therefore valid only if the web app comes from the server itself.
+- **Without PRF** (browser or authenticator), the client aborts before the server has registered anything; the
+  passkey remains only on the authenticator and opens nothing. If a later step fails, the client deletes the
+  passkey again.
+- **Removing:** first from the account state, then on the server
+  (`DELETE /api/account/unlock-passkeys/:credentialId`), where the sealed AK goes with the passkey
+  (`ON DELETE CASCADE`).
+- **New passphrase or new keys:** With a new passphrase, AK stays the same and the passkey keeps unlocking.
+  New keys (P-12, `PUT /api/account/rekey`) delete all passkeys of the account and thus every sealed AK; the
+  renewing device forgets its passkey, the others at the latest on the next attempt.
+- **Origin:** The web app allows WebAuthn only for itself (`Permissions-Policy`), and Better Auth checks
+  origin and rpId. The passkey is therefore valid only if the web app comes from the server itself.
 
 Implemented in `packages/core/src/account/passkeys.ts` and `passkey-unlock.ts`,
 `packages/client/src/session/passkey-unlock.ts`, `apps/server/src/account/unlock-passkeys.ts` and
 `apps/web/src/session/passkey.ts`.
 
-**Residual risk:** Whoever has device and authenticator at the same time unlocks without a passphrase; that is the
-purpose, the lock time applies as usual. A server that replays the sealed AK and the account state from before
-the removal opens the account with this passkey for a device without a kept account state that still
-knows the `credSalt` – with the real AK, not with one slipped in. A device
-that was not paired again after new keys sees old states, as with the passphrase. The
-extension can put itself in front of the ceremony as a passkey provider (K-406); a passkey saved
-there has no PRF and ends in the message about missing PRF.
+**Residual risk of the passkey:**
 
-**Changing the passphrase (#185).** Under **Settings → Account → Change passphrase**, the
-unlocked device asks for the current passphrase and, twice, for the new one. The new one is subject to the rule for every
-new passphrase ([Account and unlocking](konto.md#passphrase-andern);
-`apps/web/src/account/passphrase-rule.ts`, with the list of common passwords that “To
-change” also checks against, plus a few German ones), everywhere a passphrase is created: P-01, invitation
-(P-08), P-12, P-13 and P-25.
+- Whoever has device and authenticator at the same time unlocks without a passphrase; that is the purpose, the
+  lock time applies as usual.
+- A server that replays the sealed AK and the account state from before the removal opens the account with
+  this passkey for a device without a kept account state that still knows the `credSalt` – with the real AK,
+  not with one slipped in.
+- A device that was not paired again after new keys sees old states, as with the passphrase.
+- If the extension puts itself in front of the ceremony as a passkey provider (K-406), a passkey saved there
+  has no PRF and ends in the message about missing PRF.
 
-1. **The device** (`changePassphrase` in `packages/core/src/account/change-passphrase.ts`) loads the
-   ciphertexts, opens the server's wrapped AK with the current passphrase and accepts it only
-   if it is the AK of the open account. It generates a new account salt, derives `unlock` and `login` from the new
-   passphrase and the existing Secret Key (F-05), wraps AK anew
-   (F-01, way `passphrase`) and writes into the account state, merged with the server's
-   and with the next counter, the name of the retired ciphertext:
+**Changing the passphrase (#185).** Under **Settings → Account → Change passphrase**, the unlocked device asks
+for the current passphrase and, twice, for the new one. The rule for a new passphrase ([Account and
+unlocking](konto.md#passphrase-andern); `apps/web/src/account/passphrase-rule.ts`, with the list of common
+passwords that “To change” also checks against, plus a few German ones) applies everywhere one is created:
+also in P-01, P-08, P-12, P-13 and P-25.
+
+1. **The device** (`changePassphrase` in `packages/core/src/account/change-passphrase.ts`) opens the server's
+   wrapped AK with the current passphrase and accepts it only if it is the AK of the open account. With a new
+   account salt it derives `unlock` and `login` from the new passphrase and the existing Secret Key (F-05) and
+   wraps AK anew (F-01, way `passphrase`). Into the account state, merged with the server's and with the next
+   counter, it writes the name of the retired ciphertext:
    `SHA-512/256(enc("kennwort/retired-unlock/v1", wrapped AK))`.
 2. **The proof:** The Ed25519 key from `login` of the *current* passphrase signs
-   `sign("passphrase-change", account ID, salt, login pk, wrapped AK, account state, counter)`
-   (F-03). A session alone, such as a stolen token, replaces nothing; the purpose separates the
-   signature from every sign-in, and after the replacement it does not count a second time, because the server
-   then holds the new login key.
-3. **The server** (`PUT /api/account/passphrase`, `apps/server/src/account/passphrase.ts`) checks the
-   proof against the login key it holds and replaces, in one transaction, wrapped AK,
-   salt, login key and account state, only at the counter it holds (otherwise `409`, the
-   device merges and starts over), and in the same transaction writes `passphrase-changed`
-   to the audit log (P-20). The ciphertext under the Recovery Key, the key block, the passkeys
-   and the sessions of the account stay: AK is the same.
-4. **The devices:** The changing device replaces the wrapped AK in its offline copy (P-22). The
-   others keep their session; at the next unlock, the server rejects the old
-   login key, and they ask for the new passphrase. A device that stayed open
-   learns of the change with the next account state it writes, and fetches the ciphertexts
-   for its offline copy anew (`followingPassphrase` in `apps/web/src/session/state-changes.ts`):
-   otherwise the retired wrapped AK would sit there next to an account state that rejects it.
-5. **Without an answer:** If the server's answer to the replacement does not arrive, the changing device asks
-   what it holds: the new wrapped AK means changed, a different one means not. If it does not answer that
-   either, the device says that it is open which passphrase applies
-   (`packages/client/src/account/passphrase.ts`).
+   `sign("passphrase-change", account ID, salt, login pk, wrapped AK, account state, counter)` (F-03). A
+   session alone, such as a stolen token, replaces nothing. The purpose separates the signature from every
+   sign-in, and it does not count a second time, because the server then holds the new login key.
+3. **The server** (`PUT /api/account/passphrase`, `apps/server/src/account/passphrase.ts`) checks the proof
+   against the login key it holds. In one transaction it replaces wrapped AK, salt, login key and account
+   state, only at the counter it holds (otherwise `409`, the device merges and starts over), and writes
+   `passphrase-changed` to the audit log (P-20). The ciphertext under the Recovery Key, the key block, the
+   passkeys and the sessions stay: AK is the same.
+4. **The devices:** The changing device replaces the wrapped AK in its offline copy (P-22). The others keep
+   their session; at the next unlock, the server rejects the old login key, and they ask for the new
+   passphrase. A device that stayed open learns of the change with the next account state it writes, and
+   fetches the ciphertexts for its offline copy anew (`followingPassphrase` in
+   `apps/web/src/session/state-changes.ts`): otherwise the retired wrapped AK would sit there next to an
+   account state that rejects it.
+5. **Without an answer** to the replacement, the changing device asks what the server holds: the new wrapped
+   AK means changed, a different one means not. If that is not answered either, it says that it is open which
+   passphrase applies (`packages/client/src/account/passphrase.ts`).
 
-**Rollback protection.** A server that, after the change, delivers the retired wrapped AK with the
-old salt again and accepts the old sign-in would let the old passphrase keep opening. That is why
-`unlockWithPassphrase` opens nothing if the account state names the ciphertext from which AK came as
-retired (`rolled-back`), and every client asks again after merging with the account state
-that the device has kept (`playedBack` in `packages/client/src/session/unlock.ts`;
-web app, extension and command line): if the server also replays the old account state,
-the kept one still names the ciphertext. `changePassphrase` likewise asks before it takes the replayed
-passphrase as the current one. The names only grow; two states are merged as a
-union. The device stays locked and says that the passphrase was replaced (E-07). It overwrites the
-AK from a replayed ciphertext in memory.
+**Rollback protection.** A server could deliver the retired wrapped AK with the old salt again and accept the
+old sign-in, so that the old passphrase keeps opening. `unlockWithPassphrase` therefore opens nothing if the
+account state names that ciphertext as retired (`rolled-back`). Every client (web app, extension, command
+line) asks again after merging with the account state it has kept (`playedBack` in
+`packages/client/src/session/unlock.ts`), in case the server replays the old account state too;
+`changePassphrase` likewise asks before it takes a replayed passphrase as the current one. The names only
+grow; two states are merged as a union. The device stays locked, says that the passphrase was replaced (E-07)
+and overwrites the AK from the replayed ciphertext in memory.
 
-No format of the ciphertexts changes: the wrapped AK is F-01 with F-05. New are the
-field `retiredUnlock` in the account state (if it is missing, it is empty), the name of a retired ciphertext
-and the purpose `passphrase-change`; their tests recompute hash and signature with `node:crypto`
-(`packages/core/src/account/change-passphrase.test.ts`).
+No format of the ciphertexts changes. New are the field `retiredUnlock` in the account state (missing means
+empty), the name of a retired ciphertext and the purpose `passphrase-change`; the tests recompute hash and
+signature with `node:crypto` (`packages/core/src/account/change-passphrase.test.ts`).
 
-**Residual risk of changing the passphrase:** Because AK stays the same, whoever
-knows the old passphrase and the Secret Key and has the retired ciphertext opens it without any client – the server, a
-thief of the database from before, an offline copy; only renewing the keys
-(P-12) protects against that. Another device that has had no connection since the change opens its offline copy
-with the old passphrase until it has unlocked with the server again. One that stayed open and
-has learned of the change opens it only with the new one; if its connection drops before it
-has fetched the ciphertexts anew, it opens with neither until it unlocks with the server again. A
-device without a kept account state, or one that has neither unlocked nor written the
-account state since the change, does not detect a server that replays ciphertext, salt and account state from before the
-change together. A new passphrase after the Recovery Key (P-12) does not enter the
-retired ciphertext in the account state. A client from before this version does not know the
-field `retiredUnlock` and leaves it out when it writes the account state back; devices that
-have kept their account state bring it back in.
+**Residual risk of changing the passphrase:**
 
-The mobile app unlocks like the web app, on Android if wanted also with fingerprint or face
-([P-30](#p-30-entsperren-mit-biometrie)).
+- Because AK stays the same, whoever knows the old passphrase and the Secret Key and has the retired
+  ciphertext opens it without any client – the server, a thief of the database from before, an offline copy.
+  Only renewing the keys (P-12) protects against that.
+- A device without a connection since the change opens its offline copy with the old passphrase until it has
+  unlocked with the server again. One that stayed open and has learned of the change opens it only with the
+  new one; if its connection drops before it has fetched the ciphertexts anew, it opens with neither until it
+  unlocks with the server again.
+- A device without a kept account state, or one that has neither unlocked nor written the account state since
+  the change, does not detect a server that replays ciphertext, salt and account state from before the change
+  together.
+- After company recovery (P-13) the retired ciphertext is not named in the account state.
+- A client from before this version leaves `retiredUnlock` out when it writes the account state back; devices
+  that have kept their account state bring it back in.
 
-The command line (K-606) unlocks per command and holds no key between two invocations:
-every command signs in, unlocks, checks, signs the session out at the end and overwrites AK.
-On the disk are only server, account ID, Secret Key and device ID (`device.json`) and the
-account state sealed under AK (`state.json`), both readable only by the owner (0600); like web app and extension, it merges the
-account state into every one that the server delivers
-(`packages/client/src/session/kept-state.ts`). The passphrase comes from the terminal without echo or, with
-`--passphrase-stdin`, from stdin, never from an argument or an environment variable.
+**The command line (K-606)** holds no key between two invocations: every command signs in, unlocks, checks,
+signs the session out at the end and overwrites AK. On the disk are only server, account ID, Secret Key and
+device ID (`device.json`) and the account state sealed under AK (`state.json`), both readable only by the
+owner (0600). The passphrase comes from the terminal without echo or, with `--passphrase-stdin`, from stdin,
+never from an argument or an environment variable.
 
-**Handing fields to a program** (`kennwort run -- <command>`, issue #297). Variables whose whole value is
-a reference `kennwort://<vault>/<entry>/<field>` get the field's value, in the environment of this one
-program. What the program and its user's other processes do with it is outside what Kennwort can protect;
-everything before that is:
+**Handing fields to a program** (`kennwort run -- <command>`, issue #297). Variables whose whole value is a
+reference `kennwort://<vault>/<entry>/<field>` get the field's value, in the environment of this one program.
+What the program and its user's other processes do with it is outside what Kennwort can protect; everything
+before that is:
 
-1. The files of `--env-file` and the inherited environment are read, and the program is looked up, before
-   anything is unlocked. Once the entries are loaded, the session is signed out at the server and AK
-   overwritten, as for every command. All references are resolved before anything starts; one that is
-   missing or ambiguous stops the command.
-2. stderr shows the program with its full path and arguments and, per variable, field, entry, vault and the reference
-   with IDs, never a value; then `kennwort` asks once (`--yes` skips only the question).
-3. Then `kennwort` **replaces itself** with the program (`execve`, no shell): the operating system discards the memory that held
-   the passphrase, the Secret Key and the other entries, and no process of Kennwort remains. A waiting parent
-   process would keep them for as long as the program runs, because JavaScript cannot overwrite a string.
-   Exit code, signals, terminal and stdin are the program's own for the same reason.
+1. Before anything is unlocked, the files of `--env-file` and the inherited environment are read and the
+   program is looked up. Once the entries are loaded, the session is signed out and AK overwritten, as for
+   every command. All references are resolved before anything starts; one that is missing or ambiguous stops
+   the command.
+2. stderr shows the program with its full path and arguments and, per variable, field, entry, vault and the
+   reference with IDs, never a value; then `kennwort` asks once (`--yes` skips only the question).
+3. Then `kennwort` **replaces itself** with the program (`execve`, no shell): the operating system discards
+   the memory that held the passphrase, the Secret Key and the other entries. A waiting parent process would
+   keep them as long as the program runs, because JavaScript cannot overwrite a string. Exit code, signals,
+   terminal and stdin are therefore the program's own.
 
 | Attack | Defense |
 | --- | --- |
 | Another member names an entry so that it deceives in the question (escape sequences, a reversed reading direction, spaces that fake a further line) | Control and direction characters appear as U+FFFD, runs of spaces as one, names are cut after 60 characters, a reference after 200 and the arguments after 300; the number of values and the reference with IDs do not come from the names |
 | Another member renames entries or vaults, so that a reference by name leads elsewhere | Two of the same name are refused, not picked. A single one that took over the name is **not** detected: only IDs are safe, and the question shows them |
-| The vault or entry of a reference with IDs is gone (access ended, deleted), and another member names a vault or entry of their own like the ID | A part written like an ID (16 bytes in base64url) counts only as an ID; without a match nothing starts |
+| The vault or entry of a reference with IDs is gone (access ended, deleted), and another member names one of their own like the ID | A part written like an ID (16 bytes in base64url) counts only as an ID; without a match nothing starts |
 | Another member changes a value that a variable hands to a program which runs it as code (`LD_PRELOAD`, `PATH`, `NODE_OPTIONS`, `BASH_ENV`, `GIT_SSH_COMMAND`, …) | A reference in such a variable is refused, whoever may edit the entry (`apps/cli/src/code-variables.ts`) |
 | A value contains NUL and would cut off the variable or end up in an error message | Refused before the question, without the value. Line breaks are allowed: a private key needs them |
 | Someone else on the computer writes the env file: other references, or `PATH` and `LD_PRELOAD` as plain text | Refused, as ssh does with its configuration, if it belongs to anyone but the user or root or if group or others may write it; checked on the open file, so that it cannot be swapped in between |
 | A pipe or script confirms by accident | Only a terminal on stdin can answer; otherwise only `--yes` |
 | A value reaches the process list, a file or a message | Values go only into the environment; references among the arguments are not replaced; messages name variable, title and ID |
 
-Residual risks: The program, everything it starts and every process of the same user can read the values for as
-long as it runs (on Linux in `/proc/<pid>/environ`), and it can print them; `kennwort` does not mask its output. The
-list of variables that run code cannot be complete: a program may treat any variable of its own that way, and
-whoever may edit an entry decides what address or option a program gets from it. Whoever may write an env file
-legitimately (a shared repository) decides with `--yes` which fields the program gets, and can set any variable
-in plain text. Arguments someone types as a secret show up in the overview. Windows has no `execve`; `run` refuses to work there.
+**Residual risk of `kennwort run`:**
+
+- The program, everything it starts and every process of the same user can read the values as long as it runs
+  (on Linux in `/proc/<pid>/environ`), and it can print them; `kennwort` does not mask its output.
+- The list of variables that run code cannot be complete: a program may treat any variable of its own that
+  way, and whoever may edit an entry decides what address or option a program gets from it.
+- Whoever may write an env file legitimately (a shared repository) decides with `--yes` which fields the
+  program gets, and can set any variable in plain text.
+- Arguments someone types as a secret show up in the overview.
+- Windows has no `execve`; `run` refuses to work there.
 
 **Defends against:** E-01, E-03, E-18.
 
@@ -1344,7 +1353,8 @@ which starts over with it (`onFragment`). The new device polls every four second
 2. Adding: a manager checks the new member's certificate
    ([P-07](#p-07-firmen-wurzelschlussel-und-zertifikate)), wraps VKₑ to their X-Wing key
    (F-02) and signs a log entry with account, fingerprint, role (read, edit,
-   manage), optionally an expiry time, and the commitment to VKₑ.
+   manage), optionally an expiry time, and the commitment to VKₑ. The server stores neither
+   an `add` nor a `role` with “manage” for an account that has left the company (400, `left`).
 3. The new member unwraps VKₑ and checks the commitment against the signed log entry of their
    epoch; a package that the server built with a key of its own does not match (E-16).
 4. Requesting access: the server only stores a request; only a manager carries out step 2.
@@ -1543,7 +1553,8 @@ has let through.
   account ID); an employee gets none, and the server deletes an earlier one. The recipient's
   client fetches it with `GET /api/account/root-grant` and accepts it only if its public
   part has the pinned fingerprint; it rejects a key that the server wrapped itself.
-  After that it is in the account state, for every device of the account. Only an owner gives roles, and
+  After that it is in the account state, for every device of the account. Only an owner gives roles, never to
+  an account that has left (409, `left`) and
   never to themselves: so there is always an owner left; for this the server checks the caller once more in
   the same transaction in which it writes. A new certificate is always issued later than
   the one it replaces, and every client remembers for each account the newest one it has seen (in
@@ -1929,9 +1940,14 @@ signature = F-03(author, "entry", vault ID, entry ID, version, epoch, SHA-512/25
   knows of no lost answer. The copy in the target may be the only one left, so the client never deletes it but
   names it to the person. Whoever could read the entry in the old vault still knows its content; moving
   into a smaller circle changes no password.
-- **Period in the trash**: 30 days after `trashedAt` no client shows the entry any more; the web app
+- **Period in the trash**: 30 days after `trashedAt` the web app
   (also as the phone app) of a member who may edit writes the tombstone as soon as it loads the
-  vaults the next time (`apps/web/src/app-stores.ts`,
+  vaults the next time, if the server too has had this very version for 30 days
+  (`GET /api/vaults/:id/ages`, by the server's clock). `trashedAt` comes from the device that deleted, and
+  the comparison from the one that writes; if one of them is off, the entry stays. What the server says here is not
+  signed and may only delay: a lying server keeps an entry longer, which it can do anyway, but
+  gets none deleted that is not due by the device's clock. Without an answer nothing is deleted. Until the tombstone the
+  trash shows the entry and it can be restored (`apps/web/src/app-stores.ts`,
   `packages/client/src/entries/entry-trash.ts`); extension and CLI do not write it. The server
   cannot: it does not see the mark and cannot sign.
 - **Keys**: EK and VKₑ are created only in the client. EK stays the same across the versions of an entry,
@@ -2011,6 +2027,8 @@ this order (`revokeShare` in `apps/web/src/shares/shares.ts`):
    in place and listed, and the waiting change loses its claim to a new EK: the
    revocation has not happened and can be repeated as a whole, even after locking; a
    later change does not complete it halfway, without rewrapping the remaining shares.
+
+The server stores no share for an account that has left the company (400, `left`).
 
 The recipient is not a member of the vault; they know neither VKₑ nor the log. Before they
 read the entry, their client checks (`openShared` in `packages/core/src/sync/share.ts`):
@@ -2093,7 +2111,8 @@ were a member; no protocol protects against that (ETH study, E-26; likewise the 
 1Password and Passbolt). The key change makes sure that they read nothing that is written
 afterwards, and the change marks make sure that what they could read gets changed.
 
-1. **Removal and key change**: a manager signs `remove` and right after it
+1. **Removal and key change**: a manager signs the entries the person wrote last anew (see
+   **Before the removal** below), then `remove` and right after it
    `rotate` (epoch e + 1) in the log. The entry `rotate` names the
    signer as the account, without fingerprint and role, with the commitment of VKₑ₊₁ (F-02).
 2. **New vault key**: the client generates VKₑ₊₁ and wraps it to **every** member that
@@ -2148,6 +2167,27 @@ rejected by every client: according to the log they are no longer a member (`not
 old epoch and which version they state; even a version they
 wrote themselves back then is no longer newly accepted by a client after their exit.
 
+**Before the removal.** Because of that rejection, a device that starts with nothing in memory would
+lose every entry whose newest version the person wrote, or fall back to an older version with the
+old password. So before `remove` the manager's client rewrites, unchanged and under its own
+signature, every entry whose newest version the person wrote, as when demoting to “read”
+([P-09](#p-09-eintrage-speichern-und-lesen)). Wherever the exit then breaks off, the next start finds
+every entry in its last version (test with a cut after every single write,
+`apps/web/src/vaults/exit-anew.test.ts`).
+
+- It signs only versions that count by the log of that moment and that it accepts itself. What
+  the person still gets onto the server between this and `remove` no longer counts afterwards; the
+  client writes the newest version that counts above it.
+- If the server cannot be reached, nothing is signed and the person stays in.
+- If the vault already owes a key change for someone else, nothing may be written before it. If a limit of the
+  server is reached (`versions`, `storage`), only a key change writes beyond it. In both cases the client
+  changes the key first, for everyone the log still names, which signs the entries anew; then it removes
+  the people and changes the key again.
+- Nobody can put off their removal this way: the key change in front happens at most once, and the removal
+  follows even if entries stayed unwritten, because the storage is full beyond the ceiling for key changes
+  too or because the person keeps writing the same entry
+  (`apps/web/src/vaults/exit-limits.test.ts`).
+
 **The epoch of an entry never goes back.** A client accepts no newer version of an
 entry whose epoch is older than that of the version it already has (`older-epoch`). An
 honest writer seals the next version under the key of the current epoch, and
@@ -2190,9 +2230,9 @@ left. The server stand-in answers the same (contract `sync/test/rotation-contrac
 
 **In the web app** (K-307 part b, `apps/web/src/vaults/exit.ts`):
 
-1. **Remove from vault** takes the person out, and with them everyone whom the log still names
+1. **Remove from vault** first signs anew what the person wrote last (`resaveAll`), then takes the person out, and with them everyone whom the log still names
    and who according to the member list has left the company, so that the new key reaches none of
-   them. It checks every `remove` against the log as it stands afterwards
+   them (except in the first of two key changes, see **Before the removal**). It checks every `remove` against the log as it stands afterwards
    (`verifyLog`), then signs the `rotate` (`rotateVaultKey`) and sends both one after the
    other; if the server does not accept an entry, the rest does not go out, and a removal
    without a change is caught up on later by the manager's client. After that it seals the name of the vault
@@ -2236,6 +2276,17 @@ epochs via `openRings`), `packages/client/src/entries/entry-rotation.ts` and, in
 
 Residual risks:
 
+- **Exit that broke off although entries stayed unwritten:** if the company's storage is full beyond the ceiling
+  for key changes too (twice the limit), or the person keeps writing the same entry, and the exit then breaks off between
+  `remove` and the rewritten entry, other devices fall back to the last version that counts. The same applies
+  to vaults whose exit broke off before this rule existed: the rejected versions are still on the
+  server, but the app offers no way to them.
+- **Two key changes in a row:** the key of the first one is also wrapped to those the second one removes. If the
+  exit breaks off in between, the vault can be written in again, and together with the server they
+  could read what is written until the next manager's client removes them. From an honest server, someone whose
+  account is gone gets nothing; someone still active in the company, as before the removal, keeps their access until
+  then. These versions get their mark. If the first change fails, for example because someone's renewed keys
+  are not confirmed yet, the removal follows all the same.
 - **Entry hidden before the change:** `rotateEntries` re-encrypts only the entries that
   the rotating device knows. If the server withholds an entry from this device, it stays in
   the old epoch until a manager's client sees and rewrites it or someone changes it;
@@ -2280,21 +2331,55 @@ A Recovery Key (256 bits) encrypts AK (F-01, method `recovery`). The kit is a sh
 printed or as a PDF, with company name (F-07 v2, “Own company” without it; the line is missing as long as the device has not checked the policy), server address, account, Secret Key and Recovery Key and QR code. The Recovery Key
 is shown as `R1-` and 52 characters of Crockford Base32 in groups of five with a check character (mod 37)
 that detects every single typo. It is generated on the device and never uploaded. Whoever uses the kit
-creates a new Recovery Key afterwards.
+creates a new Recovery Key afterwards. Every page that shows a new kit takes it off the screen and out of
+the print sheet when the app locks, for good; whoever had not saved it renews the keys (below). If the device
+could not store account ID and Secret Key, the kit warns of that before.
 
 Passphrase forgotten: the device signs in with the Recovery Key ([P-02](#p-02-anmelden)), loads
 the ciphertexts and opens AK with the Recovery Key. Then the user chooses a new passphrase,
-and the device generates a new account salt and a new Recovery Key, rewraps AK under both
-and replaces in one step (`PUT /api/account/unlock`) both ciphertexts, the salt and both
-login keys. The server accepts this only with a signature of the previous recovery login
-key over account and all new values (purpose `unlock-renewal`) and only with ciphertexts in
-the size of a wrapped AK: a session alone, such as a stolen token, replaces nothing.
+and the device (`renewUnlock` in `packages/core/src/account/renew.ts`) generates a new account salt and
+a new Recovery Key, rewraps AK under both and writes the name of the wrapped AK that the new
+passphrase retires into the account state (`retiredUnlock`, as in [P-03](#p-03-entsperren)). In one
+step (`PUT /api/account/unlock`) it replaces both ciphertexts, the salt, both login keys and the account
+state. The server takes all of it in one transaction or nothing:
+
+- only with the proof of the previous recovery login key over every new value,
+  `sign("unlock-renewal", account ID, salt, login pk, recovery login pk, AK under the passphrase,
+  AK under the Recovery Key, account state, counter)` (F-03; the account ID as its Base64url text,
+  F-05): a session alone, such as a stolen token, replaces nothing. A client from before #248 sends and
+  signs no account state; the server refuses that (`403`), or the retired ciphertext would stay
+  without a name;
+- only on the counter of the account state it holds (otherwise `409`; the device loads anew and starts
+  over once on the newer state);
+- only with ciphertexts in the size of a wrapped AK.
 
 After that the old passphrase and the old Recovery Key no longer sign in. But AK stays the same,
 so that nothing else has to be rewrapped; whoever has kept the old recovery ciphertext –
 the server, or whoever recorded an earlier answer – still opens AK with the old Recovery
-Key. If the kit has fallen into the wrong hands, only the renewal of AK and the
+Key, and `retiredUnlock` does not name that ciphertext. If the kit has fallen into the wrong hands, only the renewal of AK and the
 user keys protects (below, K-307 part e).
+
+**Rollback protection (#248).** If a server delivers the retired wrapped AK of the forgotten passphrase
+again, no device opens it whose account state names it; this is checked in the same places as after a
+change in the settings ([P-03](#p-03-entsperren), E-07), and the residual risks named there apply here too.
+What the reset adds:
+
+- The device takes along every name from the account state it kept: after a restored backup the
+  server holds an older one.
+- It keeps the new state in its offline copy ([P-22](#p-22-offline-kopie)) as it sent it, without asking
+  the server again, which could stay silent.
+- It cannot check whether the wrapped AK the server delivers is the real one, because the passphrase
+  for it is forgotten: a server that lies already then could deliver another one and hold the real one
+  back for later. So the device also names the one from its offline copy.
+
+**Residual risk:** The last point helps only if the copy holds the real one. It does not if there is
+none, if the passphrase was changed on another device and this one has not unlocked with the new one
+since, or if the passphrase never opened the wrapped AK in the copy and the server already lied when it
+delivered it. The copy takes what the server delivers after setup, an invitation, company recovery or
+pairing (until the first unlock with the passphrase and a connection), after unlocking with a passkey
+and after signing in again after unlocking offline. If someone resets the passphrase on such a device
+while the server lies again, the real ciphertext does not stand out later. Nor does it if the tab is
+closed while the device writes its copy.
 
 A device that knows the account keeps its Secret Key, so that the other devices continue to
 work; a foreign device does not know it and generates a new one, which the new kit shows.
@@ -2353,6 +2438,9 @@ other devices out; unlike there, here the old key does not vouch for the new bun
    epoch, it wraps to the new bundle (F-02), so that it can go on reading until every vault changes.
    The ID of the personal vault, which was derived from the old AK, is in the
    account state after that (`personalVault`).
+   An account nobody has confirmed yet cannot do this: the invitation's MAC (P-08) names its first keys, and
+   without it nobody could confirm the account any more. The client checks its own row in the members list
+   (`isUnconfirmed`), and the server refuses with `403` while the account never had a certificate.
 2. **On the server** (`PUT /api/account/rekey`, `apps/server/src/account/rekey.ts`): replaces in
    one transaction bundle, key block, account state, both ciphertexts of AK, the salt, both
    login keys and the account's wrapped vault keys, only with the proof according to F-11
@@ -2369,6 +2457,41 @@ other devices out; unlike there, here the old key does not vouch for the new bun
    replaces the offline copy ([P-22](#p-22-offline-kopie)) completely, deposits AK′ anew for
    company recovery (P-13), signs `account-rekey` with the new key into the audit log (P-20)
    and shows the new recovery kit with the comparison code of the new bundle (F-04).
+   **If the answer never comes:** before the request, the new Secret Key goes to the device with its account
+   salt, next to the old one (`kennwort-device-waiting` in `localStorage`,
+   `apps/web/src/session/waiting-key.ts`). If the device cannot store it, nothing is sent. After any answer
+   other than a yes, the client asks the server what it holds. If that stays unclear, the app says so. The next
+   unlock with the passphrase decides: the salt the server names says which Secret Key belongs to it, so a wrong
+   passphrase counts as one attempt. **If the salt names none** of them, as after a new passphrase, the device tries
+   the given Secret Key and then up to two others it has for this account. A wrong passphrase then costs up to three
+   of the five attempts before the server's lock, and as many Argon2id derivations; this only happens while a new
+   Secret Key waits here or its kit is missing. A server that names salts of its own learns by it at most how many
+   keys there are: it gets signatures, and guessing the passphrase from them still needs the 128 bits of the Secret Key.
+   A key is deleted only when another one opened AK with the server, never because of a salt; one just sent not before
+   two minutes, because its request may still be on the way. The offline copy and a passkey settle nothing. The renewal page then asks to renew once more, because
+   the new kit was never shown. A server that denies having taken the new keys can lock the account out
+   that way; it gets no key by it, and it could delete the account just as well.
+   If Kennwort locks or another account is opened before the server's answer
+   (`apps/web/src/session/renewed.ts`), no account opens by itself: the client overwrites AK′ and the new
+   signing key. An account unlocked again with the old keys meanwhile is locked, and an unlock with passphrase,
+   passkey or fingerprint that began before does not open the old keys. The server already has the new
+   keys, so the device still remembers the new Secret Key and writes the offline copy anew. The passphrase
+   unlocks as before, and the page then says that the new kit was not shown.
+   **Another account on the device:** it stays the remembered one, and the copy is its own; the new Secret Key
+   waits. It has no time limit, because nobody else has it and it opens nothing alone: it goes when an unlock with the
+   server shows that it does not count, when the new kit is saved, or when this account is signed out or deleted here.
+   The list stays short: a renewal drops the account's earlier keys that the server did not take, except those under
+   way for less than two minutes, and an unlock with the server clears it. The same holds if the other account is opened only after the renewal: until someone
+   confirms saving the new kit, the device keeps the salt with the remembered Secret Key and puts both with the
+   waiting ones before it remembers another account (`setAside`). If the storage does not take that, the other
+   account opens without being remembered, and the app says so. The account ID, the passphrase and the Secret Key
+   from the old kit lead in, because the device finds the new key itself. Only a device that remembers no account any more
+   gets the waiting one back. A tab that still shows the earlier account neither replaces nor signs out the one
+   another tab opened since.
+   **Signing out this device** deletes everything of the account, the waiting key too, and an answer that comes
+   later is not stored. While a key waits or nobody has confirmed saving the new kit (`kitMissing` in
+   `kennwort-device`, the account's salt), the app asks first, because the account may be lost with it. Deleting the account
+   deletes the same without asking.
 4. **New certificate** (`certifyRenewed` in `packages/core/src/membership/members.ts`): the
    member list shows the account as “New keys” (status `renewed`: no certificate, but an
    earlier one of the pinned root key). An owner or admin compares the code with the
@@ -2511,7 +2634,7 @@ hash of the account state match what the server delivers, AK opens key block and
 account state, and the company's root key has the fingerprint from the key block and has
 certified exactly its keys for this account (`checkRecovered`). After that the
 employee chooses a new passphrase; the device generates a new Secret Key and a new Recovery
-Key and replaces the ways to unlock as in P-12 (`PUT /api/account/unlock`), proven with the
+Key and replaces the ways to unlock as in P-12 (`PUT /api/account/unlock`), but without the account state, proven with the
 account's Ed25519 key from the key block (purpose `unlock-renewal-account`), since neither
 passphrase nor Recovery Key is there. The new recovery kit is shown. AK stays the same; the
 owner knew it anyway (that is the point of the deposit).
@@ -2624,7 +2747,11 @@ they sign every opening as an event `emergency-access` into the audit log.
 
 **After a key change** (P-11), after every load of the vaults the grantor's client renews
 every View grant that carries an older VKₑ, with the current keys and the same
-terms (`renewGrants`). Like every new grant this ends a running request: the
+terms (`renewGrants`). A vault falls out of the grant only if its log ends with a manager's signed
+deletion. If the client does not have one of the named vaults open for any other reason, it leaves the grant
+as it is and says so on the page (`waitsForVault`): a server that leaves out a vault for a moment would otherwise
+take it from the person for good. After the grantor was removed from a vault it looks the same to their
+client, because the server gives the log to members only; they then give the access anew. Like every new grant this ends a running request: the
 grantor is evidently there and can release a new request at once. Until then
 emergency access opens only what was written before the change. If the grantor or the person leaves the
 company, the server deletes grant and revocation, likewise if one of the two renews their
@@ -2690,131 +2817,112 @@ recognized for sure.
 
 ### P-16 Delivered code { #p-16-ausgelieferter-code }
 
-- **PWA**: every version has a release manifest (file → SHA-256), signed with the
-  release key (Ed25519, F-03, purpose `release`). The service worker has known the public
-  key since installation and activates an update only when the signature and all hashes
-  are correct. The loop signs with a test key; the real one comes with the public release.
-  The build is reproducible: anyone can rebuild a commit and compare the hashes with the
-  published release manifest (K-408). Details below.
-- **Extension**: plaintext interface in the extension, reproducible build per browser (K-408,
-  “Rebuilding and comparing” below). Planned, not built yet: the extension checks the web app.
-- **Dependencies**: few runtime packages on a list with reasons (K-102), pinned
-  exactly, no install scripts.
+- **PWA**: every version has a signed release manifest. The service worker has known the public key since
+  installation and activates an update only when the signature and all hashes are correct.
+- **Extension**: plaintext interface in the extension, reproducible build per browser. Planned, not built yet:
+  the extension checks the web app.
+- **Dependencies**: few runtime packages on a list with reasons (K-102), pinned exactly, no install scripts.
 
 #### Signed releases of the PWA { #signierte-releases-der-pwa }
 
-Beside the files with a hash in their name, the build (`apps/web`, `bun run build`) puts three files with
-a fixed name:
+Beside the files with a hash in their name, the build (`apps/web`, `bun run build`) puts three files with a
+fixed name:
 
 ```text
 release.json  = { format: 1, version, sequence, files: { "/path": sha256-hex, … } }
-release.sig   = hex(sign(release-sk, "release", bytes of release.json))        F-03
+release.sig   = hex(sign(release-sk, "release", bytes of release.json))        F-03 (Ed25519)
 sw.js         = the service worker, with the public release key built in
 ```
 
-- `files` names every file of the build except these three, including `index.html`, the web app manifest
-  and the icons. `version` is the first 16 hex characters of the SHA-256 over the list of hashes,
-  so the same content gives the same version. `sequence` is `SOURCE_DATE_EPOCH`, otherwise it
-  follows the commit time along the history (`git log --first-parent --reverse --format=%ct`):
-  every commit gets its commit time, but at least one more than the commit before it;
-  outside a Git checkout the build time, each in seconds. The commit time alone can stand still or
-  go backwards from one commit to the next (two commits in one second, a
-  clock running slow, an older commit merged later); then the service worker would never accept the new
-  release, and one freshly installed on the new one would accept the old one as an update.
-  This way the number grows with every commit on `main`, and the same commit gives the same
-  number in a full clone (see “Rebuilding” below).
-- Exactly the bytes of `release.json` are signed; the service worker checks the signature before
-  it reads the file at all.
-- `sw.js` is built by Bun outside of Vite and without a hash in its name. It stays the same byte for byte
-  as long as its code and the key do not change; the browser then never replaces it, and
-  every new version of the app comes through the check below.
+- `files` names every file of the build except these three, including `index.html`, the web app manifest and
+  the icons.
+- `version` is the first 16 hex characters of the SHA-256 over the list of hashes: the same content gives the
+  same version.
+- `sequence` is `SOURCE_DATE_EPOCH`, otherwise it follows the commit time along the history
+  (`git log --first-parent --reverse --format=%ct`): every commit gets its commit time, but at least one more
+  than the commit before it; outside a Git checkout the build time, each in seconds. The commit time alone can
+  stand still or go backwards (two commits in one second, a clock running slow, an older commit merged later).
+  Then the service worker would never accept the new release, and one freshly installed on the new one would
+  accept the old one as an update. This way the number grows with every commit on `main`, and a full clone
+  gives the same number for the same commit.
+- Exactly the bytes of `release.json` are signed; the service worker checks the signature before it reads the
+  file at all.
+- `sw.js` is built by Bun outside of Vite and without a hash in its name. It stays the same byte for byte as
+  long as its code and the key do not change; the browser then never replaces it, and every new version of the
+  app comes through the check below.
 
 Sequence of steps:
 
-1. **Installation**: the service worker fetches `release.json` and `release.sig` past the HTTP cache,
-   checks the signature, fetches every named file and checks its hash. Only then does it put the
-   checked bytes into a cache named after the version. If anything fails, the
-   installation fails, and nothing comes from the service worker. It remembers the highest `sequence` that
-   it has ever checked; a new `sw.js` installs no release older than this one, so an old
-   release cannot be replayed through a change of the service worker either.
-2. **Serving**: every navigation gets the `index.html` of the current checked version, every other
-   file comes from the checked caches: first that of the current version, then the one before, then any
-   checked cache that is still there. As long as a version is in force, none of this goes to the network: what
-   no checked cache has, the service worker answers with an error (404, for a
-   navigation 503). A tab that is several versions behind then gets an error instead of
-   unchecked code and has to reload. This is rare: once idle after the first page, every tab loads
-   all files of its version that the start does not need, and holds them until it is closed.
-3. **Paths of the server**: requests of the app to `/api` and `/auth` go to the server unchanged.
-   A navigation there, for example through a link in an email, and every navigation that is not a GET,
-   for example a form submitted by a foreign page, would otherwise run as a document of the server,
-   unchecked, under the app's origin, with access to its storage and its caches.
-   The service worker therefore passes on redirects unchanged, as sign-in flows via
-   `/auth` need them, and every other answer only as text in a sandbox
-   (`Content-Type: text/plain`, `Content-Security-Policy: sandbox`, `nosniff`). A future
-   sign-in flow via OpenID Connect must therefore end with a redirect into the app, not with
-   a page of its own.
-4. **Update**: the page asks for a check on loading, when it becomes visible again, and
-   hourly; the service worker checks one after the other. Only a release with a higher `sequence`
-   than the highest ever checked counts; so the server cannot replay an old, correctly signed
-   release. The service worker checks the signature and all hashes, puts the files into a new
-   cache and then reports “A new version is ready”. The version becomes active only on the next
-   navigation, never under a running page; the version before it stays for open tabs, older
-   caches it deletes. If a check fails, everything stays as it was, and nothing is reported as
-   ready.
-5. **Concurrency**: the state (current, ready and previous version, highest `sequence`) is
-   in the service worker's memory and behind that in Cache Storage. Every change applies at once and
-   completely to the state as it is then; so a check that waits a long time for the server does not undo
-   a navigation in the meantime. No cleanup deletes a cache that a check is currently filling
-   before the state names it.
+1. **Installation**: the service worker fetches `release.json` and `release.sig` past the HTTP cache, checks
+   the signature, fetches every named file and checks its hash. Only then does it put the checked bytes into a
+   cache named after the version. If anything fails, the installation fails, and nothing comes from the
+   service worker. It remembers the highest `sequence` it has ever checked; a new `sw.js` installs no release
+   older than this one.
+2. **Serving**: every navigation gets the `index.html` of the current version, every other file comes from the
+   checked caches: first the current version, then the one before, then any that is still there. As long as a
+   version is in force, none of this goes to the network: what no checked cache has is answered with an error
+   (404, for a navigation 503). A tab that is several versions behind then has to reload instead of getting
+   unchecked code. This is rare: once idle after the first page, every tab loads all files of its version and
+   holds them until it is closed.
+3. **Paths of the server**: requests of the app to `/api` and `/auth` go to the server unchanged. A navigation
+   there (a link in an email), and every navigation that is not a GET (a form submitted by a foreign page),
+   would otherwise run as an unchecked document under the app's origin, with access to its storage and caches.
+   The service worker therefore passes on redirects unchanged and every other answer only as text in a sandbox
+   (`Content-Type: text/plain`, `Content-Security-Policy: sandbox`, `nosniff`). A sign-in flow via `/auth`
+   ([P-25](#p-25-anmeldung-uber-openid-connect)) must therefore end with a redirect into the app, not with a
+   page of its own.
+4. **Update**: the page asks for a check on loading, when it becomes visible again, and hourly; the service
+   worker checks one after the other. Only a release with a higher `sequence` than the highest ever checked
+   counts, so the server cannot replay an old, correctly signed one. The checked files go into a new cache,
+   and the service worker reports “A new version is ready”. The version becomes active only on the next
+   navigation, never under a running page; the version before it stays for open tabs, older caches are
+   deleted. If a check fails, everything stays as it was, and nothing is reported as ready.
+5. **Concurrency**: the state (current, ready and previous version, highest `sequence`) is in memory and
+   behind that in Cache Storage. Every change applies at once and completely to the state as it is then, so a
+   check that waits a long time for the server does not undo a navigation in the meantime. No cleanup deletes
+   a cache that a check is currently filling.
 
-Keys: without `KENNWORT_RELEASE_KEY` (Ed25519 seed, hex) the build signs with the loop's test
-key, whose seed is public in the repository, and says so. The service worker trusts
-`KENNWORT_RELEASE_PUBLIC_KEY`, otherwise the public half of the signing key. The real
-release key is generated and kept by a human for the public release.
+Keys: without `KENNWORT_RELEASE_KEY` (Ed25519 seed, hex) the build signs with the loop's test key, whose seed
+is public in the repository, and says so. The service worker trusts `KENNWORT_RELEASE_PUBLIC_KEY`, otherwise
+the public half of the signing key. The loop signs with the test key; the real one is generated and kept by a
+human and comes with the public release.
 
 Residual risk:
 
-- The first installation: what the server delivers on the first visit, including `sw.js` with its
-  key, the browser accepts unchecked. The same applies when the browser clears the site's
-  storage; then the highest `sequence` is forgotten too.
-- A changed `sw.js`: the browser compares `sw.js` with the server on every navigation and
-  installs a different version without asking. A service worker cannot prevent its own
-  replacement; so a server that delivers a `sw.js` of its own gets around the check. The
-  check protects against altered files of the app, not against a server that deliberately replaces the
-  service worker. A check of the web app by the extension is meant to help against that; it
-  is planned, not built yet (above).
-- Documents that a foreign page embeds: an `<object>` or `<embed>` pointing to an address of the
-  server is a request of the foreign page, which Kennwort's service worker never sees. An
-  HTML document with which the server answers it would run under the app's origin; only
-  headers of the server, which Kennwort does not trust, can prevent that. An honest server sends
-  them (`frame-ancestors 'none'`, `X-Frame-Options`, `Cross-Origin-Resource-Policy`, the sandbox for
-  its own answers, see “CSP and security headers”).
+- The first installation: what the server delivers on the first visit, including `sw.js` with its key, the
+  browser accepts unchecked. The same applies when the browser clears the site's storage; then the highest
+  `sequence` is forgotten too.
+- A changed `sw.js`: the browser compares `sw.js` with the server on every navigation and installs a different
+  version without asking. A service worker cannot prevent its own replacement. The check therefore protects
+  against altered files of the app, not against a server that deliberately replaces the service worker. The
+  planned check by the extension is meant to help against that.
+- Documents that a foreign page embeds: an `<object>` or `<embed>` pointing to an address of the server is a
+  request of the foreign page, which Kennwort's service worker never sees. An HTML document in the answer
+  would run under the app's origin; only headers of the server, which Kennwort does not trust, can prevent
+  that. An honest server sends them (`frame-ancestors 'none'`, `X-Frame-Options`,
+  `Cross-Origin-Resource-Policy`, the sandbox for its own answers, next section).
 - The PWA on the phone without the extension.
 
 #### CSP and security headers { #csp-und-sicherheits-kopfzeilen }
 
-The web app runs under a strict Content Security Policy. It does not help against a
-malicious server (which sends the headers itself and could leave them out), but against everything
-that gets under the app's origin through an honest server: injected HTML in an
-entry, an import or a name, a foreign page that loads the app in a frame, a
-link with a secret in the fragment whose address leaks as a referrer. A table in
-`packages/core/src/headers/security-headers.ts` defines the headers; server and service worker
-both use it, so that they do not drift apart.
+The web app runs under a strict Content Security Policy. It does not help against a malicious server, which
+sends the headers itself, but against everything that gets under the app's origin through an honest one:
+injected HTML in an entry, an import or a name, a foreign page that loads the app in a frame, a link with a
+secret in the fragment whose address leaks as a referrer. Server and service worker take the headers from the
+same table (`packages/core/src/headers/security-headers.ts`).
 
-Who sets them:
-
-- **The server**, when it serves the built web app itself (`KENNWORT_WEB_ROOT=<path to
-  apps/web/dist>`): every file of the build and every page of the app (every path without a file extension, such as
-  `/entries/…` or `/s/<id>`, gets `index.html`) with the app's headers. Its own
-  answers (`/api`, `/auth`, `/health`, errors and redirects too) get the same
-  headers, but the policy `default-src 'none'; frame-ancestors 'none'; sandbox`: opened as a
-  page, nothing runs in them. `/assets/…` (named by content) may stay in the cache for a year, everything
-  else, including `sw.js`, `release.json` and `release.sig`, only with `no-cache`.
-- **The service worker** sets the app's headers on every answer from its checked caches.
-  It stores only the checked bytes there, never the network's answers with their headers; without
-  this every page would run without a policy after installation. The headers are thus part of
-  `sw.js`, not of the release manifest: `release.json` names the files of the build, no
-  headers. It does not set HSTS, browsers accept that only from the network.
+- **The server** sets them when it serves the built web app itself
+  (`KENNWORT_WEB_ROOT=<path to apps/web/dist>`), on every file of the build and every page of the app (every
+  path without a file extension, such as `/entries/…` or `/s/<id>`, gets `index.html`). Its own answers
+  (`/api`, `/auth`, `/health`, errors and redirects too) get the same headers, but the policy
+  `default-src 'none'; frame-ancestors 'none'; sandbox`: opened as a page, nothing runs in them. The same holds
+  for `/operator`, which exists only if `KENNWORT_OPERATOR_TOKEN` is set
+  ([Operator status](verwaltung.md#betreiber-auskunft)); otherwise it answers 404. `/assets/…` (named by
+  content) may stay in the cache for a year, everything else, including `sw.js`, `release.json` and
+  `release.sig`, only with `no-cache`.
+- **The service worker** sets them on every answer from its caches, which hold only the checked bytes, not the
+  network's headers. The headers are thus part of `sw.js`, not of the release manifest. It does not set HSTS,
+  browsers accept that only from the network.
 
 The app's policy, every directive with its reason:
 
@@ -2832,14 +2940,15 @@ The app's policy, every directive with its reason:
 | `frame-ancestors 'none'` | no foreign page puts the app in a frame (clickjacking) |
 | `upgrade-insecure-requests` | only behind https (`KENNWORT_PUBLIC_URL` with `https://`, in the service worker an https origin); over http on `localhost` (development, E2E) it would break every request |
 
-The camera of the QR scanner (K-306) needs no directive: its picture comes through `srcObject`, not an
-address. Saving (recovery kit, export) goes through a `blob:` link with `download`, which the
-policy does not govern.
+These need no directive: the camera of the QR scanner (K-306), whose picture comes through `srcObject`, not an
+address; saving (recovery kit, export) through a `blob:` link with `download`, which the policy does not
+govern; attached files ([P-29](#p-29-anhange)), which come from the API as encrypted chunks and never become a
+document: the app shows an image as pixels on a canvas and plain text as a text node.
 
-Not in the policy: `require-trusted-types-for 'script'`. Solid builds every template through
-`innerHTML` of a `<template>`, and the registration of the service worker passes a string;
-under Trusted Types the app renders nothing (tried with `e2e/csp.spec.ts`). A default policy
-that lets every string through would only pretend to protect.
+Not in the policy: `require-trusted-types-for 'script'`. Solid builds every template through `innerHTML` of a
+`<template>`, and the registration of the service worker passes a string; under Trusted Types the app renders
+nothing (tried with `e2e/csp.spec.ts`). A default policy that lets every string through would only pretend to
+protect.
 
 The other headers, on every answer:
 
@@ -2853,57 +2962,41 @@ The other headers, on every answer:
 | `Permissions-Policy` | everything forbidden except `camera=(self)` for the QR scanner, `clipboard-write=(self)` for copying and for clearing the clipboard (`clipboard-read` stays forbidden, the web app clears without reading and only in a user gesture), `autoplay=(self)` for the muted camera picture, which starts only after the camera has been allowed, often long after the click, and `publickey-credentials-get=(self)` and `-create=(self)` for unlocking with a passkey (K-707); a frame of another origin gets no WebAuthn |
 | `Strict-Transport-Security` | `max-age=31536000`, only if `KENNWORT_PUBLIC_URL` starts with `https://`; without `includeSubDomains`, because other hosts under the operator's domain may not have https |
 
-Answers of the server that the service worker passes on for a navigation (`/api`, `/auth`,
-see the steps above) it still turns into text with `Content-Security-Policy: sandbox`. Attached
-files ([P-29](#p-29-anhange)) come from the API as encrypted chunks and never become a document: the app shows an image as pixels on a
-canvas and plain text as a text node, so no `blob:` and no frame had to be allowed for them.
+**For operators.** The simplest way is for the server to serve the web app itself (`KENNWORT_WEB_ROOT`) and
+for the reverse proxy to pass everything on and set none of these headers a second time: two CSP headers both
+apply, and two `Strict-Transport-Security` are an error.
+[Installation](installation.md#caddy-und-die-sicherheits-kopfzeilen) shows this for Caddy with
+`docker/Caddyfile`.
 
-**For operators.** The simplest way is for the server to serve the web app itself
-(`KENNWORT_WEB_ROOT`) and for the reverse proxy to pass everything on to it unchanged, for example with Caddy:
+- With `KENNWORT_PUBLIC_URL=https://…` the server sets HSTS and `upgrade-insecure-requests` itself. Whoever
+  wants `includeSubDomains` or `preload` replaces HSTS in the proxy
+  (`header Strict-Transport-Security "max-age=31536000; includeSubDomains"`).
+- If the proxy serves the web app instead of the server, it must send exactly the headers of the tables above.
+  For this there is `docker/Caddyfile.static` (K-703); a test compares every value with the table in the code.
+- Vite's development server (port 5175) sends no policy, because it loads scripts and styles inline.
 
-```text
-kennwort.example.de {
-  reverse_proxy localhost:8100
-}
-```
-
-Caddy gets the certificate; with `KENNWORT_PUBLIC_URL=https://kennwort.example.de`
-and `KENNWORT_BEHIND_PROXY=true` the server sets HSTS and `upgrade-insecure-requests` itself. The proxy should
-not set the headers a second time: two CSP headers both apply, and two
-`Strict-Transport-Security` are an error. Whoever wants `includeSubDomains` or `preload` replaces
-HSTS in the proxy (`header Strict-Transport-Security "max-age=31536000; includeSubDomains"`). If
-the proxy serves the web app itself instead of the server, it must send exactly the headers of the table
-above; the installation (K-703) ships a ready-made configuration for this
-(`docker/Caddyfile.static`, a test compares every value with the table in the code; the
-default configuration `docker/Caddyfile` only passes things through and sets no header, see
-[Installation](installation.md)). Vite's development server
-(port 5175) sends no policy, because it loads scripts and styles inline; the E2E tests
-run against the server with the build and thus under the policy.
-
-This is checked in CI: a server test checks every header on `/`, a deep path, `/s/<id>`,
-the files of the build and the answers of the server (`apps/server/src/web/web.test.ts`), a
-Vitest checks the answers of the service worker, and `e2e/csp.spec.ts` (desktop and `@phone`) creates
-a company, writes an entry, unlocks again and opens a one-time link without a
-single violation (`securitypolicyviolation`) or console error occurring; an injected
-inline script does not run there. All other E2E tests run under the policy as well.
+Checked in CI: every header on `/`, a deep path, `/s/<id>`, the files of the build and the server's answers
+(`apps/server/src/web/web.test.ts`); the answers of the service worker (`apps/web/src/sw/worker.test.ts`); and
+`e2e/csp.spec.ts` (desktop and `@phone`), which creates a company, writes an entry, unlocks again and opens a
+one-time link without a single violation (`securitypolicyviolation`) or console error, while an injected
+inline script does not run. All other E2E tests run against the build and thus under the policy too.
 
 Residual risk:
 
-- The policy comes from the server and, after installation, from `sw.js`, so from the same source as
-  the code; it does not help against a malicious server (see above, P-16).
-- Without Trusted Types the browser does not check what ends up in `innerHTML`. The app never sets the
-  user's text as HTML (Solid writes text as text nodes); but a mistake there would be caught by
-  `script-src 'self'`, not by Trusted Types.
-- Firefox and Safari know the `Permissions-Policy` only in part; there, what the browser allows on
-  its own applies.
-- The first request over http, before HSTS applies, is unprotected as long as the domain is not in the
-  preload list.
+- The policy comes from the server and, after installation, from `sw.js`, so from the same source as the code;
+  it does not help against a malicious server.
+- Without Trusted Types the browser does not check what ends up in `innerHTML`. The app never sets the user's
+  text as HTML (Solid writes text as text nodes); a mistake there would be caught by `script-src 'self'`.
+- Firefox and Safari know the `Permissions-Policy` only in part; there, what the browser allows on its own
+  applies.
+- The first request over http, before HSTS applies, is unprotected as long as the domain is not in the preload
+  list.
 
 #### Rebuilding and comparing (K-408) { #nachbauen-und-vergleichen-k-408 }
 
-The build is reproducible: the same commit gives the same files byte for byte, no matter when, in
-which folder, in which time zone and with which locale. So anyone can check, without trusting the
-server or us, whether a signed release comes from the public source code:
+The same commit gives the same files byte for byte, no matter when, in which folder, in which time zone and
+with which locale. So anyone can check, without trusting the server or us, whether a signed release comes from
+the public source code:
 
 ```sh
 git clone https://github.com/Speicherstadt/kennwort && cd kennwort
@@ -2913,323 +3006,274 @@ curl -o published.json https://<server>/release.json
 bun run reproducible --release published.json
 ```
 
-`bun run reproducible` builds twice from a clean state, the second time with `TZ` and `LC_ALL`
-set to other values, hashes every file with SHA-256 and aborts with the list of differing files,
-for text with the first differing line. With `--release` it then compares the web app with
-a published `release.json`: `version` and the hash of every file. `sequence` and the
-signature are left out here, because the rebuild signs with the test key. Whoever wants to check the signature
-itself takes `release.sig` and the public release key (F-03, purpose
-`release`). `version` is the hash over the lines `<sha256>  <path>` in sorted order,
-the same format as the output of `sha256sum`.
+`bun run reproducible` builds twice from a clean state, the second time with other values for `TZ` and
+`LC_ALL`, hashes every file with SHA-256 and aborts with the list of differing files, for text with the first
+differing line. With `--release` it then compares the web app with a published `release.json`: `version` and
+the hash of every file, but not `sequence` and the signature, because the rebuild signs with the test key.
+Whoever wants to check the signature itself takes `release.sig` and the public release key (F-03, purpose
+`release`). `version` is the hash over the lines `<sha256>  <path>` in sorted order, the format of
+`sha256sum`.
 
 Everything that `bun run build` builds is compared:
 
 | Output | Reproducible |
 | --- | --- |
 | `apps/web/dist` with `release.json`, `release.sig` and `sw.js` | yes |
-| `apps/extension/dist/chrome`, `firefox`, `safari` | yes (the build makes no ZIP files; packaging for the stores is done by hand) |
+| `apps/extension/dist/chrome`, `firefox`, `safari` | yes; the build makes no ZIP files, `release.yml` packs one per browser from these folders for the release, and the comparison does not cover the ZIP files |
 | `apps/server/dist/kennwort-server` (`bun build --compile`) | yes, with the same Bun version and platform; the binary contains Bun's runtime |
+| `apps/cli/dist/kennwort` (`bun build --compile`) | yes, under the same conditions |
 
-What else could vary from build to build is ruled out: the sequence number comes from the
-commit's history instead of the clock, Ed25519 signs without randomness (RFC 8032), so the same manifest with the same
-key gives the same `release.sig`; `release.json` sorts the files, Vite and Bun
-name files by their content and write no absolute paths and no build time. In the `unit` job, after `bun run build`, CI builds
-a second time and compares (`bun run reproducible --reuse`); a
-build that deviates from it does not get onto `main`.
+What else could vary is ruled out: the sequence number comes from the history instead of the clock; Ed25519
+signs without randomness (RFC 8032), so the same manifest and key give the same `release.sig`; `release.json`
+sorts the files; Vite and Bun name files by their content and write no absolute paths and no build time. In
+the `unit` job, CI builds a second time and compares (`bun run reproducible --reuse`); a build that deviates
+does not get onto `main`.
 
-Residual risk: the rebuild proves that the source code of this commit gives exactly these files, not
-that the source code and its dependencies (`bun.lock`) are benign; the
-checks under “Dependencies” above and an audit help against that.
+Residual risk: the rebuild proves that the source code of this commit gives exactly these files, not that the
+source code and its dependencies (`bun.lock`) are benign; the checks under “Dependencies” above and an audit
+help against that.
 
 **Defends against:** E-22, E-17.
 
 ### P-17 Filling in { #p-17-ausfullen }
 
-- Only after a click or Enter on an entry in the inline menu, never when a page loads and never
-  on an event that a script of the page creates (`isTrusted`).
-- Only when the host matches exactly: The frame's address is normalized with the URL parser and read
-  with `tldts` against the Public Suffix List; it must be exactly the host of one of the entry's
-  saved addresses, without parent domains or subdomains, and a public suffix (`co.uk`,
-  `github.io`) is never a website. A password saved for https does not go into a page
-  that arrives over http. The addresses come from the encrypted entry, not from the server
-  (E-14). Popup, menu and service worker use the same function.
-- Never into a frame of another origin: Only the topmost frame is filled, or a frame
-  of the same origin as every frame above it. For this, the service worker reads the browser's frame
-  tree (`webNavigation`) on every request, not what a page or message claims, and
-  checks the frame's address at the moment of filling in. The password goes only to the one checked
-  document (`frameId`, `documentId`); a frame that has navigated in the meantime gets nothing.
-- The inline menu is an iframe of the extension in an element of its own with a closed shadow
-  root, in the top layer. The page can neither look inside nor read the menu's address. The
-  menu page is the only page of the extension that websites may load, in Chrome only under
-  an address that changes with every browser session (`use_dynamic_url`); Firefox and Safari
-  do not know this (below, “Per browser”). Every menu carries a
-  random nonce (128 bits) that only the content script and its menu frame know; the service
-  worker has exactly one content script confirm that it opened the menu with this nonce,
-  and the content script fills only for its own nonce.
-- Clickjacking (DOM-based clickjacking of extension menus, Marek Tóth, DEF CON 33, 2025): A
-  click counts only if the browser has reported the menu as visible for 500 ms without interruption
+Menu, bar and content script share a few checks, named here once:
+
+- **Allowed frame:** only the topmost frame, or a frame of the same origin as every frame above it. The
+  service worker reads this from the browser's frame tree (`webNavigation`) on every request, not from what a
+  page or message claims, and takes the frame's address and host from there. What it sends goes only to the
+  one checked document (`frameId`, `documentId`); a frame that has navigated in the meantime gets nothing.
+- **Shown field:** displayed, not `visibility: hidden`, with all opacities up to the root together at least
+  0.2, at least 4 × 4 pixels in size and not to the left of or above the page.
+- **Real click:** a click or Enter that the browser delivers (`isTrusted`, never an event that a script of the
+  page creates) while the guard against clickjacking (below) holds.
+
+**Filling in:**
+
+- Only after a real click on an entry in the inline menu, never when a page loads.
+- Only when the host matches exactly: The frame's address, as it is at the moment of filling in, is normalized
+  with the URL parser and read with `tldts` against the Public Suffix List. It must be exactly the host of one
+  of the entry's saved addresses, without parent domains or subdomains, and a public suffix (`co.uk`,
+  `github.io`) is never a website. A password saved for https does not go into a page that arrives over http.
+  The addresses come from the encrypted entry, not from the server (E-14). Popup, menu and service worker use
+  the same function.
+- Only into an allowed frame, never into one of another origin.
+- Only into shown fields: The menu opens only on a shown login field, and fields that are no longer shown when
+  filling in stay empty. Otherwise the page's script could read a password from a hidden field that the user
+  never saw go in.
+- The inline menu is an iframe of the extension in an element of its own with a closed shadow root, in the top
+  layer. The page can neither look inside nor read the menu's address. Websites may load only the pages of
+  menu and bar, in Chrome only under an address that changes with every browser session (`use_dynamic_url`;
+  other browsers: “Per browser” below). Every menu carries a random nonce (128 bits) that only the content
+  script and its menu frame know; the service worker has exactly one content script confirm that it opened the
+  menu with this nonce, and the content script fills only for its own nonce.
+- The menu opens the account that the popup unlocked, but never postpones the lock time: Otherwise a page
+  would keep the extension open by focusing a login field again and again. The content script holds no keys
+  and no saved entries, and reads no storage area.
+- The extension's popup (K-402) shows entries by the same rule and copies only on a click; it cannot fill in.
+  It sees the tab's address only through `activeTab`, that is, after a click on the icon.
+- The keyboard shortcut (`commands`, `_execute_action`) only opens the popup. A command of its own that fills
+  in does not exist, and the build rule does not allow it.
+
+**Guard against clickjacking** (DOM-based clickjacking of extension menus, Marek Tóth, DEF CON 33, 2025):
+
+- A click counts only if the browser has reported the menu as visible for 500 ms without interruption
   (IntersectionObserver v2, `trackVisibility`: not covered, fully in view) and still does 300 ms after the
-  click. Before writing, the content script checks from the page's side: menu open in the top
-  layer and fully in view, neither the element nor an ancestor transparent, filtered, clipped
-  or masked, no element has entered the top layer after the menu (only there can something lie
-  above it, even with `pointer-events: none`), and the page's hit test meets the menu in the
-  middle and near every corner. Chromium's v2 detects covers, but no opacity that the page
-  sets; the content script's check detects it. Residual risk: a cover that lies there only for less
-  than about 100 ms around the click, and covers in a closed shadow root of the page
-  with `pointer-events: none`, which v2 reports only after its delay. Firefox and Safari
-  do not know v2; there the menu does not fill in and says so.
-- Only into fields that the page shows: The menu opens only on a visible login field, and
-  only fields that are still visible when filling in are filled, that is, displayed, not
-  `visibility: hidden`, with all opacities up to the root together at least 0.2, at least
-  4 × 4 pixels in size and not to the left of or above the page. A hidden password field behind
-  a visible username field gets nothing; otherwise the page's script would read a password
-  that the user never saw go in.
-- The menu opens the account that the popup unlocked, but never postpones the lock time: Otherwise
-  a page would keep the extension open by focusing a login field again and again. The
-  content script holds no secrets and reads no storage area.
-- The extension's popup (K-402) shows entries by the same rule and copies only on a click;
-  it cannot fill in. It sees the tab's address only through `activeTab`, that is, after a
-  click on the icon.
-- The one-time code (TOTP) is treated like the password. Popup and menu compute it on the device
-  from the key in the decrypted entry, with the same function as the web app and the CLI
-  (RFC 6238); the key leaves these pages in no message, only the code of the
-  moment does. It is filled in by the same path with the same checks as the password
-  (click or Enter with `isTrusted` while the menu is visible, exact host by the frame tree at the moment of
-  filling in, never a frame of another origin, only the one document, nonce, menu uncovered, field
-  visible), but in a message of its own that carries only six to eight digits: A code never
-  travels with the login, and the content script writes nothing else into a field for the code.
-  Only what the page itself marks with `autocomplete="one-time-code"` counts as a field for the
-  code; there is no guessing. “Copy” in the menu counts only with the same checks against
-  clickjacking as filling in, so that a page cannot make anyone click into a covered menu;
-  after filling in, the menu copies the code only if the user has switched this on (off by
-  default), and only after the service worker and the content script have accepted the filling in.
-  For this, the menu's iframe may write to the clipboard (`allow="clipboard-write *"`,
-  with `*`, because Chrome loads the menu under the changing address and the document's origin
-  is a different one); this gives a document in this frame nothing that the page does not have
-  itself, and the menu cannot read the clipboard. Residual risk: A code copied in the menu stays
-  on the clipboard until something else is copied (the menu closes before it could clear
-  it); it is valid for one step, usually 30 seconds (RFC 6238), and for as long
-  beyond that as the service tolerates.
-  The setting is in `chrome.storage.session` (`kennwort-settings`) and is not a secret.
-- The keyboard shortcut (`commands`, `_execute_action`) only opens the popup. A command of its own that
-  fills in does not exist, and the build rule does not allow it: Filling in still happens only after
-  an entry is chosen in the menu.
-- On the phone, Kennwort copies only on a tap; the app clears the clipboard after 30 seconds and
-  marks it as sensitive. The web app never reads the clipboard (`clipboard-read=()`,
-  [P-16](#p-16-ausgelieferter-code)) and may not write to it without a user gesture. It therefore
-  clears without comparing: after 30 seconds if a gesture is still valid, otherwise with the next
-  click or key press in Kennwort, unless something else has been copied from Kennwort in the same window
-  since. This also hits something copied elsewhere in the meantime; without a return to Kennwort
-  the copy stays there. Only the time is remembered (`sessionStorage`, in the extension
-  only in memory), never the value ([Phone and app](handy.md#zwischenablage-und-bildschirmschutz)).
+  click.
+- Before writing, the content script checks from the page's side: menu open in the top layer and fully in
+  view; neither the element nor an ancestor transparent, filtered, clipped or masked; no element has entered
+  the top layer after the menu (only there can something lie above it, even with `pointer-events: none`); the
+  page's hit test meets the menu in the middle and near every corner. Chromium's v2 detects covers, but no
+  opacity that the page sets; this check does.
+- Firefox and Safari do not know v2; there menu and bar do not fill in, save or sign, and say so (“Per
+  browser” below).
+- Residual risk: a cover that lies there only for less than about 100 ms around the click, and covers in a
+  closed shadow root of the page with `pointer-events: none`, which v2 reports only after its delay.
 
-**Saving and updating (K-404).** After a sign-in, the extension offers to save a new
-login or to update a changed password:
+**One-time codes (TOTP)** are treated like the password, with the same path and the same checks:
 
-- Only a submission is captured that the browser delivers (`isTrusted`) and that comes at most one
-  second after a real click or key press of the user on the login itself: in its
-  form or on a button of this form, on the button of a login without a form, in the
-  field in which Enter was pressed. `form.submit()` (without an event) and `requestSubmit()` of a script
-  capture nothing, not even directly after a click of the user elsewhere (such as on a
-  cookie banner) or on a label that the page ties to the form's button.
-  Only fields that the page shows are read (the same rule as for filling in), only in the
-  topmost frame or a frame of the same origin as every frame above it.
-- The content script hands username and password to the service worker by message at once and
-  keeps nothing; the password never enters the page's DOM. The service worker checks the frame against the
-  browser's frame tree (`webNavigation`, `frameId`, `documentId`), takes the host from there, not
-  from the message, and holds the login only in memory, in no storage area, per tab
-  the newest one. It offers it once to the topmost frame of the tab that asks for it within 30 seconds,
-  and gives it once to the bar whose nonce this frame confirms; after that and
-  after one minute at the latest it no longer has it, likewise if the browser terminates it.
-- Like the menu, the bar is a page of the extension in an element of its own with a closed
-  shadow root in the top layer, with its own nonce and under `use_dynamic_url`; it opens
-  invisibly, opens the account that the popup unlocked (without postponing the lock time),
-  compares with the entries for the exact host and appears only if there is something to offer.
-  Decrypted entries thus exist only in pages of the extension, never in the service worker or content
-  script.
-- Saving, updating and “Never for this site” count only with the same checks against clickjacking as
-  filling in: click delivered by the browser, bar visible for 500 ms according to
-  IntersectionObserver v2 and still visible 300 ms later, and the content script finds its
-  element open, uncovered and opaque immediately before the writing. In Firefox the
-  bar therefore does not save.
-- Writing goes through the web app's entry store (P-09): encrypted, signed, bound to
-  entry, vault and version; readers and vaults with an outstanding key change (P-11)
-  write nothing. When updating, the old password goes into the entry's history.
-- “Never for this site” is stored as a list of exact hosts in the account state (`neverSave`), encrypted
-  under AK; two devices merge their lists (union). The list applies only after
-  unlocking: While locked, the bar offers “Unlock and save” and closes after
-  unlocking if the host is on the list.
-- Residual risk: A failed sign-in after which the site loads a new page offers the
-  wrong password; when updating, the right one then stays in the history.
+- Popup and menu compute the code on the device from the key in the decrypted entry, with the same function as
+  the web app and the CLI (RFC 6238). The key leaves these pages in no message, only the code of the moment
+  does, in a message of its own that carries only six to eight digits, never with the login.
+- Only what the page itself marks with `autocomplete="one-time-code"` counts as a field for the code; there is
+  no guessing, and nothing else is written into it.
+- “Copy” in the menu needs a real click too. After filling in, the menu copies the code only if the user has
+  switched this on (off by default), and only after service worker and content script have accepted the
+  filling in. The setting is in `chrome.storage.session` (`kennwort-settings`) and is not a secret.
+- For copying, the menu's iframe may write to the clipboard (`allow="clipboard-write *"`; `*`, because Chrome
+  loads the menu under the changing address and the document's origin is a different one). This gives a
+  document in this frame nothing that the page does not have itself, and the menu cannot read the clipboard.
+- Residual risk: A code copied in the menu stays on the clipboard until something else is copied (the menu
+  closes before it could clear it); it is valid for one step, usually 30 seconds, and for as long beyond that
+  as the service tolerates.
 
-**Phishing warning (K-405).** If someone types a saved password on a page whose host
-matches no entry with this password, the extension warns. The model is Google's Password Alert
-(`google/password-alert`: a salted SHA-1 of which 37 bits remain); unlike there,
-the content script sends no keystrokes to the service worker. According to their security whitepapers,
-1Password and Bitwarden protect by matching the address when filling in, like K-403 here; the
-warning covers the case in which someone types or pastes the password themselves.
+**Clipboard:** On the phone, Kennwort copies only on a tap; the app clears the clipboard after 30 seconds and
+marks it as sensitive. The web app never reads the clipboard (`clipboard-read=()`,
+[P-16](#p-16-ausgelieferter-code)) and may write only in a user gesture. It therefore clears without
+comparing: after 30 seconds if a gesture is still valid, otherwise with the next click or key press in
+Kennwort, unless something else has been copied from Kennwort in the same window since. This also hits something copied
+elsewhere; without a return to Kennwort the copy stays. Only the time is remembered (`sessionStorage`, in the
+extension only in memory), never the value ([Phone and app](handy.md#zwischenablage-und-bildschirmschutz)).
 
-- Pages of the extension that have decrypted the entries (popup, inline menu, bar) create
-  the alert list: for each entry with password and website, the F-10 tag of the password and the
-  host tags of its websites, under a salt that is new with every unlock. It is only in
-  `chrome.storage.session` (`kennwort-alert`) and only as long as keys are there: Whoever writes it
-  checks this before and after; locking, the alarm of the lock time and the service worker
-  on every request remove it when there are no keys. Neither service worker nor content script sees
-  a saved password.
-- The content script counts only a value that the user entered themselves, in a
-  password field that the page shows (the same rule as for filling in), only in the topmost frame or
-  a frame of the same origin as every frame above it. `isTrusted` alone is not enough for this:
-  In Chromium, `document.execCommand("insertText")` triggers a trusted `input` without any
-  action of the user (review of K-405). Typing, pasting and dragging announce their change
-  beforehand with a trusted `beforeinput`, `execCommand` does not; an `input` therefore counts only
-  directly after a `beforeinput` in the same field whose dispatch has ended (not written from inside
-  the page's handler) and which the page did not cancel. The value is checked
-  directly after this input and only as long as the field still holds it: If the page changes it
-  afterwards, nothing is checked. Only when the user leaves the field, presses Enter or submits the
-  form does the content script compute the tag with the salt (fetched on focus, so that a submission that
-  navigates away is still checked) and send only the four bytes. Until then it holds the value in memory, like the
-  field itself, and after the check no longer; after that the same field checks again only after new
-  input.
-- The service worker checks the frame against the browser's frame tree (`webNavigation`, `frameId`,
-  `documentId`), takes the host from there (even one that is itself a public suffix, such as
-  `s3.amazonaws.com`, or only one label: no entry is saved for it, so a phishing page in
-  a bucket there triggers the warning), compares the tag with the list and the page's host tag
-  with the host tags of the matching entries. A warning only if the tag matches and none of these
-  entries is saved for exactly this host; once per tab, host and password, as long as
-  unlocked. It holds the warning (host, address, IDs of the entries, no secret) in memory like a login
-  to be saved and offers it to the bar of the topmost frame; the bar loads
-  the entries, checks the exact host once more and only then appears. The login that was submitted on
-  a page with a warning is not offered for saving.
-- The bar with the warning keeps itself on top: If something of the page lies above it in the top layer, or if the
-  page has closed the popover or restyled its element, the content script brings it back to the top
-  every 250 ms and resets its style. “Continue anyway” and × count only with the same
-  checks against clickjacking as saving. The page stays usable.
-- **What the tags reveal**: Four bytes separate a typed password from a few hundred
-  saved ones well enough (a false alarm about once in ten million checks, and even then only
-  on another site), but leave about 2^(entropy − 32) passwords for each tag: A
-  tag alone confirms no guessed password, and a generated password with 60 bits and more stays
-  entirely open. A weak password from a dictionary with fewer than 2^32 entries could be
-  narrowed down with list and salt; Argon2id costs 1 MiB and a few milliseconds per attempt, and whoever
-  can read the session area has the account key there anyway. To the page, the warning reveals only
-  that the typed password is stored in Kennwort for another website; the password itself it
-  already has. A page cannot try out passwords: Values that it inserts itself or changes after the
-  user's input are not checked by the extension, and for each input of the user there is at most
-  one check. A page that intercepts a key press of the user and rewrites the value in its own `beforeinput`
-  handler before the browser inserts the key gets in this way at most one guessed
-  value per key press.
-- Residual risk: A page that targets Kennwort can take the warning's element out of the DOM
-  (it cannot read or forge it), or cover it again and again so that the
-  warning flickers; “continue anyway” does not count then. A password that someone types
-  and submits so fast that the alert list has not been created yet (right after unlocking)
-  is not checked. The warning does not cover earlier passwords and entries without a website, nor
-  forms in a foreign frame. As long as the warning is kept on top, the
-  inline menu does not fill in on this page (it reports that it is covered). In Firefox the
-  warning cannot be clicked away, because visibility cannot be checked; it goes away with the page.
+**Saving and updating (K-404).** After a sign-in, the extension offers to save a new login or to update a
+changed password:
 
-**Passkeys (K-406).** The extension is a WebAuthn authenticator for websites: It creates passkeys
-as entries (F-12) and signs in with them. The model is Bitwarden's extension
-(`bitwarden/clients`, `apps/browser/src/autofill/fido2`), which replaces `navigator.credentials` in the page
-and otherwise hands over to the browser; the code is Kennwort's own.
+- **What counts as a submission:** one that the browser delivers (`isTrusted`), at most one second after a
+  click or key press of the user that the browser delivered too, on the login itself: in its form or on a button of this form, on the
+  button of a login without a form, in the field in which Enter was pressed. `form.submit()` (without an
+  event) and `requestSubmit()` of a script capture nothing, not even directly after a click elsewhere (such as
+  on a cookie banner) or on a label that the page ties to the form's button. Only shown fields in an allowed
+  frame are read.
+- **Where the login is:** The content script hands username and password to the service worker at once; the
+  password never enters the page's DOM. The service worker holds the login only in memory, in no
+  storage area, per tab the newest one. It offers it once to the topmost frame of the tab that asks for it within
+  30 seconds, and gives it once to the bar whose nonce this frame confirms; after that and after one minute at
+  the latest it no longer has it, likewise if the browser terminates it.
+- **Limit: the content script keeps the login for up to ten seconds.** Once the service worker has accepted
+  it, the content script holds username and password in its own memory, in no storage area, to recognize the
+  same login submitted twice and to notice the end of the sign-in. It drops them earlier when the password
+  field is gone or hidden (checked every 250 ms), when the page is left or when another login is captured.
+  Until then, whoever can read the memory of the page's process finds the password there
+  (`apps/extension/src/content/save-watch.ts`).
+- **The bar** is a page of the extension, embedded like the menu, with its own nonce. It opens invisibly,
+  opens the account that the popup unlocked (without postponing the lock time), compares with the entries for
+  the exact host and appears only if there is something to offer. Decrypted entries thus exist only in pages
+  of the extension, never in the service worker or content script.
+- **Saving, updating and “Never for this site”** take a real click. Logins are written through the web app's
+  entry store (P-09): readers and vaults with an outstanding key change (P-11) write nothing. When updating,
+  the old password goes into the entry's history.
+- **“Never for this site”** is a list of exact hosts in the account state (`neverSave`), encrypted under AK;
+  two devices merge their lists (union). It applies only after unlocking: While locked, the bar offers “Unlock
+  and save” and closes after unlocking if the host is on the list.
+- **Residual risk:** A failed sign-in after which the site loads a new page offers the wrong password; when
+  updating, the right one then stays in the history.
 
-- A script in the page's main world (`world: "MAIN"`, `document_start`, in every http(s) frame)
-  steps in front of `navigator.credentials.create` and `get`. It takes only `publicKey` ceremonies without
-  `mediation: "conditional"`, sends them with a new `MessageChannel` to its own window,
-  where only the content script of the same frame accepts them (`event.source`), and builds
-  a `PublicKeyCredential` from the answer. What this script can do, the page can do too: It decides nothing,
-  holds nothing and does not reach the extension itself. A page that sends the message itself
-  gets as far as with `navigator.credentials` and no further.
-- The content script checks form and sizes (`user.id` at most 64 bytes, at most 64
-  credential IDs, timeout at most ten minutes) and gives the ceremony to the service worker.
-  The service worker accepts it only from a frame that, according to the browser's frame tree (`webNavigation`), is the
-  topmost or has the same origin as every frame above it, the same rule as for filling in,
-  and only for the document that asked (`documentId`). It takes the origin from the frame tree,
-  not from the message, and where the browser names the document's own origin (Chrome:
-  `sender.origin`), it must be the same: A document in a sandbox (`<iframe sandbox>` or
-  CSP `sandbox`, the way websites show attachments) has an opaque origin under the same address, and
-  the browser's WebAuthn rejects it. The content script checks the same against `window.origin`.
-  The rpId must be the frame's host or a registrable suffix
-  of it, read with `tldts` against the Public Suffix List including its private part: `portal.example.test`
-  may claim `example.test`, but never `test`, `co.uk`, `github.io` or the domain of
-  another website; otherwise the ceremony ends in `SecurityError` without anything appearing. A
-  foreign frame, a page without a secure context (https, http only on `localhost`), an IP address
-  and a registration without ES256 go to the browser's WebAuthn, which itself checks the permissions policy
-  (`publickey-credentials-get`/`-create`) for foreign frames.
-- The service worker holds the checked ceremony only in memory, one per tab; a new one
-  ends the older one with `NotAllowedError`. It has the topmost frame open the bar from K-404
-  (new nonce, closed shadow DOM, `use_dynamic_url`) and gives it the ceremony once.
-  If no bar takes it within ten seconds, the browser takes over; after the page's timeout
-  (otherwise five minutes) it ends with `NotAllowedError`, an abort by the page (`AbortSignal`)
-  ends it at once. The page gets an answer only once the bar has answered.
-- The bar opens the account that the popup unlocked (without postponing the lock time) and
-  loads the entries. If locked or without loaded entries, it hands over to the browser invisibly;
-  the page thus learns only that Kennwort is locked. Otherwise it offers “Save passkey” with
-  the choice of vault or “Sign in as …” for each passkey for exactly this rpId (with
-  `allowCredentials` only among the allowed credential IDs), and always “Use another
-  device” (browser) and × (`NotAllowedError`). If no passkey matches, it appears anyway and
-  says so: The page sees whether the bar appears and how big its frame is, and would otherwise learn
-  before any consent whether Kennwort holds a passkey for a credential ID that it is trying out
-  (WebAuthn Level 3, §14.5.2). For this reason the bar also always has the same height and scrolls what does not
-  fit. If a passkey from `excludeCredentials` is already
-  in Kennwort, it says so and offers only “Use another device”.
-- Saving and signing in count only with the same checks against clickjacking as saving
-  a login: click delivered by the browser, bar visible for 500 ms according to IntersectionObserver v2
-  and still visible 300 ms later, and the content script finds its element open, uncovered and opaque
-  immediately before. User verified (UV) therefore means: unlocked and this
-  click; `userVerification` of every level is satisfied with it. In Firefox, which does not know v2,
-  the bar does not sign and points to another device.
-- When saving, key and credential ID are created in the bar; the passkey goes through the
-  entry store of P-09 into the chosen vault (readers and vaults with an outstanding
-  key change write nothing), and only after that does the page get the registration. When
-  signing in, the bar checks the entry's rpId once more, signs with the key from the
-  decrypted entry and overwrites its copy. The counter stays 0, so signing in writes
-  nothing. No private key gets into the service worker, the content script, the page
-  or a storage area.
-- Residual risk: A page can call the browser's functions through `CredentialsContainer.prototype`
-  itself and so bypass Kennwort; this only costs it the passkey from Kennwort. A page can start a ceremony without the user having done
-  anything; the bar then appears, but signs nothing without a click. `excludeCredentials` detects only
-  passkeys in vaults that the user can read.
+**Phishing warning (K-405).** If someone types or pastes a saved password on a page whose host matches no
+entry with this password, the extension warns; matching the address when filling in does not cover this case.
+The model is Google's Password Alert (`google/password-alert`: a salted SHA-1 of which 37 bits remain); unlike
+there, the content script sends no keystrokes to the service worker.
 
-Tested with Playwright and the loaded extension against test pages (`e2e/extension-fill.spec.ts`):
-filling in on the exact host by click and by Enter; a phishing domain (hyphen instead of
-dot) gets no matches, and even a forced request of the menu is rejected by the service worker;
-a foreign iframe on a matching page gets no menu and no data and cannot embed the
-menu page itself; a covered menu (opaque or with
-`pointer-events: none`) and an almost transparent one (on the element or on the whole page) fill
-nothing in, while the same click without a trick does; a password field that the page hides outside the page,
-transparent or one pixel in size stays empty. On one-time codes
-(`e2e/extension-totp.spec.ts`): a sign-in in two steps is filled in, the code matches
-RFC 6238; a page that focuses the code field itself and fakes clicks and keys
-gets nothing, a hidden code field gets no menu; a similar-looking domain,
-a subdomain and the parent domain get no matches, and a forced request
-is rejected by the service worker; a foreign iframe and the own page in a foreign frame
-get no menu and no code; a transparent menu fills nothing in; the clipboard
-stays untouched after filling in as long as the setting is off. The keyboard shortcut opens the popup on
-a real key press and fills nothing in (`e2e/extension-shortcut.spec.ts`). On saving (`e2e/extension-save.spec.ts`):
-a new login is offered, saved and shown in the popup, a changed password is
-updated and the old one is in the history; the same password, a hidden password field,
-`form.submit()` and `requestSubmit()` of a script, even after a click of the user on a
-cookie banner or a label next to it, a page on the “Never for this site” list
-and a covered bar save nothing, and neither `chrome.storage.local` nor the
-session area contains password or host in plaintext. On the phishing warning
-(`e2e/extension-alert.spec.ts`): The portal's password, typed on a similar-looking
-domain, triggers a warning; on the portal itself, with another password, in a hidden field, for
-a value that the page inserts itself (also through `execCommand`) or swaps after the typing,
-and while locked, nothing warns; a page under `s3.amazonaws.com` triggers a warning; a warning that is covered or
-made transparent comes back to the top, and “continue anyway” does not count while
-covered; the session area holds neither password nor host in plaintext and loses the alert list
-when locking. On passkeys (`e2e/extension-passkey.spec.ts`), against a test relying party that checks every registration
-and sign-in with SimpleWebAuthn's server: A passkey is saved after the click in the bar
-and signs in; a similar-looking domain that claims the portal's rpId
-gets `SecurityError` and no bar; a foreign frame, “Use another device” and a
-locked Kennwort go to the browser's WebAuthn (a virtual authenticator); a
-covered bar signs nothing, and no storage area holds anything of the passkey. The rules themselves
-are checked by Vitest tests next to the code (`apps/extension/src/fill`, `save`, `alert`, `content`, `menu`,
-`prompt`, `page`, `passkey`, the matching in `packages/client/src/autofill`) and the test vectors of F-10 and F-12.
+- **The alert list** is created by the pages of the extension that have decrypted the entries (popup, inline
+  menu, bar): for each entry with password and website, the F-10 tag of the password and the host tags of its
+  websites, under a salt that is new with every unlock. It is only in `chrome.storage.session`
+  (`kennwort-alert`) and only as long as keys are there: Whoever writes it checks this before and after;
+  locking, the alarm of the lock time and the service worker on every request remove it when there are no
+  keys. Neither service worker nor content script sees a saved password.
+- **What counts as input:** only a value that the user entered themselves, in a shown password field in an
+  allowed frame. `isTrusted` alone is not enough: In Chromium, `document.execCommand("insertText")` triggers a
+  trusted `input` without any action of the user. Typing, pasting and dragging announce their change with a
+  trusted `beforeinput`, `execCommand` does not. An `input` therefore counts only directly after a
+  `beforeinput` in the same field whose dispatch has ended (not written from inside the page's handler) and
+  which the page did not cancel. If the page changes the value afterwards, nothing is checked.
+- **When it is checked:** Only when the user leaves the field, presses Enter or submits the form does the
+  content script compute the tag and send only its four bytes. It fetches the salt on focus, so that a
+  submission that navigates away is still checked. Until then it holds the value in memory, like the field
+  itself, and afterwards no longer; the same field checks again only after new input.
+- **When it warns:** The service worker takes the host from the frame tree, even one that is itself a public
+  suffix, such as `s3.amazonaws.com`, or only one label: no entry is saved for it, so a phishing page in a
+  bucket there triggers the warning. It warns only if the tag matches and none of the matching entries is
+  saved for exactly this host; once per tab, host and password, as long as unlocked. It holds the warning
+  (host, address, IDs of the entries, no secret) in memory and offers it to the bar of the topmost frame; the
+  bar checks the exact host once more and only then appears. The login submitted on a page with a warning is
+  not offered for saving.
+- **Staying on top:** If something of the page lies above the bar in the top layer, or if the page has closed
+  the popover or restyled its element, the content script brings it back to the top every 250 ms and resets
+  its style. “Continue anyway” and × need a real click. The page stays usable.
+- **What the tags reveal:** Four bytes separate a typed password from a few hundred saved ones well enough (a
+  false alarm about once in ten million checks, and even then only on another site), but leave about
+  2^(entropy − 32) passwords for each tag: A tag alone confirms no guessed password, and a generated password
+  with 60 bits and more stays entirely open. A weak password from a dictionary with fewer than 2^32 entries
+  could be narrowed down with list and salt; Argon2id costs 1 MiB and a few milliseconds per attempt, and
+  whoever can read the session area has the account key there anyway.
+- **What the page learns:** only that the typed password, which it already has, is stored in Kennwort for
+  another website. It cannot try out passwords: values that it inserts or changes itself are not checked, and
+  for each input of the user there is at most one check. A page that intercepts a key press and rewrites the
+  value in its own `beforeinput` handler, before the browser inserts the key, gets in this way at most one
+  guessed value per key press.
 
-**Per browser (K-407):** One manifest from `apps/extension/src/manifest.ts` for three builds
-(`dist/chrome` for Chrome and Edge, `dist/firefox` for Firefox on the desktop and Android,
-`dist/safari` for Safari on macOS and iOS). Every property above holds in every browser or is
-replaced by something equivalent; where not, the residual risk is stated here.
+Residual risk of the warning:
+
+- A page that targets Kennwort can take the warning's element out of the DOM (it cannot read or forge it), or
+  cover it again and again so that the warning flickers; “continue anyway” does not count then.
+- A password that someone types and submits before the alert list has been created (right after unlocking) is
+  not checked.
+- It does not cover earlier passwords and entries without a website, nor forms in a foreign frame.
+- As long as it is kept on top, the inline menu does not fill in on this page (it reports that it is covered).
+- In browsers without v2 it cannot be clicked away; it goes away with the page.
+
+**Passkeys (K-406).** The extension is a WebAuthn authenticator for websites: It creates passkeys as entries
+(F-12) and signs in with them. The model is Bitwarden's extension (`bitwarden/clients`,
+`apps/browser/src/autofill/fido2`), which replaces `navigator.credentials` in the page and otherwise hands
+over to the browser; the code is Kennwort's own.
+
+1. **Page script:** A script in the page's main world (`world: "MAIN"`, `document_start`, in every http(s)
+   frame) steps in front of `navigator.credentials.create` and `get`. It takes only `publicKey` ceremonies
+   without `mediation: "conditional"` and sends them with a new `MessageChannel` to its own window, where only
+   the content script of the same frame accepts them (`event.source`). What this script can do, the page can
+   do too: It decides nothing, holds nothing and does not reach the extension itself. A page that sends the
+   message itself gets as far as with `navigator.credentials` and no further.
+2. **Content script:** It checks form and sizes (`user.id` at most 64 bytes, at most 64 credential IDs,
+   timeout at most ten minutes).
+3. **Service worker, origin:** It accepts a ceremony only from an allowed frame and takes the origin from the
+   frame tree. Where the browser names the document's own origin (Chrome: `sender.origin`), it must be the
+   same: A document in a sandbox (`<iframe sandbox>` or CSP `sandbox`, the way websites show attachments) has
+   an opaque origin under the same address, and the browser's WebAuthn rejects it. The content script checks
+   the same against `window.origin`.
+4. **Service worker, rpId:** It must be the frame's host or a registrable suffix of it, read with `tldts`
+   against the Public Suffix List including its private part: `portal.example.test` may claim `example.test`,
+   but never `test`, `co.uk`, `github.io` or the domain of another website; otherwise the ceremony ends in
+   `SecurityError` without anything appearing.
+5. **Left to the browser's WebAuthn** are a foreign frame, a page without a secure context (https, http only
+   on `localhost`), an IP address and a registration without ES256. For foreign frames the browser itself
+   checks the permissions policy (`publickey-credentials-get`/`-create`).
+6. **Waiting:** The service worker holds the checked ceremony only in memory, one per tab; a new one ends the
+   older one with `NotAllowedError`. It has the topmost frame open the bar with a new nonce and gives it the
+   ceremony once. If no bar takes it within ten seconds, the browser takes over; after the page's timeout
+   (otherwise five minutes) it ends with `NotAllowedError`, an abort by the page (`AbortSignal`) ends it at
+   once. The page gets an answer only once the bar has answered.
+7. **The bar:** If locked or without loaded entries, it hands over to the browser invisibly; the page thus
+   learns only that Kennwort is locked. Otherwise it offers “Save passkey” with the choice of vault or “Sign
+   in as …” for each passkey for exactly this rpId (with `allowCredentials` only among the allowed credential
+   IDs), and always “Use another device” (browser) and × (`NotAllowedError`). If a passkey from
+   `excludeCredentials` is already in Kennwort, it says so and offers only “Use another device”.
+8. **Saving and signing in** take a real click. User verified (UV) therefore means: unlocked and this click;
+   `userVerification` of every level is satisfied with it.
+    - When saving, key and credential ID are created in the bar; the passkey goes through the entry store of
+      P-09 into the chosen vault (with the same limits as a login), and only after that does the page get the
+      registration.
+    - When signing in, the bar checks the entry's rpId once more, signs with the key from the decrypted entry
+      and overwrites its copy. The counter stays 0, so signing in writes nothing.
+    - No private key gets into the service worker, the content script, the page or a storage area.
+
+If no passkey matches, the bar appears anyway and says so: The page sees whether the bar appears and how big
+its frame is, and would otherwise learn before any consent whether Kennwort holds a passkey for a credential
+ID that it is trying out (WebAuthn Level 3, §14.5.2). For this reason the bar also always has the same height
+and scrolls what does not fit.
+
+Residual risk: A page can call the browser's functions through `CredentialsContainer.prototype` itself and so
+bypass Kennwort; this only costs it the passkey from Kennwort. A page can start a ceremony without the user
+having done anything; the bar then appears, but signs nothing without a click. `excludeCredentials` detects
+only passkeys in vaults that the user can read.
+
+**Tested** with Playwright and the loaded extension against test pages:
+
+| File | Works | Does nothing |
+| --- | --- | --- |
+| `e2e/extension-fill.spec.ts` | the exact host, by click and by Enter | phishing domain (hyphen instead of dot), forced request of the menu, foreign iframe, menu page embedded by a page, covered menu (opaque or `pointer-events: none`), almost transparent menu or page (the same click without a trick fills), password field outside the page, transparent or one pixel in size |
+| `e2e/extension-totp.spec.ts` | sign-in in two steps, code as in RFC 6238 | page that focuses the field and fakes clicks and keys, hidden field, similar-looking domain, subdomain, parent domain, forced request, foreign iframe, own page in a foreign frame, transparent menu; clipboard untouched while the setting is off |
+| `e2e/extension-shortcut.spec.ts` | a real key press opens the popup | filling in |
+| `e2e/extension-save.spec.ts` | saving a new login, updating a changed password with the old one in the history | same password, hidden field, `form.submit()` and `requestSubmit()` (also after a click on a cookie banner or label), “Never for this site”, covered bar; no password or host in plaintext in `chrome.storage.local` or the session area |
+| `e2e/extension-alert.spec.ts` | warning on a similar-looking domain and under `s3.amazonaws.com`; it comes back to the top when covered or transparent | the portal itself, another password, hidden field, value that the page inserts (also through `execCommand`) or swaps, while locked; “continue anyway” while covered; no password or host in plaintext in the session area, no alert list after locking |
+| `e2e/extension-passkey.spec.ts` | saving and signing in, checked by SimpleWebAuthn's server; foreign frame, “Use another device” and locked go to the browser's WebAuthn (a virtual authenticator) | similar-looking domain with the portal's rpId (`SecurityError`, no bar), covered bar; nothing of the passkey in any storage area |
+
+Vitest tests next to the code check the rules themselves (`apps/extension/src/fill`, `save`, `alert`,
+`content`, `menu`, `prompt`, `page`, `passkey`, the matching in `packages/client/src/autofill`), along with
+the test vectors of F-10 and F-12.
+
+**Per browser (K-407):** One manifest from `apps/extension/src/manifest.ts` for three builds (`dist/chrome`
+for Chrome and Edge, `dist/firefox` for Firefox on the desktop and Android, `dist/safari` for Safari on macOS
+and iOS). Every property above holds in every browser or is replaced by something equivalent; where not, the
+residual risk is stated here.
 
 | Property | Chrome, Edge | Firefox (desktop, Android) | Safari (macOS, iOS) |
 | --- | --- | --- | --- |
@@ -3243,105 +3287,88 @@ replaced by something equivalent; where not, the residual risk is stated here.
 | Only one document (`documentId`) | yes | from Firefox 153, before that only `frameId` | from Safari 18.4, before that only `frameId` |
 | Keyboard shortcut only opens the popup (`_execute_action`) | yes | yes; Firefox for Android knows no commands | yes |
 
-- **No filling in without v2.** Without the browser's confirmation that menu or bar are visible,
-  the content script's check alone (opacity, top layer, hit test) is the only
-  defense against clickjacking; it misses covers in a closed shadow root of the page
-  with `pointer-events: none` (above). Therefore menu and bar in Firefox and Safari do not fill in,
-  do not save and sign no passkey; the popup copies, the phishing warning appears
-  and just cannot be clicked away. The checks of content script and service worker run
-  in both engines all the same and are tested there (`e2e/engines/fill.spec.ts`): They stand
-  between a page and a login as soon as a browser adds v2.
-- **Fixed address in Firefox.** Firefox does not read `use_dynamic_url`; it gives every installation
-  a random UUID (`moz-extension://<uuid>`) that only a reinstallation changes. Residual risk:
-  If a page knows this address, it can embed the menu or bar page itself and
-  detects that Kennwort is installed. Such a frame cannot fill in, save or sign
-  anything: Without the nonce of a content script the service worker answers none of its
-  messages (`unknown-frame`), and in Firefox the menu does not fill in anyway. The pages load
-  nothing from websites; only the company's server sees the address as the origin of their requests.
-- **One document only from Firefox 153 and Safari 18.4.** Before that, the frame tree reports no
-  `documentId`; the service worker then sends to `frameId` and checks the frame's address immediately
-  beforehand as usual. Residual risk: a frame that navigates to another page exactly between check and
-  delivery; but its new document has no menu with this nonce and writes
-  nothing.
-- **Server and origin.** The server answers CORS for `chrome-extension://<id>`,
-  `moz-extension://<uuid>` and `safari-web-extension://<uuid>` (the UUID in any
-  letter case, Safari writes it in upper case), as for the others only on `/api` and the
-  login key and never with cookies: Every request carries its token itself, so a foreign
-  extension gets nothing that it would not already have. The service worker accepts messages of its
-  own menu and bar page under all three schemes, always only with its own
-  extension ID.
-- **Without windows.** Firefox for Android and Safari on iOS have no `windows` API: The popup
-  finds the page as the active tab of the last used window, and “Open to unlock”
-  opens it in a tab where `action.openPopup` does not work. Neither changes anything about what the
-  extension may read (`activeTab` after a click).
-- **Check per build.** Every build checks its finished manifest
-  (`apps/extension/build/manifest-rules.ts`): the same four permissions in every browser, no
-  optional permissions, no hosts, no `<all_urls>`, no popup page that websites can load,
-  `use_dynamic_url` only in Chrome, `gecko` and `gecko_android` only in Firefox, Safari's
-  minimum version only in Safari. The Firefox build is additionally checked by Mozilla's `addons-linter`.
-  What only a real browser shows – Firefox on an Android device, Safari on the Mac – is checked
-  by a person before a release.
+- **No filling in without v2.** The content script's check alone misses covers in a closed shadow root of the
+  page with `pointer-events: none`. Therefore menu and bar in Firefox and Safari do not fill in, do not save
+  and sign no passkey (the bar points to another device); the popup copies, and the phishing warning appears.
+  The checks of content script and service worker run in both engines all the same and are tested there
+  (`e2e/engines/fill.spec.ts`), for the day a browser adds v2.
+- **Fixed address in Firefox.** Firefox does not read `use_dynamic_url`; it gives every installation a random
+  UUID (`moz-extension://<uuid>`) that only a reinstallation changes. Residual risk: If a page knows this
+  address, it can embed the menu or bar page itself and detects that Kennwort is installed. Such a frame
+  cannot fill in, save or sign anything: Without the nonce of a content script the service worker answers none
+  of its messages (`unknown-frame`). The pages load nothing from websites; only the company's server sees the
+  address as the origin of their requests.
+- **One document only from Firefox 153 and Safari 18.4.** Before that, the frame tree reports no `documentId`;
+  the service worker then sends to `frameId` and checks the frame's address immediately beforehand. Residual
+  risk: a frame that navigates to another page exactly between check and delivery; but its new document has no
+  menu with this nonce and writes nothing.
+- **Server and origin.** The server answers CORS for `chrome-extension://<id>`, `moz-extension://<uuid>` and
+  `safari-web-extension://<uuid>` (the UUID in any letter case, Safari writes it in upper case), only on
+  `/api` and the login key and never with cookies: Every request carries its token itself, so a foreign
+  extension gets nothing that it would not already have. The service worker accepts messages of its own menu
+  and bar page under all three schemes, always only with its own extension ID.
+- **Without windows.** Firefox for Android and Safari on iOS have no `windows` API: The popup finds the page
+  as the active tab of the last used window, and “Open to unlock” opens it in a tab where `action.openPopup`
+  does not work. Neither changes what the extension may read (`activeTab` after a click).
+- **Check per build.** Every build checks its finished manifest (`apps/extension/build/manifest-rules.ts`):
+  the same four permissions in every browser, no optional permissions, no hosts, no `<all_urls>`, no popup
+  page that websites can load, `use_dynamic_url` only in Chrome, `gecko` and `gecko_android` only in Firefox,
+  Safari's minimum version only in Safari. Mozilla's `addons-linter` also checks the Firefox build. What only
+  a real browser shows – Firefox on an Android device, Safari on the Mac – is checked by a person before a
+  release.
 
 **In the app on Android (K-802):** The app's autofill service (`KennwortAutofillService`,
 `apps/mobile/src-tauri/gen/android`, package `app.kennwort.autofill`) keeps to the same rules:
 
-- Only after an action of the person: The service gives Android a single suggestion
-  (“Fill with Kennwort”) that carries no value, only an authentication activity. Android fills in only
-  when this activity returns a dataset, and it does that only on the app's answer for
-  exactly the open request (a random UUID per request, `PendingFills.kt`); another answer,
-  an older request or a cancellation fills nothing in. The app lists the entries only in the opened
-  account, that is, after the normal unlocking, and fills in only after a tap on an entry.
-- Only when the target matches exactly: The service recognizes a website by the web domain that a
-  known browser reports (`FillTarget.kt`), and only if the app is signed with this browser's
-  certificate (SHA-256 of the signing certificates from the `PackageManager`, `Signers.kt`,
-  against the list in `FillTarget.kt`); every other app gets its own package as the target,
-  even if it writes a web domain on its views, because any app can do that. The app matches the host
-  with the same function as the extension (`packages/client/src/autofill`),
-  an app through `android://packagename` in an address field of the entry, only exactly this package.
-  A page that the browser reports as http gets nothing; if it reports no scheme (before Android
-  9), only the domain counts.
-- Never into a foreign frame: If a recognized field is in a document other than the topmost
-  (a frame of another domain or another scheme, such as an http frame on an
-  https page), the service fills nothing in at all.
-- Only the requested fields: The answer carries only username and password, as far as requested;
-  Kotlin checks this a second time (`BridgeJson.kt`). The service never fills in one-time codes.
-- Saving: If the person confirms Android's “Save to Kennwort?”, the service holds the data in
-  memory and opens the app's editor prefilled; it is saved only there.
-- Keys: The service holds no key and no secret on the device and does not use biometrics itself. A tap on
-  the suggestion opens the app, and the app unlocks as always: with the passphrase or, if the person
-  turned it on, with fingerprint or face ([P-30](#p-30-entsperren-mit-biometrie)). Filling gains the
-  shorter unlocking without a way of its own to AK; choosing the entry stays.
-- An app under the package name of a known browser but signed with another certificate
-  does not count as a browser: It gets its package as the target, never a web domain.
-  Residual risk: If a browser vendor signs with a new certificate, Kennwort fills nothing in in this
+- **Only after an action of the person:** The service gives Android a single suggestion (“Fill with Kennwort”)
+  that carries no value, only an authentication activity. Android fills in only when this activity returns a
+  dataset, and it does that only on the app's answer for exactly the open request (a random UUID per request,
+  `PendingFills.kt`); another answer, an older request or a cancellation fills nothing in. The app lists the
+  entries only in the opened account and fills in only after a tap on an entry.
+- **Only when the target matches exactly:** The service recognizes a website by the web domain that a known
+  browser reports (`FillTarget.kt`), and only if the app is signed with this browser's certificate (SHA-256 of
+  the signing certificates from the `PackageManager`, `Signers.kt`, against the list in `FillTarget.kt`).
+  Every other app gets its own package as the target, even with a web domain on its views, because any app can
+  do that, or under a browser's package name. The app matches the host with the same function as the extension
+  (`packages/client/src/autofill`), an app through `android://packagename` in an address field of the entry,
+  only exactly this package. A page that the browser reports as http gets nothing; if it reports no scheme
+  (before Android 9), only the domain counts.
+- **Never into a foreign frame:** If a recognized field is in a document other than the topmost (a frame of
+  another domain or another scheme, such as an http frame on an https page), the service fills nothing in at
+  all.
+- **Only the requested fields:** The answer carries only username and password, as far as requested; Kotlin
+  checks this a second time (`BridgeJson.kt`). The service never fills in one-time codes.
+- **Saving:** If the person confirms Android's “Save to Kennwort?”, the service holds the data in memory and
+  opens the app's editor prefilled; it is saved only there.
+- **Keys:** The service holds no key and no secret on the device and does not use biometrics itself. A tap on
+  the suggestion opens the app, and the app unlocks as always, also with fingerprint or face if turned on
+  ([P-30](#p-30-entsperren-mit-biometrie)); the service has no way of its own to AK, and choosing the entry
+  stays.
+- **Residual risk:** If a browser vendor signs with a new certificate, Kennwort fills nothing in in this
   browser until the list has been updated.
 
-**In the app on iOS:** The AutoFill extension (credential provider,
-`apps/mobile/plugins/autofill/ios`) keeps to the same rules; it is built by a person on
-a Mac and until then has not been compiled.
+**In the app on iOS:** The AutoFill extension (credential provider, `apps/mobile/plugins/autofill/ios`) keeps
+to the same rules; it is built by a person on a Mac and until then has not been compiled.
 
-- Only after an action of the person: iOS opens the extension only when the person chooses Kennwort in the
-  password menu. `provideCredentialWithoutUserInteraction` always refuses with
-  `userInteractionRequired`, and Kennwort registers no logins in the `ASCredentialIdentityStore`
-  (it would hold hosts and usernames unencrypted on the device).
-- Handover: An extension cannot open its app. It therefore places a request without a
-  secret in the shared app group (a file, protection class “complete”, not in the backup),
-  along with the public part of an X25519 key that it generates for exactly this request and
-  holds only in memory. The person switches to Kennwort, unlocks as usual and chooses an
-  entry; in doing so the app takes the request out of the file (read means deleted, discarded after three
-  minutes), checks the answer against it and puts it back sealed with HPKE (RFC 9180,
-  DHKEM(X25519, HKDF-SHA256), HKDF-SHA256, ChaCha20-Poly1305 from CryptoKit; `info`
-  `kennwort/ios-autofill-handover/v1`, AAD the request ID). No password is on disk in
-  plaintext, and an answer for an extension that has ended can no longer be opened by anyone.
-- Only when the target matches exactly: iOS names a page by its URL, an app by a domain
-  of its associated domains, which Apple checks against the website. The extension accepts only
-  https addresses and domains; if iOS names several different hosts, it fills nothing in. The app matches the
-  host with the same function as extension and Android.
-- Only the requested fields: Swift checks the answer in the app and once more in the
-  extension (version, request ID, only username and password, at most 4096 characters per value);
-  anything else fills nothing in.
-- Keys: none in the keychain, none behind biometrics (P-03). The handover key
-  lives only in the extension's memory, as long as it waits.
+- **Only after an action of the person:** iOS opens the extension only when the person chooses Kennwort in the
+  password menu. `provideCredentialWithoutUserInteraction` always refuses with `userInteractionRequired`, and
+  Kennwort registers no logins in the `ASCredentialIdentityStore` (it would hold hosts and usernames
+  unencrypted on the device).
+- **Handover:** An extension cannot open its app. It therefore places a request without a secret in the shared
+  app group (a file, protection class “complete”, not in the backup), along with the public part of an X25519
+  key that it generates for exactly this request and holds only in memory, as long as it waits. The person
+  switches to Kennwort, unlocks as usual and chooses an entry. The app takes the request out of the file (read
+  means deleted, discarded after three minutes), checks the answer against it and puts it back sealed with
+  HPKE (RFC 9180, DHKEM(X25519, HKDF-SHA256), HKDF-SHA256, ChaCha20-Poly1305 from CryptoKit; `info`
+  `kennwort/ios-autofill-handover/v1`, AAD the request ID). No password is on disk in plaintext, and an answer
+  for an extension that has ended can no longer be opened by anyone.
+- **Only when the target matches exactly:** iOS names a page by its URL, an app by a domain of its associated
+  domains, which Apple checks against the website. The extension accepts only https addresses and domains; if
+  iOS names several different hosts, it fills nothing in. The app matches the host with the same function as
+  extension and Android.
+- **Only the requested fields:** Swift checks the answer in the app and once more in the extension (version,
+  request ID, only username and password, at most 4096 characters per value); anything else fills nothing in.
+- **Keys:** none in the keychain, none behind biometrics.
 
 **Defends against:** E-14.
 
@@ -3422,12 +3449,36 @@ opens. The sequence:
    owners and admins, only with a subject of this form and only for a vault of their own
    company (`apps/server/src/audit/export-access.ts`).
 3. Only once the server has accepted the event does the client write the file, on the
-   device: Kennwort's own encrypted JSON ([F-13](#f-13-verschlusselter-export-v1)), KDBX 4
+   device: Kennwort's own encrypted export ([F-13](#f-13-verschlusselter-export-v1), with files
+   [F-18](#f-18-verschlusselter-export-mit-dateien-v1)), KDBX 4
    (Argon2id with 64 MiB and three passes, ChaCha20 for content and inner stream, without
    compression, with the same building blocks from `packages/crypto/src/kdbx.ts` as the reader) or CSV in
    Bitwarden's columns, unencrypted and only after a warning.
 4. The file goes straight into the download as a blob, the client revokes the address at once and
    overwrites the bytes with zeros. Nothing goes to the server except the event.
+
+With files, the client loads and checks them one after the other between steps 2 and 3. One that is missing or
+does not open is named on the page and left out; if the server cannot be reached, the person cancels, leaves the page or
+the app locks, there is no export at all. The automatic lock ([P-03](#p-03-entsperren)) is not put off for it; the page
+says when it comes, and after unlocking what it ended, for which only two numbers and the account ID stay in memory. The event does not say whether files came along. The import seals each
+file anew for its new entry and uploads it as in [P-29](#p-29-anhange), with that path's checks of name, type and size; the
+entry is written only after its files are up (the first ten, the rest right after), and when it is not written they are taken back.
+
+KDBX holds its files in plaintext inside the encrypted database, which is made in one piece. All files are therefore in
+memory at once, at most 48 MiB (`KDBX_EXPORT_LIMITS`), and are overwritten when the export ends, however it ends.
+
+Files of other managers' exports (#195, `packages/core/src/import/files.ts`) take the same path. Everything about them is
+untrusted: name, size, number, and which entry they belong to.
+
+- A parser gives an entry only a name for each file, never an attachment reference, so no export can plant an ID or a key.
+- Limits count per entry that names a file, so one file named a thousand times counts a thousand times: 25 MiB per file,
+  10,000 files and 1 GiB per import. A ZIP is read from the disk in pieces; each file is unpacked alone, against its stated
+  length, the ratio limit and its CRC-32, and its plaintext is overwritten once it is sealed.
+- Names from a ZIP are only looked up, never used as a path, and are shown without control characters.
+- A file is attached only where the export names the entry for certain. Otherwise it is listed and left out: guessing could
+  put a file in front of people who may not see it.
+- KDBX (at most 64 MiB unpacked) and KeePass XML are in memory as a whole; the unpacked KDBX payload is overwritten when the import ends or
+  the page is left. Strings and the Base64 of an XML file cannot be overwritten in JavaScript.
 
 Residual risk: What a device can decrypt, a modified client can also write down without an
 event; the server's check holds the honest client to the log, not one that
@@ -3686,7 +3737,10 @@ key change only with the new key for exactly the members, and versions only in t
 current epoch (P-11); the shared contract (`sync/test/contract.ts`) keeps both
 the same.
 
-Merging means three-way against the state from which the change started: What only one side
+Merging means three-way against the state from which the change started; for a form, that is the state it opened
+with, not one the device fetched since. If a form's save got no answer, the next one starts from that
+save, provided the server has the very record this device sent (told by its signature), also
+below a later version. A change still waiting for the same entry goes out together with the form's. What only one side
 changed applies; if both changed the same field differently, the value that is already
 on the server stays, and one's own goes into the entry's earlier values. If one's own side also
 changed the field's name or type, one's own field stays next to it as a separate field;
@@ -3706,6 +3760,7 @@ Over HTTP (all routes need a session and see only vaults of the account's own co
 | `POST /api/vaults` | create a vault; the client chooses the ID, an ID that is taken is taken (409) |
 | `GET /api/vaults/:id/records` | the newest version of every entry |
 | `GET /api/vaults/:id/entries/:entry/versions` | all versions of an entry |
+| `GET /api/vaults/:id/ages` | for every entry, how many seconds ago its newest version came, by the server's clock ([P-09](#p-09-eintrage-speichern-und-lesen)) |
 | `PUT /api/vaults/:id/records` | only as the next version; otherwise 409 with the current state; over a tombstone only a tombstone, otherwise 409 `deleted` |
 | `GET /api/vaults/:id/events` | SSE: `ready`, then for each new version `record` with entry and version |
 | `POST /api/vaults/:id/entries/:entry/attachments` | announce a file with ID and padded length ([P-29](#p-29-anhange)); the answer names the chunk that comes `next` |
@@ -3833,6 +3888,10 @@ vault keys of all epochs come from `read:<path>` as they do online. This check w
 fetched vault is being checked for the screen any more, but not for a vault that has not answered,
 and runs in portions like the fetch itself; before writing, the client looks whether another tab
 has kept something meanwhile, and if so starts from that.
+
+**One account only**: Everything written into the copy, and every read served from it, belongs to the account
+for which it began. If another one has been opened since, in this tab or another, it is dropped. The store
+checks the account in the same IndexedDB transaction as it writes.
 
 **Keys renewed** ([P-12](#p-12-recovery-kit)): The device that renews deletes the copy and
 creates `keys` and `state` anew under the new keys; what the old keys opened is
@@ -4220,7 +4279,10 @@ new vault would not bring anyway:
    ([P-05](#p-05-tresor-anlegen-und-mitglieder-aufnehmen), genesis from the tradesperson's account), writes
    every entry anew by the normal path ([P-09](#p-09-eintrage-speichern-und-lesen): new
    entry keys, AAD with the new vault, signed) and adds the person who is the customer as a
-   manager – only if the pinned root key of this company confirms them.
+   manager – only if the pinned root key of this company confirms them and they are still in
+   it: the device loads the members again before it creates the vault, before it adds them and
+   before step 3. If they have left, the tradesperson stays the manager, and another try goes on
+   with the same vault.
 3. After that the tradesperson, as long as they are still a manager, signs `role` with “edit” for
    themselves, so that they can keep maintaining the entries during maintenance work. If the customer later
    downgrades them to “read”, the customer's client rewrites the tradesperson's entries (P-09).
@@ -4274,11 +4336,12 @@ deletion goes through the same signed membership changes as someone leaving.
    stolen session alone deletes nothing; a wrong answer counts towards the lockout like a wrong
    sign-in.
 2. **What becomes of each vault** (`deletionPlan`, `packages/core/src/membership/account-deletion.ts`):
-   If nobody else is in the log, the vault is deleted with all versions (`drop`). If another
-   manager remains, the device signs its own `remove` itself (`leave`); the manager's client
-   catches up on the `rotate`, because the log now owes a rotation (`rotationDue`, P-11).
-   If the person does not manage the vault, the next manager's client removes them according to the
-   server's member list (`await`), as when someone leaves. If they are the only manager of a
+   If nobody else is in the log, the vault is deleted with all versions (`drop`). Otherwise the
+   next manager's client removes the person according to the server's member list and changes the key, as
+   when someone leaves the company ([P-11](#p-11-austritt-und-schlusselwechsel)), whether the person
+   managed the vault (`leave`) or not (`await`). The person's device never signs its own `remove`: from
+   that entry on, no version the person wrote would count any more, and only a manager who
+   remains can sign those entries anew first. If they are the only manager of a
    vault in which others remain, the deletion waits (`sole-manager`): Without a manager
    nobody could change the key any more.
 3. **What becomes of the company** (`companyFate`): If nobody else remains, the whole company goes with all
@@ -4286,7 +4349,7 @@ deletion goes through the same signed membership changes as someone leaving.
    no other owner, the deletion waits (`last-owner`), just as an owner cannot downgrade
    themselves.
 4. **Server**: `DELETE /api/account` checks challenge and signature, recomputes steps 2 and 3 from the
-   stored logs with the same functions and deletes in one transaction: sessions,
+   stored logs with these functions and deletes in one transaction: sessions,
    devices, passkeys, login keys, push addresses, notifications, the person at the identity provider,
    key block, account state and both copies of AK (emptied), wrapped root and
    recovery keys, the deposit, emergency accesses, one-time links, uploads no entry named yet, the person's own invitation (its
@@ -4310,16 +4373,27 @@ deletion goes through the same signed membership changes as someone leaving.
    they are the actor or concerned. Not in it are session tokens and other people's data; the
    entries are in the app's encrypted export (P-19).
 
-**What other clients check.** Every client accepts a self-signed `remove` only from a
+**What other clients check.** Every client accepts a `remove` only from a
 manager at the signed time; one that the server made up in the name of another member is
-`not-manager`, one with a wrong signature `bad-signature`. With their old key, the
-deleted person cannot add themselves again (`not-manager`), and a log that the server rolls back to before their
-`remove` is a rollback. The new vault key goes only to those who remain.
+`not-manager`, one with a wrong signature `bad-signature`. Logs in which a manager removed themselves
+(older versions of the app did so when deleting an account) stay valid. After the `remove`, the
+deleted person cannot add themselves again with their old key (`not-manager`), and a log that the server rolls back to before the
+`remove` is a rollback. After the change, the new vault key goes only to those who remain.
 
 Residual risks:
 
-- In vaults that the person did not manage, the server's unsigned member list decides until the
-  rotation, as when someone leaves (P-11).
+- The server's unsigned member list says who deleted their account, as when someone leaves (P-11).
+- Between the deletion and the next start of a manager's client the log still names the person.
+  An honest server lets them neither read nor write: sessions, sign-in key and wrapped vault keys are gone with the
+  deletion. A malicious server together with the person, or with whoever holds their old keys, could
+  in that time still place entries that the others accept and the manager's client then signs anew, place log entries of a
+  manager, and read what the others write under the current key. A `remove` signed by the person
+  themselves would not prevent this, because the same server could withhold it. The others can
+  keep writing during that time; what they write gets the “To change” mark.
+- If a device still running an older version of the app deletes the account, it still signs its own `remove`,
+  and the entries the person wrote last are missing for managers who did not have them in memory. If the
+  device of the manager who takes the person out runs an older version, it signs nothing anew before the
+  `remove`: if that exit breaks off, entries are lost as well. Both end once the app is updated.
 - What the person decrypted before the deletion, they still know; the “To change” mark
   shows the others what they could read.
 - Account ID, public keys, certificates and the company's audit log stay as long as the company
@@ -4408,9 +4482,9 @@ subtitle. Tests hold this for the sync, the web app's editor and the extension's
   closed or locked meanwhile, the placeholder goes with the trash after 30 days. Keeping the old place in the
   reference would be cheaper, but the readers of the target would then need access to the old vault, and the old
   vault's former members would know the key.
-- **Handover and export** take no files along: a handover ([P-27](#p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten))
-  leaves them out and says so, Kennwort's own encrypted export (P-19) carries only the reference, and the export page says how
-  many files stay behind.
+- **Handover and export:** a handover ([P-27](#p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten))
+  leaves them out and says so. Kennwort's own encrypted export takes them along if the person wants it
+  ([F-18](#f-18-verschlusselter-export-mit-dateien-v1)); CSV and KDBX do not, and the export page says how many stay behind.
 - **Old clients that move an entry** take the reference along, not the file; the file still opens only under its old
   vault and entry. So that it is not lost, the server refuses a tombstone for an entry with files from a client that does not
   say it has dealt with them (an empty list beside the tombstone). The old client then reports that the entry is in both
@@ -4430,8 +4504,8 @@ subtitle. Tests hold this for the sync, the web app's editor and the extension's
   an entry's title leave out every field that `isAttachment` recognizes by its ID. Copying in the list, filling in and
   the checks for weak, reused and leaked passwords read only fields with fixed IDs. The search finds the file's name only. The entry's page shows a file with its
   name and size, the emergency access view with its name; the editor and the trash do not show files. None shows the field's value. Kennwort's own
-  encrypted export ([F-13](#f-13-verschlusselter-export-v1)) still carries the reference, without the file (to be
-  decided with the export).
+  encrypted export carries the file under a new key ([F-18](#f-18-verschlusselter-export-mit-dateien-v1)); written without
+  files (F-13) it carries the reference, which opens nothing elsewhere.
 - **Sealing and opening** run in a web worker of the app's own origin, one per file, which ends with its job, and at once when
   the app locks. Keys and plaintext in its memory and in the app's are overwritten after use, as far as
   JavaScript allows: what the browser itself copied (the chosen file, the `Blob` of a download, the text on the screen) it

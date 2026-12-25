@@ -14,6 +14,8 @@ import {
   type Policy,
   type Post,
   policyToWire,
+  type Renewal,
+  type RenewalUpload,
   SessionWire,
   type SetupRequest,
   type SignInBody,
@@ -23,8 +25,8 @@ import {
   signInWithPassphrase,
   signInWithRecoveryKey,
   toWire,
-  type UnlockUpdate,
   type UnlockUpload,
+  unlockToWire,
   type WireInput,
   type WireSchema,
 } from "@kennwort/core";
@@ -76,17 +78,6 @@ const keysBody = (upload: AccountUpload, certificate?: Certificate, inviteMac?: 
   stateCounter: upload.stateCounter,
   ...(certificate ? { certificate: toWire(certificate) } : {}),
   ...(inviteMac ? { inviteMac: encodeBytes(inviteMac) } : {}),
-});
-
-const unlockBody = (upload: UnlockUpload) => ({
-  accountSalt: encodeBytes(upload.accountSalt),
-  loginPublicKey: encodeBytes(upload.loginPublicKey),
-  recoveryLoginPublicKey: encodeBytes(upload.recoveryLoginPublicKey),
-  unlock: {
-    passphrase: encodeBytes(upload.unlock.passphrase),
-    recovery: encodeBytes(upload.unlock.recovery),
-  },
-  proof: encodeBytes(upload.proof),
 });
 
 /**
@@ -223,10 +214,16 @@ export const createApi = (send: typeof fetch = fetch, identity?: DeviceIdentity)
     /** Signing in with the Recovery Key alone (P-12) */
     signInWithRecovery: (accountId: Uint8Array, recoveryKey: Uint8Array) =>
       signInWithRecoveryKey(post, accountId, recoveryKey),
-    /** New passphrase and Recovery Key after the old Recovery Key was used */
-    replaceUnlock: async (token: string, upload: UnlockUpload) =>
-      (await call<typeof UnlockUpdate>("PUT", "/api/account/unlock", unlockBody(upload), token))
-        .status === 200,
+    /**
+     * New passphrase and Recovery Key after the old Recovery Key was used (P-12) or after company
+     * recovery (P-13); "stale" when another device wrote the account state meanwhile (P-12)
+     */
+    replaceUnlock: async (token: string, upload: RenewalUpload | UnlockUpload) => {
+      const body = unlockToWire(upload);
+      const { status } = await call<typeof Renewal>("PUT", "/api/account/unlock", body, token);
+      if (status === 200) return "ok" as const;
+      return status === 409 ? ("stale" as const) : ("failed" as const);
+    },
   };
 };
 

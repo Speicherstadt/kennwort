@@ -66,6 +66,15 @@ export const VaultRequestsWire = z.object({
   ),
 });
 
+/** GET /api/vaults/:id/ages: how long the server has held every entry's newest version (P-09) */
+export const AgesWire = z.array(
+  z.object({
+    entryId: bytes(16),
+    version: z.number().int().positive(),
+    seconds: z.number().int(),
+  }),
+);
+
 /** A record of bytes and plain values as `toWire` gives it: the bytes as text, the rest as it is */
 export type Wired<T> = { [K in keyof T]: WiredField<T[K]> };
 export type WiredField<F> = F extends Uint8Array ? string : F;

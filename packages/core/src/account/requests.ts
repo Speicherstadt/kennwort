@@ -77,8 +77,7 @@ const sealedUnlock = z.object({
   recovery: bytes(SEALED_SECRET_LENGTH),
 });
 
-/** PUT /api/account/unlock: new unlock ways after the Recovery Key was used (P-12) */
-export const UnlockUpdate = z.object({
+const UnlockUpdate = z.object({
   accountSalt: bytes(16),
   loginPublicKey: bytes(32),
   recoveryLoginPublicKey: bytes(32),
@@ -88,6 +87,13 @@ export const UnlockUpdate = z.object({
 
 /** PUT /api/account/state: the sealed account state under the next counter (P-03) */
 export const StateUpdate = z.object({ state: bytes(), stateCounter: z.number().int().positive() });
+
+/**
+ * PUT /api/account/unlock: new unlock ways, with the account state after the Recovery Key (P-12),
+ * without it after company recovery (P-13)
+ */
+export const Renewal = z.union([UnlockUpdate.extend(StateUpdate.shape), UnlockUpdate]);
+export type Renewal = z.infer<typeof Renewal>;
 
 /** PUT /api/account/passphrase (issue #185) */
 export const PassphraseChange = z.object({

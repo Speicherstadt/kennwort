@@ -24,6 +24,9 @@
   "list_search": "Einträge durchsuchen",
   "list_search_placeholder": "Suchen",
   "list_empty": "Keine Einträge",
+  "list_nothing_found": "Nichts gefunden für „{search}“.",
+  "list_found_in_all_one": "1 Treffer in allen Einträgen",
+  "list_found_in_all_many": "{count} Treffer in allen Einträgen",
   "list_vault": "Tresor",
   "list_filters": "Filter",
   "chip_all": "Alle",
@@ -46,8 +49,8 @@
   "field_copy": "{field} kopieren",
   "field_open": "{field} öffnen",
   "field_copied": "{field} kopiert",
-  "field_copied_clearing": "{field} kopiert. Die Zwischenablage wird nach 30 Sekunden geleert, wenn Kennwort dann im Vordergrund ist.",
-  "field_copied_clearing_click": "{field} kopiert. Nach 30 Sekunden leert dein nächster Klick in Kennwort die Zwischenablage, auch wenn dann etwas anderes darin liegt. Kommst du nicht zurück, bleibt die Kopie liegen.",
+  "field_copied_clearing": "{field} kopiert. Die Zwischenablage leert sich nach 30 Sekunden nur, wenn Kennwort im Vordergrund ist.",
+  "field_copied_clearing_click": "{field} kopiert. Nach 30 Sekunden leert dein nächster Klick in Kennwort die ganze Zwischenablage, auch später Kopiertes. Ohne Klick bleibt die Kopie.",
   "field_reveal": "{field} aufdecken",
   "field_hide": "{field} verdecken",
   "generator_intro": "Erzeugt starke Passwörter und Passphrasen.",
@@ -109,11 +112,28 @@
   "kit_recovery_key_for": "Damit kommst du wieder an dein Konto, wenn du deine Passphrase vergessen hast.",
   "kit_saved": "Ich habe das Notfall-Blatt sicher aufbewahrt.",
   "kit_continue": "Weiter",
+  "kit_locked_title": "Kennwort ist gesperrt",
+  "kit_locked_text": "Das Notfall-Blatt wird nach dem Sperren nicht mehr gezeigt. Hast du es noch nicht gesichert, entsperre Kennwort mit deiner Passphrase und hol dir unter Einstellungen → Schlüssel erneuern ein neues. Bist du nicht selbst Inhaber oder Admin, muss danach einer deine neuen Schlüssel bestätigen.",
+  "kit_locked_joined": "Das Notfall-Blatt wird nach dem Sperren nicht mehr gezeigt. Hast du es noch nicht gesichert, entsperre Kennwort mit deiner Passphrase. Sobald du in der Firma bestätigt bist, bekommst du unter Einstellungen → Schlüssel erneuern ein neues; danach muss ein Inhaber oder Admin deine neuen Schlüssel bestätigen.",
+  "kit_locked_forgotten": "Das Notfall-Blatt wird nach dem Sperren nicht mehr gezeigt, und dieses Gerät konnte sich dein Konto nicht merken. Zum Entsperren brauchst du die Konto-ID und den Geräteschlüssel vom gesicherten Blatt.",
+  "kit_not_remembered": "Dieses Gerät konnte sich dein Konto nicht merken. Sichere das Blatt jetzt, bevor Kennwort sich sperrt: Danach kommst du nur mit dem Blatt wieder an dein Konto.",
+  "kit_cut_by_lock": "Das Erneuern deiner Schlüssel wurde unterbrochen, bevor du hier fertig warst. Hast du dein neues Notfall-Blatt nicht gesichert, erneuere die Schlüssel noch einmal. Bist du nicht selbst Inhaber oder Admin, muss danach einer deine neuen Schlüssel bestätigen.",
+  "save_cut_by_lock": "Kennwort hat sich gesperrt, während du gespeichert hast. Vielleicht ist die Änderung nicht angekommen: Sieh im Eintrag nach.",
+  "save_conflict": "Gespeichert. Jemand anderes hat gleichzeitig dasselbe geändert, und diese Fassung gilt. Deine Eingaben dazu:",
+  "save_conflict_value": "{field}: {value}",
+  "save_conflict_history": "{field}: Dein Wert steht unter „Frühere Passwörter“.",
+  "save_conflict_beside": "{field}: Dein Wert steht als eigenes Feld im Eintrag.",
+  "save_conflict_code": "{field}: Dein Schlüssel wurde nicht übernommen. Trag ihn unter „Bearbeiten“ neu ein, falls er der richtige ist.",
+  "notice_understood": "Verstanden",
+  "renew_unconfirmed": "Du bist in der Firma noch nicht bestätigt. Erst danach kannst du deine Schlüssel erneuern, sonst könnte dich niemand mehr bestätigen.",
   "unlock_title": "Kennwort ist gesperrt",
   "unlock_submit": "Entsperren",
   "unlock_secret_key": "Geräteschlüssel (Secret Key)",
   "unlock_account": "Konto-ID",
   "unlock_other": "Anderes Konto",
+  "unlock_with_kit": "Mit Notfall-Blatt anmelden",
+  "unlock_remembered": "Zurück zum gemerkten Konto",
+  "unlock_not_remembered": "Dieses Gerät konnte sich dein Konto nicht merken, weil ihm Speicherplatz fehlt. Zum nächsten Entsperren brauchst du wieder die Konto-ID und den Geräteschlüssel (Secret Key) von deinem Notfall-Blatt.",
   "lock": "Sperren",
   "error_wrong_code": "Der Einrichtungs-Code stimmt nicht.",
   "error_invalid_invitation": "Diese Einladung gilt nicht mehr.",
@@ -121,6 +141,10 @@
   "error_wrong_passphrase": "Die Passphrase stimmt nicht.",
   "error_unlock_known": "Die Passphrase stimmt nicht, oder deine Schlüssel wurden auf einem anderen Gerät erneuert.",
   "error_unlock_new": "Konto-ID, Geräteschlüssel oder Passphrase stimmt nicht.",
+  "error_account_missing": "Gib die Konto-ID ein.",
+  "error_secret_key_missing": "Gib den Geräteschlüssel (Secret Key) ein.",
+  "error_own_passphrase_missing": "Gib deine Passphrase ein.",
+  "error_recovery_key_missing": "Gib den Wiederherstellungsschlüssel (Recovery Key) ein.",
   "error_unreachable": "Der Server ist nicht erreichbar, und dieses Gerät hat noch keine Kopie zum Entsperren ohne Server.",
   "error_unexpected": "Das hat nicht geklappt. Versuch es noch einmal.",
   "error_passphrase_mismatch": "Die beiden Passphrasen sind nicht gleich.",
@@ -180,6 +204,9 @@
   "devices_last_seen": "Zuletzt aktiv: {time}",
   "devices_sign_out": "Abmelden",
   "devices_sign_out_this": "Dieses Gerät abmelden",
+  "devices_kit_missing_title": "Dieses Gerät abmelden?",
+  "devices_kit_missing_text": "Dir fehlt noch dein neues Notfall-Blatt. Meldest du dieses Gerät jetzt ab, kommst du vielleicht nicht mehr an dein Konto.",
+  "devices_kit_missing_confirm": "Trotzdem abmelden",
   "devices_load_failed": "Die Geräte konnten nicht geladen werden.",
   "devices_remove_failed": "Das Gerät konnte nicht abgemeldet werden.",
   "members_title": "Mitglieder",
@@ -309,6 +336,7 @@
   "no_access_sent": "Deine Anfrage ist bei den Verwaltern des Tresors.",
   "no_access_failed": "Die Anfrage konnte nicht gesendet werden.",
   "vault_members_past": "Dieser Tag ist schon vorbei. Wähle heute oder einen späteren Tag.",
+  "vault_members_left": "Wer die Firma verlassen hat, kann nicht mehr aufgenommen werden und keinen Tresor verwalten.",
   "entry_new": "Neu",
   "entry_new_title": "Neuer Eintrag",
   "entry_change_title": "Eintrag bearbeiten",
@@ -319,7 +347,7 @@
   "entry_editor_save": "Speichern",
   "entry_editor_read_only": "In diesem Tresor darfst du nur lesen.",
   "entry_editor_failed": "Der Eintrag wurde nicht gespeichert. Deine Eingaben bleiben hier stehen; versuch es noch einmal.",
-  "entry_editor_gone": "Nicht gespeichert: Der Eintrag oder sein Tresor wurde gelöscht, oder du hast keinen Zugriff mehr. Deine Eingaben bleiben hier stehen; kopiere, was du noch brauchst.",
+  "entry_editor_gone": "Nicht gespeichert: Der Eintrag wurde gelöscht oder verschoben, sein Tresor wurde gelöscht, oder du hast keinen Zugriff mehr. Deine Eingaben bleiben hier stehen; kopiere, was du noch brauchst.",
   "entry_editor_no_vault": "Es gibt gerade keinen Tresor, in den du schreiben kannst. Kopiere, was du noch brauchst.",
   "entry_editor_unreachable": "Der Server ist nicht erreichbar. Der Eintrag ist nicht gespeichert; deine Eingaben bleiben hier stehen, bis du es noch einmal versuchst.",
   "entry_editor_generated_options": "So wird {field} erzeugt",
@@ -392,6 +420,7 @@
   "share_until_hint": "Nach diesem Tag öffnet kein Gerät den Eintrag mehr für diese Person.",
   "share_no_candidates": "Es gibt niemanden mehr, mit dem du teilen kannst: Alle bestätigten Personen der Firma sind im Tresor oder haben den Eintrag schon.",
   "share_failed": "Das hat nicht geklappt. Versuch es noch einmal.",
+  "share_left": "Diese Person ist nicht mehr in der Firma.",
   "share_not_renewed": "Der Eintrag konnte nicht neu verschlüsselt werden; die Freigabe besteht weiter. Versuch es noch einmal, sobald du wieder verbunden bist.",
   "share_unnamed": "Jemand aus der Firma",
   "share_not_current": "Jemand hat den Eintrag gerade gleichzeitig geändert. Die Freigabe ist entfernt und der Eintrag neu verschlüsselt; teile ihn mit den übrigen Personen bitte neu.",
@@ -486,20 +515,21 @@
   "import_vendor_cxf": "FIDO Credential Exchange",
   "import_vendor_table": "Andere Tabelle (CSV)",
   "import_howto_title": "So kommst du an die Exportdatei",
-  "import_howto_bitwarden_json": "Im Web-Tresor von Bitwarden „Werkzeuge“ → „Tresor exportieren“ öffnen, als Format „.json“ wählen oder „.json (Verschlüsselt)“ mit dem Exporttyp „Passwortgeschützt“ und mit dem Master-Passwort bestätigen. Einen passwortgeschützten Export öffnet Kennwort mit seinem Export-Passwort.",
+  "import_howto_bitwarden_json": "Im Web-Tresor von Bitwarden „Werkzeuge“ → „Tresor exportieren“ öffnen, als Format „.json“ wählen oder „.json (Verschlüsselt)“ mit dem Exporttyp „Passwortgeschützt“ und mit dem Master-Passwort bestätigen. Einen passwortgeschützten Export öffnet Kennwort mit seinem Export-Passwort. Angehängte Dateien kommen nur mit dem ZIP-Export mit.",
+  "import_howto_bitwarden_zip": "Im Web-Tresor von Bitwarden „Werkzeuge“ → „Tresor exportieren“ öffnen, als Format „.zip (with attachments)“ wählen und mit dem Master-Passwort bestätigen. Das geladene ZIP so wählen, wie es ist; angehängte Dateien kommen mit.",
   "import_howto_bitwarden_csv": "Im Web-Tresor von Bitwarden „Werkzeuge“ → „Tresor exportieren“ öffnen, als Format „.csv“ wählen und mit dem Master-Passwort bestätigen. Karten und Identitäten kommen nur mit dem JSON-Export mit.",
   "import_howto_lastpass_csv": "Im Web-Tresor von LastPass „Erweiterte Optionen“ → „Exportieren“ wählen und mit dem Master-Passwort bestätigen; LastPass lädt eine CSV-Datei herunter.",
   "import_howto_onepassword_csv": "In der App 1Password 8 am Computer „Datei“ → „Exportieren“ wählen, das Konto aussuchen, als Format „CSV“ nehmen und mit dem Kontopasswort bestätigen.",
-  "import_howto_onepassword_1pux": "In der App 1Password 8 am Computer „Datei“ → „Exportieren“ wählen, das Konto aussuchen, als Format „1PUX“ nehmen und mit dem Kontopasswort bestätigen. Die .1pux-Datei so wählen, wie sie ist; Anhänge bleiben draußen.",
-  "import_howto_keepass_kdbx": "Die Datenbankdatei (.kdbx) wählen, wie KeePass 2, KeePassXC oder Passbolts Export „KDBX“ sie speichert, und mit ihrem Master-Passwort öffnen; hat die Datenbank eine Schlüsseldatei, wähle sie dazu. Kennwort liest KDBX 4 – eine ältere Datenbank speicherst du vorher in KeePassXC oder KeePass als KDBX 4.",
-  "import_howto_keepass_xml": "In KeePass oder KeePassXC die Datenbank öffnen, „Datei“ → „Exportieren“ wählen und „KeePass XML (2.x)“ bzw. „XML-Datei“ nehmen.",
+  "import_howto_onepassword_1pux": "In der App 1Password 8 am Computer „Datei“ → „Exportieren“ wählen, das Konto aussuchen, als Format „1PUX“ nehmen und mit dem Kontopasswort bestätigen. Die .1pux-Datei so wählen, wie sie ist; angehängte Dateien kommen mit.",
+  "import_howto_keepass_kdbx": "Die Datenbankdatei (.kdbx) wählen, wie KeePass 2, KeePassXC oder Passbolts Export „KDBX“ sie speichert, und mit ihrem Master-Passwort öffnen; hat die Datenbank eine Schlüsseldatei, wähle sie dazu. Kennwort liest KDBX 4 – eine ältere Datenbank speicherst du vorher in KeePassXC oder KeePass als KDBX 4. Angehängte Dateien kommen mit.",
+  "import_howto_keepass_xml": "In KeePass oder KeePassXC die Datenbank öffnen, „Datei“ → „Exportieren“ wählen und „KeePass XML (2.x)“ bzw. „XML-Datei“ nehmen. Für angehängte Dateien nimm besser die Datenbank selbst (KDBX): KeePassXC schreibt sie nicht ins XML.",
   "import_howto_keepassxc_csv": "In KeePassXC die Datenbank öffnen und „Datenbank“ → „Exportieren“ → „Als CSV-Datei“ wählen.",
   "import_howto_keepass_csv": "In KeePass 2 die Datenbank öffnen, „Datei“ → „Exportieren“ wählen und „KeePass CSV (1.x)“ nehmen.",
   "import_howto_passbolt_csv": "In Passbolt die Passwörter markieren, „Exportieren“ wählen und als Format „CSV (KeePass)“ nehmen.",
   "import_howto_dashlane_csv": "In der Web-App von Dashlane unter „Einstellungen“ → „Daten exportieren“ den CSV-Export laden und das ZIP entpacken; jede CSV-Datei darin einzeln importieren.",
   "import_howto_dashlane_zip": "In der Web-App von Dashlane unter „Einstellungen“ → „Daten exportieren“ den CSV-Export laden und das ZIP so wählen, wie es ist – ohne es zu entpacken.",
-  "import_howto_protonpass_json": "In Proton Pass unter „Einstellungen“ → „Exportieren“ das Format „JSON“ ohne PGP-Verschlüsselung wählen, das ZIP entpacken und die Datei „data.json“ nehmen.",
-  "import_howto_protonpass_zip": "In Proton Pass unter „Einstellungen“ → „Exportieren“ das Format „JSON“ ohne PGP-Verschlüsselung wählen und das geladene ZIP so wählen, wie es ist.",
+  "import_howto_protonpass_json": "In Proton Pass unter „Einstellungen“ → „Exportieren“ das Format „JSON“ ohne PGP-Verschlüsselung wählen, das ZIP entpacken und die Datei „data.json“ nehmen. Angehängte Dateien kommen nur mit dem ZIP mit.",
+  "import_howto_protonpass_zip": "In Proton Pass unter „Einstellungen“ → „Exportieren“ das Format „ZIP“ (früher „JSON“) ohne PGP-Verschlüsselung wählen und das geladene ZIP so wählen, wie es ist. Angehängte Dateien kommen mit, wenn du sie beim Export mitnimmst.",
   "import_howto_keeper_csv": "Im Web-Tresor von Keeper „Einstellungen“ → „Exportieren“ wählen, „CSV“ nehmen und mit dem Master-Passwort bestätigen.",
   "import_howto_nordpass_csv": "In der App von NordPass „Einstellungen“ → „Elemente exportieren“ wählen und mit dem Master-Passwort bestätigen; NordPass speichert eine CSV-Datei.",
   "import_howto_enpass_json": "In Enpass am Computer „Datei“ → „Exportieren“ wählen, den Tresor aussuchen, „.json“ als Format nehmen und mit dem Master-Passwort bestätigen.",
@@ -768,6 +798,7 @@
   ],
   "emergency_view_hint": "Die Person kann die gewählten Tresore lesen, nichts ändern. Nach einem Schlüsselwechsel erneuert dein Gerät den Zugriff beim nächsten Öffnen.",
   "emergency_full_hint": "Die Person bekommt den Schlüssel deines Kontos und kann alle deine Tresore lesen, auch deinen persönlichen.",
+  "emergency_behind": "Der Schlüssel eines Tresors hat gewechselt, und dieser Zugriff nennt auch einen Tresor, den dein Gerät gerade nicht öffnen kann. Bis es ihn wieder öffnet, bleibt der Zugriff unverändert: Was seit dem Wechsel gespeichert wurde, kann die Person nicht lesen. Bist du nicht mehr in dem Tresor, gib den Notfallzugriff neu.",
   "emergency_give": "Notfallzugriff geben",
   "emergency_given_title": "Von dir gegeben",
   "emergency_received_title": "Für dich",
@@ -826,6 +857,8 @@
   "renew_refused": "Der Server hat die neuen Schlüssel nicht angenommen.",
   "renew_damaged": "Was der Server liefert, passt nicht zu deinem Konto. Nichts wurde geändert.",
   "renew_unreachable": "Der Server ist nicht erreichbar. Nichts wurde geändert.",
+  "renew_unclear": "Es ist unklar, ob der Server deine neuen Schlüssel angenommen hat. Sperre Kennwort und entsperre es mit deiner Passphrase, dann zeigt es sich. Erneuere danach die Schlüssel noch einmal, damit du ein neues Notfall-Blatt bekommst.",
+  "renew_not_kept": "Dieses Gerät kann deinen neuen Geräteschlüssel (Secret Key) nicht speichern. Nichts wurde geändert. Mach Speicherplatz frei oder nimm ein anderes Gerät.",
   "members_renewed": "Neue Schlüssel",
   "members_renewed_check": "Neue Schlüssel prüfen",
   "members_renewed_of": "Neue Schlüssel von {name}",
@@ -840,8 +873,8 @@
   "export_scope": "Was exportieren",
   "export_scope_all": "Alle Tresore",
   "export_format": "Format",
-  "export_format_json": "Verschlüsseltes JSON (empfohlen)",
-  "export_format_json_hint": "Für Kennwort, mit allem: Felder, Verlauf, Tags, Favoriten, Einmalcodes und Passkeys. Geschützt mit einer Passphrase.",
+  "export_format_json": "Kennwort-Export (verschlüsselt, empfohlen)",
+  "export_format_json_hint": "Für Kennwort, mit allem: Felder, Verlauf, Tags, Favoriten, Einmalcodes, Passkeys und auf Wunsch Dateien. Geschützt mit einer Passphrase.",
   "export_format_kdbx": "KeePass (KDBX 4)",
   "export_format_kdbx_hint": "Für KeePass, KeePassXC und alle, die KDBX lesen. Geschützt mit einem Passwort; Favoriten und Passkeys bleiben draußen.",
   "export_format_csv": "CSV im Bitwarden-Format (unverschlüsselt)",
@@ -889,6 +922,36 @@
       }
     }
   ],
+  "export_left_entries": [
+    {
+      "declarations": ["input count", "input vault", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "1 Eintrag in „{vault}“ ließ sich auf diesem Gerät nicht lesen und fehlt in der Datei.",
+        "n=*": "{count} Einträge in „{vault}“ ließen sich auf diesem Gerät nicht lesen und fehlen in der Datei."
+      }
+    }
+  ],
+  "export_left_outdated": [
+    {
+      "declarations": ["input count", "input vault", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "1 Eintrag in „{vault}“ steht nur in einer älteren Fassung in der Datei: Die neueste ließ sich auf diesem Gerät nicht lesen.",
+        "n=*": "{count} Einträge in „{vault}“ stehen nur in einer älteren Fassung in der Datei: Die neueste ließ sich auf diesem Gerät nicht lesen."
+      }
+    }
+  ],
+  "export_left_vaults": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "1 Tresor ließ sich auf diesem Gerät nicht öffnen und fehlt in der Datei.",
+        "n=*": "{count} Tresore ließen sich auf diesem Gerät nicht öffnen und fehlen in der Datei."
+      }
+    }
+  ],
   "export_files_left": [
     {
       "declarations": ["input count", "local n = count: plural"],
@@ -902,8 +965,8 @@
   "export_done_keep": "Bewahre die Datei und ihre Passphrase getrennt und sicher auf.",
   "export_done_csv": "Lösche die CSV-Datei, sobald der andere Passwortmanager sie gelesen hat – auch aus Downloads und Papierkorb.",
   "export_again": "Noch einen Export",
-  "import_howto_kennwort_json": "Wähle die Datei, die Kennwort unter „Einstellungen“ → „Exportieren“ als verschlüsseltes JSON geschrieben hat, und gib ihre Passphrase ein.",
-  "import_kennwort_file": "Exportdatei (.json) wählen",
+  "import_howto_kennwort_json": "Wähle die Datei, die Kennwort unter „Einstellungen“ → „Exportieren“ verschlüsselt geschrieben hat, und gib ihre Passphrase ein. Angehängte Dateien kommen mit, wenn sie im Export sind.",
+  "import_kennwort_file": "Exportdatei (.json oder .kennwort) wählen",
   "import_kennwort_passphrase": "Passphrase des Exports",
   "import_kennwort_open": "Export öffnen",
   "import_kennwort_opening": "Export wird entschlüsselt …",
@@ -990,6 +1053,8 @@
   "link_done": "Fertig",
   "link_too_large": "Zu viel für einen Einmal-Link. Kürze den Text oder teile weniger Felder.",
   "link_failed": "Der Link konnte nicht erstellt werden. Versuch es noch einmal.",
+  "link_changed": "Der Eintrag wurde inzwischen geändert. In den Link kommt der neue Stand.",
+  "link_gone": "Diesen Eintrag gibt es nicht mehr. Ein Einmal-Link ist deshalb nicht möglich.",
   "links_title": "Einmal-Links",
   "links_intro": "Schick ein Geheimnis an jemanden ohne Konto, etwa einen Handwerker oder die Steuerberaterin. Kennwort verschlüsselt es auf deinem Gerät; der Schlüssel steht nur im Link.",
   "links_text_title": "Titel (optional)",
@@ -1223,7 +1288,9 @@
   "handover_submit": "Übergeben",
   "handover_cancel": "Abbrechen",
   "handover_failed_create": "Der Tresor konnte nicht angelegt werden. Bist du in dieser Firma schon bestätigt?",
+  "handover_failed_gone": "Diese Person gehört nicht mehr zu den bestätigten Mitgliedern der Firma. Wähle jemand anderen.",
   "handover_failed_entries": "Die Einträge konnten nicht alle geschrieben werden. Der neue Tresor ist unvollständig.",
+  "handover_failed_left": "Diese Person gehört nicht mehr zu den bestätigten Mitgliedern der Firma. Der neue Tresor gehört noch dir. Wähle jemand anderen.",
   "handover_failed_customer": "Der Kunde konnte nicht aufgenommen werden. Der neue Tresor gehört noch dir.",
   "handover_failed_role": "Dein Zugriff konnte nicht verringert werden. Ändere deine Rolle unter „Mitglieder“ des Tresors.",
   "cli_help_usage": "Aufruf: kennwort <Befehl> [Optionen]",
@@ -1501,6 +1568,8 @@
   "list_select_done": "Fertig",
   "list_copy": "Aus der Liste kopieren",
   "list_selected": "{count} ausgewählt",
+  "list_select_all": "Alle {count} auswählen",
+  "list_select_none": "Auswahl aufheben",
   "trash_delete_many_title": "{count} Einträge löschen?",
   "trash_delete_many_text": "Die Einträge kommen in den Papierkorb ihres Tresors. Dort kannst du sie {days} Tage lang wiederherstellen, danach werden sie endgültig gelöscht.",
   "trash_partial": "Nur {done} von {count} Einträgen sind im Papierkorb; die übrigen ließen sich nicht löschen. Versuch es noch einmal.",
@@ -1857,5 +1926,109 @@
   "file_to_change": "zum Ändern: ersetzen oder abhaken",
   "file_tick_off": "{name} abhaken: bleibt, wie sie ist",
   "file_tick_off_short": "Abhaken",
-  "file_ticked_off": "{name} ist abgehakt."
+  "file_ticked_off": "{name} ist abgehakt.",
+  "export_with_files": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "{count} angehängte Datei mitnehmen ({size})",
+        "n=*": "{count} angehängte Dateien mitnehmen ({size})"
+      }
+    }
+  ],
+  "export_with_files_hint": "Kennwort lädt sie dafür vom Server; bei vielen Dateien dauert das. Der Export heißt dann .kennwort statt .json.",
+  "export_with_files_hint_kdbx": "Kennwort lädt sie dafür vom Server; bei vielen Dateien dauert das.",
+  "export_files_too_many_kdbx": "Das ist zu viel für eine KeePass-Datenbank: Mehr als 48 MiB oder 10.000 Dateien gehen nicht hinein. Exportiere die Tresore einzeln, ohne Dateien oder als Kennwort-Export.",
+  "export_files_too_many": "Das ist zu viel für einen Export: Mehr als 1 GiB oder 10.000 Dateien gehen nicht auf einmal. Exportiere die Tresore einzeln oder ohne Dateien.",
+  "export_files_progress": "Datei {number} von {of}: {name}",
+  "export_files_stay": "Lass diese Seite offen, bis der Export fertig ist.",
+  "export_cancel": "Abbrechen",
+  "export_error_stopped": "Export abgebrochen. Es ist keine Datei entstanden.",
+  "export_error_unreachable": "Der Server hat „{file}“ nicht geliefert. Es ist keine Datei entstanden. Prüfe die Verbindung und versuche es noch einmal.",
+  "export_error_no_space": "Dein Browser hat nicht genug Platz für diesen Export. Exportiere die Tresore einzeln, ohne Dateien oder an einem Computer.",
+  "export_files_missing": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "Eine Datei fehlt im Export:",
+        "n=*": "{count} Dateien fehlen im Export:"
+      }
+    }
+  ],
+  "files_missing_item": "{name} ({entry})",
+  "import_files_found": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "{count} angehängte Datei kommt mit ({size}).",
+        "n=*": "{count} angehängte Dateien kommen mit ({size})."
+      }
+    }
+  ],
+  "import_files_not_in_file": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "{count} angehängte Datei kommt nicht mit. Ihr Eintrag kommt ohne sie an; nach dem Import steht hier, welche fehlt und warum.",
+        "n=*": "{count} angehängte Dateien kommen nicht mit. Ihre Einträge kommen ohne sie an; nach dem Import steht hier, welche fehlen und warum."
+      }
+    }
+  ],
+  "import_files_unplaced": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "Eine Datei gehört zu keinem Eintrag eindeutig:",
+        "n=*": "{count} Dateien gehören zu keinem Eintrag eindeutig:"
+      }
+    }
+  ],
+  "import_files_unplaced_hint": "Kennwort importiert sie nicht. Häng sie danach selbst an den richtigen Eintrag an.",
+  "import_files_progress": "„{name}“ wird verschlüsselt und hochgeladen. Lass diese Seite offen.",
+  "import_files_missing": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "Eine Datei fehlt jetzt in ihrem Eintrag:",
+        "n=*": "{count} Dateien fehlen jetzt in ihren Einträgen:"
+      }
+    }
+  ],
+  "import_file_not_in_export": "Nicht im Export enthalten.",
+  "import_file_not_saved": "Hochgeladen, aber nicht im Eintrag gespeichert.",
+  "import_stopped": "Du hast den Import abgebrochen. Wenn du die Datei noch einmal importierst, sind schon gespeicherte Einträge als doppelt markiert.",
+  "import_file_stopped": "Abgebrochen, bevor diese Datei an der Reihe war.",
+  "import_file_broken": "Diese Datei ist im Export beschädigt oder lässt sich nicht auspacken.",
+  "import_file_too_many": "Zu viele Dateien auf einmal: Ein Import nimmt bis zu 10.000 Dateien und 1 GiB mit. Häng diese Datei selbst an.",
+  "import_file_unreadable": "Die Exportdatei ließ sich an dieser Stelle nicht mehr lesen.",
+  "import_vendor_kennwort": "Kennwort-Export",
+  "export_lock_hint": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "Nach einer Minute ohne Eingabe sperrt sich Kennwort; der Export bricht dann ab.",
+        "n=*": "Nach {count} Minuten ohne Eingabe sperrt sich Kennwort; der Export bricht dann ab."
+      }
+    }
+  ],
+  "import_lock_hint": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "Nach einer Minute ohne Eingabe sperrt sich Kennwort; der Import bricht dann ab.",
+        "n=*": "Nach {count} Minuten ohne Eingabe sperrt sich Kennwort; der Import bricht dann ab."
+      }
+    }
+  ],
+  "export_cut_by_lock": "Kennwort hat sich gesperrt und den Export abgebrochen. Es ist keine Datei entstanden.",
+  "import_cut_by_lock": "Kennwort hat sich während des Imports gesperrt und ihn abgebrochen. Fertig: {finished} von {total}. Bei weiteren Einträgen können Dateien fehlen. Importierst du die Datei noch einmal, sind vorhandene Einträge als doppelt markiert; fehlen einem Dateien, lösche ihn vorher.",
+  "import_files_part": "Dieser Eintrag ist gespeichert, aber nicht mit allen Dateien. Ein neuer Import überspringt ihn als doppelt. Willst du alle Dateien, lösche ihn und importiere die Datei noch einmal."
 }

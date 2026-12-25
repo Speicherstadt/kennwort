@@ -3,7 +3,6 @@
  * rest only with an unlocked account, else the unlock screen, or the welcome on a new device (K-303).
  * Another language renders everything anew instead of reloading the page, which would lock it.
  */
-
 import type { LoginInput, ShownEntry } from "@kennwort/client/entries/entries.ts";
 import type { LinkApi } from "@kennwort/client/session/links-api.ts";
 import { exitReport } from "@kennwort/core";
@@ -11,19 +10,15 @@ import { getLocale, type Locale, setLocale } from "@kennwort/ui";
 import type { JSX } from "@solidjs/web";
 import { QueryClientProvider } from "@tanstack/solid-query";
 import { createMemo, createSignal, Match, onSettled, Show, Switch, untrack } from "solid-js";
-import { AddDevicePage } from "./account/add-device-page.tsx";
 import { InvitePage } from "./account/invite-page.tsx";
-import { PairPage } from "./account/pair-page.tsx";
-import { PassphrasePage } from "./account/passphrase-page.tsx";
-import { RecoverCompanyPage } from "./account/recover-company-page.tsx";
-import { RecoverPage } from "./account/recover-page.tsx";
-import { renewPage } from "./account/renew-route.tsx";
-import { SetupPage } from "./account/setup-page.tsx";
+import { NotRemembered } from "./account/not-remembered.tsx";
+import { passphrasePage, renewPage } from "./account/renew-route.tsx";
 import { readDeviceLink, UnlockPage, WelcomePage } from "./account/unlock-page.tsx";
 import {
   auditPage,
   devicesFor,
   emergencyPage,
+  exportPage,
   importPage,
   membersPage,
   noAccessFor,
@@ -31,7 +26,6 @@ import {
   vaultsPage,
 } from "./app-pages.tsx";
 import { type AppApi, createStores } from "./app-stores.ts";
-import { CompaniesPage } from "./companies/companies-page.tsx";
 import { type CompanySwitcher, createCompanySwitch } from "./companies/company-switch.ts";
 import { nameRows } from "./companies/name-rows.tsx";
 import { EmergencyNotice } from "./emergency/emergency-notice.tsx";
@@ -55,10 +49,17 @@ import { OfflineNotice } from "./offline/offline-notice.tsx";
 import { createOfflineView } from "./offline/offline-view.ts";
 import { OidcPage } from "./oidc/oidc-page.tsx";
 import { createOidcName } from "./oidc/sign-in-button.tsx";
-import { ExportPage } from "./parts/parts.ts";
+import {
+  AddDevicePage,
+  CompaniesPage,
+  PairPage,
+  RecoverCompanyPage,
+  RecoverPage,
+  SetupPage,
+} from "./parts/parts.ts";
 import { ApplyPolicy } from "./policy/policy-section.tsx";
 import { privacyPage } from "./privacy/privacy-wiring.tsx";
-import { createAccountQueries } from "./queries.ts";
+import { createAccountQueries, refreshPeople } from "./queries.ts";
 import { createSecurity } from "./security/security-wiring.tsx";
 import type { Session } from "./session/session.ts";
 import { RotationNotice } from "./vaults/rotation-notice.tsx";
@@ -77,11 +78,6 @@ export type AutofillHost = (deps: {
  * change, and loads anew once the server answers. After every load a manager's client catches up
  * on what its vaults owe since someone left (K-307, P-11).
  */
-/** The page to change the passphrase (#185) */
-const passphrasePage = (props: { nav: Navigation; session: Session; api: AppApi }) => () => (
-  <PassphrasePage nav={props.nav} session={props.session} api={props.api} />
-);
-
 const OpenedFrame = (props: {
   nav: Navigation;
   session: Session;
@@ -118,9 +114,8 @@ const OpenedFrame = (props: {
     report: (accountId) => exitReport(accountId, entries.seen()),
     vaultName,
   };
-  const Editor = entries.editor;
   const ShareDialog = sharing.dialog;
-  const notifications = createNotifications(props, store);
+  const notifications = createNotifications(props, store, refreshPeople(queries));
   const handover = createHandover(props, {
     store,
     stored: entries.stored,
@@ -144,10 +139,11 @@ const OpenedFrame = (props: {
         vaultName={vaultName}
         onNewEntry={canWrite() ? online(entries.startNew) : undefined}
         firstSteps={own.firstSteps()}
+        loading={!loads.ended() && store.shown().state !== "failed"}
         waiting={own.waiting()}
         onEditEntry={online(entries.startChange)}
         editing={entries.editing}
-        editor={() => <Editor nav={props.nav} vaults={store} offline={offline()} />}
+        editor={() => <entries.editor nav={props.nav} vaults={store} offline={offline()} />}
         onFavoriteEntry={online(entries.toggleFavorite)}
         onShareEntry={online(sharing.start)}
         onLinkEntry={online(links.start)}
@@ -166,12 +162,14 @@ const OpenedFrame = (props: {
         noAccess={noAccessFor(props, store, entries.editing)}
         notifications={notifications}
         vaultsPage={vaultsPage(props, { store, exits, entries: allEntries }, handover)}
-        importPage={importPage(props.nav, store, allEntries, () => online(entries.saveImport))}
-        exportPage={() => <ExportPage deps={exporting} />}
+        importPage={importPage(props.nav, store, allEntries, files.transfer, () =>
+          online(entries.saveImport),
+        )}
+        exportPage={exportPage(exporting, files.transfer)}
         canExport={exporting.allowed()}
         auditPage={auditPage(props, store, exporting.allowed)}
-        privacyPage={privacyPage(props, store, exporting.allowed)}
-        emergencyPage={emergencyPage(props, shownVaults)}
+        privacyPage={privacyPage(props, exporting.allowed)}
+        emergencyPage={emergencyPage(props, store)}
         renewPage={renewPage(props, store, reload)}
         passphrasePage={passphrasePage(props)}
         devices={devicesFor(props)}
@@ -180,12 +178,15 @@ const OpenedFrame = (props: {
         notice={() => <OfflineNotice offline={offline()} syncedAt={props.copy?.syncedAt()} />}
       />
       <ShareDialog vaults={store} />
-      {links.dialog()}
+      {links.dialog(allEntries)}
       {handover.startDialog()}
       {handover.finishDialog()}
       {labels.dialog()}
       {actions.dialogs()}
       <RotationNotice vaults={shownVaults()} />
+      {entries.cutSaveNotice()}
+      <NotRemembered session={props.session} />
+      {entries.conflictNotice()}
       <EmergencyNotice api={props.api} session={props.session} nav={props.nav} />
       {notifications.live(entries.pullVault)}
       {props.autofill?.({ entries: allEntries, onSave: inPane(props.nav, entries.startNewLogin) })}

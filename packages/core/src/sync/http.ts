@@ -12,6 +12,7 @@ import type { SyncServer } from "./memory-server.ts";
 import { ConflictWire, EntryRecord, parseJson, recordToWire } from "./record.ts";
 import { parseSse } from "./sse.ts";
 import { inTurns } from "./turns.ts";
+import { AgesWire } from "./wire.ts";
 
 export type Connection = { fetch: typeof fetch; baseUrl: string; token: string };
 
@@ -80,6 +81,13 @@ export const httpServer = (connection: Connection, vaultId: Uint8Array): SyncSer
     const response = await connection.fetch(url, { headers: authorization(connection) });
     if (!response.ok) throw unexpected("versions", response.status);
     return parsedRecords(await response.json().catch(() => undefined));
+  },
+  ages: async () => {
+    const response = await connection.fetch(`${vaultUrl(connection, vaultId)}/ages`, {
+      headers: authorization(connection),
+    });
+    if (!response.ok) throw unexpected("ages", response.status);
+    return AgesWire.parse(await response.json());
   },
 });
 

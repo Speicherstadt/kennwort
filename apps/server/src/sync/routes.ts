@@ -8,6 +8,7 @@
  * are still the client's to check (P-09).
  */
 import {
+  AgesWire,
   ConflictWire,
   DoneWire,
   type EntryRecord,
@@ -197,6 +198,11 @@ export const syncRoutes = (deps: SyncDeps) => {
       return records
         ? reply(c, RecordsWire, records.map(recordToWire))
         : refuse(c, "not-found", 404);
+    })
+    .get("/vaults/:vaultId/ages", (c) => {
+      const vaultId = c.req.param("vaultId");
+      if (!roleIn(db, c, vaultId, now())) return refuse(c, "not-found", 404);
+      return reply(c, AgesWire, c.var.scope.ages(vaultId, now()));
     })
     .get("/vaults/:vaultId/entries/:entryId/versions", (c) => {
       if (!roleIn(db, c, c.req.param("vaultId"), now())) return refuse(c, "not-found", 404);

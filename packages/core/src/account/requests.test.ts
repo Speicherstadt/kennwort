@@ -14,13 +14,13 @@ import {
   PassphraseChange,
   PollRequest,
   RekeyBody,
+  Renewal,
   SEALED_KEY_BLOCK_LENGTH,
   SEALED_SECRET_LENGTH,
   SetupRequest,
   StateUpdate,
   TicketRequest,
   UnlockPasskeyUpload,
-  UnlockUpdate,
 } from "./requests.ts";
 
 // What the server takes from a client (issue #169): the lengths of F-01 and F-02 to the byte
@@ -148,15 +148,16 @@ describe("the account's own ciphertexts", () => {
       unlock,
       proof: b(65, 4),
     };
-    expect(UnlockUpdate.parse(body)).toEqual({
+    const read = {
       accountSalt: raw(16, 1),
       loginPublicKey: raw(32, 2),
       recoveryLoginPublicKey: raw(32, 3),
       unlock: { passphrase: raw(73, 5), recovery: raw(73, 6) },
       proof: raw(65, 4),
-    });
-    needsAllOf(UnlockUpdate, body);
-    refuses(UnlockUpdate, body, {
+    };
+    expect(Renewal.parse(body)).toEqual(read);
+    needsAllOf(Renewal, body);
+    refuses(Renewal, body, {
       accountSalt: around(16),
       loginPublicKey: around(32),
       recoveryLoginPublicKey: around(32),
@@ -170,6 +171,9 @@ describe("the account's own ciphertexts", () => {
       ],
       proof: around(65),
     });
+    // After the Recovery Key the account state comes with them, under its counter (issue #248)
+    const next = { ...body, state: b(3, 7), stateCounter: 1 };
+    expect(Renewal.parse(next)).toEqual({ ...read, state: raw(3, 7), stateCounter: 1 });
   });
 
   it("reads the state under a counter from 1 on", () => {

@@ -1,6 +1,8 @@
+import { randomBytes } from "node:crypto";
+import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { parseKeePassXml } from "./keepass-xml.ts";
-import { compact, fixture } from "./test/helpers.ts";
+import { compact, filesOf, fixture } from "./test/helpers.ts";
 
 describe("KeePass XML (K-502)", () => {
   it("reads a real export: groups, protected values, history, CDATA, the recycle bin", () => {
@@ -25,7 +27,7 @@ describe("KeePass XML (K-502)", () => {
         ],
         tags: ["Bank", "Büro"],
         history: [
-          ["password", "Sp@rkasse-2025!", 1762157700000],
+          ["password", "Sp@rkasse-2025!", 1762157700],
           ["password", "Sp@rkasse-2024!", 0],
         ],
       },
@@ -78,6 +80,36 @@ describe("KeePass XML (K-502)", () => {
     ]);
   });
 
+  it("keeps every one-time code of an entry, also behind an empty one (#323)", () => {
+    const pair = (key: string, value: string) =>
+      `<String><Key>${key}</Key><Value>${value}</Value></String>`;
+    const entry = (...pairs: string[]) => `<Entry>${pairs.join("")}</Entry>`;
+    const link = "otpauth://totp/A:b?secret=JBSWY3DPEHPK3PXP";
+    const xml = `<KeePassFile><Root><Group>${[
+      entry(
+        pair("otp", link),
+        pair("TOTP Seed", "KRSXG5CTMVRXEZLU"),
+        pair("TimeOtp-Secret-Base32", "?"),
+      ),
+      entry(pair("otp", ""), pair("TOTP Seed", "KRSXG5CTMVRXEZLU")),
+      entry(pair("TOTP Seed", "KRSXG5CTMVRXEZLU"), pair("otp", "KRSXG5CTMVRXEZLU")),
+    ].join("")}</Group></Root></KeePassFile>`;
+    const one = ["totp", "One-time code", "KRSXG5CTMVRXEZLU", "totp"];
+    expect(compact(parseKeePassXml(xml))).toEqual([
+      {
+        type: "login",
+        title: "",
+        fields: [
+          ["totp", "One-time code", link, "totp"],
+          ["field-1", "TOTP Seed", "KRSXG5CTMVRXEZLU", "totp"],
+          ["field-2", "TimeOtp-Secret-Base32", "?", "secret"],
+        ],
+      },
+      { type: "login", title: "", fields: [one] },
+      { type: "login", title: "", fields: [one] },
+    ]);
+  });
+
   it("leaves history versions without a password out", () => {
     const xml = `<KeePassFile><Root><Group><Entry>
       <String><Key>Password</Key><Value>neu</Value></String>
@@ -111,10 +143,10 @@ describe("KeePass XML (K-502)", () => {
     </Entry></Group></Root></KeePassFile>`;
     const result = parseKeePassXml(xml);
     expect(result.ok && result.value[0]?.content.history.map((h) => h.replacedAt)).toEqual([
-      1_762_157_700_000,
-      1_762_157_701_000,
+      1_762_157_700,
+      1_762_157_701,
       0,
-      (Number(BigInt(1_700_000_000 + 62_135_596_800) & 0xffffffffffffn) - 62_135_596_800) * 1000,
+      Number(BigInt(1_700_000_000 + 62_135_596_800) & 0xffffffffffffn) - 62_135_596_800,
       0,
     ]);
   });
@@ -184,5 +216,77 @@ describe("KeePass XML (K-502)", () => {
         fields: [["expires", "Expires on", "9999-12-31", "text"]],
       },
     ]);
+  });
+
+  // #195: KeePassXC's KdbxXmlWriter::writeBinaries: Base64 under Meta, packed with gzip or not
+  // Review of #195: checking its Base64 overflowed the stack from about 3 MiB on
+  it("brings a file as large as the apps attach", async () => {
+    const bytes = new Uint8Array(randomBytes(25 * 1024 * 1024));
+    const xml = `<KeePassFile><Meta><Binaries><Binary ID="0">${Buffer.from(bytes).toString("base64")}</Binary></Binaries></Meta>
+      <Root><Group><Entry><Binary><Key>a</Key><Value Ref="0"/></Binary></Entry></Group></Root></KeePassFile>`;
+    const result = parseKeePassXml(xml);
+    const file = result.ok ? result.value[0]?.content.fields[0] : undefined;
+    if (!result.ok || !file) throw new Error("no file");
+    expect(result.files?.find(file)).toEqual({ ok: true, value: bytes.length });
+    const read = (await result.files?.read(file)) ?? new Uint8Array();
+    expect(Buffer.compare(read, bytes)).toBe(0);
+  }, 60_000);
+
+  it("brings the files under Meta/Binaries, packed or not, to the entries that name them", async () => {
+    const base64 = (data: string | Uint8Array) => Buffer.from(data).toString("base64");
+    const packed = (text: string) => new Uint8Array(gzipSync(text));
+    const lying = (size: number) => {
+      const bytes = packed("Anna");
+      new DataView(bytes.buffer).setUint32(bytes.length - 4, size, true);
+      return bytes;
+    };
+    const file = (ref: string, name: string) =>
+      `<Binary><Key>${name}</Key><Value Ref="${ref}"/></Binary>`;
+    const xml = `<KeePassFile><Meta><Binaries>
+      <Binary ID="0" Compressed="True">${base64(packed("Wartungsvertrag"))}</Binary>
+      <Binary ID="1">
+        ${base64("Portliste")}
+      </Binary>
+      <Binary ID="2" Compressed="True">${base64(lying(3))}</Binary>
+      <Binary ID="3" Compressed="True">${base64(lying(5))}</Binary>
+      <Binary ID="4">kein Base64</Binary>
+      <Binary ID="5" Compressed="True">${base64("abc")}</Binary>
+      <Binary ID="6" Compressed="True">${base64("abcd")}</Binary>
+      <Binary>${base64("ohne ID")}</Binary>
+    </Binaries></Meta><Root><Group><Entry>
+      <String><Key>Title</Key><Value>Heizung</Value></String>
+      ${file("0", "a.pdf")}${file("1", "b.txt")}${file("2", "c")}${file("3", "d")}${file("4", "e")}
+      ${file("5", "f")}${file("6", "g")}${file("7", "h")}
+      <Binary><Key>i</Key><Value>${base64("inline")}</Value></Binary>
+      <Binary><Key>j</Key></Binary>
+      <Binary><Key>k</Key><Value Compressed="True">${base64(packed("gepackt"))}</Value></Binary>
+      <Binary><Key>l</Key><Value/></Binary>
+      <Binary><Key>m</Key><Value Protected="True">${base64("x")}</Value></Binary>
+      <Binary><Key>n</Key><Value ProtectInMemory="True">${base64("x")}</Value></Binary>
+      <History><Entry>${file("1", "alt.txt")}</Entry></History>
+    </Entry></Group></Root></KeePassFile>`;
+    const result = parseKeePassXml(xml);
+    expect(await filesOf(result)).toEqual([
+      ["a.pdf", "Wartungsvertrag"],
+      ["b.txt", "Portliste"],
+      ["c", undefined],
+      ["d", undefined],
+      ["e", undefined],
+      ["f", undefined],
+      ["g", "(too-large)"],
+      ["h", "(not-in-export)"],
+      ["i", "inline"],
+      ["j", "(not-in-export)"],
+      ["k", "gepackt"],
+      ["l", ""],
+      ["m", undefined],
+      ["n", undefined],
+    ]);
+    // Whoever takes a file overwrites it; the next entry with the same file gets it whole
+    const ports = result.ok && result.value[0]?.content.fields.find(({ name }) => name === "b.txt");
+    if (!result.ok || !ports) throw new Error("no file");
+    (await result.files?.read(ports))?.fill(0);
+    expect(new TextDecoder().decode(await result.files?.read(ports))).toBe("Portliste");
+    expect(result.ok && result.files?.unplaced).toEqual([]);
   });
 });
