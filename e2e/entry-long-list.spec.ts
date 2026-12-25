@@ -148,6 +148,26 @@ test("choosing a run of rows, by mouse and keyboard, and all that a search finds
   expect(await boxes.count()).toBeGreaterThan(5);
 });
 
+// #325: the bar stays at the top of the list and must not lie over the row that has the focus
+for (const width of [360, 1280])
+  test(`Shift+Tab never puts the focus under the bar at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 780 });
+    await longList(page);
+    await page.getByRole("button", { name: "Auswählen", exact: true }).click();
+    await page.getByRole("checkbox", { name: titleOf(60) }).focus();
+    for (const n of Array.from({ length: 40 }, (_, i) => 59 - i)) {
+      await page.keyboard.press("Shift+Tab");
+      const box = page.getByRole("checkbox", { name: titleOf(n) });
+      await expect(box).toBeFocused();
+      const covered = await box.evaluate((el) => {
+        const { x, y, width, height } = el.getBoundingClientRect();
+        const top = document.elementFromPoint(x + width / 2, y + height / 2);
+        return !el.closest("li")?.contains(top);
+      });
+      expect(covered, titleOf(n)).toBe(false);
+    }
+  });
+
 test("a new entry above moves nothing away, also after a key", async ({ page, browser }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const owner = await longList(page);

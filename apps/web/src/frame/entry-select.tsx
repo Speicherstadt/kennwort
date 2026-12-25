@@ -173,7 +173,8 @@ export const SelectList = (props: {
       />
       <ul
         aria-label={props.label}
-        class="grid gap-0.5 p-1 select-none"
+        // The bar covers the top of the list: a row focused with Shift+Tab stops below it
+        class="grid gap-0.5 p-1 select-none [&_input]:scroll-mt-40"
         onKeyDown={(event) => {
           shift.held = event.key === " " && event.shiftKey;
         }}
