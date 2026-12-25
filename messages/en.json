@@ -1870,6 +1870,8 @@
     }
   ],
   "export_with_files_hint": "Kennwort loads them from the server for this; with many files that takes a while. The export then ends in .kennwort instead of .json.",
+  "export_with_files_hint_kdbx": "Kennwort loads them from the server for this; with many files that takes a while.",
+  "export_files_too_many_kdbx": "This is too much for a KeePass database: more than 48 MiB or 10,000 files do not fit. Export the vaults one by one, without files or as a Kennwort export.",
   "export_files_too_many": "This is too much for one export: more than 1 GiB or 10,000 files do not fit at once. Export the vaults one by one or without files.",
   "export_files_progress": "File {number} of {of}: {name}",
   "export_files_stay": "Keep this page open until the export is done.",

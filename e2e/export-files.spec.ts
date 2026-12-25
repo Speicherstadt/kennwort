@@ -1,7 +1,7 @@
 /**
  * The encrypted export with attached files (#195, F-18) against the real server and worker: Jonas
  * takes Büro's files out and brings them back, sealed anew; one the server lost is named, and an
- * export he cancels leaves no file. A Bitwarden ZIP brings its files too.
+ * export he cancels leaves no file. The same with KeePass's database, and with a Bitwarden ZIP.
  */
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
@@ -91,6 +91,47 @@ test.describe("export with files", { tag: "@phone" }, () => {
     for (const one of [0, 1]) {
       await both.nth(one).click();
       await expect(filesCard(page).getByRole("listitem")).toHaveCount(3);
+      await page.getByRole("button", { name: "Portliste.txt ansehen" }).click();
+      const shown = page.getByRole("dialog", { name: "Portliste.txt" });
+      await expect(shown).toContainText("Port 1: Büro");
+      await page.keyboard.press("Escape");
+      await expect(shown).toHaveCount(0);
+      if (one === 0) await toEntries(page);
+    }
+  });
+
+  test("Jonas takes the files to KeePass and back", async ({ page }, testInfo) => {
+    test.slow();
+    await setUpCompany(page);
+    await addEntry(page, { title: "Router Lager", username: "admin", password: "Kupfer-17!" });
+    await attach(page, [textFile("Portliste.txt", "Port 1: Büro")]);
+    await expect(page.getByRole("button", { name: "Portliste.txt ansehen" })).toBeVisible();
+    await openData(page, "Exportieren");
+    await page.getByRole("radio", { name: /KeePass/ }).check();
+    await expect(page.getByLabel("1 angehängte Datei mitnehmen (1 KiB)")).toBeChecked();
+    await axe(page);
+    const downloading = page.waitForEvent("download");
+    await startExport(page);
+    const file = testInfo.outputPath("export.kdbx");
+    await (await downloading).saveAs(file);
+    await expect(page.getByText("Export fertig")).toBeVisible();
+    await expect(page.getByRole("alert")).toHaveCount(0);
+
+    await openData(page, "Importieren");
+    await page.getByRole("button", { name: "KeePass / KeePassXC (KDBX)", exact: true }).click();
+    await page.getByLabel("Datenbank (.kdbx) wählen").setInputFiles(file);
+    await page.getByLabel("Master-Passwort").fill(PASSPHRASE);
+    await page.getByRole("button", { name: "Datenbank öffnen" }).click();
+    await page.getByLabel("Router Lager trotzdem importieren").check({ timeout: 20_000 });
+    await expect(page.getByText("1 angehängte Datei kommt mit (1 KiB).")).toBeVisible();
+    await page.getByRole("button", { name: "1 Eintrag importieren" }).click();
+    await expect(page.getByText("Import fertig")).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await toEntries(page);
+    const both = page.getByRole("option", { name: /Router Lager/ });
+    await expect(both).toHaveCount(2);
+    for (const one of [0, 1]) {
+      await both.nth(one).click();
       await page.getByRole("button", { name: "Portliste.txt ansehen" }).click();
       const shown = page.getByRole("dialog", { name: "Portliste.txt" });
       await expect(shown).toContainText("Port 1: Büro");

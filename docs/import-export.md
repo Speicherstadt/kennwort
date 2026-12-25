@@ -407,7 +407,7 @@ opens, out of Kennwort – as a backup, for a move or for an auditor.
 | Format | For | What is in it | Protection |
 | --- | --- | --- | --- |
 | Kennwort export (encrypted, recommended) | Kennwort itself, as a backup or for another installation | every entry outside the trash, as it is stored, and [attached files](#dateien-im-export) if you like: all types and fields, history, tags, favorites, one-time codes and passkeys; for each vault its name | Argon2id and XChaCha20-Poly1305 ([F-13](sicherheitsdesign.md#f-13-verschlusselter-export-v1), with files [F-18](sicherheitsdesign.md#f-18-verschlusselter-export-mit-dateien-v1)) |
-| KeePass (KDBX 4) | KeePass 2, KeePassXC and anything that reads KDBX | one group per vault; title, username, password, address, notes, one-time code (`otp`), further addresses (`KP2A_URL`), every other field under its name, secret fields protected, tags, earlier passwords and the expiry date as the entry's expiry (start of the day in UTC) | Argon2id (64 MiB, 3 passes) and ChaCha20 |
+| KeePass (KDBX 4) | KeePass 2, KeePassXC and anything that reads KDBX | one group per vault; title, username, password, address, notes, one-time code (`otp`), further addresses (`KP2A_URL`), every other field under its name, secret fields protected, tags, earlier passwords, the expiry date as the entry's expiry (start of the day in UTC) and [attached files](#dateien-im-export) if you like | Argon2id (64 MiB, 3 passes) and ChaCha20 |
 | CSV in Bitwarden's format | other password managers (Bitwarden, Vaultwarden, Proton Pass and all that read Bitwarden's CSV) | columns `folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp`; the folder is the vault, custom fields and the expiry date are in `fields` as `Name: Value` | **none** |
 
 **The CSV file is not encrypted.** Anyone who opens it sees all passwords,
@@ -419,16 +419,17 @@ could read something like that as a formula.
 
 #### Attached files { #dateien-im-export }
 
-The encrypted export takes [attached files](eintraege.md#dateien) along unless you switch that off; the page says how
-many there are and how large. The file is then called `.kennwort` instead of `.json`. Kennwort loads every file from the
+The Kennwort export and KDBX take [attached files](eintraege.md#dateien) along unless you switch that off; the page says how
+many there are and how large. A Kennwort export is then called `.kennwort` instead of `.json`. Kennwort loads every file from the
 server for it, so keep the page open; if you cancel, leave the page or the app locks, no file is written. The
 automatic lock counts the time without input as ever, and the page says how long that is: with many files, touch the
 app now and then. A file that
 is missing on the server or damaged is named at the end, and everything else is in the export. Files you already
 removed from an entry do not come along.
 
-One export takes up to 1 GiB and 10,000 files. If there is more, export vault by vault, or without files. **CSV and
-KDBX carry no files**; the page says how many stay behind. For a complete backup of the company take the
+One Kennwort export takes up to 1 GiB and 10,000 files. A KDBX file takes up to 48 MiB of files, since KeePass's database
+is written and opened in one piece in memory. If there is more, export vault by vault, or without files. **CSV carries no
+files**, and KDBX none of entries with a passkey, which it does not hold at all; the page says how many stay behind. For a complete backup of the company take the
 [server backup](backup.md).
 
 What CSV and KDBX do not know is lost on the way or changes its form: neither knows

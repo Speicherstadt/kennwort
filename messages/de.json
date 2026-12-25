@@ -1870,6 +1870,8 @@
     }
   ],
   "export_with_files_hint": "Kennwort lädt sie dafür vom Server; bei vielen Dateien dauert das. Der Export heißt dann .kennwort statt .json.",
+  "export_with_files_hint_kdbx": "Kennwort lädt sie dafür vom Server; bei vielen Dateien dauert das.",
+  "export_files_too_many_kdbx": "Das ist zu viel für eine KeePass-Datenbank: Mehr als 48 MiB oder 10.000 Dateien gehen nicht hinein. Exportiere die Tresore einzeln, ohne Dateien oder als Kennwort-Export.",
   "export_files_too_many": "Das ist zu viel für einen Export: Mehr als 1 GiB oder 10.000 Dateien gehen nicht auf einmal. Exportiere die Tresore einzeln oder ohne Dateien.",
   "export_files_progress": "Datei {number} von {of}: {name}",
   "export_files_stay": "Lass diese Seite offen, bis der Export fertig ist.",
