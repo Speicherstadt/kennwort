@@ -11,6 +11,7 @@ import {
   type StoredEntry,
   shown,
 } from "@kennwort/client/entries/entries.ts";
+import { gatherChanges } from "@kennwort/client/entries/entry-live.ts";
 import type { EntryCopy } from "@kennwort/client/entries/entry-servers.ts";
 import { createEntryStore, type ServerFor } from "@kennwort/client/entries/entry-store.ts";
 import type { Unanswered } from "@kennwort/client/entries/lost-answers.ts";
@@ -207,8 +208,8 @@ export const createEntries = (serverFor: ServerFor, session: Session, copy?: Ent
     moveEntries: store.moveEntries,
     /** Deletes for good what lay in the trash for longer than it keeps entries */
     purgeExpired: store.purgeExpired,
-    /** A vault pulled anew when the live channel names it (P-21) */
-    pullVault: store.pullVault,
+    /** A vault pulled anew when the live channel names it (P-21), a burst of changes at once */
+    pullVault: gatherChanges(store.pullVault),
     /** The vaults and entries as this device knows them, for the exit report */
     seen: store.seen,
     /** Names an uploaded file in its entry, takes one out, and ticks one off (#195, P-29) */
