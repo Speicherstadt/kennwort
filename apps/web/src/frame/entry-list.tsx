@@ -29,7 +29,7 @@ import { createRows } from "./entry-rows.tsx";
 import { type Bulk, SelectList, SelectToggle, selectable } from "./entry-select.tsx";
 import { WaitingNotice } from "./first-start.tsx";
 import { Link } from "./link.tsx";
-import { ListEmpty } from "./list-empty.tsx";
+import { ListEmpty, MoreLoading } from "./list-empty.tsx";
 import { membersOf, type ShownVault, VaultAccess } from "./vault-access.tsx";
 
 /** A loaded vault as sidebar and phone name it; `members` counts its people where the app loaded its log */
@@ -262,6 +262,8 @@ export const EntryList = (props: {
   firstSteps?: boolean | undefined;
   /** The account waits for its confirmation: the notice above the list says for whom (#179) */
   waiting?: Waiting | undefined;
+  /** The first load still runs: the entries there are may not be all (#325) */
+  loading?: boolean | undefined;
 }) => {
   const [search, setSearch] = createSignal("");
   const [selecting, setSelecting] = createSignal(false);
@@ -335,6 +337,7 @@ export const EntryList = (props: {
           fallback={
             <ListEmpty
               nav={props.nav}
+              loading={props.loading === true}
               firstSteps={props.firstSteps === true && all().length === 0}
               search={search().trim()}
               inAll={
@@ -358,6 +361,9 @@ export const EntryList = (props: {
             onDone={() => setSelecting(false)}
             toasts={props.toasts}
           />
+          <Show when={props.loading}>
+            <MoreLoading />
+          </Show>
         </Show>
         <TrashLink trash={props.trash} filter={filter()} />
       </div>

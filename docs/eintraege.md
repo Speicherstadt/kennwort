@@ -13,7 +13,7 @@ An entry is something the company wants to keep secret, such as the online banki
 Wi-Fi password or the company card. It lives in exactly one vault; whoever is a member there sees
 it.
 
-The list shows the entries of all vaults or of a single one: in wide windows, choose a vault in the
+Right after unlocking, “Loading entries …” in the list means that more may still come. The list shows the entries of all vaults or of a single one: in wide windows, choose a vault in the
 sidebar. In narrower windows, use **All vaults** next to the filters above the list. On a phone, each row also names
 its vault or, for an entry shared with you, who shared it.
 

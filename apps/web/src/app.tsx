@@ -114,7 +114,6 @@ const OpenedFrame = (props: {
     report: (accountId) => exitReport(accountId, entries.seen()),
     vaultName,
   };
-  const Editor = entries.editor;
   const ShareDialog = sharing.dialog;
   const notifications = createNotifications(props, store, refreshPeople(queries));
   const handover = createHandover(props, {
@@ -140,10 +139,11 @@ const OpenedFrame = (props: {
         vaultName={vaultName}
         onNewEntry={canWrite() ? online(entries.startNew) : undefined}
         firstSteps={own.firstSteps()}
+        loading={!loads.ended() && store.shown().state !== "failed"}
         waiting={own.waiting()}
         onEditEntry={online(entries.startChange)}
         editing={entries.editing}
-        editor={() => <Editor nav={props.nav} vaults={store} offline={offline()} />}
+        editor={() => <entries.editor nav={props.nav} vaults={store} offline={offline()} />}
         onFavoriteEntry={online(entries.toggleFavorite)}
         onShareEntry={online(sharing.start)}
         onLinkEntry={online(links.start)}

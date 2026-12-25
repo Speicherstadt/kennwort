@@ -8,10 +8,10 @@ import type { ListFilter } from "../routes.ts";
 import { EntryList } from "./entry-list.tsx";
 
 // #325: a list without entries says why there are none, and where the search has hits
-let dispose = () => {};
+const mounted = { dispose: () => {} };
 beforeEach(() => setLocale("de", { reload: false }));
 afterEach(() => {
-  dispose();
+  mounted.dispose();
   document.body.innerHTML = "";
   history.replaceState(null, "", "/");
 });
@@ -25,12 +25,13 @@ const entry = (title: string, vault: string): ShownEntry =>
     content: { type: "note", title, fields: [], tags: [], favorite: false, history: [] },
   });
 
-const show = (filter: ListFilter, entries: ShownEntry[]) => {
+const show = (filter: ListFilter, entries: ShownEntry[], stillLoads = false) => {
+  const [loading, setLoading] = createSignal(stillLoads);
   const [list, setList] = createSignal(entries);
   const nav = createNavigation(window);
   const root = document.createElement("div");
   document.body.append(root);
-  dispose = render(
+  mounted.dispose = render(
     () => (
       <EntryList
         nav={nav}
@@ -38,6 +39,7 @@ const show = (filter: ListFilter, entries: ShownEntry[]) => {
         selected={undefined}
         toasts={createToasts()}
         entries={list()}
+        loading={loading()}
       />
     ),
     root,
@@ -51,7 +53,7 @@ const show = (filter: ListFilter, entries: ShownEntry[]) => {
   };
   const button = (part: string) =>
     [...root.querySelectorAll("button")].find((b) => b.textContent?.includes(part));
-  return { root, nav, search, setList, button };
+  return { root, nav, search, setList, setLoading, button };
 };
 
 const vault = { kind: "vault", id: "v" } as const;
@@ -84,5 +86,31 @@ describe("EntryList: a search without a hit", () => {
     const { root, search } = show(vault, [entry("Bank", "w")]);
     search("  ");
     expect(root.textContent).toContain("Keine Einträge");
+  });
+});
+
+describe("EntryList: while the vaults still load", () => {
+  const LOADING = "Einträge werden geladen …";
+  const status = (root: HTMLElement) => root.querySelector('[role="status"]')?.textContent;
+
+  it("says so instead of „Keine Einträge“ or „Nichts gefunden“, which it does not know yet", () => {
+    const { root, search, setLoading } = show({ kind: "all" }, [], true);
+    expect(status(root)).toBe(LOADING);
+    expect(root.textContent).not.toContain("Keine Einträge");
+    search("bank");
+    expect(root.textContent).not.toContain("Nichts gefunden");
+    setLoading(false);
+    flush();
+    expect(root.textContent).toContain("Nichts gefunden für „bank“.");
+    expect(root.textContent).not.toContain(LOADING);
+  });
+
+  it("says so under the entries that are there already", () => {
+    const { root, setLoading } = show({ kind: "all" }, [entry("Bank", "v")], true);
+    expect(root.querySelectorAll('[role="option"]')).toHaveLength(1);
+    expect(status(root)).toBe(LOADING);
+    setLoading(false);
+    flush();
+    expect(root.textContent).not.toContain(LOADING);
   });
 });
