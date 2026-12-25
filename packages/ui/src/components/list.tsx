@@ -127,6 +127,8 @@ export const List = (props: ListProps) => {
       class="grid grid-cols-[minmax(0,1fr)] gap-0.5 rounded-lg p-1 focus-visible:outline-2"
       onKeyDown={onKeyDown}
       onClick={(event) => {
+        // The click focused the option, and its element goes when it moves to another block
+        event.currentTarget.focus({ preventScroll: true });
         // One handler for all options: the listbox takes the keys, the options only show the choice
         const option = (event.target as Element).closest<HTMLElement>('[role="option"]');
         const item = props.items.find((entry) => optionId(base, entry.id) === option?.id);
