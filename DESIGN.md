@@ -103,6 +103,10 @@ Zeile „zum Ändern“ und bekommt einen Haken zum Abhaken. Am Handy rücken me
 mitnehmen“ mit der Gesamtgröße, an. Solange Dateien unterwegs sind, zeigt die Karte Balken, Namen der Datei und
 „Abbrechen“ und sagt, nach wie vielen Minuten ohne Eingabe sich Kennwort sperrt. Was fehlt, steht danach als Liste in einem Kasten in `--danger`, nach dem Grund geordnet: Datei und Eintrag.
 
+**Import, Anbieter wählen:** ein Knopf je Anbieter, die häufigsten zuerst (Browser, dann die verbreiteten Manager, dann
+Authenticator-Apps), „Andere Tabelle“ zuletzt. Hat einer mehrere Formate, steht über dem nächsten Schritt eine Auswahl,
+vorbelegt mit dem, das am meisten mitbringt. Am Ende ist „Einträge ansehen“ die Hauptaktion.
+
 **Fortschritt** (`Progress` in `packages/ui`): ein schmaler Balken, 6 px, rund, in `--primary` auf `--border`, hell und
 dunkel; nie der Balken des Browsers. Er hat immer einen Namen (`aria-label`), daneben steht der Stand in Worten.
 
