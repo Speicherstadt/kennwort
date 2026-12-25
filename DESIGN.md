@@ -111,7 +111,8 @@ verschieben“), einem Satz dazu, was Verschieben heißt, der Auswahl „Ziel-Tr
 als Hauptaktion; nicht `destructive`, der Eintrag bleibt erhalten. Gelingt nur ein Teil, nennt der
 Dialog statt der Auswahl die Einträge, die jetzt in beiden Tresoren stehen oder nicht verschoben
 sind (`role="status"`), mit „Schließen“; blieb ein Eintrag wegen seiner Dateien stehen, sagt ein Satz je Grund
-warum. Solange Dateien mitgehen, steht der Name der aktuellen über den Knöpfen, und „Abbrechen“ beendet das. Gelingt nichts, bleibt die Auswahl mit dem Grund darunter.
+warum. Solange Dateien mitgehen, steht der Name der aktuellen über den Knöpfen; „Abbrechen“, Esc und × beenden das, und
+der Dialog bleibt mit „Wird abgebrochen“, bis er weiß, ob im Ziel etwas liegen blieb. Dann nennt er Tresor und Eintrag. Gelingt nichts, bleibt die Auswahl mit dem Grund darunter.
 
 **Mehrere Einträge**: „Auswählen“ (Ghost-Knopf neben „Neu“, mit `aria-pressed`, dann „Fertig“)
 macht aus der Liste eine Liste von Checkboxen; was die Person nicht ändern darf, ist ausgegraut.

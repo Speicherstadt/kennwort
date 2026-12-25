@@ -99,6 +99,19 @@ describe("where entries can move to", () => {
     });
     expect(s.deps.moveEntries).toHaveBeenCalledTimes(2);
   });
+
+  it("moves nothing more from another vault once the person ended it", async () => {
+    const s = setup();
+    const stop = new AbortController();
+    s.deps.moveEntries.mockImplementationOnce((async (_from, ids) => {
+      stop.abort();
+      return { ok: true, value: { moved: [], notMoved: ids, notDeleted: [] } };
+    }) satisfies MoveDeps["moveEntries"] as never);
+    const watch = { signal: stop.signal, onFile: () => {} };
+    const done = await moveAll(s.deps, [bank, datev], "v3", watch);
+    expect(s.deps.moveEntries).toHaveBeenCalledTimes(1);
+    expect(done.notMoved).toEqual(["e1", "e3"]);
+  });
 });
 
 describe("„Verschieben …“", () => {
@@ -233,6 +246,35 @@ describe("moving entries with files (#195)", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     flush();
     expect(s.dialog()).toContain("„Telekom“ verschieben");
+  });
+
+  it("stays through Esc until it can name the copy that is left in the target", async () => {
+    const s = setup();
+    const ended = Promise.withResolvers<void>();
+    s.deps.moveEntries.mockImplementationOnce((async (_from, ids, _to, watch) => {
+      watch?.onFile("Netzplan.pdf");
+      await ended.promise;
+      const copy = { id: "halb", in: "trash" as const };
+      const filesLeft = [{ id: ids[0] ?? "", error: "stopped" as const, copy }];
+      return { ok: true, value: { moved: [], notMoved: ids, notDeleted: [], filesLeft } };
+    }) satisfies MoveDeps["moveEntries"] as never);
+    s.move.start([bank]);
+    flush();
+    await s.click("Verschieben");
+    // Esc closes a dialog before the app hears of it
+    document.querySelector("dialog")?.close();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    flush();
+    expect(document.querySelector("dialog")?.open).toBe(true);
+    expect(document.querySelector('[role="status"]')?.textContent).toContain("Wird abgebrochen");
+    ended.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    flush();
+    const status = document.querySelector('[role="status"]')?.textContent;
+    expect(status).toContain("in den Papierkorb von „Buchhaltung“");
+    expect(status).toContain("Kopie von „Sparkasse“");
+    await s.click("Schließen");
+    expect(document.querySelector("dialog")).toBeNull();
   });
 
   it("says for each entry why it stayed", async () => {

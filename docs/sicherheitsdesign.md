@@ -4328,10 +4328,15 @@ subtitle. Tests hold this for the sync, the web app's editor and the extension's
 - **Moving and copying** to another vault: The AAD binds the chunks to vault and entry, so the client has to open the
   file and seal it anew for the target, with a new ID and key: first the chunks, then the entry
   there, then the tombstone here (`packages/client/src/entries/move-files.ts`, `apps/web/src/files/carry.ts`). Before the entry
-  arrives, the client pulls the old vault once more and stops if the entry has changed. With more than ten files the entry is built up
-  version by version in the target's **trash**, since an account may have only 20 uploads open; the last version takes it out. If anything
-  fails, the client cancels its uploads and deletes what the target has of the entry. What it cannot delete without a connection lies in
-  that trash, or goes after 24 hours; the old entry is untouched either way. The same goes for a handover ([P-27](#p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten))
+  arrives, the client pulls the old vault once more and stops if the entry has changed. Before the tombstone it pulls the target
+  and goes on only if the entry is there, out of the trash, with every field and file. The tombstone counts for the very version that
+  was moved: if someone writes the entry in between, their version stays, and the client takes the new entry back. With more than ten
+  files the uploads need an entry that names them on the way, since an account may have only 20 open. That is a **placeholder** in the
+  target's trash, with the entry's type and title and the files' IDs, without any other field and without a file's name or key.
+  The client writes each version only onto its own last one: if someone else restores, changes or deletes the placeholder, the
+  move ends. If anything fails, the client cancels its uploads and deletes what it wrote to the target, but nothing someone else
+  had a hand in. What may be left there, for example without a connection, the dialog names with vault and entry; if the app is
+  closed or locked meanwhile, the placeholder goes with the trash after 30 days. The same goes for a handover ([P-27](#p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten))
   and for an export (P-19): the handover leaves the files out and says so, the encrypted export carries only the reference. Keeping the old place in the reference would be cheaper, but the
   readers of the target would then need access to the old vault, and the old vault's former members would know the key.
 - **Old clients that move an entry** take the reference along, not the file; the file still opens only under its old

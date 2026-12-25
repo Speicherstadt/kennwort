@@ -1,7 +1,14 @@
-import { type Device, type EntryContent, emptyDevice, encodeBytes, idKey } from "@kennwort/core";
+import {
+  type Device,
+  type EntryContent,
+  emptyDevice,
+  encodeBytes,
+  idKey,
+  type Known,
+} from "@kennwort/core";
 import { expect, it } from "vitest";
 import type { VaultState } from "./entry-store.ts";
-import { arriveWithFiles, type FileCarrier } from "./move-files.ts";
+import { type FileCarrier, moveWithFiles } from "./move-files.ts";
 
 // #195: what of the entry arrives beside the files; the move itself is tested with a server and
 // real files in apps/web/src/files/attached-move.test.ts
@@ -31,8 +38,12 @@ const content: EntryContent = {
 };
 
 it("brings everything, the marks under the files' new IDs, and no files removed before", async () => {
-  const devices = new Map<string, Device>([
-    [from, { known: new Map([[idKey(entryId), { entryId, version: 3, content }]]), queue: [] }],
+  const device: Device = {
+    known: new Map([[idKey(entryId), { entryId, version: 3, content }]]),
+    queue: [],
+  };
+  const devices = new Map([
+    [from, device],
     [target, emptyDevice()],
   ]);
   const stateOf = (vault: string) =>
@@ -43,23 +54,30 @@ it("brings everything, the marks under the files' new IDs, and no files removed 
     signal: new AbortController().signal,
   };
   const written: EntryContent[] = [];
-  const error = await arriveWithFiles(
+  const arrival = await moveWithFiles(
     {
       current: stateOf,
       update: () => {},
       pullNow: async (state) => ({ device: state.device, refused: [] }),
       syncEntries: async (vault, _ids, change) => {
-        const device = change(stateOf(vault).device);
-        written.push(...device.queue.map((op) => op.content));
-        return { ok: true, value: { device, unsaved: [] } };
+        const { known, queue } = change(stateOf(vault).device);
+        written.push(...queue.map((op) => op.content));
+        const stored = queue.map(
+          (op) =>
+            [idKey(op.entryId), { entryId: op.entryId, version: 1, content: op.content }] as const,
+        );
+        const synced: Device = { known: new Map<string, Known>([...known, ...stored]), queue: [] };
+        devices.set(vault, synced);
+        return { ok: true, value: { device: synced, unsaved: [] } };
       },
+      end: async () => "ended",
     },
     files,
     from,
     target,
-    { entryId, to, content },
+    { entryId, to, content, version: 3, queued: undefined },
   );
-  expect(error).toBeUndefined();
+  expect(arrival).toBe("ended");
   expect(written).toEqual([
     {
       ...content,

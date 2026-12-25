@@ -223,13 +223,16 @@ there.
 - [Files](#dateien) come along: Kennwort opens each one, encrypts it anew for the other vault and uploads it, so
   keep it open until then. The entry leaves the old vault only once all of them are in the new one. If a file cannot be opened,
   the storage is full, the connection breaks, someone changes the entry meanwhile or you cancel, the entry stays where it was with
-  all its files, and the dialog says why. Files deleted before do not come along.
+  all its files, and the dialog says why. With more than ten files, a placeholder with only the entry's title lies in the
+  other vault's trash meanwhile. If Kennwort cannot delete it after a move that broke off, the dialog says where to look for it.
+  Files deleted before do not come along.
 
 Moving is available as soon as you may edit in at least two vaults. Kennwort first creates the
 entry in the new vault and only then deletes it in the old one. If creating it fails, everything stays
 as it was. If deleting it in the old vault fails, for example because the server is not answering
 at the moment, the dialog names the entries: they are then in both vaults, and Kennwort does not catch up on
-the deletion by itself. Delete them in the old vault if you no longer need them there.
+the deletion by itself. The same goes if someone changed an entry there at that very moment: compare the two, then
+delete the one you no longer need.
 
 If someone else changes the entry in the old vault while you are moving it, that change
 is lost with the deletion. An entry with files is checked for that once more after its files are uploaded.

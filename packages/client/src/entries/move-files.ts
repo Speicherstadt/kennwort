@@ -1,21 +1,23 @@
 /**
  * Moving an entry with attached files to another vault (#195, docs/sicherheitsdesign.md P-29). Each
  * file is sealed for its entry (F-16), so the device opens every one, seals it anew for the entry in
- * the target and uploads it; only then does the entry arrive there, and only after that does a
- * tombstone end the old one, files and all (entry-move.ts). Whatever breaks off before leaves the
- * entry where it was, whole: what the target has of it by then is taken back, or lies in its trash.
- * Loaded with the first move that needs it.
+ * the target and uploads it; then the entry arrives there, and only once the server shows it there
+ * whole does a tombstone end the old one, at the very version that was moved. Whatever breaks off
+ * before leaves the entry where it was; what the target has of it by then is deleted there, or named
+ * to the person. Loaded with the first move that needs it.
  */
 import {
   bytes,
   type EntryContent,
+  encodeBytes,
   type Field,
   idKey,
   isAttachment,
   marksOf,
   moveOn,
+  type Pending,
   type Pulled,
-  purge,
+  purgeVersion,
   withMarks,
   withoutAttachments,
 } from "@kennwort/core";
@@ -25,15 +27,22 @@ import type { SaveError, SyncEntries, VaultState } from "./entry-store.ts";
 /**
  * unreachable: no answer, also when the app locked. no-room: the company's storage for files, or
  * the uploads at one time. unreadable: a file that is gone, damaged or changed. changed: someone
- * else wrote the entry meanwhile. stopped: the person ended it
+ * else wrote the entry meanwhile. target-changed: someone changed, restored or deleted what had
+ * arrived in the target. stopped: the person ended it
  */
 export type FileMoveError =
   | "unreachable"
   | "no-room"
   | "unreadable"
   | "changed"
+  | "target-changed"
   | "not-saved"
   | "stopped";
+/**
+ * What may still lie in the target of an entry that did not move, and where a person looks for it:
+ * once the whole entry was sent and the answer got lost, it may be among the entries or in the trash
+ */
+export type LeftCopy = { id: string; in: "trash" | "vault" };
 export type FilePlace = { vaultId: Uint8Array; entryId: Uint8Array };
 /** How the app takes files along; the bytes and their keys never come here (apps/web, carry.ts) */
 export type FileCarrier = {
@@ -57,22 +66,37 @@ export type FileCarrier = {
  */
 const OPEN_UPLOADS = 10;
 
-export type MovingEntry = {
-  entryId: Uint8Array;
-  to: Uint8Array;
-  content: EntryContent;
-};
+/** The entry as the device knew it when the move began: its version and the change that waited */
+export type Seen = { version: number; queued: Pending | undefined };
+export type MovingEntry = { entryId: Uint8Array; to: Uint8Array; content: EntryContent } & Seen;
 type Deps = {
   syncEntries: SyncEntries;
   current: (vaultIdText: string) => VaultState | undefined;
   update: (vaultIdText: string, change: (state: VaultState) => VaultState) => void;
   pullNow: (state: VaultState) => Promise<Pulled | undefined>;
+  /** Ends the old entry if it is still the one that was moved; changed: it certainly is not */
+  end: (entry: MovingEntry) => Promise<"ended" | "changed" | "open">;
 };
+/** open: whole in the target, and the old vault did not say that it deleted the entry */
+export type Arrival = "ended" | "open" | { error: FileMoveError; copy?: LeftCopy };
+
+const knownOf = (state: VaultState | undefined, entryId: Uint8Array) =>
+  state?.device.known.get(idKey(entryId));
+const queuedOf = (state: VaultState | undefined, entryId: Uint8Array) =>
+  state?.device.queue.find((op) => idKey(op.entryId) === idKey(entryId));
+
+/** All an entry says but its marks, which any write may add to (P-11), whatever order its parts are in */
+const said = ({ toChange: _, ...content }: EntryContent) =>
+  JSON.stringify(content, (_key, value: unknown) =>
+    value && typeof value === "object" && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : value,
+  );
+const same = (a: EntryContent, b: EntryContent) => said(a) === said(b);
 
 /**
- * The entry as it stands in the target with the files carried so far, marks included: a file keeps
- * its place among the fields, and whoever left could read it still. Files taken out of the entry
- * before stay behind.
+ * The entry as it arrives with its new files, marks included: a file keeps its place among the
+ * fields, and whoever left could read it still. Files taken out of the entry before stay behind.
  */
 const arrivingWith = (content: EntryContent, carried: ReadonlyMap<string, Field>): EntryContent => {
   const { trashedAt: _, ...plain } = withoutAttachments(content);
@@ -87,74 +111,115 @@ const arrivingWith = (content: EntryContent, carried: ReadonlyMap<string, Field>
   return withMarks({ ...plain, fields }, marks);
 };
 
-/** Whether the entry is still the one that left, on the server too */
-const checkSource = async (deps: Deps, from: string, entryId: Uint8Array, start: VaultState) => {
-  const seen = (state: VaultState | undefined) => ({
-    known: state?.device.known.get(idKey(entryId)),
-    queued: state?.device.queue.find((op) => idKey(op.entryId) === idKey(entryId)),
-  });
+/**
+ * What lies in the target's trash until all files are there: the title, so a person recognizes it,
+ * and the IDs of the files, so the server keeps them. No other field, and no file's name or key: if
+ * the move breaks off, nobody in the target learns what the entry holds.
+ */
+const placeholder = (content: EntryContent, files: Iterable<Field>): EntryContent => ({
+  type: content.type,
+  title: content.title,
+  fields: [...files].map((file) => ({ ...file, name: "", value: "{}" })),
+  tags: [],
+  favorite: false,
+  history: [],
+  trashedAt: Math.floor(Date.now() / 1000),
+});
+
+/** Whether the entry is still the one that is moving, on the server too */
+const checkSource = async (deps: Deps, from: string, entry: MovingEntry) => {
+  const before = deps.current(from);
+  if (!before || !(await deps.pullNow(before))) return "unreachable";
   const now = deps.current(from);
-  if (!now || !(await deps.pullNow(now))) return "unreachable";
-  const [before, after] = [seen(start), seen(deps.current(from))];
-  const same = before.known?.version === after.known?.version && before.queued === after.queued;
-  return same && !after.known?.gone ? undefined : "changed";
+  return knownOf(now, entry.entryId)?.version === entry.version &&
+    queuedOf(now, entry.entryId) === entry.queued
+    ? undefined
+    : "changed";
 };
 
-/** Writes the entry in the target, now or not at all; gives why it did not take it */
-const writeTarget = async (
-  deps: Deps,
-  toIdText: string,
-  to: Uint8Array,
-  content: EntryContent,
-): Promise<FileMoveError | undefined> => {
-  const synced = await deps.syncEntries(toIdText, [to], (device) => moveOn(device, to, content));
-  if (synced.ok && synced.value.unsaved.length === 0) return undefined;
-  const queueOf = (state: VaultState) =>
-    state.device.queue.filter((op) => idKey(op.entryId) !== idKey(to));
-  deps.update(toIdText, (s) => ({ ...s, device: { ...s.device, queue: queueOf(s) } }));
-  const gone: readonly SaveError[] = ["unreachable", "locked"];
-  return !synced.ok && gone.includes(synced.error) ? "unreachable" : "not-saved";
+/** The entry in the target: written version by version by this device alone, or not at all */
+const targetEntry = (deps: Deps, vault: string, to: Uint8Array) => {
+  const written = { version: 0 };
+  const sent: EntryContent[] = [];
+  const known = () => knownOf(deps.current(vault), to);
+  /** Nothing of a move waits on the device: the person hears that it was not done */
+  const sync = async (change: Parameters<SyncEntries>[2]) => {
+    const synced = await deps.syncEntries(vault, [to], change);
+    deps.update(vault, (s) => {
+      const queue = s.device.queue.filter((op) => idKey(op.entryId) !== idKey(to));
+      return { ...s, device: { ...s.device, queue } };
+    });
+    return synced;
+  };
+  const holds = (content: EntryContent) => {
+    const now = known();
+    return now !== undefined && !now.gone && same(now.content, content);
+  };
+  const write = async (content: EntryContent): Promise<FileMoveError | undefined> => {
+    sent.push(content);
+    const synced = await sync((device) => moveOn(device, to, content, written.version));
+    const silent: readonly SaveError[] = ["unreachable", "locked"];
+    if (!synced.ok) return silent.includes(synced.error) ? "unreachable" : "not-saved";
+    if (synced.value.unsaved.length > 0) return "not-saved";
+    if (!holds(content)) return "target-changed";
+    written.version = known()?.version ?? 0;
+    return undefined;
+  };
+  const pulled = async () => {
+    const state = deps.current(vault);
+    return state && (await deps.pullNow(state));
+  };
+  /** Asks the server once more: the entry is there, out of the trash, with all it should have */
+  const check = async (content: EntryContent): Promise<FileMoveError | undefined> => {
+    const answer = await pulled();
+    if (!answer) return "unreachable";
+    if (answer.refused.some((one) => idKey(one.entryId) === idKey(to))) return "not-saved";
+    return holds(content) ? undefined : "target-changed";
+  };
+  /** Deletes what arrived, unless someone else had a hand in it; gives what may be left */
+  const clear = async (): Promise<LeftCopy | undefined> => {
+    const last = sent.at(-1);
+    if (!last) return undefined;
+    const answer = await pulled();
+    const found = known();
+    if (answer && (!found || found.gone)) return undefined;
+    if (answer && found && sent.some((one) => same(one, found.content))) {
+      await sync((device) => purgeVersion(device, to, found.version));
+      if (known()?.gone) return undefined;
+    }
+    const { trashedAt } = (answer && known()?.content) || last;
+    return { id: encodeBytes(to), in: trashedAt === undefined ? "vault" : "trash" };
+  };
+  return { write, check, clear };
 };
 
-/** Deletes what the target took of an entry that did not arrive; what fails lies in its trash */
-const clearTarget = async (deps: Deps, toIdText: string, to: Uint8Array) => {
-  const state = deps.current(toIdText);
-  if (!state || !(await deps.pullNow(state))) return;
-  if (!deps.current(toIdText)?.device.known.has(idKey(to))) return;
-  await deps.syncEntries(toIdText, [to], (device) => purge(device, to));
-};
-
-/** Brings one entry with its files into the target; undefined once it stands there whole */
-export const arriveWithFiles = async (
+/** Moves one entry with its files: into the target whole, and only then out of the old vault */
+export const moveWithFiles = async (
   deps: Deps,
   files: FileCarrier,
   fromIdText: string,
   toIdText: string,
-  { entryId, to, content }: MovingEntry,
-): Promise<FileMoveError | undefined> => {
-  if (files.signal.aborted) return "stopped";
-  const start = deps.current(fromIdText);
-  if (!start) return "unreachable";
+  entry: MovingEntry,
+): Promise<Arrival> => {
+  const { entryId, to, content } = entry;
   const from = { vaultId: bytes(16).parse(fromIdText), entryId };
   const target = { vaultId: bytes(16).parse(toIdText), entryId: to };
+  const arriving = targetEntry(deps, toIdText, to);
   const carried = new Map<string, Field>();
   /** Uploaded, and named by nothing yet */
   const open: Field[] = [];
-  const sent = { any: false };
-  const write = (as: EntryContent) => {
-    sent.any = true;
-    return writeTarget(deps, toIdText, to, as);
+  const write = async (as: EntryContent) => {
+    const refused = await arriving.write(as);
+    if (!refused) open.length = 0;
+    return refused;
   };
 
-  const build = async (): Promise<FileMoveError | undefined> => {
+  const carryAll = async (): Promise<FileMoveError | undefined> => {
     for (const field of content.fields.filter(isAttachment)) {
-      if (open.length >= OPEN_UPLOADS) {
-        const trashedAt = Math.floor(Date.now() / 1000);
-        const step = { ...arrivingWith(content, carried), trashedAt };
-        const refused = await write(step);
-        if (refused) return refused;
-        open.length = 0;
-      }
+      if (files.signal.aborted) return "stopped";
+      const refused =
+        open.length >= OPEN_UPLOADS && (await write(placeholder(content, carried.values())));
+      if (refused) return refused;
       files.onFile?.(fileLabel(field));
       const done = await files.carry(field, from, target, files.signal);
       if (files.signal.aborted) return "stopped";
@@ -162,12 +227,19 @@ export const arriveWithFiles = async (
       carried.set(field.id, done.value);
       open.push(done.value);
     }
-    const changed = await checkSource(deps, fromIdText, entryId, start);
-    return changed ?? write(arrivingWith(content, carried));
+    return undefined;
   };
-  const failed = await build();
-  if (!failed) return undefined;
+  const arrive = async (): Promise<FileMoveError | undefined> => {
+    const failed = (await carryAll()) ?? (await checkSource(deps, fromIdText, entry));
+    if (failed) return failed;
+    if (files.signal.aborted) return "stopped";
+    const whole = arrivingWith(content, carried);
+    return (await write(whole)) ?? (await arriving.check(whole));
+  };
+  const failed = await arrive();
+  const ended = failed ? undefined : await deps.end(entry);
+  if (ended && ended !== "changed") return ended;
   await files.drop(target, open).catch(() => {});
-  if (sent.any) await clearTarget(deps, toIdText, to);
-  return failed;
+  const copy = await arriving.clear();
+  return { error: failed ?? "changed", ...(copy && { copy }) };
 };

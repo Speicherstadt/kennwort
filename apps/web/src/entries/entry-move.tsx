@@ -8,7 +8,7 @@ import type { Moved } from "@kennwort/client/entries/entry-move.ts";
 import type { SaveError } from "@kennwort/client/entries/entry-store.ts";
 import type { FileMoveError } from "@kennwort/client/entries/move-files.ts";
 import { Button, Dialog, DialogFooter, m } from "@kennwort/ui";
-import { createSignal, For, onCleanup, Show } from "solid-js";
+import { createSignal, For, flush, onCleanup, Show } from "solid-js";
 import { ErrorNote } from "./entry-trash.tsx";
 import { createTarget, TargetChoice, type TargetVault } from "./target-vault.tsx";
 
@@ -46,6 +46,10 @@ export const moveAll = async (
   const all: MoveOutcome = { moved: [], notMoved: [], notDeleted: [] };
   for (const [from, inVault] of Map.groupBy(elsewhere, (entry) => entry.vault)) {
     const ids = inVault.map((entry) => entry.id);
+    if (watch?.signal.aborted) {
+      all.notMoved.push(...ids);
+      continue;
+    }
     const done = await deps.moveEntries(from, ids, to, ...(watch ? [watch] : []));
     if (!done.ok) {
       all.notMoved.push(...ids);
@@ -73,6 +77,7 @@ const FILES_LEFT: Partial<Record<FileMoveError, (titles: { titles: string }) => 
   "no-room": m.move_files_no_room,
   unreadable: m.move_files_unreadable,
   changed: m.move_files_changed,
+  "target-changed": m.move_files_target_changed,
 };
 /** A sentence for each such reason with the entries it kept, and the entries it explains */
 const filesReport = (entries: readonly ShownEntry[], { filesLeft = [] }: MoveOutcome) => {
@@ -84,10 +89,29 @@ const filesReport = (entries: readonly ShownEntry[], { filesLeft = [] }: MoveOut
   return { texts, ids: told.map((one) => one.id) };
 };
 
+/** Where to look for what a move that broke off could not take back: a sentence for each place */
+const copiesReport = (
+  entries: readonly ShownEntry[],
+  { filesLeft = [] }: MoveOutcome,
+  vault: string,
+) =>
+  [...Map.groupBy(filesLeft, (one) => one.copy?.in)].flatMap(([place, left]) => {
+    if (!place) return [];
+    const titles = titlesOf(
+      entries,
+      left.map((one) => one.id),
+    );
+    return place === "trash"
+      ? m.move_copy_trash({ vault, titles })
+      : m.move_copy_vault({ vault, titles });
+  });
+
 /** What a move that worked in part did: what is in both vaults now, and what stayed */
 const MoveReport = (props: {
   entries: ShownEntry[];
   outcome: MoveOutcome;
+  /** The target's name */
+  vault: string;
   onClose: () => void;
 }) => {
   const files = () => filesReport(props.entries, props.outcome);
@@ -101,7 +125,9 @@ const MoveReport = (props: {
         <Show when={rest().length > 0}>
           <p>{m.move_not_moved({ titles: titlesOf(props.entries, rest()) })}</p>
         </Show>
-        <For each={files().texts}>{(text) => <p>{text}</p>}</For>
+        <For each={[...files().texts, ...copiesReport(props.entries, props.outcome, props.vault)]}>
+          {(text) => <p>{text}</p>}
+        </For>
       </div>
       <DialogFooter>
         <Button variant="primary" onClick={() => props.onClose()}>
@@ -117,6 +143,8 @@ const MoveForm = (props: {
   busy: boolean;
   /** The file on its way to the target, by name */
   file: string | undefined;
+  /** Ended by the person, and not through with taking back what is there */
+  stopping: boolean;
   error: SaveError | undefined;
   onSubmit: (to: string) => void;
   onCancel: () => void;
@@ -138,10 +166,16 @@ const MoveForm = (props: {
         text={props.error === "unreachable" ? m.move_error_unreachable() : undefined}
       />
       <p role="status" class="text-[13px] text-muted-foreground wrap-anywhere empty:hidden">
-        {props.file === undefined ? "" : m.move_file_progress({ name: props.file })}
+        {props.stopping
+          ? m.move_stopping()
+          : props.file === undefined
+            ? ""
+            : m.move_file_progress({ name: props.file })}
       </p>
       <DialogFooter>
-        <Button onClick={() => props.onCancel()}>{m.ui_cancel()}</Button>
+        <Button disabled={props.stopping} onClick={() => props.onCancel()}>
+          {m.ui_cancel()}
+        </Button>
         <Button type="submit" variant="primary" disabled={props.busy || target.id() === ""}>
           {m.move_confirm()}
         </Button>
@@ -161,16 +195,36 @@ export const MoveDialog = (props: {
 }) => {
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal<SaveError>();
-  const [partly, setPartly] = createSignal<{ to: string; value: MoveOutcome }>();
+  const [partly, setPartly] = createSignal<{ to: string; value: MoveOutcome; vault: string }>();
+  const [stopping, setStopping] = createSignal(false);
   const [file, setFile] = createSignal<string>();
   const stop = new AbortController();
   const screen = { open: true };
-  // Closed or locked: files on their way end, and their entry stays where it was
+  // Gone or locked: files on their way end, and their entry stays where it was
   onCleanup(() => {
     screen.open = false;
     stop.abort();
   });
+  const [shown, setShown] = createSignal(true);
+  const cancel = () => {
+    if (file() === undefined) return props.onClose();
+    setStopping(true);
+    stop.abort();
+  };
+  /**
+   * Esc and × have closed the dialog already. With files on their way it comes back until it can
+   * say what became of them.
+   */
+  const closed = () => {
+    if (partly() || file() === undefined) return props.onClose(partly());
+    cancel();
+    setShown(false);
+    flush();
+    setShown(true);
+  };
   const submit = async (to: string) => {
+    // Read now: the vault may be gone from the list once the move ends
+    const vault = props.deps.targets().find((one) => one.idText === to)?.name ?? "";
     setBusy(true);
     setError(undefined);
     const done = await moveAll(props.deps, props.entries, to, {
@@ -180,19 +234,20 @@ export const MoveDialog = (props: {
     setBusy(false);
     setFile(undefined);
     // Ended by the person before anything moved: there is nothing to tell
-    if (done.moved.length === 0 && stop.signal.aborted)
+    const copies = done.filesLeft?.some((one) => one.copy);
+    if (done.moved.length === 0 && stop.signal.aborted && !copies)
       return screen.open ? props.onClose() : undefined;
-    const told = filesReport(props.entries, done).ids.length > 0;
+    const told = copies || filesReport(props.entries, done).ids.length > 0;
     if (done.moved.length === 0 && !told) return setError(done.error ?? "not-saved");
     const whole = done.notMoved.length === 0 && done.notDeleted.length === 0;
-    if (!whole) return setPartly({ to, value: done });
+    if (!whole) return setPartly({ to, value: done, vault });
     props.onClose({ to, value: done });
   };
   const [first] = props.entries;
   return (
     <Dialog
-      open
-      onClose={() => props.onClose(partly())}
+      open={shown()}
+      onClose={closed}
       title={
         props.entries.length === 1 && first
           ? m.move_title_one({ title: first.title })
@@ -207,9 +262,10 @@ export const MoveDialog = (props: {
             targets={targetsFor(props.entries, props.deps.targets)}
             busy={busy()}
             file={file()}
+            stopping={stopping()}
             error={error()}
             onSubmit={(to) => void submit(to)}
-            onCancel={() => (file() === undefined ? props.onClose() : stop.abort())}
+            onCancel={cancel}
           />
         }
       >
@@ -217,6 +273,7 @@ export const MoveDialog = (props: {
           <MoveReport
             entries={props.entries}
             outcome={moved().value}
+            vault={moved().vault}
             onClose={() => props.onClose(moved())}
           />
         )}
