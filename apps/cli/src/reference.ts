@@ -10,6 +10,15 @@ const SCHEME = "kennwort://";
 /** Whether the value asks to be replaced: only a reference as a whole, never one inside a text */
 export const isReference = (value: string) => value.startsWith(SCHEME);
 
+/** 16 bytes in base64url, as every vault and entry has it: the last letter carries only two bits */
+const ID = /^[A-Za-z0-9_-]{21}[AQgw]$/;
+
+/**
+ * Whether a part is meant as an ID. Then it stands for nothing else: were the vault or entry gone,
+ * one another member named like its ID would otherwise take its place unnoticed.
+ */
+export const isId = (part: string) => ID.test(part.trim());
+
 const decodedParts = (text: string) => {
   try {
     return text.split("/").map(decodeURIComponent);

@@ -1134,7 +1134,7 @@ everything before that is:
 1. The files of `--env-file` and the inherited environment are read, and the program is looked up, before
    anything is unlocked. All references are resolved before anything starts; one that is missing or
    ambiguous stops the command.
-2. stderr shows the program with its full path and, per variable, field, entry, vault and the reference
+2. stderr shows the program with its full path and arguments and, per variable, field, entry, vault and the reference
    with IDs, never a value; then `kennwort` asks once (`--yes` skips only the question).
 3. The session is signed out at the server and AK overwritten as for every command. Then `kennwort`
    **replaces itself** with the program (`execve`, no shell): the operating system discards the memory that held
@@ -1144,8 +1144,9 @@ everything before that is:
 
 | Attack | Defense |
 | --- | --- |
-| Another member names an entry so that it deceives in the question (escape sequences, a reversed reading direction, spaces that fake a further line) | Control and direction characters appear as U+FFFD, runs of spaces as one, names are cut after 60 characters; the number of values and the reference with IDs do not come from the names |
+| Another member names an entry so that it deceives in the question (escape sequences, a reversed reading direction, spaces that fake a further line) | Control and direction characters appear as U+FFFD, runs of spaces as one, names are cut after 60 characters, a reference after 200 and the arguments after 300; the number of values and the reference with IDs do not come from the names |
 | Another member renames entries or vaults, so that a reference by name leads elsewhere | Two of the same name are refused, not picked. A single one that took over the name is **not** detected: only IDs are safe, and the question shows them |
+| The vault or entry of a reference with IDs is gone (access ended, deleted), and another member names a vault or entry of their own like the ID | A part written like an ID (16 bytes in base64url) counts only as an ID; without a match nothing starts |
 | Another member changes a value that a variable hands to a program which runs it as code (`LD_PRELOAD`, `PATH`, `NODE_OPTIONS`, `BASH_ENV`, `GIT_SSH_COMMAND`, …) | A reference in such a variable is refused, whoever may edit the entry (`apps/cli/src/code-variables.ts`) |
 | A value contains NUL and would cut off the variable or end up in an error message | Refused before the question, without the value. Line breaks are allowed: a private key needs them |
 | Someone else on the computer writes the env file: other references, or `PATH` and `LD_PRELOAD` as plain text | Refused, as ssh does with its configuration, if it belongs to anyone but the user or root or if group or others may write it; checked on the open file, so that it cannot be swapped in between |
@@ -1157,7 +1158,7 @@ long as it runs (on Linux in `/proc/<pid>/environ`), and it can print them; `ken
 list of variables that run code cannot be complete: a program may treat any variable of its own that way, and
 whoever may edit an entry decides what address or option a program gets from it. Whoever may write an env file
 legitimately (a shared repository) decides with `--yes` which fields the program gets, and can set any variable
-in plain text. Windows has no `execve`; `run` refuses to work there.
+in plain text. Arguments someone types as a secret show up in the overview. Windows has no `execve`; `run` refuses to work there.
 
 **Defends against:** E-01, E-03, E-18.
 

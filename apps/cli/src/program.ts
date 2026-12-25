@@ -5,7 +5,7 @@
  * signals, terminal and stdin are the program's own.
  */
 import { accessSync, constants, statSync } from "node:fs";
-import { resolve } from "node:path";
+import { isAbsolute } from "node:path";
 
 export type Environment = Record<string, string>;
 /** Replaces this process; comes back only with the system's reason why it could not */
@@ -33,10 +33,15 @@ const isExecutable = (path: string) =>
     return true;
   });
 
+/** Joined as text: "link/.." is where the system goes up from the link's target, not from the link */
+const at = (folder: string, path: string) =>
+  isAbsolute(path) ? path : [folder, path.replace(/^(\.\/+)+/, "")].filter(Boolean).join("/");
+
 /** A name with a slash is a path; any other is looked up in PATH, the first that can be run */
 export const findProgram = (name: string, path: string | undefined, cwd: string): FoundProgram => {
   const places = name.includes("/") ? [""] : (path?.split(":") ?? []);
-  const files = name === "" ? [] : places.map((place) => resolve(cwd, place, name)).filter(isFile);
+  const paths = name === "" ? [] : places.map((place) => at(place ? at(cwd, place) : cwd, name));
+  const files = paths.filter(isFile);
   const program = files.find(isExecutable);
   if (program) return { ok: true, value: program };
   return { ok: false, error: files.length > 0 ? "program-not-executable" : "program-not-found" };

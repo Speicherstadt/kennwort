@@ -9,7 +9,7 @@ description: >-
 
 # Command line { #kommandozeile }
 
-`kennwort` brings Kennwort to the terminal: connect a computer to your account, search entries
+`kennwort` brings Kennwort to the terminal: connect a computer to your account, search entries,
 print one field of an entry, for you at the terminal or for a script, or start a program with
 fields in its environment. It unlocks with
 the same code as the web app and extension (`packages/client`) and checks everything the server
@@ -40,7 +40,7 @@ bun run --cwd apps/cli build      # dist/kennwort, one file without dependencies
 
 `get` takes an entry only by its ID (from `search`) or its whole title, ignoring
 upper and lower case and accents, and never guesses from a part. If two entries have the same name,
-`get` names both with their ID; the same goes for two fields of an entry with the same name.
+`get` names both with their ID.
 
 ### Options { #optionen }
 
@@ -60,10 +60,10 @@ For a field with one-time codes (TOTP), `get` prints the current code, never the
 | Value | Meaning |
 | --- | --- |
 | 0 | done |
-| 1 | error: wrong passphrase, server does not answer, check failed, no account connected, no terminal |
-| 2 | wrong usage: unknown command, unknown option, missing argument |
+| 1 | error: wrong passphrase, server does not answer, check failed, no account connected, no terminal; for `run` also a value with a NUL character, and Windows |
+| 2 | wrong usage: unknown command, unknown option, missing argument; for `run` also no program after `--`, an env file that is missing, wrongly written, someone else's or writable for others, no reference at all or a wrongly written one, a reference in a [variable that programs run as code](#run-schutz) |
 | 3 | not confirmed or cancelled (Ctrl-C) |
-| 4 | not found: no matches, no such entry, two with the same title, no such field; for `run` also no such vault and an empty field |
+| 4 | not found: no matches, no such entry, two with the same title, no such field; for `run` also no such vault, two vaults or fields with the same name and an empty field |
 | 126 | `run`: the program is there but cannot be executed |
 | 127 | `run`: no such program |
 
@@ -101,7 +101,7 @@ PGPASSWORD="kennwort://Office/Customer database/password"
 
 $ kennwort run --env-file app.env -- psql -U anna customers
 Passphrase:
-/usr/bin/psql gets from Kennwort (values: 1):
+/usr/bin/psql -U anna customers gets from Kennwort (values: 1):
   PGPASSWORD: “Password” of “Customer database” in “Office”
     kennwort://q83…/Jd8…/password
 Start it? [y/N] y
@@ -110,7 +110,8 @@ Start it? [y/N] y
 Before `--` come only options of `kennwort`, after it the program and its arguments. It starts without
 a shell: for variables or pipes in the command, start one yourself with single quotes, such as
 `-- sh -c 'curl -u "anna:$TOKEN" …'`. References among the arguments are not replaced, because
-everyone on the computer can read arguments in the process list.
+everyone on the computer can read arguments in the process list. The overview before the question shows the program with its
+full path and its arguments, cut after 300 characters; a secret you type there yourself ends up in it too.
 
 ### References { #verweise }
 
@@ -123,7 +124,11 @@ nowhere or fits two vaults, entries or fields, nothing starts. If there is no re
 
 **Prefer IDs.** Whoever may edit an entry or manage a vault can rename it and give its name to another
 one; a reference by name then leads there. The overview before the question shows every
-reference with IDs, ready to copy. With `--yes`, use only IDs.
+reference with IDs, ready to copy. With `--yes`, use only IDs. A vault or entry part written like an ID
+(22 characters) counts only as an ID, never as a name: if you lose access or the entry is deleted, nothing starts.
+
+The names of the usual fields depend on the [language](#sprache): `Password` in English is `Passwort` in
+German. Their IDs (`password`, `username`, `totp`, …) are the same everywhere.
 
 ### Env files { #env-dateien }
 
@@ -147,6 +152,10 @@ configuration of ssh: whoever writes it decides what the program gets.
   program reads everything after it. What you type before the question is answered may be lost.
 - **Signals and exit code** without a detour, because the program takes the place of `kennwort`: it has the same process ID,
   and `kennwort` is gone. If a signal ends it, your shell reports 128 plus its number, such as 143 for SIGTERM.
+- **No further open files:** descriptors from 3 on are closed, so `<(…)` of the shell does not work as an argument; use a file, or
+  start the shell itself through `run`.
+- **Text in UTF-8:** bytes that are not UTF-8, in arguments or in the inherited environment, arrive as `�`.
+- **A higher limit for open files:** the soft limit (`ulimit -Sn`) is raised to the hard one.
 - **Values as they are stored**, including line breaks. A value with a NUL character stops the command,
   because no variable can hold it.
 

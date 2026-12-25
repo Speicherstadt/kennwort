@@ -14,7 +14,7 @@ import type { Loaded } from "./account.ts";
 import type { Command, Options } from "./args.ts";
 import { type Device, removeDevice, writeDevice } from "./device-file.ts";
 import { describeFailure, EXIT, exitOf, type Failure } from "./failure.ts";
-import { readField, searchEntries } from "./find.ts";
+import { pickField, readField, searchEntries } from "./find.ts";
 import { entryLine, helpLines, plain, secretText } from "./output.ts";
 import { runProgram } from "./run-program.ts";
 import {
@@ -23,7 +23,7 @@ import {
   confirmed,
   entryNamed,
   failed,
-  fieldNamed,
+  fieldOf,
   opened,
   openKnown,
   type Result,
@@ -104,7 +104,7 @@ const get = async (ref: string, options: Options, deps: CliDeps): Promise<Failur
   const { entries, vaultNames } = loaded.value;
   const entry = entryNamed(entries, ref, vaultNames);
   if (!entry.ok) return entry.error;
-  const field = fieldNamed(entry.value, options.field);
+  const field = fieldOf(pickField(entry.value, options.field), options.field);
   if (!field.ok) return field.error;
   const value = readField(field.value, deps.now());
   if (!value.ok) return { code: value.error };

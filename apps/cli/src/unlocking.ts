@@ -9,7 +9,7 @@ import type { AccountError, Connection, Loaded, withAccount } from "./account.ts
 import type { Options } from "./args.ts";
 import { type Device, readDevice } from "./device-file.ts";
 import type { Failure } from "./failure.ts";
-import { findEntry, pickField } from "./find.ts";
+import { findEntry, type Picked } from "./find.ts";
 import type { Environment, Replace } from "./program.ts";
 import { type Answer, firstLine } from "./terminal.ts";
 
@@ -136,10 +136,6 @@ export const entryNamed = (
     : failed({ code: "not-found", value: ref });
 };
 
-/** The field the text names in the entry; without a text the password */
-export const fieldNamed = (entry: ShownEntry, ref: string | undefined): Result<ShownField> => {
-  const picked = pickField(entry, ref);
-  return picked.ok
-    ? picked
-    : failed({ code: picked.error, value: ref ?? "", fields: picked.fields });
-};
+/** What find.ts picked for the text, or the failure that names it */
+export const fieldOf = (picked: Picked, ref: string | undefined): Result<ShownField> =>
+  picked.ok ? picked : failed({ code: picked.error, value: ref ?? "", fields: picked.fields });

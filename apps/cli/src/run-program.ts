@@ -12,16 +12,16 @@ import type { Options } from "./args.ts";
 import { runsCode } from "./code-variables.ts";
 import { readEnvFile, type Variables } from "./env-file.ts";
 import type { Failure } from "./failure.ts";
-import { findVault, readField } from "./find.ts";
+import { findVault, pickOnly, readField } from "./find.ts";
 import { runLines } from "./output.ts";
 import { type Environment, findProgram } from "./program.ts";
-import { isReference, parseReference, type Reference } from "./reference.ts";
+import { isId, isReference, parseReference, type Reference } from "./reference.ts";
 import {
   type CliDeps,
   confirmed,
   entryNamed,
   failed,
-  fieldNamed,
+  fieldOf,
   openKnown,
   type Result,
 } from "./unlocking.ts";
@@ -90,10 +90,13 @@ const resolved = (reference: Reference, loaded: Loaded): Result<Omit<Granted, "v
         ? { code: vault.error, value: reference.vault, candidates: vault.candidates, vaultNames }
         : { code: vault.error, value: reference.vault },
     );
-  const inVault = entries.filter((entry) => entry.vault === vault.value);
+  const byId = isId(reference.entry);
+  const inVault = entries.filter(
+    (entry) => entry.vault === vault.value && (!byId || entry.id === reference.entry),
+  );
   const entry = entryNamed(inVault, reference.entry, vaultNames);
   if (!entry.ok) return entry;
-  const field = fieldNamed(entry.value, reference.field);
+  const field = fieldOf(pickOnly(entry.value, reference.field), reference.field);
   return field.ok ? { ok: true, value: { entry: entry.value, field: field.value } } : field;
 };
 
@@ -136,7 +139,12 @@ export const runProgram = async (
   if (!granted.ok) return granted.error;
   const readable = valuesOf(granted.value, deps.now());
   if (!readable.ok) return readable.error;
-  for (const line of runLines(program, granted.value, loaded.value.vaultNames)) deps.io.err(line);
+  for (const line of runLines(
+    [program, ...command.slice(1)],
+    granted.value,
+    loaded.value.vaultNames,
+  ))
+    deps.io.err(line);
   if (!options.yes) {
     const yes = await confirmed(m.cli_run_confirm(), "not-started", deps);
     if (!yes.ok) return yes.error;
