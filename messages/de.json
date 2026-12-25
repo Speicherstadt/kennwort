@@ -788,6 +788,7 @@
   ],
   "emergency_view_hint": "Die Person kann die gewählten Tresore lesen, nichts ändern. Nach einem Schlüsselwechsel erneuert dein Gerät den Zugriff beim nächsten Öffnen.",
   "emergency_full_hint": "Die Person bekommt den Schlüssel deines Kontos und kann alle deine Tresore lesen, auch deinen persönlichen.",
+  "emergency_behind": "Der Schlüssel eines Tresors hat gewechselt, und dieser Zugriff nennt auch einen Tresor, den dein Gerät gerade nicht öffnen kann. Bis es ihn wieder öffnet, bleibt der Zugriff unverändert: Was seit dem Wechsel gespeichert wurde, kann die Person nicht lesen. Bist du nicht mehr in dem Tresor, gib den Notfallzugriff neu.",
   "emergency_give": "Notfallzugriff geben",
   "emergency_given_title": "Von dir gegeben",
   "emergency_received_title": "Für dich",

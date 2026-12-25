@@ -2708,7 +2708,11 @@ they sign every opening as an event `emergency-access` into the audit log.
 
 **After a key change** (P-11), after every load of the vaults the grantor's client renews
 every View grant that carries an older VKₑ, with the current keys and the same
-terms (`renewGrants`). Like every new grant this ends a running request: the
+terms (`renewGrants`). A vault falls out of the grant only if its log ends with a manager's signed
+deletion. If the client does not have one of the named vaults open for any other reason, it leaves the grant
+as it is and says so on the page (`waitsForVault`): a server that leaves out a vault for a moment would otherwise
+take it from the person for good. After the grantor was removed from a vault it looks the same to their
+client, because the server gives the log to members only; they then give the access anew. Like every new grant this ends a running request: the
 grantor is evidently there and can release a new request at once. Until then
 emergency access opens only what was written before the change. If the grantor or the person leaves the
 company, the server deletes grant and revocation, likewise if one of the two renews their

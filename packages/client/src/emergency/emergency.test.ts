@@ -10,7 +10,7 @@ import { anna, jonas, root, sandra } from "@kennwort/core/testing";
 import { rootFingerprint } from "@kennwort/crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { saveState } from "../session/state-sync.ts";
-import type { Vault } from "../vaults/vaults.ts";
+import type { Gone, Vault } from "../vaults/vaults.ts";
 import {
   accountKeyOf,
   DAY,
@@ -31,6 +31,7 @@ import {
   renewGrants,
   requestAccess,
   revoke,
+  waitsForVault,
 } from "./emergency.ts";
 
 // K-307 part d (P-14): Jonas names Sandra for emergency access to Büro (the server in memory lies
@@ -153,7 +154,7 @@ describe("emergency access on the client (P-14)", () => {
 });
 
 describe("renewing after a key rotation (P-11)", () => {
-  const held = (...vaults: Pick<Vault, "ring">[]) => ({ vaults: vaults as Vault[], refused: [] });
+  const held = (...vaults: Pick<Vault, "ring">[]) => ({ vaults: vaults as Vault[], deleted: [] });
 
   it("makes a view grant anew with the current key, under the same terms", async () => {
     const s = server();
@@ -172,7 +173,7 @@ describe("renewing after a key rotation (P-11)", () => {
     expect(renewed?.waitSeconds).toBe(made.grant.waitSeconds);
   });
 
-  it("renews with the vaults still held once one it names is gone, not while one is closed", async () => {
+  it("renews without a vault only once a manager's signed entry deleted it (#323)", async () => {
     const s = server();
     const opened = openedAs(jonas);
     const loaded = await load(s.api, sessionOf(opened));
@@ -185,10 +186,15 @@ describe("renewing after a key rotation (P-11)", () => {
     if (!made) throw new Error("no grant");
     const given = [listedOf(made)];
     const rotated = held({ ring: { ...ring, epoch: 1, vaultKey: new Uint8Array(32).fill(0x66) } });
-    const closed = [{ idText: encodeBytes(site.vaultId), error: "key-withheld" }];
-    await renewGrants(s.api, opened, trust, given, { ...rotated, refused: closed });
+    // Not served, or served and refused: the grant waits, or Sandra would lose the vault for good
+    expect(await renewGrants(s.api, opened, trust, given, rotated)).toBe(0);
     expect(s.served.grants).toHaveLength(1);
-    await renewGrants(s.api, opened, trust, given, rotated);
+    expect(waitsForVault(made.grant, rotated)).toBe(true);
+    const gone = { ...rotated, deleted: [{ idText: encodeBytes(site.vaultId) } as Gone] };
+    expect(waitsForVault(made.grant, gone)).toBe(false);
+    // Nothing to renew while the keys are the same
+    expect(waitsForVault(made.grant, held({ ring }))).toBe(false);
+    expect(await renewGrants(s.api, opened, trust, given, gone)).toBe(1);
     expect(s.served.grants).toHaveLength(2);
     const renewed = s.served.grants.at(-1)?.grant;
     expect(renewed?.items.map((i) => [encodeBytes(i.vaultId), i.epoch])).toEqual([

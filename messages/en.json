@@ -788,6 +788,7 @@
   ],
   "emergency_view_hint": "The person can read the chosen vaults and change nothing. After a key change your device renews the access the next time it opens.",
   "emergency_full_hint": "The person gets your account's key and can read all your vaults, your personal one too.",
+  "emergency_behind": "The key of a vault has changed, and this access also names a vault your device cannot open right now. Until it can, the access stays as it is: the person cannot read what was saved since the change. If you are no longer in that vault, give the emergency access again.",
   "emergency_give": "Give emergency access",
   "emergency_given_title": "Given by you",
   "emergency_received_title": "For you",
