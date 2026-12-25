@@ -51,6 +51,26 @@ describe("search over everything", () => {
       expect(matchesSearch(entry, text), text).toBe(true);
   });
 
+  // #325: "telekom büro" and "büro telekom" are the same search
+  it("finds an entry by several words in any order and from different fields, each a part of one", () => {
+    for (const text of ["büro wlan", "wlan  BÜRO", "nachbar router wlan", "werkst\thaupt"])
+      expect(matchesSearch(entry, text), text).toBe(true);
+  });
+
+  it("does not find an entry that has only some of the words, nor a word across two fields", () => {
+    for (const text of ["wlan keller", "büro Heizung", "büroweber"])
+      expect(matchesSearch(entry, text), text).toBe(false);
+  });
+
+  it("searches the kind of an entry in the language of now", () => {
+    expect(matchesSearch({ ...entry, title: "x", type: "note" }, "notiz")).toBe(true);
+    const note = { ...entry, title: "x", type: "note" as const };
+    expect(matchesSearch(note, "notiz")).toBe(true);
+    setLocale("en", { reload: false });
+    expect(matchesSearch(note, "notiz")).toBe(false);
+    expect(matchesSearch(note, "note")).toBe(true);
+  });
+
   it("never finds an entry by an attached file's key, whatever kind the field claims (P-29)", () => {
     const { fields } = entry;
     const key = {

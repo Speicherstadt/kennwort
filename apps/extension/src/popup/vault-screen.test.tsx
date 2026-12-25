@@ -176,6 +176,20 @@ describe("the open popup", () => {
     expect(sections(root).map((s) => s.entries)).toEqual([[]]);
   });
 
+  // #325
+  it("says what it did not find, and leads from the favorites to the hits in all entries", async () => {
+    const { root } = await show(undefined);
+    search(root, "gibt es nicht");
+    expect(root.textContent).toContain("Nichts gefunden für „gibt es nicht“.");
+    expect(button(root, "1 Treffer in allen Einträgen")).toBeUndefined();
+    button(root, texts.de.favorites).click();
+    search(root, "test BANK");
+    expect(sections(root).map((s) => s.entries)).toEqual([[]]);
+    button(root, "1 Treffer in allen Einträgen").click();
+    flush();
+    expect(sections(root).map((s) => s.entries)).toEqual([["Bank"]]);
+  });
+
   it("filters the favorites", async () => {
     const { root } = await show("bank.test");
     button(root, texts.de.favorites).click();

@@ -9,6 +9,7 @@ import type { ShownEntry } from "@kennwort/client/entries/entries.ts";
 import { entryMark } from "@kennwort/client/entries/entry-icon.ts";
 import { copyText, Icon, IconButton, Mark, m, type Toasts } from "@kennwort/ui";
 import { Clock, type IconNode, KeyRound, Star, User } from "@kennwort/ui/icons";
+import type { JSX } from "@solidjs/web";
 import { createUniqueId, For, Show } from "solid-js";
 import { CodeLine } from "../totp/code-line.tsx";
 import { codeOf, hasCode } from "../totp/entry-code.ts";
@@ -95,11 +96,18 @@ const EntryRow = (props: { entry: ShownEntry; toasts: Toasts; codes: Codes }) =>
   </li>
 );
 
-/** A titled group of entries, or a line that says why there are none */
+/** The line of a group that has no entries */
+export const NoEntries = (props: { text: string }) => (
+  <p class="mx-2 rounded-lg border border-dashed border-border px-3 py-4 text-center text-xs text-muted-foreground">
+    {props.text}
+  </p>
+);
+
+/** A titled group of entries, or what says why there are none */
 export const EntrySection = (props: {
   title: string;
   entries: readonly ShownEntry[];
-  empty: string;
+  empty: JSX.Element;
   toasts: Toasts;
   codes: Codes;
 }) => {
@@ -112,14 +120,7 @@ export const EntrySection = (props: {
       >
         {props.title}
       </h2>
-      <Show
-        when={props.entries.length > 0}
-        fallback={
-          <p class="mx-2 rounded-lg border border-dashed border-border px-3 py-4 text-center text-xs text-muted-foreground">
-            {props.empty}
-          </p>
-        }
-      >
+      <Show when={props.entries.length > 0} fallback={props.empty}>
         <ul class="grid gap-0.5">
           <For each={props.entries}>
             {(entry) => <EntryRow entry={entry} toasts={props.toasts} codes={props.codes} />}

@@ -173,7 +173,9 @@ zwei Spalten: Mitglieder mit der Liste links und den Firmen-Regeln rechts (ab `x
 der Liste links und den Push-Einstellungen rechts (ab `lg`). Kopf jeder Seite: Titel, darunter ein Satz in
 `--muted-foreground` (`introClass`). Ein Abschnitt ist ein Panel (`panelClass`, `panelTitleClass`):
 Rahmen, Radius 12 px, 16–20 px innen, Titel 14 px halbfett. Leere Listen stehen in einem gestrichelten
-Rahmen statt als loser Satz.
+Rahmen statt als loser Satz. Findet eine Suche nichts, steht dort „Nichts gefunden für „…““ und, wenn
+der Filter oder Tresor Treffer verdeckt, der Knopf „N Treffer in allen Einträgen“ (`NothingFound`, auch im
+Popup).
 
 **Sicherheit** (`reading`): oben „Zu ändern“, darunter der Monatsbericht und die Prüfung gegen Datenlecks. Die
 Zahlen sind Filter-Chips als Umschalter („Alle · 7“, dann je Grund), genau einer ist an; „Alle“ oder ein zweiter

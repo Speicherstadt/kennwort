@@ -27,8 +27,9 @@ import { CopyList } from "./entry-copy.tsx";
 import { createPortions } from "./entry-portions.ts";
 import { createRows } from "./entry-rows.tsx";
 import { type Bulk, SelectList, SelectToggle, selectable } from "./entry-select.tsx";
-import { FirstSteps, WaitingNotice } from "./first-start.tsx";
+import { WaitingNotice } from "./first-start.tsx";
 import { Link } from "./link.tsx";
+import { ListEmpty } from "./list-empty.tsx";
 import { membersOf, type ShownVault, VaultAccess } from "./vault-access.tsx";
 
 /** A loaded vault as sidebar and phone name it; `members` counts its people where the app loaded its log */
@@ -144,24 +145,6 @@ const Filters = (props: {
     </For>
     <VaultChoice nav={props.nav} filter={props.filter} vaults={props.vaults} />
   </nav>
-);
-
-/** An empty list: an owner's first steps while there is no entry at all (#179), else „Keine Einträge“ */
-const ListEmpty = (props: {
-  nav: Navigation;
-  firstSteps: boolean;
-  onNew?: (() => void) | undefined;
-}) => (
-  <Show
-    when={props.firstSteps}
-    fallback={
-      <p class="m-2 rounded-xl border border-dashed border-border px-4 py-10 text-center text-[13px] text-muted-foreground">
-        {m.list_empty()}
-      </p>
-    }
-  >
-    <FirstSteps nav={props.nav} onNew={props.onNew} />
-  </Show>
 );
 
 /** The entries to open or, while choosing several (issue 176), to tick */
@@ -342,6 +325,10 @@ export const EntryList = (props: {
             <ListEmpty
               nav={props.nav}
               firstSteps={props.firstSteps === true && all().length === 0}
+              search={search().trim()}
+              inAll={
+                filter().kind === "all" ? 0 : shownEntries(all(), { kind: "all" }, search()).length
+              }
               onNew={props.onNew}
             />
           }
