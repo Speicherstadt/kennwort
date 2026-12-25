@@ -40,6 +40,11 @@ export const UnlockPage = (props: {
   // A link from the kit names an account, which may not be the one this device knows
   // Or the person says it is another one, as after someone else unlocked here (P-12)
   const [other, setOther] = createSignal(false);
+  const choose = (another: boolean) => {
+    setError(undefined);
+    setPassphrase("");
+    setOther(another);
+  };
   const known = () => !props.link && !other() && props.session.device() !== undefined;
   // Names only the fields on the screen (#192). Behind the passphrase alone the Secret Key this
   // device remembers can also be the reason, once another device renewed the keys
@@ -104,6 +109,7 @@ export const UnlockPage = (props: {
         <Input
           label={m.passphrase()}
           type="password"
+          value={passphrase()}
           autocomplete="current-password"
           onInput={(event) => setPassphrase(event.currentTarget.value)}
         />
@@ -116,8 +122,13 @@ export const UnlockPage = (props: {
           {m.unlock_forgot()}
         </Button>
         <Show when={known()}>
-          <Button variant="ghost" onClick={() => setOther(true)}>
+          <Button variant="ghost" onClick={() => choose(true)}>
             {m.unlock_other()}
+          </Button>
+        </Show>
+        <Show when={other()}>
+          <Button variant="ghost" onClick={() => choose(false)}>
+            {m.unlock_remembered()}
           </Button>
         </Show>
         <Button variant="ghost" onClick={() => props.nav.go("/recover-company")}>

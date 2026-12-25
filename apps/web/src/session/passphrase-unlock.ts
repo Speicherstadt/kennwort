@@ -11,7 +11,7 @@ import type { DeviceMemory } from "./device-memory.ts";
 import { keepAccount, unlockFromCopy, withKeptState } from "./offline-unlock.ts";
 import type { PasskeyUnlock } from "./passkey.ts";
 import type { Opened, Outcome, SessionDeps } from "./session.ts";
-import { waitingFor, withWaiting } from "./waiting-key.ts";
+import { withWaiting } from "./waiting-key.ts";
 
 type Unlock = { opened: Opened; stored?: Stored };
 
@@ -85,7 +85,11 @@ export const unlockWith = (
     const id = bytes(16).safeParse(accountIdText ?? known?.accountId);
     if (!key || !id.success) return { ok: false, error: "wrong-passphrase" };
     const idText = encodeBytes(id.data);
-    const derive = withWaiting(waitingFor(storage, idText), deps.derive);
+    // The person may type the Secret Key of the old kit: the one that opened is remembered
+    const used = { key };
+    const derive = withWaiting(memory.newKeysOf(idText), deps.derive, (took) => {
+      used.key = took;
+    });
     const result = await signInAndUnlock({ ...deps, derive }, id.data, passphrase, key);
     // Renewed meanwhile (renewed.ts): the key used here is the old one and must not come back
     const after = readDevice(storage);
@@ -94,7 +98,7 @@ export const unlockWith = (
       return unlock(passphrase, after.secretKey, after.accountId);
     }
     if (!result.ok) return result;
-    finish(result.value, key);
+    finish(result.value, used.key);
     return { ok: true, value: true };
   };
   return unlock;

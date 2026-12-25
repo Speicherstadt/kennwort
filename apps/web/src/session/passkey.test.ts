@@ -83,7 +83,7 @@ const setUp = (
     {
       opened: () => undefined,
       open: (value) => void opens.push(value),
-      notTaken: () => {},
+      settle: () => false,
       updateState: async () => ({ ok: false, error: "unreachable" }),
       device: () => (known ? { accountId: known, secretKey: new Uint8Array(16) } : undefined),
     },
@@ -129,7 +129,7 @@ describe("the passkey this device unlocks with (K-707)", () => {
       {
         opened: () => undefined,
         open: () => {},
-        notTaken: () => {},
+        settle: () => false,
         updateState: async () => ({ ok: false, error: "unreachable" }),
         device: () => ({ accountId: device.accountId, secretKey: new Uint8Array(16) }),
       },

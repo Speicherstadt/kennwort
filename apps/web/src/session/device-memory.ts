@@ -9,9 +9,9 @@ import type { CutShort } from "./cut-short.ts";
 import {
   type DeviceAccount,
   forgetDevice,
-  isKitMissing,
   readDevice,
   rememberDevice,
+  renewedSalt,
   sameDevice,
 } from "./device.ts";
 import type { SessionDeps } from "./session.ts";
@@ -19,11 +19,51 @@ import {
   addWaiting,
   dropWaiting,
   giveBack,
+  newKeysOf,
+  setAside,
   UNDER_WAY_MS,
   waitingFor,
   waitingWith,
   withWaiting,
 } from "./waiting-key.ts";
+
+/** What the session offers the page that renews keys, and signing out */
+const forRenewal = (
+  storage: SessionDeps["storage"],
+  now: () => number,
+  device: () => DeviceAccount | undefined,
+) => ({
+  /** For one renewal: where the new Secret Key waits, and which one a salt belongs to */
+  renewal: (accountId: Uint8Array, known: Uint8Array, derive?: Derive) => {
+    const id = encodeBytes(accountId);
+    return {
+      keep: (made: NewSecretKey) =>
+        addWaiting(storage, {
+          accountId: id,
+          secretKey: made.secretKey,
+          salt: made.accountSalt,
+          known,
+          at: now(),
+        }),
+      derive: withWaiting(waitingFor(storage, id), derive),
+    };
+  },
+  /** Whether a renewal may have made a new recovery kit that nobody saved yet */
+  kitMissing: () => {
+    const id = device()?.accountId;
+    return (
+      id !== undefined &&
+      (waitingFor(storage, id).length > 0 || renewedSalt(storage, id) !== undefined)
+    );
+  },
+  kitSaved: () => {
+    const saved = readDevice(storage);
+    const id = bytes(16).safeParse(saved?.accountId);
+    // Another tab may have opened another account, whose kit this is not
+    if (saved && id.success && saved.accountId === device()?.accountId)
+      rememberDevice(storage, id.data, saved.secretKey);
+  },
+});
 
 export const deviceMemory = (
   { storage, copy, now = Date.now }: SessionDeps,
@@ -35,17 +75,26 @@ export const deviceMemory = (
   giveBack(storage, now());
   const [device, setDevice] = createSignal<DeviceAccount | undefined>(readDevice(storage));
   const read = () => void setDevice(readDevice(storage));
-  /** The copy of another account goes first */
-  const keep = (accountId: Uint8Array, secretKey: Uint8Array, kitMissing: boolean) => {
-    rememberDevice(storage, accountId, secretKey, kitMissing);
-    read();
-    void copy?.useAccount(encodeBytes(accountId));
+  const remembersOther = (accountId: string) => {
+    const stored = readDevice(storage);
+    return stored !== undefined && stored.accountId !== accountId;
+  };
+  /**
+   * The copy of another account goes first. If the storage cannot take this account, or not the
+   * Secret Key of the one it would replace (setAside), it is open but not remembered: `device` is
+   * then undefined until the lock
+   */
+  const keep = (accountId: Uint8Array, secretKey: Uint8Array, kitMissing?: Uint8Array) => {
+    const id = encodeBytes(accountId);
+    if (setAside(storage, id, now())) rememberDevice(storage, accountId, secretKey, kitMissing);
+    setDevice(remembersOther(id) ? undefined : readDevice(storage));
+    void copy?.useAccount(id);
   };
   /**
    * The Secret Key that counts: none waits any more, once the storage has this one. `kitMissing`:
-   * it is a renewed one and nobody saved the new recovery kit yet
+   * it is a renewed one with this salt, and nobody saved the new recovery kit yet
    */
-  const remember = (accountId: Uint8Array, secretKey: Uint8Array, kitMissing = false) => {
+  const remember = (accountId: Uint8Array, secretKey: Uint8Array, kitMissing?: Uint8Array) => {
     keep(accountId, secretKey, kitMissing);
     const id = encodeBytes(accountId);
     if (sameDevice(readDevice(storage), { accountId: id, secretKey })) dropWaiting(storage, id);
@@ -59,48 +108,46 @@ export const deviceMemory = (
     dropWaiting(storage, accountId, (w) => now() - w.at < UNDER_WAY_MS);
     onCut(accountId);
   };
-  /** What the session offers the page that renews keys, and signing out */
-  const forRenewal = {
-    /** For one renewal: where the new Secret Key waits, and which one a salt belongs to */
-    renewal: (accountId: Uint8Array, known: Uint8Array, derive?: Derive) => {
-      const id = encodeBytes(accountId);
-      return {
-        keep: (made: NewSecretKey) =>
-          addWaiting(storage, {
-            accountId: id,
-            secretKey: made.secretKey,
-            salt: made.accountSalt,
-            known,
-            at: now(),
-          }),
-        derive: withWaiting(waitingFor(storage, id), derive),
-      };
-    },
-    /** Whether a renewal may have made a new recovery kit that nobody saved yet */
-    kitMissing: () => {
-      const id = device()?.accountId;
-      return id !== undefined && (waits(id) || isKitMissing(storage, id));
-    },
-    kitSaved: () => {
-      const saved = readDevice(storage);
-      const id = bytes(16).safeParse(saved?.accountId);
-      if (saved && id.success) rememberDevice(storage, id.data, saved.secretKey);
-    },
+  /** The server gave out these ciphertexts: true if a waiting Secret Key belongs to them */
+  const settle = (accountId: Uint8Array, stored: Stored) => {
+    const id = encodeBytes(accountId);
+    const taken = waitingWith(waitingFor(storage, id), stored.accountSalt);
+    if (!taken) {
+      notTaken(id);
+      return false;
+    }
+    remember(accountId, taken.secretKey, stored.accountSalt);
+    onCut(id);
+    return true;
   };
   return {
     device,
-    forRenewal,
+    forRenewal: forRenewal(storage, now, device),
     read,
     remember,
-    notTaken,
+    settle,
+    remembersOther,
     /** False once this device was signed out: then it keeps nothing of the account any more */
     knows,
-    /** This device is signed out, or the account deleted: all of it goes, the waiting keys too */
+    /**
+     * This device is signed out, or the account deleted: all of it goes, the waiting keys too.
+     * Another account the device remembers by now, opened in another tab, stays: then false
+     */
     signOut: () => {
       const id = device()?.accountId;
       if (id) dropWaiting(storage, id);
       if (id) cutShort.clear(id);
-      forgetDevice(storage);
+      const stored = readDevice(storage);
+      const own = stored === undefined || stored.accountId === id;
+      if (own) forgetDevice(storage);
+      return own;
+    },
+    /** A new passphrase comes with a new salt, for the same Secret Key */
+    newSalt: (accountId: Uint8Array, salt: Uint8Array) => {
+      const id = encodeBytes(accountId);
+      const stored = readDevice(storage);
+      if (stored && renewedSalt(storage, id))
+        rememberDevice(storage, accountId, stored.secretKey, salt);
     },
     /** What the storage holds now: another tab may have renewed the keys since this one opened */
     current: () => {
@@ -127,17 +174,13 @@ export const deviceMemory = (
      * counts. The offline copy shows nothing about the server: then every key stays
      */
     unlocked: (accountId: Uint8Array, secretKey: Uint8Array, stored: Stored | undefined) => {
-      const id = encodeBytes(accountId);
-      const taken = stored && waitingWith(waitingFor(storage, id), stored.accountSalt);
-      if (taken) {
-        remember(accountId, taken.secretKey, true);
-        onCut(id);
-      } else {
-        keep(accountId, secretKey, isKitMissing(storage, id));
-        if (stored) notTaken(id);
-      }
-      return taken !== undefined;
+      const salt = renewedSalt(storage, encodeBytes(accountId));
+      const waited = stored !== undefined && settle(accountId, stored);
+      if (!waited) keep(accountId, secretKey, salt && (stored?.accountSalt ?? salt));
+      return waited;
     },
+    /** The account's Secret Keys that its old recovery kit does not have (waiting-key.ts) */
+    newKeysOf: (accountId: string) => newKeysOf(storage, accountId),
   };
 };
 

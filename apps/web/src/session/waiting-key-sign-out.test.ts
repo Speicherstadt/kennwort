@@ -137,6 +137,26 @@ describe("other ways in after a renewal", () => {
     await unlocksAgain(own, key);
   });
 
+  it("a passkey made with the new keys keeps the only Secret Key there is", async () => {
+    const { d, session, opened, gate } = await slowPasskey();
+    const passkey = d.storage.getItem("kennwort-passkey") as string;
+    const { newSecretKey, next } = await d.renew(() => {});
+    const stored = await d.base.keys("signed-in-0");
+    const renewed = { ...opened, accountKey: next.accountKey.slice(), keyBlock: next.keyBlock };
+    d.session.lock();
+    expect((await d.session.setUp("richtiger-code", OTHER)).ok).toBe(true);
+    d.session.forget();
+    d.storage.setItem("kennwort-passkey", passkey);
+    d.clock.now += UNDER_WAY_MS;
+    session.lock();
+    const tab = d.tab();
+    d.pass.unlock = async () => ({ ok: true, value: { opened: renewed, stored } });
+    gate.open();
+    expect(await tab.passkey.unlock()).toEqual({ ok: true, value: true });
+    expect(keyOf(d)).toEqual(newSecretKey);
+    expect(tab.kitMissing()).toBe(true);
+  });
+
   it("nor does it drop the new Secret Key when the renewal's answer was lost", async () => {
     const { d, session, gate } = await slowPasskey();
     const unlocking = session.passkey.unlock();

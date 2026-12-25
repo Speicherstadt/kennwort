@@ -3,7 +3,6 @@
  * rest only with an unlocked account, else the unlock screen, or the welcome on a new device (K-303).
  * Another language renders everything anew instead of reloading the page, which would lock it.
  */
-
 import type { LoginInput, ShownEntry } from "@kennwort/client/entries/entries.ts";
 import type { LinkApi } from "@kennwort/client/session/links-api.ts";
 import { exitReport } from "@kennwort/core";
@@ -13,6 +12,7 @@ import { QueryClientProvider } from "@tanstack/solid-query";
 import { createMemo, createSignal, Match, onSettled, Show, Switch, untrack } from "solid-js";
 import { AddDevicePage } from "./account/add-device-page.tsx";
 import { InvitePage } from "./account/invite-page.tsx";
+import { NotRemembered } from "./account/not-remembered.tsx";
 import { PairPage } from "./account/pair-page.tsx";
 import { PassphrasePage } from "./account/passphrase-page.tsx";
 import { RecoverCompanyPage } from "./account/recover-company-page.tsx";
@@ -189,6 +189,7 @@ const OpenedFrame = (props: {
       {actions.dialogs()}
       <RotationNotice vaults={shownVaults()} />
       {entries.cutSaveNotice()}
+      <NotRemembered session={props.session} />
       <EmergencyNotice api={props.api} session={props.session} nav={props.nav} />
       {notifications.live(entries.pullVault)}
       {props.autofill?.({ entries: allEntries, onSave: inPane(props.nav, entries.startNewLogin) })}

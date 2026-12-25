@@ -12,7 +12,7 @@ import {
   parseSecretKey,
   passphraseKeys,
 } from "@kennwort/crypto";
-import { type DeviceStorage, readDevice, rememberDevice } from "./device.ts";
+import { type DeviceStorage, readDevice, rememberDevice, renewedSalt } from "./device.ts";
 
 export type WaitingKey = {
   accountId: string;
@@ -24,6 +24,9 @@ export type WaitingKey = {
   /** When it was put here, in milliseconds */
   at: number;
 };
+
+/** A Secret Key with the salt that names it */
+type NewKey = Pick<WaitingKey, "secretKey" | "salt">;
 
 const KEY = "kennwort-device-waiting";
 /** So long a request may still reach the server after the device gave up on it */
@@ -94,14 +97,49 @@ export const dropWaiting = (
 };
 
 /** The waiting key that belongs to this salt, if one does */
-export const waitingWith = (waiting: readonly WaitingKey[], salt: Uint8Array) =>
+export const waitingWith = <T extends NewKey>(waiting: readonly T[], salt: Uint8Array) =>
   waiting.find((w) => constantTimeEqual(w.salt, salt));
 
-/** Derives with the waiting Secret Key where the server names its salt, else with the given one */
+/**
+ * The new Secret Keys this device has for the account while its person has only the old recovery
+ * kit: the waiting ones, and the remembered one until the new kit is saved
+ */
+export const newKeysOf = (storage: DeviceStorage | undefined, accountId: string): NewKey[] => {
+  const salt = renewedSalt(storage, accountId);
+  const device = readDevice(storage);
+  return [
+    ...waitingFor(storage, accountId),
+    ...(salt && device ? [{ secretKey: device.secretKey, salt }] : []),
+  ];
+};
+
+/**
+ * Derives with the new Secret Key where the server names its salt, else with the given one, and
+ * says which one it took
+ */
 export const withWaiting =
-  (waiting: readonly WaitingKey[], derive: Derive = passphraseKeys): Derive =>
-  (passphrase, salt, secretKey, accountId) =>
-    derive(passphrase, salt, waitingWith(waiting, salt)?.secretKey ?? secretKey, accountId);
+  (
+    waiting: readonly NewKey[],
+    derive: Derive = passphraseKeys,
+    took: (secretKey: Uint8Array) => void = () => {},
+  ): Derive =>
+  (passphrase, salt, secretKey, accountId) => {
+    const key = waitingWith(waiting, salt)?.secretKey ?? secretKey;
+    took(key);
+    return derive(passphrase, salt, key, accountId);
+  };
+
+/**
+ * Another account is about to be remembered instead of this device's. While the new recovery kit of
+ * the one here is not saved, its Secret Key exists nowhere else: it goes to the waiting ones first.
+ * False if the storage does not take it; then the account here must stay
+ */
+export const setAside = (storage: DeviceStorage | undefined, next: string, now: number) => {
+  const device = readDevice(storage);
+  const salt = device && renewedSalt(storage, device.accountId);
+  if (!salt || device.accountId === next) return true;
+  return addWaiting(storage, { ...device, salt, known: device.secretKey, at: now });
+};
 
 /**
  * Another account was opened on this device while a new Secret Key waited. The remembered account is

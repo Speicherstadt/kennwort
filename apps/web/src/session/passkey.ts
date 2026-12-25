@@ -18,7 +18,7 @@ import {
   type WebAuthn,
 } from "@kennwort/client/session/passkey-unlock.ts";
 import type { StateDeps } from "@kennwort/client/session/state-sync.ts";
-import { activeSalt, bytes } from "@kennwort/core";
+import { activeSalt, bytes, type Stored } from "@kennwort/core";
 import { createSignal } from "solid-js";
 import { type DeviceAccount, readDevice, sameDevice } from "./device.ts";
 import { type AccountCopy, keepAccount, withKeptState } from "./offline-unlock.ts";
@@ -81,8 +81,8 @@ type Parts = {
   open: (value: Opened) => void;
   updateState: UpdateState;
   device: () => DeviceAccount | undefined;
-  /** The server gave out the old keys: a new Secret Key that waits was not taken (waiting-key.ts) */
-  notTaken: (accountId: string) => void;
+  /** The server's salt says whether it took a new Secret Key that waits (waiting-key.ts) */
+  settle: (accountId: Uint8Array, stored: Stored) => boolean;
 };
 
 const realFlows = {
@@ -160,7 +160,7 @@ export const createPasskeyUnlock = (deps: PasskeySessionDeps, parts: Parts) => {
         closeAccount(merged);
         return { ok: false as const, error: "passkey-removed" as PasskeyError };
       }
-      parts.notTaken(passkey.accountId);
+      parts.settle(accountId, stored);
       parts.open(merged);
       void keepAccount(deps.copy, stored, merged);
       return { ok: true as const, value: true as const };

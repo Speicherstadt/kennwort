@@ -2397,11 +2397,16 @@ other devices out; unlike there, here the old key does not vouch for the new bun
    keys, so the device still remembers the new Secret Key and writes the offline copy anew. The passphrase
    unlocks as before, and the page then says that the new kit was not shown.
    **Another account on the device:** it stays the remembered one, and the copy is its own; the new Secret Key
-   waits for up to 30 days. The account ID and the Secret Key from the old kit lead in with the passphrase, because
-   the salt picks the waiting key. Only a device that remembers no account any more gets the waiting one back.
+   waits for up to 30 days. The same holds if the other account is opened only after the renewal: until someone
+   confirms saving the new kit, the device keeps the salt with the remembered Secret Key and puts both with the
+   waiting ones before it remembers another account (`setAside`). If the storage does not take that, the other
+   account opens without being remembered, and the app says so. The account ID, the passphrase and the Secret Key
+   from the old kit lead in, because the salt picks the new key. Only a device that remembers no account any more
+   gets the waiting one back. A tab that still shows the earlier account neither replaces nor signs out the one
+   another tab opened since.
    **Signing out this device** deletes everything of the account, the waiting key too, and an answer that comes
    later is not stored. While a key waits or nobody has confirmed saving the new kit (`kitMissing` in
-   `kennwort-device`), the app asks first, because the account may be lost with it. Deleting the account
+   `kennwort-device`, the account's salt), the app asks first, because the account may be lost with it. Deleting the account
    deletes the same without asking.
 4. **New certificate** (`certifyRenewed` in `packages/core/src/membership/members.ts`): the
    member list shows the account as “New keys” (status `renewed`: no certificate, but an

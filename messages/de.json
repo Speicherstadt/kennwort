@@ -123,6 +123,8 @@
   "unlock_secret_key": "Geräteschlüssel (Secret Key)",
   "unlock_account": "Konto-ID",
   "unlock_other": "Anderes Konto",
+  "unlock_remembered": "Zurück zum gemerkten Konto",
+  "unlock_not_remembered": "Dieses Gerät konnte sich dein Konto nicht merken, weil ihm Speicherplatz fehlt. Zum nächsten Entsperren brauchst du wieder die Konto-ID und den Geräteschlüssel (Secret Key) von deinem Notfall-Blatt.",
   "lock": "Sperren",
   "error_wrong_code": "Der Einrichtungs-Code stimmt nicht.",
   "error_invalid_invitation": "Diese Einladung gilt nicht mehr.",

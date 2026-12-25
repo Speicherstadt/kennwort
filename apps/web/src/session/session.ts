@@ -27,7 +27,7 @@ import {
   withKeptState,
   withServedState,
 } from "./offline-unlock.ts";
-import { createPasskeyUnlock, type PasskeyPlatform } from "./passkey.ts";
+import { createPasskeyUnlock, type PasskeyPlatform, type PasskeyUnlock } from "./passkey.ts";
 import { unlockWith } from "./passphrase-unlock.ts";
 import { recoverAccount } from "./recover.ts";
 import { openRenewed } from "./renewed.ts";
@@ -141,6 +141,29 @@ const accountsInMemory = (
   return { ...lock, updateState, companies, reconnect: again, biometric, told };
 };
 
+/**
+ * This device signed out (K-303, device list): locked, it no longer knows the account, and its
+ * offline copy is gone (K-308 part b)
+ */
+const signOutWith =
+  (
+    { copy }: SessionDeps,
+    memory: DeviceMemory,
+    { lock, biometric }: Pick<ReturnType<typeof accountsInMemory>, "lock" | "biometric">,
+    passkey: Pick<PasskeyUnlock, "forget">,
+  ) =>
+  () => {
+    // Open but not remembered, as another account is: the copy is this one's all the same
+    const notRemembered = memory.device() === undefined;
+    const own = memory.signOut();
+    lock();
+    // Another tab opened another account since: what the device keeps is that one's
+    if (own || notRemembered) void copy?.forget();
+    if (!own) return;
+    passkey.forget();
+    void biometric?.end();
+  };
+
 export const createSession = (deps: SessionDeps) => {
   const cutShort = createCutShort();
   const memory = deviceMemory(deps, cutShort);
@@ -239,21 +262,12 @@ export const createSession = (deps: SessionDeps) => {
     /** After a new passphrase (issue #185): fingerprint or face are turned on again on purpose */
     passphraseChanged: (done: Parameters<typeof changes.passphraseChanged>[0]) => {
       void biometric?.end("passphrase-changed");
+      memory.newSalt(done.opened.accountId, done.stored.accountSalt);
       return changes.passphraseChanged(done);
     },
     /** Several companies in one account (K-605): the home's, the further ones and the switch */
     companies,
-    /**
-     * This device signed out (K-303, device list): locked, it no longer knows the account, and its
-     * offline copy is gone (K-308 part b)
-     */
-    forget: () => {
-      memory.signOut();
-      lock();
-      passkey.forget();
-      void biometric?.end();
-      void deps.copy?.forget();
-    },
+    forget: signOutWith(deps, memory, accounts, passkey),
     accountIdText: () => {
       const value = opened();
       return value ? encodeBytes(value.accountId) : device()?.accountId;

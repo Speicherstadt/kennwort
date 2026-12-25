@@ -19,7 +19,9 @@ type Parts = {
   renew: (from: Opened, next: Opened) => RenewedPlace;
   /** False once this device was signed out */
   knows: (accountId: string) => boolean;
-  remember: (accountId: Uint8Array, secretKey: Uint8Array, kitMissing: boolean) => void;
+  /** Whether another tab opened another account, which the device remembers now */
+  remembersOther: (accountId: string) => boolean;
+  remember: (accountId: Uint8Array, secretKey: Uint8Array, kitMissing: Uint8Array) => void;
   keepWaiting: (accountId: Uint8Array, secretKey: Uint8Array, salt: Uint8Array) => void;
   /** The server removed every passkey of the account, this device's too (K-707) */
   passkey: Pick<PasskeyUnlock, "forget">;
@@ -28,17 +30,18 @@ type Parts = {
 
 /** `from`: the account the renewal began with. True if it is on screen under its new keys */
 export const openRenewed =
-  ({ copy, renew, knows, remember, keepWaiting, passkey, biometric }: Parts) =>
+  ({ copy, renew, knows, remembersOther, remember, keepWaiting, passkey, biometric }: Parts) =>
   async ({ opened: next, stored, secretKey }: Renewed, from: Opened): Promise<boolean> => {
     const place = renew(from, next);
     const id = encodeBytes(next.accountId);
     try {
       // The copy is the other account's now
-      if (place === "other-open") keepWaiting(next.accountId, secretKey, stored.accountSalt);
+      if (place === "other-open" || (knows(id) && remembersOther(id)))
+        keepWaiting(next.accountId, secretKey, stored.accountSalt);
       else if (knows(id)) {
         passkey.forget();
         void biometric?.end("renewed");
-        remember(next.accountId, secretKey, true);
+        remember(next.accountId, secretKey, stored.accountSalt);
         void copy?.forget();
         void copy?.useAccount(id);
         await keepAccount(copy, stored, next);

@@ -205,6 +205,11 @@ test.describe("renewing the account's keys", { tag: "@phone" }, () => {
     await page.getByRole("tab", { name: "Konto" }).click();
     await page.getByRole("button", { name: "Schlüssel erneuern" }).click();
     await page.reload();
+    await page.getByRole("button", { name: "Anderes Konto" }).click();
+    await expect(page.getByLabel("Konto-ID")).toBeVisible();
+    await axe(page);
+    await page.getByRole("button", { name: "Zurück zum gemerkten Konto" }).click();
+    await expect(page.getByLabel("Konto-ID")).toBeHidden();
     await backToRenewal();
     await expect(page.getByRole("alert")).toContainText("Das Erneuern deiner Schlüssel wurde");
     await page.getByLabel("Passphrase").fill(PASSPHRASE);

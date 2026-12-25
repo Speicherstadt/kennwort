@@ -123,6 +123,8 @@
   "unlock_secret_key": "Secret Key",
   "unlock_account": "Account ID",
   "unlock_other": "Another account",
+  "unlock_remembered": "Back to the remembered account",
+  "unlock_not_remembered": "This device could not remember your account because it has no storage left. To unlock next time, you need the account ID and the Secret Key from your recovery kit again.",
   "lock": "Lock",
   "error_wrong_code": "The setup code is wrong.",
   "error_invalid_invitation": "This invitation is no longer valid.",
