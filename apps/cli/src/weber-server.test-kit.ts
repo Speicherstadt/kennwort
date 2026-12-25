@@ -11,7 +11,16 @@ const root = join(import.meta.dirname, "..", "..", "..");
 export const compileCli = (binary: string) => {
   const built = spawnSync(
     "bun",
-    ["build", "--compile", "--minify", "apps/cli/src/main.ts", "--outfile", binary],
+    [
+      "build",
+      "--compile",
+      "--minify",
+      "--no-compile-autoload-dotenv",
+      "--no-compile-autoload-bunfig",
+      "apps/cli/src/main.ts",
+      "--outfile",
+      binary,
+    ],
     { cwd: root, encoding: "utf8" },
   );
   if (built.status !== 0) throw new Error(`compile failed: ${built.stderr}`);

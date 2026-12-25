@@ -133,7 +133,7 @@ export const entryNamed = (
   if (found.ok) return found;
   return found.error === "ambiguous"
     ? failed({ code: "ambiguous", value: ref, candidates: found.candidates, vaultNames })
-    : failed({ code: "not-found", value: ref });
+    : failed({ code: found.error, value: ref });
 };
 
 /** What find.ts picked for the text, or the failure that names it */
