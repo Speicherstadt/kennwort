@@ -62,12 +62,14 @@ it("keeps a chip above the list through a sync", () => {
   expect(document.activeElement).toBe(chip);
 });
 
-it("keeps a member's row through a sync and changes the member as they are now", () => {
+/** The people of a vault, where Jonas manages and one more person may edit */
+const openVault = () => {
+  const [id, setId] = createSignal("b");
   const [validUntil, setValidUntil] = createSignal(0);
   const me = new Uint8Array(16).fill(1);
   const vault = () =>
     ({
-      idText: "b",
+      idText: id(),
       name: "Büro",
       role: "manage",
       entries: [],
@@ -79,6 +81,7 @@ it("keeps a member's row through a sync and changes the member as they are now",
       },
     }) as unknown as Parameters<typeof VaultDetail>[0]["vault"];
   const onRemove = vi.fn();
+  const onRole = vi.fn();
   const root = show((own) => (
     <VaultDetail
       nav={own}
@@ -94,7 +97,7 @@ it("keeps a member's row through a sync and changes the member as they are now",
       justAddedKeys={new Set()}
       onBack={() => {}}
       onAdd={async () => []}
-      onRole={() => {}}
+      onRole={onRole}
       onUntil={() => {}}
       onRemove={onRemove}
       onGrant={() => {}}
@@ -104,6 +107,11 @@ it("keeps a member's row through a sync and changes the member as they are now",
     />
   ));
   const trigger = () => root.querySelector<HTMLElement>('section section [aria-haspopup="menu"]');
+  return { root, trigger, setId, setValidUntil, onRemove, onRole };
+};
+
+it("keeps a member's row through a sync and changes the member as they are now", () => {
+  const { root, trigger, setValidUntil, onRemove } = openVault();
   const button = trigger();
   expect(button).not.toBeNull();
   button?.focus();
@@ -117,4 +125,16 @@ it("keeps a member's row through a sync and changes the member as they are now",
   expect(onRemove).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({ role: "edit", validUntil: 4_000_000_000 }),
   );
+});
+
+it("does not carry an open menu of a member into another vault", () => {
+  const { root, setId, onRole } = openVault();
+  const role = root.querySelector<HTMLElement>('section section [role="menuitemradio"]');
+  role?.focus();
+  expect(document.activeElement).toBe(role);
+  setId("c");
+  flush();
+  expect(role?.isConnected).toBe(false);
+  (document.activeElement as HTMLElement | null)?.click();
+  expect(onRole).not.toHaveBeenCalled();
 });

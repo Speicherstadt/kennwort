@@ -227,7 +227,12 @@ export const VaultDetail = (props: {
   const vaultName = () => props.vault.name ?? m.vaults_unnamed();
   const canManage = () => mayManage(props.vault);
   const members = () => vaultMembers(props.vault, props.people, props.me);
-  const sections = () => groupByRole(members());
+  /** Their key names the vault too: an open menu goes with the vault it was opened in */
+  const sections = () =>
+    groupByRole(members()).map((section) => ({
+      ...section,
+      key: `${props.vault.idText} ${section.role}`,
+    }));
   const managerName = () => managerNameOf(props.vault, props.people);
 
   return (
@@ -311,7 +316,7 @@ export const VaultDetail = (props: {
 
         <section class="flex flex-col gap-4.5" aria-label={m.vault_members_list()}>
           {/* By role and account: a row built anew with every sync would lose the focus and a click */}
-          <For each={sections()} keyed={(section) => section.role}>
+          <For each={sections()} keyed={(section) => section.key}>
             {(section) => (
               <section aria-label={roleText(section().role)}>
                 <div class="mb-2 flex items-center gap-2">
