@@ -211,7 +211,7 @@ describe("the open popup", () => {
     expect(writeText).toHaveBeenLastCalledWith("Heizung-Wasser-42");
     // happy-dom grants clipboard-write even without a gesture, so the toast names the 30 s alone
     expect(toasts.toasts().map((t) => t.text)).toContain(
-      "Passwort kopiert. Die Zwischenablage wird nach 30 Sekunden geleert, wenn Kennwort dann im Vordergrund ist.",
+      "Passwort kopiert. Die Zwischenablage leert sich nach 30 Sekunden nur, wenn Kennwort im Vordergrund ist.",
     );
     button(root, texts.de.copyUsername.replace("{title}", "Bank")).click();
     await settle();
@@ -281,7 +281,7 @@ describe("one-time codes in the popup", () => {
     }
     // The popup copies a code like any secret (copyText): the toast names the clearing
     expect(toasts.toasts().map((t) => t.text)).toContain(
-      "Einmalcode kopiert. Die Zwischenablage wird nach 30 Sekunden geleert, wenn Kennwort dann im Vordergrund ist.",
+      "Einmalcode kopiert. Die Zwischenablage leert sich nach 30 Sekunden nur, wenn Kennwort im Vordergrund ist.",
     );
     expect(button(root, "Einmalcode von Bank kopieren")).toBeUndefined();
   });

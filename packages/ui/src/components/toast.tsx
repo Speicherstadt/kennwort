@@ -9,7 +9,13 @@ import { m } from "../paraglide/messages.js";
 import { IconButton } from "./button.tsx";
 import { Icon } from "./icon.tsx";
 
-export type Toast = { id: number; text: string; tone?: "neutral" | "success" | "danger" };
+export type Toast = {
+  id: number;
+  text: string;
+  tone?: "neutral" | "success" | "danger";
+  /** What it is about, where a newer message makes it out of date, such as "copy" (#325) */
+  topic?: string | undefined;
+};
 
 export const TOAST_MS = 5000;
 
@@ -25,9 +31,13 @@ export const createToasts = (schedule: typeof setTimeout = setTimeout) => {
   return {
     toasts,
     dismiss,
-    show: (text: string, tone: Toast["tone"] = "neutral") => {
+    /** With a topic, the message takes the place of the last one about it */
+    show: (text: string, tone: Toast["tone"] = "neutral", topic?: string) => {
       const id = next++;
-      setToasts((list) => [...list, { id, text, tone }]);
+      setToasts((list) => [
+        ...list.filter((toast) => topic === undefined || toast.topic !== topic),
+        { id, text, tone, topic },
+      ]);
       schedule(() => expire(id), TOAST_MS);
       return id;
     },
