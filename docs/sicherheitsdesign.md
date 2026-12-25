@@ -933,8 +933,8 @@ passphrase and Secret Key. The item survives locking and a restart, AK and sessi
 unlock and every opening of the popup, the extension merges it into the account state that the server delivers
 (`packages/client/src/session/kept-state.ts`, like web app and CLI).
 
-By default, the extension's content scripts can read `chrome.storage.local`. Each time before it writes, the
-extension asks the browser to close it (`setAccessLevel`). Where the browser cannot do that for this area
+By default, the extension's content scripts can read `chrome.storage.local`. At every unlock and
+every opening of the popup, before it writes, the extension asks the browser to close it (`setAccessLevel`). Where the browser cannot do that for this area
 (Firefox, Chrome and Edge before 140, Safari before 27.2), it stays open, and the item is written all the
 same. A content script, or whoever takes over its process, can read, delete or replace the item there with an
 older copy; it gets no more than the ciphertext.
@@ -2938,8 +2938,8 @@ Menu, bar and content script share a few checks, named here once:
   script and its menu frame know; the service worker has exactly one content script confirm that it opened the
   menu with this nonce, and the content script fills only for its own nonce.
 - The menu opens the account that the popup unlocked, but never postpones the lock time: Otherwise a page
-  would keep the extension open by focusing a login field again and again. The content script holds no secrets
-  and reads no storage area.
+  would keep the extension open by focusing a login field again and again. The content script holds no keys
+  and no saved entries, and reads no storage area.
 - The extension's popup (K-402) shows entries by the same rule and copies only on a click; it cannot fill in.
   It sees the tab's address only through `activeTab`, that is, after a click on the icon.
 - The keyboard shortcut (`commands`, `_execute_action`) only opens the popup. A command of its own that fills
@@ -2981,7 +2981,7 @@ Menu, bar and content script share a few checks, named here once:
 marks it as sensitive. The web app never reads the clipboard (`clipboard-read=()`,
 [P-16](#p-16-ausgelieferter-code)) and may write only in a user gesture. It therefore clears without
 comparing: after 30 seconds if a gesture is still valid, otherwise with the next click or key press in
-Kennwort, unless something else has been copied in the same window since. This also hits something copied
+Kennwort, unless something else has been copied from Kennwort in the same window since. This also hits something copied
 elsewhere; without a return to Kennwort the copy stays. Only the time is remembered (`sessionStorage`, in the
 extension only in memory), never the value ([Phone and app](handy.md#zwischenablage-und-bildschirmschutz)).
 
@@ -2989,7 +2989,7 @@ extension only in memory), never the value ([Phone and app](handy.md#zwischenabl
 changed password:
 
 - **What counts as a submission:** one that the browser delivers (`isTrusted`), at most one second after a
-  real click or key press of the user on the login itself: in its form or on a button of this form, on the
+  click or key press of the user that the browser delivered too, on the login itself: in its form or on a button of this form, on the
   button of a login without a form, in the field in which Enter was pressed. `form.submit()` (without an
   event) and `requestSubmit()` of a script capture nothing, not even directly after a click elsewhere (such as
   on a cookie banner) or on a label that the page ties to the form's button. Only shown fields in an allowed
