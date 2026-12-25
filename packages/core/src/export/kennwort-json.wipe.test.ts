@@ -60,4 +60,18 @@ describe("the index of an export with files in memory", () => {
       expect(bytes.every((byte) => byte === 0)).toBe(true);
     }
   });
+
+  it("is zeroed when it is too large to be sealed", async () => {
+    const { writeArchiveIndex } = await import("./archive.ts");
+    const key = { salt: new Uint8Array(16), key: new Uint8Array(32) };
+    const name = "x".repeat(64 * 1024 * 1024);
+    const encode = vi.spyOn(TextEncoder.prototype, "encode");
+    const write = () =>
+      writeArchiveIndex(key, { version: 1, exportedAt: 0, vaults: [{ name, entries: [] }] }, []);
+    expect(write).toThrow("export index too large");
+    const written = encode.mock.results[0]?.value as Uint8Array;
+    encode.mockRestore();
+    expect(written.length).toBeGreaterThan(name.length);
+    expect(written.findIndex((byte) => byte !== 0)).toBe(-1);
+  });
 });

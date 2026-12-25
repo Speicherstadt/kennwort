@@ -82,8 +82,7 @@ export const sealArchiveIndex = (
 };
 
 /** Whether a file begins as an export with files, of whatever version */
-export const isArchive = (start: Uint8Array) =>
-  start.length >= MAGIC.length && MAGIC.every((byte, index) => start[index] === byte);
+export const isArchive = (start: Uint8Array) => MAGIC.every((byte, index) => start[index] === byte);
 
 /** What the first ARCHIVE_HEAD_LENGTH bytes say, before anything costly */
 export const readArchiveHead = (

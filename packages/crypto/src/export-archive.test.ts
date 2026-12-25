@@ -155,4 +155,14 @@ describe("openArchiveIndexWith", () => {
     const plain = await sealExportWith(cheap, "Kessel", salt, new Uint8Array(24), text);
     expect((await openArchiveIndexWith(cheap, "Kessel", salt, plain.subarray(17))).ok).toBe(false);
   });
+
+  it("takes a lone surrogate for no other passphrase, not even the one it would be encoded as", async () => {
+    const key = await archiveKeyWith(cheap, "a\uFFFD", salt);
+    const index = sealArchiveIndex(key, text).subarray(ARCHIVE_HEAD_LENGTH);
+    expect((await openArchiveIndexWith(cheap, "a\uFFFD", salt, index)).ok).toBe(true);
+    expect(await openArchiveIndexWith(cheap, "a\uD800", salt, index)).toEqual({
+      ok: false,
+      error: "wrong-passphrase",
+    });
+  });
 });

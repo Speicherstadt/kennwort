@@ -30,7 +30,7 @@ import { z } from "zod";
 import { readJson } from "../import/text.ts";
 import type { ImportError, ImportedEntry } from "../import/types.ts";
 import { err, ok, type Result } from "../result.ts";
-import { isAttachment, MAX_ATTACHMENT_SIZE, readAttachment } from "../sync/attachment.ts";
+import { MAX_ATTACHMENT_SIZE, readAttachment } from "../sync/attachment.ts";
 import { chunkLength, chunkTotal } from "../sync/attachment-wire.ts";
 import { bytes, encodeBytes } from "../sync/bytes.ts";
 import type { Field } from "../sync/content.ts";
@@ -90,7 +90,7 @@ export type Archive = {
 /** The sizes of the files the entries name, each named once; undefined if any is named twice */
 const sizesIn = (entries: readonly ImportedEntry[]) => {
   const sizes = new Map<string, number>();
-  for (const field of entries.flatMap(({ content }) => content.fields.filter(isAttachment))) {
+  for (const field of entries.flatMap(({ content }) => content.fields)) {
     const read = readAttachment(field);
     if (!read?.ok) continue;
     const id = encodeBytes(read.value.id);

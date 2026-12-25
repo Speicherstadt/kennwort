@@ -145,11 +145,15 @@ describe("export with files", () => {
   });
 
   it("writes no index it could not read again", () => {
-    const note = { id: "note", name: "", value: "x".repeat(64 * MIB), kind: "note" } as const;
-    expect(() => writeArchiveIndex(key, payloadOf(router([note])), [])).toThrow(
-      "export index too large",
-    );
-  });
+    const withNote = (length: number) => {
+      const note = { id: "note", name: "", value: "x".repeat(length), kind: "note" } as const;
+      return writeArchiveIndex(key, payloadOf(router([note])), []);
+    };
+    // The index as it lies in the file, sealed: 64 MiB and not a byte more
+    const room = 64 * MIB - (withNote(0).length - 37);
+    expect(withNote(room)).toHaveLength(37 + 64 * MIB);
+    expect(() => withNote(room + 1)).toThrow("export index too large");
+  }, 30_000);
 });
 
 describe("limits", () => {
@@ -242,9 +246,11 @@ describe("what someone did to the file", () => {
       ok: false,
       error: "too-large",
     });
+    const largest = claim(64 * MIB);
+    expect(await openArchive(largest.source, "Kessel", cheap)).toEqual(damaged);
     const beyond = claim(file.length - 36);
     expect(await openArchive(beyond.source, "Kessel", cheap)).toEqual(damaged);
-    expect([huge.reads, beyond.reads]).toEqual([[[0, 37]], [[0, 37]]]);
+    for (const { reads } of [huge, largest, beyond]) expect(reads).toEqual([[0, 37]]);
   });
 });
 
