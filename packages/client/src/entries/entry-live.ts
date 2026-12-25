@@ -82,20 +82,30 @@ export const gatherChanges = (pullVault: (vaultIdText?: string) => Promise<void>
 
 /**
  * The server, naming a vault as changed after a write to it that got no answer: the server may have
- * stored it all the same, and its live channel tells every session but the one that wrote.
+ * stored it all the same, and its live channel tells every session but the one that wrote. Several
+ * entries go out at once: it names the vault when the last of them has ended, so the pull that
+ * follows brings those too.
  */
 export const namingLost =
   (serverFor: ServerFor, changed: (vaultIdText: string) => void): ServerFor =>
   (token, vaultId, signal) => {
     const server = serverFor(token, vaultId, signal);
+    const pushes = { underway: 0, lost: false };
     return {
       ...server,
       push: async (record, attachments) => {
+        pushes.underway++;
         try {
           return await server.push(record, attachments);
         } catch (error) {
-          changed(encodeBytes(vaultId));
+          pushes.lost = true;
           throw error;
+        } finally {
+          pushes.underway--;
+          if (pushes.lost && pushes.underway === 0) {
+            pushes.lost = false;
+            changed(encodeBytes(vaultId));
+          }
         }
       },
     };

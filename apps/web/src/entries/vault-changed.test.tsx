@@ -1,4 +1,5 @@
-import { gatherChanges } from "@kennwort/client/entries/entry-live.ts";
+import type { ImportWrite } from "@kennwort/client/entries/entry-import.ts";
+import { gatherChanges, namingLost } from "@kennwort/client/entries/entry-live.ts";
 import { createEntryStore } from "@kennwort/client/entries/entry-store.ts";
 import type { Opened } from "@kennwort/client/session/open-account.ts";
 import { loadVaults, newVault } from "@kennwort/client/vaults/vaults.ts";
@@ -29,6 +30,49 @@ describe("a save without an answer", () => {
     expect(f.isOpen()).toBe(true);
     f.net.lost = false;
     await vi.waitFor(() => expect(shown()).toBe("jonas"));
+  });
+});
+
+describe("an import whose answer got lost", () => {
+  it("shows after one pull all that the server stored, also what was sent at the same time", async () => {
+    const w = await jonasWithVaults();
+    const made = await newVault(w.api, w.c.session, "Büro"); // i18n-ignore: test data
+    const loaded = await loadVaults(w.api, w.c.session);
+    if (!made.ok || !loaded.ok) throw new Error("no vault");
+    const memory = memoryServer();
+    const titled = (title: string): ImportWrite => ({
+      kind: "new",
+      content: { type: "note", title, fields: [], tags: [], favorite: false, history: [] },
+    });
+    // The first answer gets lost at once, the entries sent with it arrive later
+    const sent = { count: 0 };
+    const server: SyncServer = {
+      pull: async () => memory.pull(),
+      push: async (record) => {
+        if (++sent.count === 1) {
+          memory.push(record);
+          throw new Error("connection lost");
+        }
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        return memory.push(record);
+      },
+    };
+    const pulled = vi.fn((idText: string) => void store.pullVault(idText));
+    const store = createEntryStore(
+      namingLost(() => server, pulled),
+      w.c.session,
+    );
+    await store.load(loaded.value.vaults, loaded.value.trust);
+    const saved = await store.saveImport(made.value, ["A", "B", "C", "D", "E", "F"].map(titled));
+    expect(saved).toEqual({ ok: false, error: "unreachable" });
+    // Nothing goes on behind the message, and the next import finds all that is there
+    expect(memory.pull()).toHaveLength(sent.count);
+    await vi.waitFor(() => {
+      flush();
+      expect(store.entries()).toHaveLength(sent.count);
+    });
+    expect(sent.count).toBeGreaterThan(1);
+    expect(pulled).toHaveBeenCalledTimes(1);
   });
 });
 

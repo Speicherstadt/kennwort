@@ -105,11 +105,12 @@ const contextOf = (session: Session, vault: Vault, trust: Trust): SyncContext | 
   };
 };
 
-/** Syncs what a change makes of the vault's device; why not, or what came back */
+/** Syncs what a change makes of the vault's device, `most` entries at once; why not, or what came back */
 export type SyncDevice = (
   state: VaultState,
   change: (device: Device) => Device,
   sending?: Sending,
+  most?: number,
 ) => Promise<"locked" | "unreachable" | Pulled>;
 
 /** Pulling and syncing one vault under its context as things are now; nothing while locked */
@@ -151,14 +152,14 @@ const vaultSync = (deps: {
    * itself is never in the vault's state: stored or not, nothing of it waits. A lock meanwhile leaves
    * it two seconds (closing.ts)
    */
-  const syncDevice: SyncDevice = async (state, change, sending) => {
+  const syncDevice: SyncDevice = async (state, change, sending, most) => {
     const opened = session.opened();
     if (!opened) return "locked";
     return writing(opened, async (write) => {
       const open = openOf(state, write);
       if (!open) return "locked";
       const server = telling(open.server, sending);
-      const synced = await sync(change(state.device), server, open.ctx, write.ended).catch(
+      const synced = await sync(change(state.device), server, open.ctx, write.ended, most).catch(
         () => undefined,
       );
       if (!synced) return write.ended() ? "locked" : "unreachable";
