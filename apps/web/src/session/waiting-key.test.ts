@@ -4,44 +4,10 @@ import { renewKeys } from "@kennwort/client/account/renewal.ts";
 import { type AccountUpload, encodeBytes } from "@kennwort/core";
 import { flush } from "solid-js";
 import { describe, expect, it } from "vitest";
-import { readDevice } from "./device.ts";
-import { type Device, device, OTHER, unlocksAgain } from "./renewed.test-kit.ts";
+import { device, OTHER, unlocksAgain } from "./renewed.test-kit.ts";
 import { derive, PASSPHRASE } from "./session.test-kit.ts";
+import { breaks, cut, keyOf, type Lost, unlock, WAITING } from "./waiting-key.test-kit.ts";
 import { GIVE_BACK_MS, UNDER_WAY_MS, waitingFor } from "./waiting-key.ts";
-
-const WAITING = "kennwort-device-waiting";
-type Lost = "answer" | "request";
-
-/** A renewal whose connection breaks: on the way there, or only on the way back */
-const breaks = async (d: Device, lost: Lost, session = d.session) => {
-  const from = session.opened();
-  const secretKey = session.device()?.secretKey;
-  if (!from || !secretKey) throw new Error("locked");
-  const net = { down: false };
-  const server = {
-    ...d.base,
-    keys: async (token: string) => (net.down ? undefined : d.base.keys(token)),
-    auditAction: async () => true,
-    rekey: async (...a: Parameters<typeof d.base.rekey>) => {
-      if (lost === "answer") await d.base.rekey(...a);
-      net.down = true;
-      return "unreachable" as const;
-    },
-  };
-  const waits = session.renewal(from.accountId, secretKey, derive);
-  const input = { passphrase: PASSPHRASE, secretKey, rings: [], ...waits, me: undefined };
-  const renewed = await renewKeys(server, from, input);
-  session.lock();
-  flush();
-  return { renewed, old: secretKey };
-};
-const unlock = async (d: Device, passphrase = PASSPHRASE, session = d.session) => {
-  const result = await session.unlock(passphrase);
-  await d.settled();
-  return result.ok || result.error;
-};
-const keyOf = (d: Device) => readDevice(d.storage)?.secretKey;
-const cut = (d: Device, session = d.session) => session.cutShort.of(d.id, "kit") !== undefined;
 
 describe("a renewal without an answer", () => {
   it.each([
@@ -258,103 +224,48 @@ describe("another account on the device while a new Secret Key waits", () => {
     expect(cut(d)).toBe(true);
   });
 
-  it("unlocking the other one with its own kit keeps it too, also when the page loads anew", async () => {
-    const { d, other, newSecretKey } = await otherOpen();
+  it("the other one stays on the lock screen and unlocks with its passphrase", async () => {
+    const { d, other } = await otherOpen();
     d.session.lock();
     flush();
-    expect((await d.session.unlock(OTHER, other.secretKey, other.id)).ok).toBe(true);
-    await d.settled();
-    expect(d.session.device()?.accountId).toBe(other.id);
-    const reloaded = d.tab();
-    expect(reloaded.device()).toEqual({ accountId: d.id, secretKey: newSecretKey });
-    expect(await unlock(d, PASSPHRASE, reloaded)).toBe(true);
+    for (const session of [d.session, d.tab()]) {
+      expect(session.device()).toEqual({ accountId: other.id, secretKey: other.secretKey });
+      expect(await unlock(d, OTHER, session)).toBe(true);
+      session.lock();
+      flush();
+    }
+    expect(waitingFor(d.storage, d.id)).toHaveLength(1);
   });
 
-  it.each<Lost>(["answer", "request"])("also when the %s was lost before", async (lost) => {
+  it.each<[string, Lost | undefined]>([
+    ["the answer came", undefined],
+    ["the answer was lost", "answer"],
+    ["the request was lost", "request"],
+  ])("the account ID and the old kit's Secret Key lead in when %s", async (_, lost) => {
     const { d } = await otherOpen(lost);
     d.session.lock();
     flush();
+    expect(await d.session.unlock(PASSPHRASE, d.made.secretKey, d.id)).toEqual({
+      ok: true,
+      value: true,
+    });
+    await d.settled();
     expect(d.session.device()?.accountId).toBe(d.id);
+    expect(d.session.kitMissing()).toBe(true);
+    d.session.lock();
+    flush();
     expect(await unlock(d)).toBe(true);
   });
 
-  it("does not wait for ever: after 30 days the lock screen is the other one's", async () => {
+  it("does not wait for ever: after 30 days it goes", async () => {
     const { d, other } = await otherOpen();
     d.clock.now += GIVE_BACK_MS;
     d.session.lock();
     flush();
     expect(d.session.device()?.accountId).toBe(other.id);
     expect(d.storage.getItem(WAITING)).toBeNull();
-  });
-});
-
-describe("other ways in after a renewal", () => {
-  it("a second tab open since before unlocks with the passphrase", async () => {
-    const d = await device();
-    const tab = d.tab();
-    const { newSecretKey } = await d.renew(() => d.session.lock());
-    expect(await unlock(d, PASSPHRASE, tab)).toBe(true);
-    expect(keyOf(d)).toEqual(newSecretKey);
-  });
-
-  /** Unlocking with the passkey fetched the old boxes; its answer reaches the page only later */
-  const slowPasskey = async () => {
-    const d = await device();
-    const passkey = { accountId: d.id, credentialId: "AAAA", salt: "AAAA" };
-    d.storage.setItem("kennwort-passkey", JSON.stringify(passkey));
-    const session = d.tab();
-    expect(await unlock(d, PASSPHRASE, session)).toBe(true);
-    const old = session.opened();
-    const stored = await d.base.keys("signed-in-0");
-    if (!old || !stored) throw new Error("locked");
-    const opened = {
-      ...old,
-      accountKey: old.accountKey.slice(),
-      state: { ...old.state, passkeys: { AAAA: { salt: new Uint8Array(3) } } },
-    };
-    const gate = { open: () => {} };
-    const wait = new Promise<void>((resolve) => {
-      gate.open = resolve;
-    });
-    d.pass.unlock = async () => {
-      await wait;
-      return { ok: true, value: { opened, stored } };
-    };
-    return { d, session, opened, gate };
-  };
-
-  it("a passkey unlock under way does not open the old keys after the renewal", async () => {
-    const { d, session, opened, gate } = await slowPasskey();
-    const own = { ...d, session };
-    const from = session.opened();
-    const secretKey = session.device()?.secretKey;
-    if (!from || !secretKey) throw new Error("locked");
-    const waits = session.renewal(from.accountId, secretKey, derive);
-    const input = { passphrase: PASSPHRASE, secretKey, rings: [], ...waits, me: undefined };
-    const renewed = await renewKeys({ ...d.base, auditAction: async () => true }, from, input);
-    if (!renewed.ok) throw new Error(renewed.error);
-    const key = renewed.value.opened.keyBlock.ed.publicKey;
-    const unlocking = session.passkey.unlock();
-    session.lock();
-    await session.renewed(renewed.value, from);
-    gate.open();
-    expect(await unlocking).toEqual({ ok: false, error: "passkey-removed" });
-    await d.settled();
-    expect(session.opened()).toBeUndefined();
-    expect(opened.accountKey.every((byte) => byte === 0)).toBe(true);
-    await unlocksAgain(own, key);
-  });
-
-  it("nor does it drop the new Secret Key when the renewal's answer was lost", async () => {
-    const { d, session, gate } = await slowPasskey();
-    const unlocking = session.passkey.unlock();
-    await breaks(d, "answer", session);
-    gate.open();
-    await unlocking;
-    await d.settled();
-    session.lock();
+    d.session.forget();
     flush();
-    expect(await unlock(d, PASSPHRASE, session)).toBe(true);
-    expect(d.storage.getItem(WAITING)).toBeNull();
+    expect(d.session.device()).toBeUndefined();
   });
 });

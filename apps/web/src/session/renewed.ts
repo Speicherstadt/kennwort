@@ -3,7 +3,7 @@
  * the device, the offline copy, whose boxes the old keys open, emptied and written anew. The renewal
  * asked the server, so the account may be locked by now or another one open (P-03): then nothing
  * opens and the new keys are overwritten. The server has them, so the device keeps what the
- * passphrase needs to unlock.
+ * passphrase needs to unlock, unless it was signed out meanwhile.
  */
 import type { Renewed } from "@kennwort/client/account/renewal.ts";
 import { closeAccount } from "@kennwort/client/session/closing.ts";
@@ -17,8 +17,10 @@ import type { PasskeyUnlock } from "./passkey.ts";
 type Parts = {
   copy: AccountCopy | undefined;
   renew: (from: Opened, next: Opened) => RenewedPlace;
-  remember: (accountId: Uint8Array, secretKey: Uint8Array) => void;
-  rememberAfterLock: (accountId: Uint8Array, secretKey: Uint8Array, salt: Uint8Array) => void;
+  /** False once this device was signed out */
+  knows: (accountId: string) => boolean;
+  remember: (accountId: Uint8Array, secretKey: Uint8Array, kitMissing: boolean) => void;
+  keepWaiting: (accountId: Uint8Array, secretKey: Uint8Array, salt: Uint8Array) => void;
   /** The server removed every passkey of the account, this device's too (K-707) */
   passkey: Pick<PasskeyUnlock, "forget">;
   biometric: Pick<BiometricUnlock, "end"> | undefined;
@@ -26,18 +28,19 @@ type Parts = {
 
 /** `from`: the account the renewal began with. True if it is on screen under its new keys */
 export const openRenewed =
-  ({ copy, renew, remember, rememberAfterLock, passkey, biometric }: Parts) =>
+  ({ copy, renew, knows, remember, keepWaiting, passkey, biometric }: Parts) =>
   async ({ opened: next, stored, secretKey }: Renewed, from: Opened): Promise<boolean> => {
     const place = renew(from, next);
+    const id = encodeBytes(next.accountId);
     try {
       // The copy is the other account's now
-      if (place === "other-open") rememberAfterLock(next.accountId, secretKey, stored.accountSalt);
-      else {
+      if (place === "other-open") keepWaiting(next.accountId, secretKey, stored.accountSalt);
+      else if (knows(id)) {
         passkey.forget();
         void biometric?.end("renewed");
-        remember(next.accountId, secretKey);
+        remember(next.accountId, secretKey, true);
         void copy?.forget();
-        void copy?.useAccount(encodeBytes(next.accountId));
+        void copy?.useAccount(id);
         await keepAccount(copy, stored, next);
       }
     } finally {

@@ -2394,10 +2394,15 @@ other devices out; unlike there, here the old key does not vouch for the new bun
    (`apps/web/src/session/renewed.ts`), no account opens by itself: the client overwrites AK′ and the new
    signing key. An account unlocked again with the old keys meanwhile is locked, and an unlock with passphrase,
    passkey or fingerprint that began before does not open the old keys. The server already has the new
-   keys, so the device still remembers the new Secret Key, even if it was signed out meanwhile, and writes the
-   offline copy anew. If another account is open by then, the copy is that one's and the new Secret Key waits:
-   once the other account is locked or signed out, the lock screen is the renewed one's again, for up to 30
-   days. The passphrase unlocks as before, and the page then says that the new kit was not shown.
+   keys, so the device still remembers the new Secret Key and writes the offline copy anew. The passphrase
+   unlocks as before, and the page then says that the new kit was not shown.
+   **Another account on the device:** it stays the remembered one, and the copy is its own; the new Secret Key
+   waits for up to 30 days. The account ID and the Secret Key from the old kit lead in with the passphrase, because
+   the salt picks the waiting key. Only a device that remembers no account any more gets the waiting one back.
+   **Signing out this device** deletes everything of the account, the waiting key too, and an answer that comes
+   later is not stored. While a key waits or nobody has confirmed saving the new kit (`kitMissing` in
+   `kennwort-device`), the app asks first, because the account may be lost with it. Deleting the account
+   deletes the same without asking.
 4. **New certificate** (`certifyRenewed` in `packages/core/src/membership/members.ts`): the
    member list shows the account as “New keys” (status `renewed`: no certificate, but an
    earlier one of the pinned root key). An owner or admin compares the code with the

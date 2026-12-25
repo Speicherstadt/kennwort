@@ -80,7 +80,7 @@ describe("the keys renewed while something else happens on the device", () => {
     await unlocksAgain(d, next.keyBlock.ed.publicKey);
   });
 
-  it("leaves another account open and offers the renewed one after its lock", async () => {
+  it("leaves another account open; the renewed one opens with its old kit and the passphrase", async () => {
     const d = await device();
     const { next, onScreen, newSecretKey } = await d.renew(async () => {
       d.session.lock();
@@ -96,8 +96,11 @@ describe("the keys renewed while something else happens on the device", () => {
     expect(await d.copy.keys(d.id)).toBeUndefined();
     d.session.lock();
     flush();
-    expect(d.session.device()).toEqual({ accountId: d.id, secretKey: newSecretKey });
-    expect((await d.session.unlock(PASSPHRASE)).ok).toBe(true);
+    // The remembered account is never replaced: nobody told its person to keep the kit at hand
+    expect(d.session.device()?.accountId).toBe(other);
+    const oldKit = [d.made.secretKey, d.id] as const;
+    expect((await d.session.unlock(PASSPHRASE, ...oldKit)).ok).toBe(true);
+    expect(readDevice(d.storage)).toEqual({ accountId: d.id, secretKey: newSecretKey });
     await d.settled();
     d.session.lock();
     await unlocksAgain(d, next.keyBlock.ed.publicKey);

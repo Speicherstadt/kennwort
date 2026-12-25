@@ -33,14 +33,29 @@ export const rememberDevice = (
   storage: DeviceStorage | undefined,
   accountId: Uint8Array,
   secretKey: Uint8Array,
+  kitMissing = false,
 ) => {
   try {
     storage?.setItem(
       KEY,
-      JSON.stringify({ accountId: encodeBytes(accountId), secretKey: formatSecretKey(secretKey) }),
+      JSON.stringify({
+        accountId: encodeBytes(accountId),
+        secretKey: formatSecretKey(secretKey),
+        ...(kitMissing ? { kitMissing } : {}),
+      }),
     );
   } catch {
     // Not remembered: the next unlock asks for the Secret Key again
+  }
+};
+
+/** Whether the remembered account's keys were renewed and nobody saved the new recovery kit (P-12) */
+export const isKitMissing = (storage: DeviceStorage | undefined, accountId: string) => {
+  try {
+    const raw = JSON.parse(storage?.getItem(KEY) ?? "null") as Record<string, unknown> | null;
+    return raw?.accountId === accountId && raw.kitMissing === true;
+  } catch {
+    return false;
   }
 };
 

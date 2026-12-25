@@ -11,7 +11,6 @@ import { rootFingerprint } from "@kennwort/crypto";
 import type { BiometricParts, BiometricUnlock } from "../mobile/biometric.ts";
 import { createCompanies } from "./companies.ts";
 import { type CutShort, createCutShort } from "./cut-short.ts";
-import { forgetDevice } from "./device.ts";
 import { type DeviceMemory, deviceMemory } from "./device-memory.ts";
 import {
   type Enrolled,
@@ -220,8 +219,7 @@ export const createSession = (deps: SessionDeps) => {
       return { ok: true, value: keys };
     },
     renewed: openRenewed({ ...memory, copy: deps.copy, renew, passkey, biometric }),
-    /** Where the new Secret Key waits while the server is asked for a renewal */
-    renewal: memory.renewal,
+    ...memory.forRenewal,
     /** Unlocking with a passkey (K-707) */
     passkey,
     /** Unlocking with fingerprint or face in the Android app (#277) */
@@ -250,7 +248,7 @@ export const createSession = (deps: SessionDeps) => {
      * offline copy is gone (K-308 part b)
      */
     forget: () => {
-      forgetDevice(deps.storage);
+      memory.signOut();
       lock();
       passkey.forget();
       void biometric?.end();

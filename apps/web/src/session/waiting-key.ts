@@ -28,7 +28,7 @@ export type WaitingKey = {
 const KEY = "kennwort-device-waiting";
 /** So long a request may still reach the server after the device gave up on it */
 export const UNDER_WAY_MS = 2 * 60_000;
-/** So long a waiting key takes the lock screen back from another account opened here since */
+/** So long a new Secret Key waits while the device remembers another account */
 export const GIVE_BACK_MS = 30 * 24 * 60 * 60_000;
 
 const parsed = (value: unknown): WaitingKey[] => {
@@ -104,18 +104,18 @@ export const withWaiting =
     derive(passphrase, salt, waitingWith(waiting, salt)?.secretKey ?? secretKey, accountId);
 
 /**
- * Another account was opened on this device while a new Secret Key waited: once that one is locked
- * or signed out, the lock screen is the waiting one's again, or nobody could use its key any more.
- * After 30 days the key goes instead
+ * Another account was opened on this device while a new Secret Key waited. The remembered account is
+ * never replaced: its person was not told to keep the kit at hand. Only a device that knows none any
+ * more gets the waiting one back. Until then its account ID and earlier Secret Key lead in
+ * (withWaiting); after 30 days the waiting key goes
  */
 export const giveBack = (storage: DeviceStorage | undefined, now: number) => {
   const all = readAll(storage);
   if (all.length === 0) return;
   const device = readDevice(storage);
-  const current = all.filter((w) => w.accountId === device?.accountId);
-  const others = all.filter((w) => w.accountId !== device?.accountId && now - w.at < GIVE_BACK_MS);
-  if (current.length + others.length < all.length) writeAll(storage, [...current, ...others]);
-  const back = others.at(-1);
+  const left = all.filter((w) => w.accountId === device?.accountId || now - w.at < GIVE_BACK_MS);
+  if (left.length < all.length) writeAll(storage, left);
+  const back = left.at(-1);
   const id = bytes(16).safeParse(back?.accountId);
-  if (current.length === 0 && back && id.success) rememberDevice(storage, id.data, back.known);
+  if (!device && back && id.success) rememberDevice(storage, id.data, back.known);
 };

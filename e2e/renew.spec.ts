@@ -188,6 +188,22 @@ test.describe("renewing the account's keys", { tag: "@phone" }, () => {
     });
     await page.unrouteAll();
 
+    // Signing this device out now could cost the account: the app asks first
+    const signOut = async () => {
+      await openSettings(page);
+      await page.getByRole("tab", { name: "Geräte und Anmeldung" }).click();
+      await page.getByRole("button", { name: "Dieses Gerät abmelden" }).click();
+    };
+    await signOut();
+    const question = page.getByRole("alertdialog", { name: "Dieses Gerät abmelden?" });
+    await expect(question).toContainText("Dir fehlt noch dein neues Notfall-Blatt.");
+    await expect(question.getByRole("button", { name: "Abbrechen" })).toBeFocused();
+    await axe(page);
+    await question.getByRole("button", { name: "Abbrechen" }).click();
+    await expect(question).toBeHidden();
+
+    await page.getByRole("tab", { name: "Konto" }).click();
+    await page.getByRole("button", { name: "Schlüssel erneuern" }).click();
     await page.reload();
     await backToRenewal();
     await expect(page.getByRole("alert")).toContainText("Das Erneuern deiner Schlüssel wurde");
@@ -197,5 +213,16 @@ test.describe("renewing the account's keys", { tag: "@phone" }, () => {
     await expect(page.getByText("Deine neuen Schlüssel sind bestätigt.")).toBeVisible();
     await page.reload();
     await backToRenewal();
+    await expect(page.getByRole("alert")).toContainText("Das Erneuern deiner Schlüssel wurde");
+    await page.getByLabel("Passphrase").fill(PASSPHRASE);
+    await page.getByRole("button", { name: "Schlüssel jetzt erneuern" }).click();
+    await expect(page.getByTestId("recovery-key")).toBeVisible({ timeout: 20_000 });
+    await page.getByRole("checkbox").check();
+    await page.getByRole("button", { name: "Weiter" }).click();
+    await signOut();
+    await expect(
+      page.getByRole("button", { name: "Mit einem anderen Gerät verbinden" }),
+    ).toBeVisible();
+    expect(await page.evaluate(() => Object.keys(localStorage))).not.toContain("kennwort-device");
   });
 });
