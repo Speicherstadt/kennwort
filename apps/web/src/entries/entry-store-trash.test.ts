@@ -287,6 +287,42 @@ describe("the trash of a vault", () => {
     expect(await purgedBy()).toBe(false);
   });
 
+  it("keeps an entry restored while the server is asked how old it is (#323)", async () => {
+    const w = await buero();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    await w.phone.trashEntry(w.vault, w.bank);
+    vi.setSystemTime(Date.now() + 31 * DAY);
+    const store = await w.open();
+    const asked = Promise.withResolvers<void>();
+    w.gates.ages = asked.promise;
+    const purging = store.purgeExpired();
+    expect((await store.restoreEntry(w.vault, w.bank)).ok).toBe(true);
+    asked.resolve();
+    await purging;
+    expect(w.titles(store)).toMatchObject({ trashed: [] });
+    expect(w.titles(store).entries).toContain("Sparkasse");
+    expect(w.real.pull().some(isTombstone)).toBe(false);
+  });
+
+  it("keeps an entry whose way out of the trash still waits for the server (#323)", async () => {
+    const w = await buero();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    await w.phone.trashEntry(w.vault, w.bank);
+    vi.setSystemTime(Date.now() + 31 * DAY);
+    const store = await w.open();
+    const pushed = Promise.withResolvers<void>();
+    w.gates.push = pushed.promise;
+    const restoring = store.restoreEntry(w.vault, w.bank);
+    const purging = store.purgeExpired();
+    // Long enough for the ages to be back while the push still waits
+    for (const _ of Array.from({ length: 50 })) await Promise.resolve();
+    pushed.resolve();
+    expect((await restoring).ok).toBe(true);
+    await purging;
+    expect(w.titles(store).entries).toContain("Sparkasse");
+    expect(w.real.pull().some(isTombstone)).toBe(false);
+  });
+
   it("says for an export which entries are here only in an older version (#323)", async () => {
     const w = await buero();
     const laptop = await w.open();

@@ -11,6 +11,7 @@ import {
   idKey,
   type Known,
   purge,
+  purgeVersion,
   restore,
   type SyncServer,
   trash,
@@ -37,6 +38,15 @@ type Deps = {
   current: (vaultIdText: string) => VaultState | undefined;
   update: (vaultIdText: string, change: (state: VaultState) => VaultState) => void;
   serverNow: (state: VaultState) => { server: SyncServer } | undefined;
+};
+
+/**
+ * A tombstone for the entry only while it is still the version found due: whoever took it out of
+ * the trash while the server was asked keeps it, also while that change waits to be sent
+ */
+const purgeDue = (device: Device, { entryId, version }: Known) => {
+  const waiting = device.queue.find((op) => idKey(op.entryId) === idKey(entryId));
+  return waiting && !waiting.gone ? device : purgeVersion(device, entryId, version);
 };
 
 export const entryTrash = ({
@@ -106,7 +116,8 @@ export const entryTrash = ({
       write(vaultIdText, entryIdText, purge, true),
     /**
      * Deletes for good what lay in the trash for longer than it keeps entries, in every vault this
-     * account may write in now, once the server's clock says so too. What the server does not take is tried again at the next load.
+     * account may write in now, once the server's clock says so too. What the server does not take
+     * is tried again at the next load.
      */
     purgeExpired: async () => {
       const now = seconds();
@@ -116,9 +127,10 @@ export const entryTrash = ({
           (known) => !known.gone && isExpired(known.content, now),
         );
         if (expired.length === 0) continue;
-        const due = (await alsoByServer(state, expired)).map((known) => known.entryId);
+        const due = await alsoByServer(state, expired);
+        const ids = due.map((known) => known.entryId);
         if (due.length > 0)
-          await syncEntries(state.vault.idText, due, (device) => due.reduce(purge, device));
+          await syncEntries(state.vault.idText, ids, (device) => due.reduce(purgeDue, device));
       }
     },
   };
