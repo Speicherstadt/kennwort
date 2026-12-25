@@ -1,7 +1,7 @@
 import { setLocale } from "@kennwort/ui";
 import { beforeEach, describe, expect, it } from "vitest";
 import { shown } from "./entries/entries.ts";
-import { folded, matchesSearch } from "./search.ts";
+import { folded, matchesSearch, titleFirst } from "./search.ts";
 
 // K-306 part 5: the search over everything but the secrets
 beforeEach(() => setLocale("de", { reload: false }));
@@ -86,5 +86,30 @@ describe("search over everything", () => {
   it("never finds an entry by a secret, a TOTP key, an earlier password or an unknown kind", () => {
     for (const text of ["Heizung", "JBSWY3DP", "alt-Passwort", "geheimnis", "Kunden"])
       expect(matchesSearch(entry, text), text).toBe(false);
+  });
+});
+
+// #325: Enter opens the first one, so a title typed as it stands is not below a match of words
+describe("order of what the search finds", () => {
+  const titled = (...titles: string[]) => titles.map((title) => ({ ...entry, title }));
+  const order = (titles: string[], search: string) =>
+    titleFirst(titled(...titles), search).map((e) => e.title);
+
+  it("has the titles with the whole search first, otherwise as it was", () => {
+    const titles = ["Großhandel Portal", "Portal Weber", "Weber Portal", "Mein Weber Portal"];
+    expect(order(titles, " weber PORTAL ")).toEqual([
+      "Weber Portal",
+      "Mein Weber Portal",
+      "Großhandel Portal",
+      "Portal Weber",
+    ]);
+  });
+
+  it("counts only the title, not another field with the same text", () => {
+    expect(order(["Anna", "Router.lan"], "router.lan")).toEqual(["Router.lan", "Anna"]);
+  });
+
+  it("stays the same without a search", () => {
+    expect(order(["B", "A"], " ")).toEqual(["B", "A"]);
   });
 });

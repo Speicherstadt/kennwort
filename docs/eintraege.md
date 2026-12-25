@@ -277,7 +277,8 @@ The search above the list (key `/`) finds entries by title, kind (such as “Wi-
 tags and the content of every field that is not secret: username, website, email, notes,
 custom text fields. Upper and lower case and accents do not matter, “buro” finds “Büro” and
 “strasse” finds “Straße”. Several words can stand in any order and in different fields: “büro telekom” finds
-“Telekom Büro”, and an entry shows only if it has all of them. If an open vault or filter has no match but other entries
+“Telekom Büro”, and an entry shows only if it has all of them. Titles that contain
+your whole search come first. If an open vault or filter has no match but other entries
 do, the empty list says how many and leads to them. Kennwort never searches passwords, other secret fields, earlier passwords and keys of
 one-time codes; so someone who types in a password does not learn which
 entry it is in. The search runs on your device, the server does not see it. Enter or the

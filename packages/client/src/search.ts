@@ -47,3 +47,18 @@ export const matchesSearch = (entry: ShownEntry, search: string) => {
   const text = searchedText(entry);
   return words.every((word) => text.includes(word));
 };
+
+/** Entries whose title holds the whole search come first, the rest keeps its order: Enter opens the first */
+export const titleFirst = (entries: readonly ShownEntry[], search: string): ShownEntry[] => {
+  const phrase = folded(search).trim();
+  if (phrase === "") return [...entries];
+  const inTitle = (entry: ShownEntry) => {
+    // The title is the first text
+    const text = searchedText(entry);
+    const at = text.indexOf(phrase);
+    return at >= 0 && at < text.indexOf("\n");
+  };
+  const [first, rest]: [ShownEntry[], ShownEntry[]] = [[], []];
+  for (const entry of entries) (inTitle(entry) ? first : rest).push(entry);
+  return [...first, ...rest];
+};
