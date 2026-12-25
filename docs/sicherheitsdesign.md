@@ -644,7 +644,7 @@ AAD binds the box to account, device, format version and the moment the passphra
 another account or device, and one whose stored time was edited, does not open. An unknown version is
 an error (E-17). Implemented in `packages/core/src/account/biometric-box.ts` (AAD and content) and
 `BiometricBox.kt` in the app (key and cipher); the test vectors in
-`packages/core/vectors/biometric-box-v1.json` are made without the code they check (AES-GCM and
+`packages/crypto/vectors/biometric-box-v1.json` are made without the code they check (AES-GCM and
 SHA-512/256 from `node:crypto`, `generate-biometric-box.ts`).
 
 ## Key hierarchy { #schlusselhierarchie }

@@ -15,19 +15,23 @@ import {
 } from "@kennwort/client/session/unlock.ts";
 import {
   bytes,
-  type CompanyNames,
   createAccount,
-  createCompany,
   type Derive,
   emptyState,
   encodeBytes,
-  invitationMac,
   type Stored,
 } from "@kennwort/core";
 import { rootFingerprint } from "@kennwort/crypto";
 import { createSignal } from "solid-js";
 import { createCompanies } from "./companies.ts";
 import { type DeviceAccount, forgetDevice, readDevice, rememberDevice } from "./device.ts";
+import {
+  type Enrolled,
+  finishEnrolment,
+  invitedAccount,
+  oidcOutcome,
+  setUpWith,
+} from "./enrolment.ts";
 import { createLock } from "./lock.ts";
 import {
   type AccountCopy,
@@ -96,44 +100,6 @@ const signInAndUnlock = async (
     return { ok: false, error: "rolled-back" };
   }
   return { ok: true, value: { opened: { ...opened, ...value }, stored } };
-};
-
-/** After setup or invitation: the keys uploaded, the device remembered, the account open */
-const finishEnrolment = async (
-  account: ReturnType<typeof createAccount>,
-  token: Outcome<string> | { ok: false; error: SessionError },
-  upload: (token: string) => Promise<boolean>,
-  remember: (accountId: Uint8Array, secretKey: Uint8Array) => void,
-  open: (value: Opened) => void,
-): Promise<Outcome<NewKeys>> => {
-  if (!token.ok) return token;
-  if (!(await upload(token.value))) return { ok: false, error: "unexpected" };
-  remember(account.accountId, account.secretKey);
-  open({ ...account, accountId: account.accountId, token: token.value });
-  const { accountId, secretKey, recoveryKey } = account;
-  return { ok: true, value: { accountId, secretKey, recoveryKey } };
-};
-
-/** An invitee's new account and its MAC over the bundle (P-08); undefined for a malformed ID */
-const invitedAccount = (
-  deps: SessionDeps,
-  invitationId: string,
-  rootFingerprint: Uint8Array,
-  secret: Uint8Array,
-  passphrase: string,
-) => {
-  const id = bytes(16).safeParse(invitationId);
-  if (!id.success) return undefined;
-  const account = createAccount(
-    passphrase,
-    emptyState(rootFingerprint),
-    deps.derive ? { derive: deps.derive } : {},
-  );
-  const { accountId, xwingPublicKey, edPublicKey } = account.upload;
-  return {
-    account,
-    mac: invitationMac(secret, id.data, { accountId, xwingPublicKey, edPublicKey }),
-  };
 };
 
 const reconnectWith = async (
@@ -263,33 +229,6 @@ const accountsInMemory = (deps: SessionDeps) => {
   reset = companies.reset;
   return { ...lock, updateState, companies, reconnect: again };
 };
-
-type Enrolled = (
-  account: ReturnType<typeof createAccount>,
-  token: Outcome<string> | { ok: false; error: SessionError },
-  upload: (token: string) => Promise<boolean>,
-) => Promise<Outcome<NewKeys>>;
-
-/**
- * The first owner: company, root key and account, all made on this device, with the names of both
- * signed (#178)
- */
-const setUpWith =
-  (deps: SessionDeps, enrolled: Enrolled) =>
-  async (code: string, passphrase: string, names: CompanyNames = {}) => {
-    const company = createCompany(passphrase, deps.derive ? { derive: deps.derive } : {}, names);
-    const { owner, companyId, rootPublicKey, certificate, policy } = company;
-    const token = await deps.api.setup(code, companyId, owner.upload, rootPublicKey, policy);
-    return enrolled(owner, token, (t) => deps.api.uploadKeys(t, owner.upload, certificate));
-  };
-
-/** The identity provider's answer as a sign-up's: an unknown ticket is a broken invitation */
-const oidcOutcome = (
-  token: Awaited<ReturnType<AccountApi["enrolOidc"]>>,
-): Outcome<string> | { ok: false; error: SessionError } =>
-  token.ok
-    ? token
-    : { ok: false, error: token.error === "invalid-ticket" ? "invalid-invitation" : token.error };
 
 export const createSession = (deps: SessionDeps) => {
   const { opened, setOpened, lock, touch, open, setLockAfter, updateState, companies, reconnect } =
