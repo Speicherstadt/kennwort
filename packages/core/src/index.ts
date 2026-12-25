@@ -339,6 +339,7 @@ export {
   watchVault,
 } from "./sync/http.ts";
 export {
+  type Age,
   memoryServer,
   type PushRefusal,
   type PushResult,
