@@ -18,6 +18,7 @@ const PAGES = [
   { path: "/security", title: "Sicherheit" },
   { path: "/members", title: "Mitglieder" },
   { path: "/vaults", title: "Tresore" },
+  { path: "/link", title: "Gerät hinzufügen" },
 ];
 
 const opensEveryPage = async (page: Page) => {

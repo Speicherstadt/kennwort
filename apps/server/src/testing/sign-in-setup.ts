@@ -1,5 +1,6 @@
 // A server with sign-in for tests: Weber Haustechnik with Jonas as owner, a clock the test moves
-import { encodeBytes } from "@kennwort/core";
+import { type AccountUpload, encodeBytes, signEnrolment } from "@kennwort/core";
+import { ed25519KeyPair } from "@kennwort/crypto";
 import { createApp } from "../app.ts";
 import { authenticateWith, createAuth } from "../auth/better-auth.ts";
 import { clientAddress } from "../auth/client-address.ts";
@@ -124,4 +125,29 @@ export const signInSetup = async (
       { address: init.ip ?? "192.0.2.1" },
     );
   return { app, db, clock, member, request };
+};
+
+/** What a device sends of a new account: the upload's own, signed for this server (P-01, P-08) */
+export const enrolmentBody = (
+  upload: Pick<AccountUpload, "accountId" | "loginPublicKey" | "accountSalt" | "enrolAt">,
+  server = SERVER_ORIGIN,
+) => ({
+  accountId: encodeBytes(upload.accountId),
+  loginPublicKey: encodeBytes(upload.loginPublicKey),
+  accountSalt: encodeBytes(upload.accountSalt),
+  server,
+  signature: encodeBytes(upload.enrolAt(server)),
+});
+
+/** The same for an account that is only an ID of this byte, with a sign-in key made from `seed` */
+export const madeUpEnrolment = (idByte: number, seed = 2, server?: string) => {
+  const keys = ed25519KeyPair(new Uint8Array(32).fill(seed));
+  const accountId = new Uint8Array(16).fill(idByte);
+  const made = {
+    accountId,
+    loginPublicKey: keys.publicKey,
+    accountSalt: new Uint8Array(16).fill(3),
+    enrolAt: (at: string) => signEnrolment(keys, at, encodeBytes(accountId)),
+  };
+  return enrolmentBody(made, server);
 };

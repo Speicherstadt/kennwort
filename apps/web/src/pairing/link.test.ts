@@ -8,8 +8,8 @@ const server = "https://kennwort.weber-haustechnik.de";
 const pairing = { id: "AbC_-123", fingerprint, secret, server };
 
 describe("the pairing link", () => {
-  it("puts ID, fingerprint and secret in the fragment of the server's /link page", () => {
-    const link = pairingLink(pairing);
+  it("puts ID, fingerprint and secret in the fragment of the /link page of the server that serves this page", () => {
+    const link = pairingLink(pairing, server);
     const url = new URL(link);
     expect(url.origin).toBe(server);
     expect(url.pathname).toBe("/link");
@@ -17,10 +17,20 @@ describe("the pairing link", () => {
     expect(new URLSearchParams(url.hash.slice(1)).get("r")).toBe(encodeBytes(secret));
   });
 
+  // A foreign server the mobile app is connected to must not get the secret from a camera app
+  it("attack: names no address to open where another page shows it", () => {
+    for (const page of [undefined, "https://tauri.localhost", "tauri://localhost"]) {
+      const link = pairingLink({ ...pairing, server: "https://evil.example" }, page);
+      expect(link).toMatch(/^kennwort:link#id=/);
+      expect(readPairingLink(link)).toEqual({ ...pairing, server: "https://evil.example" });
+    }
+  });
+
   it("reads back what it wrote, from the whole link or just the fragment", () => {
     const link = pairingLink(pairing);
     expect(readPairingLink(link)).toEqual(pairing);
     expect(readPairingLink(new URL(link).hash)).toEqual(pairing);
+    expect(readPairingLink(pairingLink(pairing, server))).toEqual(pairing);
     expect(readPairingLink(`  ${link}\n`)).toEqual(pairing);
   });
 

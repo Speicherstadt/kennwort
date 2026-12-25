@@ -12,6 +12,9 @@ export const ImportPage = lazyPart(() =>
 export const ExportPage = lazyPart(() =>
   import("../export/export-page.tsx").then((file) => file.ExportPage),
 );
+export const AddDevicePage = lazyPart(() =>
+  import("../account/add-device-page.tsx").then((file) => file.AddDevicePage),
+);
 export const AuditSection = lazyPart(() =>
   import("../audit/audit-wiring.tsx").then((file) => file.AuditSection),
 );
@@ -55,6 +58,7 @@ const parts = [
   MoveDialog,
   ImportPage,
   ExportPage,
+  AddDevicePage,
   AuditSection,
   EmergencyPage,
   PrivacyPage,

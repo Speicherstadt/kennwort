@@ -16,6 +16,8 @@ import type { Auth } from "./better-auth.ts";
 import type { ClientAddress, ClientEnv } from "./client-address.ts";
 import { startSession } from "./devices.ts";
 import { enrol } from "./enrol.ts";
+import { enrolmentProof, enrolmentRefusal } from "./enrolment-proof.ts";
+import type { SecurityEvents } from "./security-events.ts";
 
 const id = bytes(16).transform((id) => encodeBytes(id));
 const SetupRequest = z.object({
@@ -26,6 +28,7 @@ const SetupRequest = z.object({
   accountSalt: bytes(16),
   rootPublicKey: bytes(32),
   policy: PolicyWire.optional(),
+  ...enrolmentProof,
 });
 
 /**
@@ -46,16 +49,22 @@ export type SetupDeps = {
   setupCode: string | undefined;
   allow: (key: string) => boolean;
   address: ClientAddress;
+  /** The server's own origin (KENNWORT_PUBLIC_URL), which the new account is signed for */
+  origin: string;
+  security?: SecurityEvents;
 };
 
-export const setupRoute = ({ db, auth, now, setupCode, allow, address }: SetupDeps) =>
-  new Hono().post("/setup", async (c) => {
+export const setupRoute = (deps: SetupDeps) => {
+  const { db, auth, now, setupCode, allow, address } = deps;
+  return new Hono().post("/setup", async (c) => {
     if (!setupCode) return c.json({ error: "not-found" }, 404);
     if (!allow(`setup:${address(c.req.raw, c.env as ClientEnv)}`))
       return c.json({ error: "too-many-requests" }, 429);
     const parsed = SetupRequest.safeParse(await c.req.json().catch(() => undefined));
     if (!parsed.success) return c.json({ error: "invalid" }, 400);
     if (!checkSetupCode(parsed.data.code, setupCode)) return c.json({ error: "wrong-code" }, 401);
+    const refused = enrolmentRefusal(deps, parsed.data, address(c.req.raw, c.env as ClientEnv));
+    if (refused) return c.json({ error: refused.error }, refused.status);
     if (!isFirstPolicy(parsed.data)) return c.json({ error: "invalid" }, 400);
     const at = now();
     const { companyId, rootPublicKey, policy, ...account } = parsed.data;
@@ -83,3 +92,4 @@ export const setupRoute = ({ db, auth, now, setupCode, allow, address }: SetupDe
       ? c.json({ accountId: owner.id, companyId, token: session.token }, 201)
       : c.json({ error: "internal" }, 500);
   });
+};

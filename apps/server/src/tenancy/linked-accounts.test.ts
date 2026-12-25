@@ -16,7 +16,7 @@ import {
 } from "@kennwort/core";
 import { DEVICE_HEADER, DEVICE_NAME_HEADER } from "../auth/devices.ts";
 import { ownerWithKeys, quick } from "../testing/owner-with-keys.ts";
-import { SERVER_ORIGIN } from "../testing/sign-in-setup.ts";
+import { enrolmentBody, SERVER_ORIGIN } from "../testing/sign-in-setup.ts";
 
 const CODE = "setup-code-of-the-operator";
 const PASSPHRASE = "Heizung-Wasser-Licht-Kupfer";
@@ -33,9 +33,7 @@ const jonasInTwoCompanies = async () => {
     body: {
       code: CODE,
       companyId: encodeBytes(mueller.companyId),
-      accountId: encodeBytes(owner.accountId),
-      loginPublicKey: encodeBytes(owner.upload.loginPublicKey),
-      accountSalt: encodeBytes(owner.upload.accountSalt),
+      ...enrolmentBody(owner.upload),
       rootPublicKey: encodeBytes(mueller.rootPublicKey),
     },
   });

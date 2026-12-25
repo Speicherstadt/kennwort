@@ -66,7 +66,7 @@ const pagedServer = async (
         if (!publicKey) throw new Error("not announced");
         // The owner typed the entry code the page shows, and the passphrase
         const consent = {
-          code: deviceEntryCode(publicKey, link.secret, link.server),
+          code: deviceEntryCode(publicKey, link.secret, link.server, link.id),
           passphrase: PASSPHRASE,
         };
         const result = await answerPairing(stand, opened, secretKey, link, consent, derive);
@@ -123,7 +123,13 @@ describe("the new device's pairing page", () => {
     const { root, nav, session } = mount(paged.server);
     const link = await shownLink(root);
     // Beside the QR code: the entry code over this device's key and the link's secret
-    expect(root.querySelector("[data-testid=entry-code]")?.textContent).toMatch(/^\d{3} \d{3}$/);
+    expect(root.querySelector("[data-testid=entry-code]")?.textContent).toMatch(
+      /^(\w{4} ){2}\w{4}$/,
+    );
+    // This page is not the server's own (in the mobile app it never is): no address to open
+    expect(root.querySelector("[data-testid=pairing-link]")?.textContent).toMatch(
+      /^kennwort:link#/,
+    );
     await paged.ready(link);
     await until(() => !!root.querySelector("[data-testid=pairing-code]"));
     // A few more polls run out (404) while the user compares the codes

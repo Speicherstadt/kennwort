@@ -267,7 +267,7 @@ For every attempted attack on a sign-in, the server writes a log line of its own
 | `sign-in-failed` | a sign-in with a wrong passphrase or wrong Recovery Key, also the wrong passphrase when deleting the account |
 | `sign-in-locked` | the failed attempt that locks this origin at this account (five in 15 minutes); plus an entry in the audit log, at most one per account in 15 minutes |
 | `sign-in-while-locked` | another attempt from a locked origin |
-| `sign-in-other-address` | the right key, but signed for the address in `signedFor` instead of the server's own in `expected`: either `KENNWORT_PUBLIC_URL` is not the address people open, or someone tried to pass on a sign-in from a foreign server at `signedFor` |
+| `sign-in-other-address` | the right key, or a new account, but signed for the address in `signedFor` instead of the server's own in `expected`: either `KENNWORT_PUBLIC_URL` is not the address people open, or someone tried to pass on a sign-in from a foreign server at `signedFor` |
 | `rate-limited` | an address has reached the limit of a sign-in route (answer 429), with `path` |
 
 ```json

@@ -126,8 +126,11 @@ describe("the add-device page", () => {
     );
     expect(made.sent).toEqual([]);
 
-    const entry = deviceEntryCode(made.keys.publicKey, link.secret, SERVER);
-    type(field(root, "Gerätecode vom neuen Gerät"), `${entry.slice(0, 3)} ${entry.slice(3)}`);
+    const entry = deviceEntryCode(made.keys.publicKey, link.secret, SERVER, "p1");
+    type(
+      field(root, "Gerätecode vom neuen Gerät"),
+      `${entry.slice(0, 4).toLowerCase()} ${entry.slice(4)}`,
+    );
     type(field(root, "Deine Passphrase"), PASSPHRASE);
     await submit(root, () => !!code(root));
     expect(alert(root)).toBeUndefined();
@@ -150,7 +153,7 @@ describe("the add-device page", () => {
       else type(field(root, "Link vom neuen Gerät"), text);
       type(
         field(root, "Gerätecode vom neuen Gerät"),
-        deviceEntryCode(made.keys.publicKey, link.secret, SERVER),
+        deviceEntryCode(made.keys.publicKey, link.secret, SERVER, "p1"),
       );
       await submit(root, () => !!alert(root));
       expect(alert(root)).toBe("Die Passphrase stimmt nicht. Es wurde nichts gesendet.");

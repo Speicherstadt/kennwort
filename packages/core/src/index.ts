@@ -194,6 +194,7 @@ export {
 export {
   type Derive,
   loginKeyPair,
+  OtherAddressWire,
   type Post,
   postTo,
   recoveryLoginKeyPair,

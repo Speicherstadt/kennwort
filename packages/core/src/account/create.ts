@@ -18,8 +18,10 @@ import {
   sealAccountKey,
   sealKeyBlock,
 } from "@kennwort/crypto";
+import { signEnrolment } from "../auth/answer.ts";
 import { type Certificate, certify } from "../membership/certificate.ts";
 import { type Policy, signPolicy, standardPolicy } from "../membership/policy.ts";
+import { encodeBytes } from "../sync/bytes.ts";
 import { type AccountState, emptyState, sealState } from "./state.ts";
 
 export type CreateDeps = {
@@ -40,6 +42,8 @@ export type AccountUpload = {
   state: Uint8Array;
   stateCounter: number;
   unlock: { passphrase: Uint8Array; recovery: Uint8Array };
+  /** Proves the sign-in key to the server at this address, which the device is connected to (answer.ts) */
+  enrolAt: (server: string) => Uint8Array;
 };
 
 export type NewAccount = {
@@ -66,6 +70,7 @@ export const createAccount = (
   const recoveryKey = newRecoveryKey();
   const keyBlock = newKeyBlock(state.rootFingerprint);
   const derived = derive(passphrase, accountSalt, secretKey, accountId);
+  const login = ed25519KeyPair(derived.login);
   return {
     accountId,
     accountKey,
@@ -76,7 +81,7 @@ export const createAccount = (
     upload: {
       accountId,
       accountSalt,
-      loginPublicKey: ed25519KeyPair(derived.login).publicKey,
+      loginPublicKey: login.publicKey,
       recoveryLoginPublicKey: ed25519KeyPair(recoveryLoginSeed(recoveryKey, accountId)).publicKey,
       xwingPublicKey: keyBlock.xwing.publicKey,
       edPublicKey: keyBlock.ed.publicKey,
@@ -87,6 +92,7 @@ export const createAccount = (
         passphrase: sealAccountKey(derived.unlock, accountKey, accountId, { kind: "passphrase" }),
         recovery: sealAccountKey(recoveryKey, accountKey, accountId, { kind: "recovery" }),
       },
+      enrolAt: (server) => signEnrolment(login, server, encodeBytes(accountId)),
     },
   };
 };

@@ -90,7 +90,7 @@ export const approveMember = async (
   if (!constantTimeEqual(deviceFingerprint(publicKey), link.fingerprint))
     return { ok: false, error: "other-key" };
   // Before the recovery key is opened: the member's AK is not even unwrapped without consent
-  if (!entryCodeMatches(publicKey, link.secret, api.server, consent.code))
+  if (!entryCodeMatches(publicKey, link, api.server, consent.code))
     return { ok: false, error: "wrong-code" };
   const refused = await passphraseRefusal(api, consent);
   if (refused) return { ok: false, error: refused };

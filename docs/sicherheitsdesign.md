@@ -221,8 +221,8 @@ the new one at the next write.
   modulo 10⁶⁰, padded with leading zeros to 60 digits (`comparisonCode` in
   `packages/crypto/src/fingerprint.ts`, test vectors in `packages/crypto/vectors/rekey-v1.json`).
   That is a good 199 bits; whoever searches for a bundle that shows the same code needs about 2¹⁹⁹ attempts,
-  unlike with the six digits of a pairing (P-04), which a one-time secret protects
-  in addition. For keys that stand alone:
+  unlike with the six digits of the comparison code of a pairing (P-04), which a one-time secret
+  protects in addition. For keys that stand alone:
   root key `SHA-512/256(enc("kennwort/fp-root/v1", edPk))`, company recovery key
   `SHA-512/256(enc("kennwort/fp-recovery/v1", xwingPk))`.
 
@@ -288,11 +288,13 @@ signature = 0x01 ‖ Ed25519.Sign(sk, enc("kennwort/sig/v1", purpose, field₁, 
 Every signature names its purpose; a signature for a log entry never counts as a certificate or
 vice versa. Verification is strict per RFC 8032 (canonical S, no point of small order).
 
-The answer to a server's challenge (P-02, P-12, P-28) also names the server it is for:
+The answer to a server's challenge (P-02, P-12, P-28) and the proof with a new account (P-01, P-08) also
+name the server they are for:
 
 ```text
 answer  = F-03(sign-in key, purpose, server address, account ID (Base64url text), challenge (32 bytes))
 purpose = "server-login" | "server-login-recovery" | "server-delete-account"
+proof   = F-03(sign-in key, "server-enrol", server address, account ID, public sign-in key (32 bytes))
 ```
 
 The server address is an origin as the URL standard serializes it: scheme, host in lower case and as
@@ -764,6 +766,17 @@ remains.
 4. Only these go to the server: account ID, account salt, the ciphertexts (key block, account state,
    wrapped AK), the key bundle (F-06) and the public login key
    ([P-02](#p-02-anmelden)).
+5. The server gives the new account a session at once, so the device signs it for the address it is
+   connected to ([F-03](#f-03-signatur-v1), `server-enrol`). A server with another address
+   (`KENNWORT_PUBLIC_URL`) takes neither a new company nor an accepted invitation, answers
+   `other-address` and uses up nothing; without the signature it answers `client-outdated`. So a
+   foreign server cannot pass a new account on and keep the session.
+
+What remains: a foreign server to which someone types the setup code or gives an invitation's token
+knows it and can use it for an account of its own. With the code it gets a company of its own, no
+existing one, until the operator changes the code; with the token a member without a certificate,
+because the MAC needs the secret that never goes to a server (P-08). Joining through an identity
+provider needs no proof: the ticket reaches only the page at the genuine server's address (P-25).
 
 The first owner creates the company: with the setup code that the operator sets in the
 server's settings (`KENNWORT_SETUP_CODE`, at least 16 characters, never in the log). The code
@@ -1200,8 +1213,8 @@ before that is:
    pairing secret `r` (32 bytes) that never goes to the server, and the address of the server it is
    connected to (`s`, spelled as in [F-03](#f-03-signatur-v1)). The key itself (1216 bytes)
    does not fit well into a QR code; the fingerprint binds it just as well. Below the QR code is
-   the **device code** from `SHA-512/256(enc("kennwort/device-entry/v2", pk, r, s))`, the first four
-   bytes as a number modulo 10⁶, six digits.
+   the **device code** from `SHA-512/256(enc("kennwort/device-entry/v2", pk, r, s, pairing ID))`, the first
+   60 bits as twelve characters of Crockford Base32.
 2. An unlocked device scans it and goes on only if `s` is the address it is connected to itself (see
    “Foreign server” below). It loads the key from the server and accepts it only if its
    fingerprint matches the one in the QR code; this way the key gets past the server without the server
@@ -1209,7 +1222,7 @@ before that is:
 3. Before it wraps anything, it demands the person's consent: the dialog says in one
    sentence that the other device gets the whole account and must be in front of them, and demands the
    device code, which they read off the new device and type in, and their passphrase. The unlocked
-   device recomputes the code from `pk`, `r` and its own server address. It checks the passphrase itself: together with the
+   device recomputes the code from `pk`, `r`, the pairing ID and its own server address. It checks the passphrase itself: together with the
    device's Secret Key, it must open the sealed AK of the home account, even if a further company
    is open ([P-27](#p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten); checked as when
    deleting the account, [P-28](#p-28-konto-loschen-und-daten-herunterladen)); neither it nor a key
@@ -1237,13 +1250,32 @@ before that is:
    device is registered, and it accepts only a package of exactly the size of a device package.
 
 **Foreign server.** A new device, such as the mobile app, may be connected to a foreign server that
-passes the pairing on to the genuine one. Both codes would match, and after the confirmation the
-foreign server, which polls, would have a session of the account, or of the member in a company
-recovery ([P-13](#p-13-firmen-recovery)). So the link names the server, and an unlocked device connected to
-another one sends nothing. If the link is changed on its way, the device code no longer matches: the
-new device computes it with its own address. A link without an address comes from an older version
-and is refused with a message to update; an older unlocked device expects the code without the address and
-says that the device code is wrong.
+passes the pairing on to the genuine one, or puts one of its own there. It sees `pk`, the pairing ID and
+everything sent to the new device, and it names the comparison code there, so that code does not
+stop it. Without the following it would have a session after the confirmation, or even AK and
+Secret Key; in a company recovery ([P-13](#p-13-firmen-recovery)) those of the member.
+
+- **The link names the server.** An unlocked device connected to another one sends nothing and says so.
+- **The device code binds everything.** It is the one value the person carries from screen to
+  screen, and it covers key, secret, server and pairing ID. The new device computes it with its own
+  address, the unlocked one with its own, so a relayed pairing or a changed link fails. To replace the
+  link by one with a key of its own, an attacker needs the same code: 2⁶⁰ attempts within the ten
+  minutes, not ahead of time, because the genuine server draws the pairing ID. A thousand graphics
+  cards with 10⁹ attempts per second each get there with a probability of about 1 in 2,000. Without
+  `r` they cannot even tell what they are looking for.
+- **The QR code leads to no foreign page.** It is a web address only if the page that shows it comes from
+  that server itself. Elsewhere, always in the mobile app, it starts with `kennwort:`, which no
+  browser opens: a foreign server's page would otherwise read `r` from the camera app and be the page the person
+  sees. “Add device” scans the code itself.
+
+Six digits in the code were enough only as long as nobody but the two devices knew `r`. A commitment before
+the other side's random value would keep them, but costs further round trips and does not protect
+the consent below, for which the person types the code in anyway.
+
+What remains: a browser on a page of the foreign server is not a new device but that server; whoever types
+its device code and their passphrase gives it the account, as below. A link without a server comes from an older version
+and is refused with a message to update; an older unlocked device expects six digits and says that
+the device code is wrong.
 
 **Someone else's link (issue #175).** Anyone can register a pairing without a session; whoever does so knows
 the ephemeral key, `r` and the polling token. If they send the link or QR code to a member, “Add
@@ -1272,11 +1304,9 @@ key block. The defenses, in the order in which they take effect:
   and the dialog asks there whether the new device shows the same code. A server that releases the package
   earlier anyway cannot open it (no `r`).
 
-The way in from outside remains: the QR code is a link that the camera app of the unlocked device
-opens. “Add device” does not read it itself; the app's QR scanner (K-306,
-`apps/web/src/qr/`) is used only by the one-time codes and the import. Without `/link#…`, the only option would be to copy the link
-from device to device. Only a way in which the app itself reads the
-QR code of the device in front of the person could do without the passphrase; that does not exist for pairing today.
+The way in from outside remains: `/link#…` opens from a camera app or a message. “Add device” also scans the
+code itself (`apps/web/src/qr/`), but asks for the same there, because it cannot tell a code in front
+of the person from a picture someone sent.
 
 Residual risk: whoever sends a member the link and gets them to enter device code and passphrase
 themselves and then to confirm the comparison code gets the account – like someone to whom
@@ -1364,9 +1394,9 @@ Implemented in `packages/crypto/src/device.ts` (fingerprint, device code, compar
 `packages/core/src/account/pairing.ts` (package, first unlock),
 `apps/server/src/auth/pairings.ts` and in the web app in `apps/web/src/pairing/` (the consent
 in `consent.ts`). The device package (F-02) and the comparison code are the same as before issue #175;
-new is only the label `kennwort/device-entry/v1` of the device code with its own test vectors
-(`packages/crypto/src/device.test.ts`). The QR code is a
-link to `/link` of the server with ID, fingerprint and `r` in the fragment: the camera app of the
+new is only the device code, `kennwort/device-entry/v2` since it names the server (v1 had six digits), with its own test vectors
+(`packages/crypto/src/device.test.ts`). In the web app
+the QR code is a link to `/link` of the server with ID, fingerprint, `r` and `s` in the fragment: the camera app of the
 unlocked device opens it, the app reads the fragment once before the first render and removes
 it immediately from address, history and the router's state (`takeStartFragment` in
 `apps/web/src/navigation.ts`), and likewise for the link of the recovery kit to `/unlock` and for the
@@ -1798,7 +1828,7 @@ root key themselves.
    and checks the company policy with it before it wraps anything to the company recovery key
    ([P-13](#p-13-firmen-recovery)). A substituted root key together with a policy
    with its own recovery key fails here (E-01, E-10).
-3. The invited person's client creates the account ([P-01](#p-01-konto-anlegen)) and sends its
+3. The invited person's client creates the account, signed for this server ([P-01](#p-01-konto-anlegen)), and sends its
    bundle with `HMAC-SHA-512(kdf(s, empty, "kennwort/invite/v1", invitation ID), bundle)`.
 4. The manager's client checks the MAC and only then certifies the bundle
    ([P-07](#p-07-firmen-wurzelschlussel-und-zertifikate)).

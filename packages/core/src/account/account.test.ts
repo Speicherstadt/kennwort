@@ -1,6 +1,8 @@
 import { ed25519KeyPair, passphraseKeysWith, rootFingerprint, seal } from "@kennwort/crypto";
 import { describe, expect, it } from "vitest";
+import { checkAnswer } from "../auth/answer.ts";
 import { isCertified } from "../membership/certificate.ts";
+import { encodeBytes } from "../sync/bytes.ts";
 import { createAccount, createCompany } from "./create.ts";
 import { type AccountState, emptyState, mergeStates, openState, sealState } from "./state.ts";
 import { type Stored, unlockWithPassphrase, unlockWithRecoveryKey } from "./unlock.ts";
@@ -321,6 +323,8 @@ describe("creating and unlocking an account", () => {
         "accountId",
         "accountSalt",
         "edPublicKey",
+        // Not sent itself: makes the proof for the server's address (P-01)
+        "enrolAt",
         "keyBlock",
         "loginPublicKey",
         "recoveryLoginPublicKey",
@@ -340,6 +344,17 @@ describe("creating and unlocking an account", () => {
       account.keyBlock.ed.secretKey,
     ])
       expect(sent.includes(Array.from(secret).join(","))).toBe(false);
+    const server = "https://kennwort.weber-haustechnik.test";
+    const accountId = encodeBytes(account.accountId);
+    expect(
+      checkAnswer(upload.loginPublicKey, server, {
+        way: "enrol",
+        signature: upload.enrolAt(server),
+        signedFor: server,
+        accountId,
+        challenge: upload.loginPublicKey,
+      }),
+    ).toBe("ok");
     expect(upload.stateCounter).toBe(0);
     expect(account.accountId).toHaveLength(16);
     expect(upload.accountSalt).toHaveLength(16);

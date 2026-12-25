@@ -24,13 +24,15 @@ const cases = [
     start: 0x40,
   },
   { way: "delete", purpose: "server-delete-account", server: "http://localhost:8100", start: 0x80 },
+  // A new account has no challenge: its own public key stands there (P-01, P-08)
+  { way: "enrol", purpose: "server-enrol", server: "https://kennwort.example.de", start: 0xb0 },
 ];
 
 const vectors = cases.map(({ way, purpose, server, start }) => {
   const seed = bytes(32, start);
   const signer = sodium.crypto_sign_seed_keypair(seed);
   const accountId = Buffer.from(bytes(16, start + 1)).toString("base64url");
-  const challenge = bytes(32, start + 2);
+  const challenge = way === "enrol" ? signer.publicKey : bytes(32, start + 2);
   const message = encode("kennwort/sig/v1", purpose, server, accountId, challenge);
   const signature = new Uint8Array([
     0x01,

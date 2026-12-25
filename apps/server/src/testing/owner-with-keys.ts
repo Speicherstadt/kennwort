@@ -2,7 +2,7 @@
 // the sign-in helpers of packages/core; for the account tests of K-303
 import { createCompany, encodeBytes, postTo, toWire } from "@kennwort/core";
 import { passphraseKeysWith } from "@kennwort/crypto";
-import { SERVER_ORIGIN, signInSetup } from "./sign-in-setup.ts";
+import { enrolmentBody, SERVER_ORIGIN, signInSetup } from "./sign-in-setup.ts";
 
 /** Argon2id light enough for tests; the real parameters are in packages/crypto (F-05) */
 export const quick = (p: string, salt: Uint8Array, key: Uint8Array, account: Uint8Array) =>
@@ -22,9 +22,7 @@ export const ownerWithKeys = async (
     body: {
       code,
       companyId: encodeBytes(company.companyId),
-      accountId: encodeBytes(owner.accountId),
-      loginPublicKey: encodeBytes(owner.upload.loginPublicKey),
-      accountSalt: encodeBytes(owner.upload.accountSalt),
+      ...enrolmentBody(owner.upload, more.origin),
       rootPublicKey: encodeBytes(company.rootPublicKey),
     },
   });

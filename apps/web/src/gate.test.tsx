@@ -8,6 +8,7 @@ import { readInvitation } from "./account/invite-page.tsx";
 import { readDeviceLink } from "./account/unlock-page.tsx";
 import { App } from "./app.tsx";
 import { createNavigation, type Navigation, takeStartFragment } from "./navigation.ts";
+import { AddDevicePage } from "./parts/parts.ts";
 import { createCutShort } from "./session/cut-short.ts";
 import type { Session } from "./session/session.ts";
 
@@ -197,6 +198,7 @@ describe("a secret link", () => {
   });
 
   it("hands a pairing link opened in the same tab to the open page and drops it", async () => {
+    await AddDevicePage.preload();
     const root = open("/link", fakeSession({ opened: true }).session);
     expect(heading(root)).toBe("Gerät hinzufügen");
     await followFragment("#id=i&fp=f&r=S3CR3T");

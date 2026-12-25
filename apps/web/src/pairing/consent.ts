@@ -13,7 +13,8 @@ import {
   serverAddress,
   unlockWithPassphrase,
 } from "@kennwort/core";
-import { constantTimeEqual, deviceEntryCode } from "@kennwort/crypto";
+import { constantTimeEqual, deviceEntryCode, normalizeBase32 } from "@kennwort/crypto";
+import type { PairingLink } from "./link.ts";
 
 export type Consent = {
   /** The code typed off the new device's screen */
@@ -26,19 +27,19 @@ export type ConsentError = "wrong-code" | "wrong-passphrase";
 const utf8 = new TextEncoder();
 
 /**
- * Whether the typed code is the one of this one-time key and pairing secret at `server`, the address
- * this device is connected to itself, not the one in the link; spaces do not count
+ * Whether the typed code is the one of this one-time key for this link at `server`, the address this
+ * device is connected to itself, not the one in the link; typed as people type Base32
  */
 export const entryCodeMatches = (
   publicKey: Uint8Array,
-  pairingSecret: Uint8Array,
+  { secret, id }: Pick<PairingLink, "secret" | "id">,
   server: string,
   typed: string,
 ) =>
-  pairingSecret.length === PAIRING_SECRET_LENGTH &&
+  secret.length === PAIRING_SECRET_LENGTH &&
   constantTimeEqual(
-    utf8.encode(typed.replace(/\s/g, "")),
-    utf8.encode(deviceEntryCode(publicKey, pairingSecret, serverAddress(server) ?? "")),
+    utf8.encode(normalizeBase32(typed)),
+    utf8.encode(deviceEntryCode(publicKey, secret, serverAddress(server) ?? "", id)),
   );
 
 /**

@@ -58,8 +58,8 @@ export const announce = async (
 };
 
 /** The code the new device shows beside its QR code, for the person to type on the other one */
-export const entryCode = (pairing: NewDevicePairing) =>
-  deviceEntryCode(pairing.keys.publicKey, pairing.link.secret, pairing.link.server);
+export const entryCode = ({ keys, link }: NewDevicePairing) =>
+  deviceEntryCode(keys.publicKey, link.secret, link.server, link.id);
 
 export type PollState =
   | { state: "waiting" }
@@ -117,7 +117,7 @@ export const answerPairing = async (
   // The server hands out the key; only the fingerprint from the QR code says it is the device's
   if (!constantTimeEqual(deviceFingerprint(publicKey), link.fingerprint))
     return { ok: false, error: "other-key" };
-  if (!entryCodeMatches(publicKey, link.secret, api.server, consent.code))
+  if (!entryCodeMatches(publicKey, link, api.server, consent.code))
     return { ok: false, error: "wrong-code" };
   const stored = await api.keys(opened.token);
   if (!stored) return { ok: false, error: "unexpected" };

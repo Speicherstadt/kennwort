@@ -82,4 +82,47 @@ describe("a foreign server passes the pairing of a new device on", () => {
     expect(await pair(w, w.genuine)).toBe("wrong-code");
     expect(w.tokens).toEqual([]);
   });
+
+  // A camera app on the unlocked device opens whatever address the code names. The foreign server's
+  // page would read the secret, make a link of its own with the same entry code and send the person
+  // on to the genuine server, where the account goes to a key of the foreign one
+  it("attack: gets no visit from a camera app that opens the code on the new device's screen", async () => {
+    const w = await setUp(true);
+    const made = await announce(w.phone);
+    if (!made) throw new Error("not announced");
+    const shown = new URL(pairingLink(made.link, "https://tauri.localhost"));
+    expect(shown.protocol).toBe("kennwort:");
+    expect(shown.href).not.toContain(`${made.link.server}/`);
+  });
+
+  it("attack: nor the account with a link of its own, for all it can try", async () => {
+    const w = await setUp(true);
+    const { owner, token } = w.owner;
+    const made = await announce(w.phone);
+    const own = await announce(w.unlocked);
+    if (!made || !own) throw new Error("not announced");
+    // Even if it had the secret: the code covers 60 bits, of a pairing ID only the genuine server draws
+    const typed = entryCode(made);
+    const tried = Array.from({ length: 20_000 }, (_, n) => {
+      const secret = new Uint8Array(32);
+      new DataView(secret.buffer).setUint32(0, n);
+      return { ...own, link: { ...own.link, secret } };
+    });
+    const alike = (length: number) =>
+      tried.filter((p) => entryCode(p).slice(0, length) === typed.slice(0, length)).length;
+    expect(alike(1)).toBeGreaterThan(0);
+    expect(alike(typed.length)).toBe(0);
+    const opened = { accountKey: owner.accountKey, accountId: owner.accountId, token };
+    const consent = { code: typed, passphrase: PASSPHRASE };
+    const answered = await answerPairing(
+      w.unlocked,
+      opened,
+      owner.secretKey,
+      own.link,
+      consent,
+      quick,
+    );
+    expect(answered).toEqual({ ok: false, error: "wrong-code" });
+    expect(w.tokens).toEqual([]);
+  });
 });

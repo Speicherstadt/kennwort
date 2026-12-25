@@ -67,7 +67,7 @@ const pairingServer = (stored: () => Promise<Stored | undefined>) => {
 
 /** The person read the entry code off the new device and typed it, with the passphrase */
 const typed = (pairing: NewDevicePairing) => ({
-  code: deviceEntryCode(pairing.keys.publicKey, pairing.link.secret, SERVER),
+  code: deviceEntryCode(pairing.keys.publicKey, pairing.link.secret, SERVER, "p1"),
   passphrase: PASSPHRASE,
 });
 
@@ -78,7 +78,7 @@ describe("adding a device", () => {
     const pairing = await announce(server);
     if (!pairing) throw new Error("announce");
     expect(pairing.link.fingerprint).toEqual(deviceFingerprint(pairing.keys.publicKey));
-    expect(pairing.link.secret, SERVER).toHaveLength(32);
+    expect(pairing.link.secret).toHaveLength(32);
     expect(await poll(server, pairing)).toEqual({ state: "waiting" });
 
     const answered = await answerPairing(
@@ -223,7 +223,7 @@ describe("a pairing link someone else sent", () => {
     };
     const eve = await announce(leaking);
     if (!eve) throw new Error("announce");
-    const code = deviceEntryCode(eve.keys.publicKey, eve.link.secret, SERVER);
+    const code = deviceEntryCode(eve.keys.publicKey, eve.link.secret, SERVER, "p1");
     const answer = (consent: Parameters<typeof answerPairing>[4]) =>
       answerPairing(leaking, opened, secretKey, eve.link, consent, derive);
     return { server, leaking, eve, code, answer };

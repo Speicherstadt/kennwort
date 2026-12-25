@@ -5,7 +5,7 @@ import { encodeBytes, Notification, postTo, signInWithPassphrase } from "@kennwo
 import { eq } from "drizzle-orm";
 import { knownDevices, notifications } from "../db/schema.ts";
 import { ownerWithKeys, quick } from "../testing/owner-with-keys.ts";
-import { invitationBody, SERVER_ORIGIN } from "../testing/sign-in-setup.ts";
+import { invitationBody, madeUpEnrolment, SERVER_ORIGIN } from "../testing/sign-in-setup.ts";
 import { softPasskey } from "../testing/soft-passkey.ts";
 import { DEVICE_HEADER, DEVICE_NAME_HEADER } from "./devices.ts";
 
@@ -101,9 +101,7 @@ describe("the notification of a new device (#196)", () => {
       headers: deviceHeaders(LAPTOP),
       body: {
         token: invite.token,
-        accountId: anna,
-        loginPublicKey: encodeBytes(new Uint8Array(32).fill(2)),
-        accountSalt: encodeBytes(new Uint8Array(16).fill(3)),
+        ...madeUpEnrolment(0x20),
       },
     });
     expect(accepted.status).toBe(201);

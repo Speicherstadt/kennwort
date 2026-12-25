@@ -138,7 +138,7 @@ The server reads only environment variables; the image sets `KENNWORT_PORT=8100`
 
 ### One address { #eine-adresse }
 
-A sign-in with passphrase or Recovery Key counts only for the address in `KENNWORT_PUBLIC_URL`, so that a foreign
+Setting up a company, accepting an invitation and a sign-in with passphrase or Recovery Key count only for the address in `KENNWORT_PUBLIC_URL`, so that a foreign
 server cannot pass it on to yours. Upper case, a slash at the end and the default port make no
 difference; another scheme, port or host name does. This applies to the web app, the
 extension, the mobile app and the CLI alike.

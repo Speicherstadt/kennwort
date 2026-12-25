@@ -9,7 +9,7 @@ import { entryCode, type NewDevicePairing } from "./pairing.ts";
 import { QrCode } from "./qr-code.tsx";
 
 export const LinkStep = (props: { text: string; pairing: NewDevicePairing }) => {
-  const link = () => pairingLink(props.pairing.link);
+  const link = () => pairingLink(props.pairing.link, location.origin);
   const code = () => entryCode(props.pairing);
   return (
     <>
@@ -22,8 +22,8 @@ export const LinkStep = (props: { text: string; pairing: NewDevicePairing }) => 
       </p>
       <div class="grid gap-1 text-center">
         <p class="text-xs font-medium">{m.pair_entry_label()}</p>
-        <p class="font-mono text-3xl tracking-widest" data-testid="entry-code">
-          {`${code().slice(0, 3)} ${code().slice(3)}`}
+        <p class="font-mono text-xl tracking-widest" data-testid="entry-code">
+          {code().match(/.{4}/g)?.join(" ")}
         </p>
         <p class="text-xs text-muted-foreground">{m.pair_entry_text()}</p>
       </div>

@@ -3,11 +3,18 @@ import {
   encodeBytes,
   loginKeyPair,
   postTo,
+  signEnrolment,
   signInWithPassphrase,
 } from "@kennwort/core";
 import { passphraseKeys, passphraseKeysWith } from "@kennwort/crypto";
 import { describe, expect, it } from "vitest";
-import { invitationBody, SERVER_ORIGIN, signInSetup } from "../testing/sign-in-setup.ts";
+import {
+  enrolmentBody,
+  invitationBody,
+  madeUpEnrolment,
+  SERVER_ORIGIN,
+  signInSetup,
+} from "../testing/sign-in-setup.ts";
 import { INVITATION_MS } from "./invitations.ts";
 import { LOCKOUT } from "./limits.ts";
 
@@ -43,9 +50,12 @@ const invitedAnna = async (
   const keys = loginKeyPair(PASSPHRASE, accountSalt, secretKey, id, derive);
   const body = {
     token: invite.token,
-    accountId,
-    loginPublicKey: encodeBytes(keys.publicKey),
-    accountSalt: encodeBytes(accountSalt),
+    ...enrolmentBody({
+      accountId: id,
+      loginPublicKey: keys.publicKey,
+      accountSalt,
+      enrolAt: (server) => signEnrolment(keys, server, accountId),
+    }),
   };
   const accepted = await setup.request(`/auth/invitations/${invite.id}/accept`, { body });
   return { jonas, invite, accepted, accountId, id, body };
@@ -64,7 +74,7 @@ describe("invitations (P-08)", () => {
   it("work once, only with their token and only until they expire", async () => {
     const setup = await signInSetup();
     const { invite, body: used } = await invitedAnna(setup);
-    const body = { ...used, accountId: encodeBytes(new Uint8Array(16).fill(9)) };
+    const body = { ...used, ...madeUpEnrolment(9) };
     expect((await setup.request(`/auth/invitations/${invite.id}/accept`, { body })).status).toBe(
       410,
     );

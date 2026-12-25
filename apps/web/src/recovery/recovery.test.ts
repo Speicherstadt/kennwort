@@ -96,7 +96,7 @@ const device = (server = SERVER) => {
 
 /** Jonas read the entry code off Anna's device and typed it, with his own passphrase */
 const typed = (d: ReturnType<typeof device>) => ({
-  code: deviceEntryCode(d.keys.publicKey, d.link.secret, SERVER),
+  code: deviceEntryCode(d.keys.publicKey, d.link.secret, SERVER, "p1"),
   passphrase: "Jonas Kessel Rohr",
   secretKey: jonas.secretKey,
   // Weber Haustechnik is his home: the account on screen is the one he unlocks
@@ -226,7 +226,7 @@ describe("the owner approves (approveMember)", () => {
     });
     // Nor one whose link was changed on the way to name this server: its code names its own
     const link = { ...d.link, server: SERVER };
-    const shown = deviceEntryCode(d.keys.publicKey, d.link.secret, "https://evil.example");
+    const shown = deviceEntryCode(d.keys.publicKey, d.link.secret, "https://evil.example", "p1");
     expect(
       await approveMember(s.api, jonasOpened, annaView, link, { ...typed(d), code: shown }),
     ).toEqual({ ok: false, error: "wrong-code" });
@@ -258,7 +258,7 @@ describe("the owner approves (approveMember)", () => {
         home: more.home,
       });
     expect(await approve("", "")).toEqual({ ok: false, error: "wrong-code" });
-    const code = deviceEntryCode(eve.keys.publicKey, eve.link.secret, SERVER);
+    const code = deviceEntryCode(eve.keys.publicKey, eve.link.secret, SERVER, "p1");
     // The attacker sent the code along: Jonas's passphrase is still missing
     for (const passphrase of ["", "Anna Heizung Bad"])
       expect(await approve(code, passphrase)).toEqual({ ok: false, error: "wrong-passphrase" });
@@ -283,7 +283,7 @@ describe("the owner approves (approveMember)", () => {
       keys: async (token) => (token === "token-home" ? storedOf(home) : storedOf(jonas)),
     });
     const consent = (passphrase: string) => ({
-      code: deviceEntryCode(d.keys.publicKey, d.link.secret, SERVER),
+      code: deviceEntryCode(d.keys.publicKey, d.link.secret, SERVER, "p1"),
       passphrase,
       secretKey: home.secretKey,
       derive: quick,

@@ -21,7 +21,7 @@ import {
 } from "@kennwort/core";
 import { rootFingerprint } from "@kennwort/crypto";
 import { ownerWithKeys, quick } from "./owner-with-keys.ts";
-import { invitationBody } from "./sign-in-setup.ts";
+import { enrolmentBody, invitationBody } from "./sign-in-setup.ts";
 
 const CODE = "setup-code-of-weber-haustechnik";
 const PASSPHRASE = "Heizung-Wasser-Licht-Kupfer";
@@ -58,9 +58,7 @@ export const weberWithAnna = async (apiClock = false) => {
   const accepted = await o.setup.request(`/auth/invitations/${id}/accept`, {
     body: {
       token,
-      accountId: encodeBytes(anna.accountId),
-      loginPublicKey: encodeBytes(anna.upload.loginPublicKey),
-      accountSalt: encodeBytes(anna.upload.accountSalt),
+      ...enrolmentBody(anna.upload),
     },
   });
   const annaToken = ((await accepted.json()) as { token: string }).token;

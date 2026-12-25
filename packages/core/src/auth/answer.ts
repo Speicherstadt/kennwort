@@ -8,7 +8,7 @@
 import { sign, verify } from "@kennwort/crypto";
 import { z } from "zod";
 
-export type AnswerWay = "passphrase" | "recovery" | "delete";
+export type AnswerWay = "passphrase" | "recovery" | "delete" | "enrol";
 
 /**
  * What a server that checks the address says with its challenge. A client signs for no other: the
@@ -21,6 +21,7 @@ export const ANSWER_PURPOSE: Record<AnswerWay, string> = {
   passphrase: "server-login",
   recovery: "server-login-recovery",
   delete: "server-delete-account",
+  enrol: "server-enrol",
 };
 
 /**
@@ -46,6 +47,17 @@ export const answerChallenge = (
   accountId: string,
   challenge: Uint8Array,
 ) => sign(secretKey, ANSWER_PURPOSE[way], server, accountId, challenge);
+
+/**
+ * The proof with a new account (setup, invitation): the server gives a session at once, so it has to
+ * know that the device meant it. There is no challenge; the new sign-in key stands in its place, and
+ * an account ID enrols only once
+ */
+export const signEnrolment = (
+  keys: { secretKey: Uint8Array; publicKey: Uint8Array },
+  server: string,
+  accountId: string,
+) => answerChallenge("enrol", keys.secretKey, server, accountId, keys.publicKey);
 
 export type Answered = {
   way: AnswerWay;

@@ -13,6 +13,7 @@ import {
   toWire,
 } from "@kennwort/core";
 import { ownerWithKeys, quick } from "../testing/owner-with-keys.ts";
+import { enrolmentBody } from "../testing/sign-in-setup.ts";
 
 const CODE = "setup-code-of-weber-haustechnik";
 const PASSPHRASE = "Heizung-Wasser-Licht-Kupfer";
@@ -67,9 +68,7 @@ const invite = async (
   const accepted = await o.setup.request(`/auth/invitations/${encodeBytes(invitation.id)}/accept`, {
     body: {
       token,
-      accountId: encodeBytes(anna.accountId),
-      loginPublicKey: encodeBytes(anna.upload.loginPublicKey),
-      accountSalt: encodeBytes(anna.upload.accountSalt),
+      ...enrolmentBody(anna.upload),
     },
   });
   const session = (await accepted.json()) as { token: string };

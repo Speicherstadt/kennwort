@@ -222,7 +222,7 @@ const enterLink = (root: ParentNode, publicKey: Uint8Array) => {
 const enterCode = (root: ParentNode, publicKey: Uint8Array, secret: Uint8Array) =>
   set(
     field(root, "Gerätecode vom neuen Gerät"),
-    deviceEntryCode(publicKey, secret, "https://kennwort.example"),
+    deviceEntryCode(publicKey, secret, "https://kennwort.example", "p1"),
     "input",
   );
 const clickConfirm = (root: ParentNode) =>

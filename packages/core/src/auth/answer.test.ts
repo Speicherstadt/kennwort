@@ -11,6 +11,7 @@ import {
   checkAnswer,
   ServerAddressWire,
   serverAddress,
+  signEnrolment,
 } from "./answer.ts";
 
 const unhex = (hex: string) => new Uint8Array(Buffer.from(hex, "hex"));
@@ -18,7 +19,7 @@ const GENUINE = "https://kennwort.weber-haustechnik.test";
 const FOREIGN = "https://kennwort.weber-haustechnik.test.evil.example";
 const { secretKey, publicKey } = ed25519KeyPair(new Uint8Array(32).fill(3));
 const challenge = new Uint8Array(32).fill(5);
-const WAYS: AnswerWay[] = ["passphrase", "recovery", "delete"];
+const WAYS: AnswerWay[] = ["passphrase", "recovery", "delete", "enrol"];
 
 const answered = (way: AnswerWay, server: string, more: Partial<Answered> = {}): Answered => ({
   way,
@@ -86,6 +87,16 @@ describe("the answer to a challenge", () => {
     const other = ed25519KeyPair(new Uint8Array(32).fill(4)).publicKey;
     expect(checkAnswer(other, GENUINE, answered("passphrase", GENUINE))).toBe("denied");
     expect(checkAnswer(other, GENUINE, answered("passphrase", FOREIGN))).toBe("denied");
+  });
+});
+
+describe("the proof with a new account", () => {
+  it("is an answer of its own way, with the new key where the challenge would be", () => {
+    const signature = signEnrolment({ secretKey, publicKey }, GENUINE, "anna");
+    const given = answered("enrol", GENUINE, { signature, challenge: publicKey });
+    expect(checkAnswer(publicKey, GENUINE, given)).toBe("ok");
+    expect(checkAnswer(publicKey, GENUINE, { ...given, accountId: "eve" })).toBe("denied");
+    expect(checkAnswer(publicKey, FOREIGN, given)).toBe("other-address");
   });
 });
 

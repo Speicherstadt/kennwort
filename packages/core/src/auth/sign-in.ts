@@ -41,7 +41,8 @@ const Challenge = z.object({
   version: z.number().optional(),
 });
 const Token = z.object({ token: z.string().min(1) });
-const OtherAddress = z.object({ error: z.literal("other-address") });
+/** The server is configured with another address than the one signed for */
+export const OtherAddressWire = z.object({ error: z.literal("other-address") });
 
 export type SignInResult =
   | { ok: true; token: string }
@@ -101,7 +102,8 @@ const signIn = async (
     server,
   });
   const token = Token.safeParse(verified.json);
-  if (OtherAddress.safeParse(verified.json).success) return { ok: false, error: "other-address" };
+  if (OtherAddressWire.safeParse(verified.json).success)
+    return { ok: false, error: "other-address" };
   return verified.status === 200 && token.success
     ? { ok: true, token: token.data.token }
     : failure(verified.status);

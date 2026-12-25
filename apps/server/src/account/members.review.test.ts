@@ -11,6 +11,7 @@ import {
 } from "@kennwort/core";
 import { ed25519KeyPair } from "@kennwort/crypto";
 import { ownerWithKeys, quick } from "../testing/owner-with-keys.ts";
+import { enrolmentBody } from "../testing/sign-in-setup.ts";
 
 const CODE = "setup-code-of-weber-haustechnik";
 const PASSPHRASE = "Heizung-Wasser-Licht-Kupfer";
@@ -36,9 +37,7 @@ describe("members (review of K-304 part 1)", () => {
       {
         body: {
           token,
-          accountId: encodeBytes(anna.accountId),
-          loginPublicKey: encodeBytes(anna.upload.loginPublicKey),
-          accountSalt: encodeBytes(anna.upload.accountSalt),
+          ...enrolmentBody(anna.upload),
         },
       },
     );

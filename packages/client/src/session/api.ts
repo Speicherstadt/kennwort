@@ -9,6 +9,7 @@ import {
   type Certificate,
   type Derive,
   encodeBytes,
+  OtherAddressWire,
   type Policy,
   type Post,
   policyToWire,
@@ -16,6 +17,7 @@ import {
   SessionWire,
   type Stored,
   StoredWire,
+  serverAddress,
   signInWithLoginKey,
   signInWithPassphrase,
   signInWithRecoveryKey,
@@ -39,17 +41,24 @@ import { recoveryCalls } from "./recovery-api.ts";
 import { renewalCalls } from "./renewal-api.ts";
 import { shareCalls } from "./shares-api.ts";
 import { requestCalls, vaultCalls } from "./vaults-api.ts";
-export type ApiError = "wrong-code" | "invalid-invitation" | "too-many-requests" | "unexpected";
+export type ApiError =
+  | "other-address"
+  | "wrong-code"
+  | "invalid-invitation"
+  | "too-many-requests"
+  | "unexpected";
 type Answer<T> = { ok: true; value: T } | { ok: false; error: ApiError };
 
-const errorOf = (status: number): ApiError =>
+const errorOf = (status: number, json: unknown): ApiError =>
   status === 401
     ? "wrong-code"
-    : status === 410
-      ? "invalid-invitation"
-      : status === 429
-        ? "too-many-requests"
-        : "unexpected";
+    : status === 409 && OtherAddressWire.safeParse(json).success
+      ? "other-address"
+      : status === 410
+        ? "invalid-invitation"
+        : status === 429
+          ? "too-many-requests"
+          : "unexpected";
 
 const enrolment = (upload: AccountUpload) => ({
   accountId: encodeBytes(upload.accountId),
@@ -71,6 +80,14 @@ const keysBody = (upload: AccountUpload, certificate?: Certificate, inviteMac?: 
   ...(certificate ? { certificate: toWire(certificate) } : {}),
   ...(inviteMac ? { inviteMac: encodeBytes(inviteMac) } : {}),
 });
+
+/** Signed for the server the device is connected to: no other one takes the new account (P-01) */
+const signedEnrolment = (upload: AccountUpload, address: string) => {
+  const server = serverAddress(address);
+  return server === undefined
+    ? enrolment(upload)
+    : { ...enrolment(upload), server, signature: encodeBytes(upload.enrolAt(server)) };
+};
 
 export type Call = (
   method: string,
@@ -110,7 +127,7 @@ const session = (answer: { status: number; json: unknown }): Answer<string> => {
   const parsed = SessionWire.safeParse(answer.json);
   return answer.status === 201 && parsed.success
     ? { ok: true, value: parsed.data.token }
-    : { ok: false, error: errorOf(answer.status) };
+    : { ok: false, error: errorOf(answer.status, answer.json) };
 };
 
 const signInCalls = (post: Post) => ({
@@ -171,7 +188,7 @@ export const createApi = (send: typeof fetch, server: string, identity?: DeviceI
         await call("POST", "/auth/setup", {
           code,
           companyId: encodeBytes(companyId),
-          ...enrolment(upload),
+          ...signedEnrolment(upload, server),
           rootPublicKey: encodeBytes(rootPublicKey),
           ...(policy ? { policy: policyToWire(policy) } : {}),
         }),
@@ -180,7 +197,7 @@ export const createApi = (send: typeof fetch, server: string, identity?: DeviceI
       session(
         await call("POST", `/auth/invitations/${encodeURIComponent(invitationId)}/accept`, {
           token,
-          ...enrolment(upload),
+          ...signedEnrolment(upload, server),
         }),
       ),
     /** The owner's keys come with a certificate, an invitee's with the invitation MAC (P-08) */

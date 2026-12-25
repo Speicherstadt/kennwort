@@ -7,6 +7,7 @@ import { afterAll, describe, expect, it } from "bun:test";
 import {
   answerChallenge,
   bytes,
+  createCompany,
   encodeBytes,
   loginKeyPair,
   type Post,
@@ -16,10 +17,13 @@ import {
 } from "@kennwort/core";
 import { sign } from "@kennwort/crypto";
 import { count } from "drizzle-orm";
+import { createApi } from "../../../../packages/client/src/session/api.ts";
+import { serverFetch } from "../../../../packages/client/src/session/server-fetch.ts";
 import { LOCKOUT } from "../auth/limits.ts";
 import { accounts, authSession, loginFailures } from "../db/schema.ts";
 import { createLog } from "../log.ts";
 import { ownerWithKeys, quick } from "../testing/owner-with-keys.ts";
+import { invitationBody } from "../testing/sign-in-setup.ts";
 
 const PASSPHRASE = "Heizung-Wasser-Licht-Kupfer";
 const CODE = "setup-code-of-weber-haustechnik";
@@ -174,6 +178,49 @@ describe("a foreign server passes the sign-in on", () => {
     expect((await confirm(evil, real.address)).status).toBe(401);
     expect(setup.db.select().from(accounts).all()).toHaveLength(1);
     expect((await confirm(real.address, real.address)).status).toBe(200);
+  });
+});
+
+describe("a foreign server passes a new account on", () => {
+  const api = (address: string) => createApi(serverFetch(address, fetch), address);
+  const companies = (o: Owner) => o.setup.db.select().from(accounts).all().length;
+
+  it("attack: a company set up there gives it no owner's session, here none comes to be", async () => {
+    const real = await genuine();
+    const evil = foreign(real.address);
+    const { companyId, owner, rootPublicKey } = createCompany(PASSPHRASE, { derive: quick });
+    const setUp = (at: string) => api(at).setup(CODE, companyId, owner.upload, rootPublicKey);
+    expect(await setUp(evil.address)).toEqual({ ok: false, error: "other-address" });
+    expect(evil.tokens).toEqual([]);
+    expect(companies(real.owner)).toBe(1);
+    expect(real.security().at(-1)).toMatchObject({
+      event: "sign-in-other-address",
+      signedFor: evil.address,
+      expected: real.address,
+    });
+    const lying = foreign(real.address, (body) => ({ ...body, server: real.address }));
+    expect((await setUp(lying.address)).ok).toBe(false);
+    const older = foreign(real.address, ({ signature: _, server: __, ...body }) => body);
+    expect((await setUp(older.address)).ok).toBe(false);
+    expect([...lying.tokens, ...older.tokens]).toEqual([]);
+    expect((await setUp(real.address)).ok).toBe(true);
+  });
+
+  it("attack: an invitation accepted there gives it no session and stays open", async () => {
+    const real = await genuine();
+    const evil = foreign(real.address);
+    const made = await send(
+      `${real.address}/api/invitations`,
+      invitationBody("Anna"),
+      "POST",
+      real.owner.token,
+    );
+    const { id, token } = made.json as { id: string; token: string };
+    const { owner } = createCompany(PASSPHRASE, { derive: quick });
+    const accept = (at: string) => api(at).accept(id, token, owner.upload);
+    expect(await accept(evil.address)).toEqual({ ok: false, error: "other-address" });
+    expect(evil.tokens).toEqual([]);
+    expect((await accept(real.address)).ok).toBe(true);
   });
 });
 

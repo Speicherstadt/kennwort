@@ -1,4 +1,5 @@
-import { expect, it } from "vitest";
+import { flush } from "solid-js";
+import { expect, it, vi } from "vitest";
 import type { Invoke } from "./native-send.ts";
 import { startInApp } from "./start.tsx";
 
@@ -12,4 +13,23 @@ it("starts with the address of the stored server, not with the app's own origin"
   const root = document.createElement("div");
   await startInApp(root, (_send, server) => void servers.push(server), invoke);
   expect(servers).toEqual([STORED]);
+});
+
+it("starts with the address typed at the first start", async () => {
+  const invoke = (async (command: string) =>
+    command === "server_set" ? STORED : null) as unknown as Invoke;
+  const servers: string[] = [];
+  const root = document.createElement("div");
+  document.body.append(root);
+  await startInApp(root, (_send, server) => void servers.push(server), invoke);
+  flush();
+  const input = root.querySelector("input");
+  if (!input) throw new Error("no field");
+  input.value = STORED;
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  flush();
+  const submit = new Event("submit", { bubbles: true, cancelable: true });
+  root.querySelector("form")?.dispatchEvent(submit);
+  await vi.waitFor(() => expect(servers).toEqual([STORED]));
+  root.remove();
 });

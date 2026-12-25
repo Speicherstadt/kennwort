@@ -1,6 +1,6 @@
 /**
  * The link the new device's QR code holds (P-04): pairing ID, the fingerprint of its one-time key,
- * the pairing secret and the address of the server it is connected to, all in the fragment of the server's /link page, which no server sees.
+ * the pairing secret and the address of the server it is connected to, all in the fragment.
  * A camera app opens it on the unlocked device; it can also be pasted. Reading checks every
  * length, so a malformed code becomes "not a pairing link" and never reaches the crypto.
  */
@@ -16,8 +16,13 @@ export type PairingLink = {
 /** The link a device of this version shows */
 export type NewDeviceLink = PairingLink & { server: string };
 
-export const pairingLink = (pairing: NewDeviceLink) =>
-  `${pairing.server}/link#${new URLSearchParams({
+/**
+ * As a web address only where that server serves the page that shows it (`page`, its origin): it then
+ * runs this device anyway. Anywhere else, as in the mobile app, the server may be a foreign one, and
+ * a camera app that opened its page would hand it the pairing secret and leave the person there
+ */
+export const pairingLink = (pairing: NewDeviceLink, page?: string) =>
+  `${page === pairing.server ? `${page}/` : "kennwort:"}link#${new URLSearchParams({
     id: pairing.id,
     fp: encodeBytes(pairing.fingerprint),
     r: encodeBytes(pairing.secret),

@@ -17,7 +17,12 @@ import {
 import { passphraseKeysWith } from "@kennwort/crypto";
 import { sql } from "drizzle-orm";
 import { companies } from "../db/schema.ts";
-import { invitationBody, SERVER_ORIGIN, signInSetup } from "../testing/sign-in-setup.ts";
+import {
+  enrolmentBody,
+  invitationBody,
+  SERVER_ORIGIN,
+  signInSetup,
+} from "../testing/sign-in-setup.ts";
 
 const quick = (p: string, salt: Uint8Array, key: Uint8Array, account: Uint8Array) =>
   passphraseKeysWith({ m: 8, t: 1, p: 1 }, p, salt, key, account);
@@ -45,9 +50,7 @@ const setUp = async (setup: Setup) => {
     body: {
       code: CODE,
       companyId: encodeBytes(company.companyId),
-      accountId: encodeBytes(owner.accountId),
-      loginPublicKey: encodeBytes(owner.upload.loginPublicKey),
-      accountSalt: encodeBytes(owner.upload.accountSalt),
+      ...enrolmentBody(owner.upload),
       rootPublicKey: encodeBytes(company.rootPublicKey),
     },
   });
@@ -119,9 +122,7 @@ describe("setting up the company", () => {
     const body = {
       code: "wrong-code-wrong-code",
       companyId: encodeBytes(company.companyId),
-      accountId: encodeBytes(company.owner.accountId),
-      loginPublicKey: encodeBytes(company.owner.upload.loginPublicKey),
-      accountSalt: encodeBytes(company.owner.upload.accountSalt),
+      ...enrolmentBody(company.owner.upload),
       rootPublicKey: encodeBytes(company.rootPublicKey),
     };
     expect((await setup.request("/auth/setup", { body })).status).toBe(401);
@@ -190,9 +191,7 @@ describe("an invited member", () => {
     const accepted = await setup.request(`/auth/invitations/${invite.id}/accept`, {
       body: {
         token: invite.token,
-        accountId: encodeBytes(anna.accountId),
-        loginPublicKey: encodeBytes(anna.upload.loginPublicKey),
-        accountSalt: encodeBytes(anna.upload.accountSalt),
+        ...enrolmentBody(anna.upload),
       },
     });
     const { token } = (await accepted.json()) as { token: string };
