@@ -25,9 +25,10 @@ it("locked while the new stand is written: the forgotten passphrase stays out on
   const during = { written: (_key: string) => {} };
   const store: KeyValue = {
     ...data,
-    set: async (key, value) => {
-      await data.set(key, value);
+    set: async (key, value, held) => {
+      const kept = await data.set(key, value, held);
       during.written(key);
+      return kept;
     },
   };
   const copy = createLocalCopy(store);

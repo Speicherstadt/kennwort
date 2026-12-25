@@ -14,11 +14,11 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { migrate, openDatabase } from "../db/database.ts";
 import { migrations } from "../db/migrations.gen.ts";
-import { companies } from "../db/schema.ts";
+import { attachmentChunks, companies } from "../db/schema.ts";
 import { backupDatabase, isIntact } from "./backup.ts";
 import { parseCommand, runCommand } from "./command.ts";
 import { lastBackupAt, recordBackup } from "./last-backup.ts";
-import { restoreDatabase } from "./restore.ts";
+import { interruptedRestore, restoreDatabase } from "./restore.ts";
 
 const scratch = () => mkdtempSync(join(tmpdir(), "kennwort-ops-"));
 
@@ -100,6 +100,41 @@ describe("backupDatabase", () => {
   });
 });
 
+describe("interruptedRestore (#323)", () => {
+  const beside = (...names: string[]) => {
+    const dir = scratch();
+    for (const name of names) writeFileSync(join(dir, name), "");
+    return { dir, database: join(dir, "kennwort.db") };
+  };
+
+  it("finds what a cut-off restore left where the database is missing, the newest replaced one", () => {
+    const { dir, database } = beside("kennwort.db.replaced-999", "kennwort.db.replaced-1000");
+    expect(interruptedRestore(database)).toEqual({
+      replaced: join(dir, "kennwort.db.replaced-1000"),
+    });
+    // Cut off while copying onto a new server: there was no database to replace
+    const fresh = beside("kennwort.db.restoring-0123456789ab");
+    expect(interruptedRestore(fresh.database)).toEqual({ replaced: undefined });
+  });
+
+  it("finds nothing on a new server, beside a database or among files of other names", () => {
+    expect(interruptedRestore(beside().database)).toBeUndefined();
+    const whole = beside(
+      "kennwort.db",
+      "kennwort.db.replaced-1",
+      "kennwort.db.restoring-0123456789ab",
+    );
+    expect(interruptedRestore(whole.database)).toBeUndefined();
+    const others = beside(
+      "other.db.replaced-1",
+      "kennwort.db.replaced-old",
+      "kennwort.db.restoring-x",
+    );
+    expect(interruptedRestore(others.database)).toBeUndefined();
+    expect(interruptedRestore(":memory:")).toBeUndefined();
+  });
+});
+
 describe("restoreDatabase", () => {
   const now = () => 1_800_000_000_000;
 
@@ -122,6 +157,34 @@ describe("restoreDatabase", () => {
     migrate(reopened);
     expect(reopened.select().from(companies).all()).toHaveLength(1);
     reopened.$client.close();
+  });
+
+  it("brings attached files back byte for byte, also those of many chunks (#195)", () => {
+    const dir = scratch();
+    const { path, db, stop } = liveDatabase(dir);
+    const backup = join(dir, "backup.db");
+    const chunks = [1, 2, 3, 4].map((byte) => Buffer.alloc(1024 * 1024 + 41, byte));
+    db.$client.exec(
+      `INSERT INTO vaults (id, company_id, created_at) VALUES ('buero', 'weber', 1);
+       INSERT INTO attachments (id, vault_id, entry_id, length, created_by, created_at, claimed_at)
+         VALUES ('file', 'buero', 'bank', 4194304, 'jonas', 1, 1)`,
+    );
+    for (const [idx, data] of chunks.entries())
+      db.insert(attachmentChunks).values({ attachmentId: "file", idx, data }).run();
+    expect(backupDatabase(path, backup).ok).toBe(true);
+    db.$client.exec("DELETE FROM attachments");
+    expect(db.select().from(attachmentChunks).all()).toEqual([]);
+    stop();
+    expect(restoreDatabase(backup, path, { now: Date.now }).ok).toBe(true);
+    const restored = openDatabase(path);
+    const kept = restored.select().from(attachmentChunks).orderBy(attachmentChunks.idx).all();
+    restored.$client.close();
+    expect(kept.map((row) => row.data.equals(chunks[row.idx] as Buffer))).toEqual([
+      true,
+      true,
+      true,
+      true,
+    ]);
   });
 
   it("follows no link planted at its temporary name and writes nowhere else", () => {
@@ -193,6 +256,8 @@ describe("parseCommand", () => {
     expect(parseCommand(["backup", "/data/b.db"])).toEqual({ kind: "backup", file: "/data/b.db" });
     expect(parseCommand(["restore", "b.db"])).toEqual({ kind: "restore", file: "b.db" });
     expect(parseCommand(["verify", "b.db"])).toEqual({ kind: "verify", file: "b.db" });
+    // What the server starts for its own backups (backup-process.ts)
+    expect(parseCommand(["copy", "b.db"])).toEqual({ kind: "copy", file: "b.db" });
   });
 
   it("shows the usage for anything else", () => {

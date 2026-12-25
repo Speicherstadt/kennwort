@@ -37,10 +37,11 @@ export const createSharing = (api: ShareApi & StateDeps, session: Session, keys:
         : undefined;
     };
     return (
-      <Show when={target()} keyed>
+      // Not keyed: every reload makes a new target, and the dialog must stay as it is
+      <Show when={target()}>
         {(t) => (
           <ShareDialog
-            {...t}
+            {...t()}
             api={api}
             session={session}
             keys={keys}
@@ -53,6 +54,8 @@ export const createSharing = (api: ShareApi & StateDeps, session: Session, keys:
   return {
     load: (loaded: Loaded) => shared.load(loaded.trust, loaded.people),
     entries: () => shared.entries().map(shownShared),
+    /** The same with their content, for the files attached to them (P-29) */
+    stored: shared.entries,
     start: (entry: ShownEntry) => setSharing(entry),
     dialog,
   };

@@ -43,7 +43,14 @@ const opened = {
   state: anna.state,
   token: "t-anna",
 };
-const input = { passphrase: PASSPHRASE, secretKey: anna.secretKey, rings: [], derive: quick };
+const input = {
+  passphrase: PASSPHRASE,
+  secretKey: anna.secretKey,
+  rings: [],
+  derive: quick,
+  me: undefined,
+  keep: () => true,
+};
 const zeroed = (bytes: Uint8Array | undefined) =>
   bytes !== undefined && bytes.length === 32 && bytes.every((byte) => byte === 0);
 const lastOpened = () => {
@@ -61,7 +68,7 @@ describe("AK opened to check the passphrase before a renewal", () => {
 
   it("is overwritten when it is not the open account's key", async () => {
     const other = { ...opened, accountKey: new Uint8Array(32).fill(9) };
-    expect(await renewKeys(api, other, input)).toEqual({ ok: false, error: "wrong-passphrase" });
+    expect(await renewKeys(api, other, input)).toEqual({ ok: false, error: "unclear" });
     expect(zeroed(lastOpened())).toBe(true);
   });
 });

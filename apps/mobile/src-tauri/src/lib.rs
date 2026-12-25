@@ -12,9 +12,12 @@ mod autofill;
 mod biometric;
 mod bridge;
 #[cfg(feature = "shell")]
+mod camera;
+#[cfg(feature = "shell")]
 mod clipboard;
 #[cfg(feature = "shell")]
 mod commands;
+mod links;
 mod live;
 mod server;
 
@@ -27,6 +30,8 @@ pub fn run() {
     .plugin(clipboard::init())
     .plugin(autofill::init())
     .plugin(biometric::init())
+    .plugin(links::shell::init())
+    .on_permission_request(|_, kind| camera::permission(kind))
     .invoke_handler(tauri::generate_handler![
       autofill::autofill_pending,
       autofill::autofill_respond,
@@ -40,7 +45,8 @@ pub fn run() {
       commands::server_set,
       commands::server_fetch,
       commands::server_stream,
-      commands::server_stream_close
+      commands::server_stream_close,
+      links::shell::open_link
     ])
     .run(tauri::generate_context!())
     .expect("error while running Kennwort");

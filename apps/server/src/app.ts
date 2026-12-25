@@ -1,6 +1,6 @@
 /** The HTTP API (Hono): one place where every route is mounted and every request logged */
 import { createOriginCheck } from "@speicherstadt/auth-security/origin";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { Hono, type MiddlewareHandler } from "hono";
 import { companyRecoveryRoutes } from "./account/company-recovery.ts";
 import { deletionRoutes } from "./account/deletion.ts";
@@ -21,7 +21,7 @@ import { pairingApiRoutes, pairingPublicRoutes } from "./auth/pairings.ts";
 import { createSecurityEvents, type SecurityEvents } from "./auth/security-events.ts";
 import { setupRoute } from "./auth/setup.ts";
 import type { Db } from "./db/database.ts";
-import { accounts } from "./db/schema.ts";
+import { accounts, authSession } from "./db/schema.ts";
 import { DEFAULT_LIMITS, type Limits, limitBody, usageMeter } from "./limits/limits.ts";
 import { linkApiRoutes, linkPublicRoutes } from "./links/routes.ts";
 import { type Log, pathForLog } from "./log.ts";
@@ -33,6 +33,7 @@ import type { Provider } from "./oidc/provider.ts";
 import { oidcPublicRoutes } from "./oidc/routes.ts";
 import { type OperatorDeps, operatorRoutes } from "./operator/status.ts";
 import { type PwnedDeps, pwnedRoutes } from "./pwned/routes.ts";
+import { attachmentRoutes } from "./sync/attachment-routes.ts";
 import { createHub, type Hub } from "./sync/hub.ts";
 import { logRoutes } from "./sync/log-routes.ts";
 import { requestRoutes } from "./sync/request-routes.ts";
@@ -41,7 +42,7 @@ import { storedBytes } from "./sync/scope.ts";
 import { shareRoutes } from "./sync/share-routes.ts";
 import { companyRoutes, type TenantEnv } from "./tenancy/routes.ts";
 import { companyScope } from "./tenancy/scope.ts";
-import type { Authenticate } from "./tenancy/session.ts";
+import type { Authenticate, Session } from "./tenancy/session.ts";
 import { securityHeaders } from "./web/security-headers.ts";
 import { webFiles } from "./web/static-files.ts";
 
@@ -89,6 +90,20 @@ export type Deps = {
 const hasLeft = (db: Db, accountId: string) =>
   db.select({ leftAt: accounts.leftAt }).from(accounts).where(eq(accounts.id, accountId)).get()
     ?.leftAt != null;
+
+/** The account is there and in the company; the session has not run out, and nobody ended it (P-12) */
+const holds = (db: Db, { accountId, sessionId }: Session) =>
+  db
+    .select({ id: accounts.id })
+    .from(accounts)
+    .where(and(eq(accounts.id, accountId), isNull(accounts.leftAt)))
+    .get() !== undefined &&
+  (sessionId === undefined ||
+    db
+      .select({ id: authSession.id })
+      .from(authSession)
+      .where(and(eq(authSession.id, sessionId), gt(authSession.expiresAt, new Date())))
+      .get() !== undefined);
 
 const databaseReachable = (db: Db) => {
   try {
@@ -178,6 +193,7 @@ const sessionMiddleware = (
     c.set("session", session);
     touchDevice(db, session.sessionId, now());
     c.set("scope", companyScope(db, session.companyId));
+    c.set("stillSignedIn", () => holds(db, session));
     await next();
   };
 };
@@ -257,30 +273,12 @@ export const createApp = ({
   api.route("/", logRoutes({ db, now, notify }));
   api.route("/", requestRoutes({ db, now, notify }));
   api.route("/", shareRoutes({ db, now, notify }));
+  api.route("/", attachmentRoutes({ db, now, limits }));
   api.route("/", pwnedRoutes(pwned));
   const usage = usageMeter((companyId) => storedBytes(db, companyId), now);
-  api.route(
-    "/",
-    syncRoutes({
-      db,
-      hub,
-      accounts: notificationHub,
-      now,
-      limits,
-      usage,
-      ...(keepAliveMs ? { keepAliveMs } : {}),
-    }),
-  );
-  api.route(
-    "/",
-    notificationRoutes({
-      db,
-      now,
-      hub: notificationHub,
-      push,
-      ...(keepAliveMs ? { keepAliveMs } : {}),
-    }),
-  );
+  const live = { db, now, ...(keepAliveMs ? { keepAliveMs } : {}) };
+  api.route("/", syncRoutes({ ...live, hub, accounts: notificationHub, limits, usage }));
+  api.route("/", notificationRoutes({ ...live, hub: notificationHub, push }));
   if (signIn) {
     const security = createSecurityEvents({ db, log, logAddresses });
     mountSignIn(app, api, { db, log, notify, signIn, authenticate, security });

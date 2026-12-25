@@ -23,6 +23,7 @@ export type VendorChoice = {
 const HOW_TO: Record<string, () => string> = {
   "kennwort-json": () => m.import_howto_kennwort_json(),
   "bitwarden-json": () => m.import_howto_bitwarden_json(),
+  "bitwarden-zip": () => m.import_howto_bitwarden_zip(),
   "bitwarden-csv": () => m.import_howto_bitwarden_csv(),
   "lastpass-csv": () => m.import_howto_lastpass_csv(),
   "1password-1pux": () => m.import_howto_onepassword_1pux(),
@@ -66,6 +67,11 @@ const ACCEPT: Record<string, string> = {
   KDBX: ".kdbx",
 };
 
+/** Kennwort's own export has one name, whether it is JSON or brings files */
+const OWN_NAME: Record<string, () => string> = {
+  "kennwort-json": () => m.import_vendor_kennwort(),
+};
+
 /** Files the app names with more than core does; a QR code is no file at all */
 const FILE_NAMED: Record<string, () => string> = {
   QR: () => m.import_file_qr(),
@@ -89,12 +95,14 @@ export const opensWhenEncrypted = (choice: VendorChoice) =>
 const choiceOf = (format: ImportFormat): VendorChoice => ({
   id: format.id,
   label: () =>
+    OWN_NAME[format.id]?.() ??
     m.import_vendor({
       vendor: NAMED[format.id]?.() ?? format.vendor,
       file: FILE_NAMED[format.file]?.() ?? format.file,
     }),
   howTo: HOW_TO[format.id] ?? (() => m.import_howto_other()),
-  accept: ACCEPT[format.file] ?? "",
+  // Kennwort's own export is no JSON any more once it brings the attached files along (#195)
+  accept: format.id === "kennwort-json" ? `${ACCEPT.JSON},.kennwort` : (ACCEPT[format.file] ?? ""),
   format,
 });
 

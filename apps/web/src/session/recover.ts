@@ -21,7 +21,8 @@ import {
 } from "@kennwort/core";
 import { randomBytes, SECRET_KEY_LENGTH } from "@kennwort/crypto";
 import { readDevice } from "./device.ts";
-import { withKeptState } from "./offline-unlock.ts";
+import type { DeviceMemory } from "./device-memory.ts";
+import { keepAccount, withKeptState } from "./offline-unlock.ts";
 import {
   type NewKeys,
   type Opened,
@@ -146,3 +147,34 @@ export const recoverAccount = async (
   }
   return attempt(deps, { accountId, token: signedIn.token, recoveryKey, passphrase }, ATTEMPTS);
 };
+
+/**
+ * Opens the account with the Recovery Key and a new passphrase. The device keeps the new stand as it
+ * sent it: a server asked again could stay silent, and the copy with the forgotten passphrase's box
+ * and without its name would stay (issue #248)
+ */
+export const recoverWith =
+  (
+    deps: RecoverDeps,
+    remember: DeviceMemory["remember"],
+    open: (value: Opened) => void,
+    replaced: () => void,
+  ) =>
+  async (
+    recoveryKey: Uint8Array,
+    passphrase: string,
+    accountIdText?: string,
+  ): Promise<Outcome<NewKeys>> => {
+    const result = await recoverAccount(deps, recoveryKey, passphrase, accountIdText);
+    if (!result.ok) return result;
+    const { keys, opened: served, stored } = result.value;
+    replaced();
+    remember(keys.accountId, keys.secretKey);
+    // The server's state, like at every unlock, with what this device kept merged in (E-07)
+    const value = { ...served, ...(await withKeptState(deps.copy, keys.accountId, served)) };
+    // Kept before it is open: a lock between the two writes would overwrite AK, and the kept state
+    // without the new name would stay
+    await keepAccount(deps.copy, stored, value);
+    open(value);
+    return { ok: true, value: keys };
+  };

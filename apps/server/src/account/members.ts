@@ -31,6 +31,8 @@ import {
   rootGrants,
   vaultRequests,
 } from "../db/schema.ts";
+import { dropOpenAttachments } from "../sync/attachment-scope.ts";
+import { afterBody, onlyRoles } from "../tenancy/after-body.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
 import { nameMember, storedName } from "./member-name.ts";
 import { supersededOf } from "./rekey.ts";
@@ -183,7 +185,8 @@ const removal = (me: Member | undefined, member: Member | undefined) => {
 /**
  * The account leaves the company (K-307, P-11): marked as left, every session gone, and what only it
  * could use dropped (requests, shares to it, a wrapped root or recovery key, its
- * recovery deposit, emergency access given by or to it, the open invitations it made). Its keys and certificate stay: the vault logs it signed must still verify.
+ * recovery deposit, emergency access given by or to it, uploads no entry claimed, the open
+ * invitations it made). Its keys and certificate stay: the vault logs it signed must still verify.
  * The vaults it was in owe a removal and a key rotation, which the next manager client signs; the
  * server cannot.
  */
@@ -197,6 +200,7 @@ const leave = (db: Db, member: Member, at: number) =>
     tx.delete(recoveryDeposits).where(eq(recoveryDeposits.accountId, id)).run();
     tx.delete(vaultRequests).where(eq(vaultRequests.accountId, id)).run();
     tx.delete(entryShares).where(eq(entryShares.recipient, id)).run();
+    dropOpenAttachments(tx, id);
     // Emergency access given by or to the account ends (P-14)
     for (const table of [emergencyGrants, emergencyRevocations])
       tx.delete(table)
@@ -228,20 +232,20 @@ const removeMember = (db: Db, now: () => number) => (c: Context<TenantEnv>) => {
   return c.json({ left: true });
 };
 
-export const memberRoutes = ({ db, now }: { db: Db; now: () => number }) =>
-  new Hono<TenantEnv>()
-    .get("/members", (c) =>
-      c.json({ members: membersOf(db, c.var.session.companyId, c.var.session.accountId) }),
-    )
-    // An admin's client certifies a member's bundle once it checked the MAC (P-08 step 4)
-    .put("/members/:id/certificate", async (c) => {
+/**
+ * PUT /api/members/:id/certificate: an admin's client certifies a member's bundle once it checked
+ * the MAC (P-08 step 4)
+ */
+const certifyMember = (db: Db, now: () => number) =>
+  afterBody(
+    (c, body) => {
       const { scope, session } = c.var;
       const me = scope.account(session.accountId);
       if (!me || (me.role !== "owner" && me.role !== "admin"))
         return c.json({ error: "forbidden" }, 403);
-      const member = scope.account(c.req.param("id"));
+      const member = scope.account(c.req.param("id") ?? "");
       if (!member) return c.json({ error: "not-found" }, 404);
-      const parsed = CertificateWire.safeParse(await c.req.json().catch(() => undefined));
+      const parsed = CertificateWire.safeParse(body);
       if (!parsed.success) return c.json({ error: "invalid" }, 400);
       const certificate = parsed.data;
       const keys = db.select().from(accountKeys).where(eq(accountKeys.accountId, member.id)).get();
@@ -273,43 +277,60 @@ export const memberRoutes = ({ db, now }: { db: Db; now: () => number }) =>
         signature: new Uint8Array(),
       });
       return c.json({ certified: true });
-    })
-    // An owner gives another account a new role (K-304 part 3): a new certificate by the root, and
-    // for owners and admins the root key wrapped to them. Never one's own role, so one owner stays
-    .put("/members/:id/role", async (c) => {
-      const { scope, session } = c.var;
-      const me = scope.account(session.accountId);
-      if (me?.role !== "owner") return c.json({ error: "forbidden" }, 403);
-      const member = scope.account(c.req.param("id"));
-      if (!member) return c.json({ error: "not-found" }, 404);
-      if (member.id === me.id) return c.json({ error: "own-role" }, 409);
-      const parsed = RoleChange.safeParse(await c.req.json().catch(() => undefined));
-      if (!parsed.success) return c.json({ error: "invalid" }, 400);
-      const keys = db.select().from(accountKeys).where(eq(accountKeys.accountId, member.id)).get();
-      if (!keys?.certificate) return c.json({ error: "not-certified" }, 409);
-      const { certificate, rootGrant, recoveryGrant } = parsed.data;
-      // The root key goes with an owner's or admin's role and with no other; the recovery key, while
-      // the company has one, with an owner's and no other (K-307 part c)
-      const recoveryKept = scope.company()?.recoveryPublicKey != null;
-      // A new role keeps the signed name; only PUT /members/:id/name changes one (#190)
-      if (
-        !fitsKeys(certificate, member, session.companyId, keys) ||
-        certificate.name !== storedName(keys.certificate) ||
-        (certificate.role === "member") !== (rootGrant === undefined) ||
-        (certificate.role === "owner" && recoveryKept) !== (recoveryGrant !== undefined)
-      )
-        return c.json({ error: "invalid" }, 400);
-      if (!storeRole(db, now(), me.id, member, parsed.data))
-        return c.json({ error: "forbidden" }, 403);
-      scope.audit({
-        time: now(),
-        actor: me.id,
-        action: "role-changed",
-        subject: member.id,
-        signature: new Uint8Array(),
-      });
-      return c.json({ role: certificate.role });
-    })
+    },
+    onlyRoles("owner", "admin"),
+  );
+
+/**
+ * PUT /api/members/:id/role: an owner gives another account a new role (K-304 part 3): a new
+ * certificate by the root, and for owners and admins the root key wrapped to them. Never one's own
+ * role, so one owner stays
+ */
+const changeRole = (db: Db, now: () => number) =>
+  afterBody((c, body) => {
+    const { scope, session } = c.var;
+    const me = scope.account(session.accountId);
+    if (me?.role !== "owner") return c.json({ error: "forbidden" }, 403);
+    const member = scope.account(c.req.param("id") ?? "");
+    if (!member) return c.json({ error: "not-found" }, 404);
+    if (member.id === me.id) return c.json({ error: "own-role" }, 409);
+    // Leaving took the root key back; a role would store it for them once more
+    if (member.leftAt !== null) return c.json({ error: "left" }, 409);
+    const parsed = RoleChange.safeParse(body);
+    if (!parsed.success) return c.json({ error: "invalid" }, 400);
+    const keys = db.select().from(accountKeys).where(eq(accountKeys.accountId, member.id)).get();
+    if (!keys?.certificate) return c.json({ error: "not-certified" }, 409);
+    const { certificate, rootGrant, recoveryGrant } = parsed.data;
+    // The root key goes with an owner's or admin's role and with no other; the recovery key, while
+    // the company has one, with an owner's and no other (K-307 part c)
+    const recoveryKept = scope.company()?.recoveryPublicKey != null;
+    // A new role keeps the signed name; only PUT /members/:id/name changes one (#190)
+    if (
+      !fitsKeys(certificate, member, session.companyId, keys) ||
+      certificate.name !== storedName(keys.certificate) ||
+      (certificate.role === "member") !== (rootGrant === undefined) ||
+      (certificate.role === "owner" && recoveryKept) !== (recoveryGrant !== undefined)
+    )
+      return c.json({ error: "invalid" }, 400);
+    if (!storeRole(db, now(), me.id, member, parsed.data))
+      return c.json({ error: "forbidden" }, 403);
+    scope.audit({
+      time: now(),
+      actor: me.id,
+      action: "role-changed",
+      subject: member.id,
+      signature: new Uint8Array(),
+    });
+    return c.json({ role: certificate.role });
+  }, onlyRoles("owner"));
+
+export const memberRoutes = ({ db, now }: { db: Db; now: () => number }) =>
+  new Hono<TenantEnv>()
+    .get("/members", (c) =>
+      c.json({ members: membersOf(db, c.var.session.companyId, c.var.session.accountId) }),
+    )
+    .put("/members/:id/certificate", certifyMember(db, now))
+    .put("/members/:id/role", changeRole(db, now))
     .put("/members/:id/name", nameMember(db, now))
     .delete("/members/:id", removeMember(db, now))
     .get("/account/root-grant", (c) => {

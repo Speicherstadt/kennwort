@@ -23,6 +23,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { Db } from "../db/database.ts";
 import {
+  attachments,
   entryRecords,
   entryShares,
   vaultKeys,
@@ -31,6 +32,7 @@ import {
   vaults,
 } from "../db/schema.ts";
 import { type Notify, noNotify } from "../notifications/notify.ts";
+import { afterBody } from "../tenancy/after-body.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
 import { chainRefusal, isCurrent, membersAtDeletion, membersOf } from "./vault-chain.ts";
 
@@ -56,7 +58,7 @@ type WrappedKeys = NonNullable<z.infer<typeof Append>["wrappedKeys"]>;
 
 type Deps = { db: Db; now: () => number; notify?: Notify };
 type Row = typeof vaultLog.$inferSelect;
-type Refusal = "stale" | "forbidden" | "invalid";
+type Refusal = "stale" | "forbidden" | "invalid" | "left";
 
 const store = (deps: Deps) => {
   const { db } = deps;
@@ -100,6 +102,9 @@ const keysFitMembers = (entries: LogEntry[], keys: WrappedKeys) => {
   );
 };
 
+const hasLeft = (c: Context<TenantEnv>, accountId: Uint8Array) =>
+  c.var.scope.account(encodeBytes(accountId))?.leftAt != null;
+
 /** Why this entry may not follow the stored ones; undefined when it may */
 const refusal = (
   s: Store,
@@ -126,6 +131,9 @@ const refusal = (
   }
   const refused = chainRefusal(s.db, companyId, entry.vaultId, [...entries, entry], s.seconds());
   if (refused) return refused;
+  // Whoever left can never use it, and a vault handed over to them has nobody left to manage it
+  const gives = entry.action === "add" || (entry.action === "role" && entry.role === "manage");
+  if (gives && hasLeft(c, entry.accountId)) return "left";
   return wrappedKeys && !keysFitMembers([...entries, entry], wrappedKeys) ? "invalid" : undefined;
 };
 
@@ -231,29 +239,39 @@ const announce = (
     });
 };
 
-const append = (s: Store, deps: Deps) => async (c: Context<TenantEnv>) => {
-  const vaultId = c.req.param("vaultId") ?? "";
-  if (!s.vaultOf(c.var.session.companyId, vaultId)) return c.json({ error: "not-found" }, 404);
-  const body = Append.safeParse(await c.req.json().catch(() => undefined));
-  if (!body.success || !wellFormed(vaultId, body.data)) return c.json({ error: "invalid" }, 400);
-  const { entry, wrappedKeys } = body.data;
-  const stored = s.db.transaction((tx) => {
-    const rows = s.rowsOf(vaultId, tx);
-    const refused = refusal(s, c, rows, entry, wrappedKeys);
-    if (refused) return { refused, seq: rows.length, heard: [] };
-    // Who hears of a rename or a deletion: the current members as they were before it
-    const heard = [...membersOf(s.entriesOf(rows))]
-      .filter(([, member]) => isCurrent(member, s.seconds()))
-      .map(([id]) => id);
-    storeEntry(tx, deps.now(), vaultId, body.data);
-    return { refused: undefined, seq: entry.seq, heard };
-  });
-  if (stored.refused === "stale") return c.json({ error: "stale", seq: stored.seq }, 409);
-  if (stored.refused === "forbidden") return c.json({ error: "forbidden" }, 403);
-  if (stored.refused) return c.json({ error: "invalid" }, 400);
-  announce(c, deps, entry, vaultId, stored.heard);
-  return c.json({ seq: stored.seq }, 201);
-};
+/** A vault of another company does not exist; a vault's row stays, so this is asked once */
+const unknownVault = (s: Store, c: Context<TenantEnv>) =>
+  s.vaultOf(c.var.session.companyId, c.req.param("vaultId") ?? "")
+    ? undefined
+    : c.json({ error: "not-found" }, 404);
+
+const append = (s: Store, deps: Deps) =>
+  afterBody(
+    (c, body) => {
+      const vaultId = c.req.param("vaultId") ?? "";
+      const parsed = Append.safeParse(body);
+      if (!parsed.success || !wellFormed(vaultId, parsed.data))
+        return c.json({ error: "invalid" }, 400);
+      const { entry, wrappedKeys } = parsed.data;
+      const stored = s.db.transaction((tx) => {
+        const rows = s.rowsOf(vaultId, tx);
+        const refused = refusal(s, c, rows, entry, wrappedKeys);
+        if (refused) return { refused, seq: rows.length, heard: [] };
+        // Who hears of a rename or a deletion: the current members as they were before it
+        const heard = [...membersOf(s.entriesOf(rows))]
+          .filter(([, member]) => isCurrent(member, s.seconds()))
+          .map(([id]) => id);
+        storeEntry(tx, deps.now(), vaultId, parsed.data);
+        return { refused: undefined, seq: entry.seq, heard };
+      });
+      if (stored.refused === "stale") return c.json({ error: "stale", seq: stored.seq }, 409);
+      if (stored.refused === "forbidden") return c.json({ error: "forbidden" }, 403);
+      if (stored.refused) return c.json({ error: stored.refused }, 400);
+      announce(c, deps, entry, vaultId, stored.heard);
+      return c.json({ seq: stored.seq }, 201);
+    },
+    (c) => unknownVault(s, c),
+  );
 
 const NEWS: Partial<Record<LogEntry["action"], NotificationKind>> = {
   add: "vault-added",
@@ -263,10 +281,10 @@ const NEWS: Partial<Record<LogEntry["action"], NotificationKind>> = {
 
 /**
  * What a deletion leaves of a vault (issue #177): its row, so the ID stays taken, and its log, the
- * signed proof for who was a member. Records, shares, keys, requests and the name go.
+ * signed proof for who was a member. Records, files, shares, keys, requests and the name go.
  */
 const dropContents = (tx: Tx, vaultId: string, at: number) => {
-  for (const table of [entryRecords, entryShares, vaultKeys, vaultRequests])
+  for (const table of [entryRecords, attachments, entryShares, vaultKeys, vaultRequests])
     tx.delete(table).where(eq(table.vaultId, vaultId)).run();
   tx.update(vaults)
     .set({ name: null, nameEpoch: null, deletedAt: at })

@@ -22,12 +22,14 @@ import { createMemo, createSignal, For, Show } from "solid-js";
 import { shownEntries, toChangeCount } from "../filter.ts";
 import type { Waiting } from "../members/own-status.ts";
 import type { Navigation } from "../navigation.ts";
-import { type ListFilter, routePath } from "../routes.ts";
+import { type ListFilter, routePath, sameFilter } from "../routes.ts";
 import { CopyList } from "./entry-copy.tsx";
+import { createPortions } from "./entry-portions.ts";
 import { createRows } from "./entry-rows.tsx";
 import { type Bulk, SelectList, SelectToggle, selectable } from "./entry-select.tsx";
-import { FirstSteps, WaitingNotice } from "./first-start.tsx";
+import { WaitingNotice } from "./first-start.tsx";
 import { Link } from "./link.tsx";
+import { ListEmpty, MoreLoading } from "./list-empty.tsx";
 import { membersOf, type ShownVault, VaultAccess } from "./vault-access.tsx";
 
 /** A loaded vault as sidebar and phone name it; `members` counts its people where the app loaded its log */
@@ -123,19 +125,20 @@ const Filters = (props: {
   vaults?: ShownVault[] | undefined;
 }) => (
   <nav aria-label={m.list_filters()} class="flex flex-wrap gap-2 lg:hidden">
-    <For each={props.chips}>
+    {/* By kind: a chip built anew with every sync would lose the focus and a click under way */}
+    <For each={props.chips} keyed={(chip) => chip.kind}>
       {(chip) => (
         <Link
           nav={props.nav}
-          href={chip.href}
-          current={props.filter.kind === chip.kind}
+          href={chip().href}
+          current={props.filter.kind === chip().kind}
           class="flex min-h-11 items-center"
         >
           <span
             class={toggleVariants()}
-            data-state={props.filter.kind === chip.kind ? "on" : "off"}
+            data-state={props.filter.kind === chip().kind ? "on" : "off"}
           >
-            {chip.label}
+            {chip().label}
           </span>
         </Link>
       )}
@@ -144,29 +147,14 @@ const Filters = (props: {
   </nav>
 );
 
-/** An empty list: an owner's first steps while there is no entry at all (#179), else „Keine Einträge“ */
-const ListEmpty = (props: {
-  nav: Navigation;
-  firstSteps: boolean;
-  onNew?: (() => void) | undefined;
-}) => (
-  <Show
-    when={props.firstSteps}
-    fallback={
-      <p class="m-2 rounded-xl border border-dashed border-border px-4 py-10 text-center text-[13px] text-muted-foreground">
-        {m.list_empty()}
-      </p>
-    }
-  >
-    <FirstSteps nav={props.nav} onNew={props.onNew} />
-  </Show>
-);
-
 /** The entries to open or, while choosing several (issue 176), to tick */
 const Rows = (props: {
   label: string;
   entries: ShownEntry[];
+  /** The whole list, of which `entries` are only a part while it is still being drawn */
+  all: ShownEntry[];
   items: ListItem[];
+  places: ReadonlyMap<string, number>;
   selected: string | undefined;
   onOpen: (id: string) => void;
   bulk: Bulk | undefined;
@@ -182,30 +170,44 @@ const Rows = (props: {
         selected={props.selected}
         onOpen={props.onOpen}
         items={props.items}
+        places={props.places}
         toasts={props.toasts}
       />
     }
   >
     {(bulk) => (
-      <SelectList label={props.label} entries={props.entries} bulk={bulk()} onDone={props.onDone} />
+      <SelectList
+        label={props.label}
+        entries={props.entries}
+        all={props.all}
+        bulk={bulk()}
+        onDone={props.onDone}
+      />
     )}
   </Show>
 );
 
+/** The trash of a list (issue 176): how many entries it holds and how to open it */
+export type TrashOfList = {
+  count: (filter: ListFilter) => number;
+  open: (filter: ListFilter) => void;
+};
+
 /** „Papierkorb · N“ under the list, while the trash of the list holds anything (issue 176) */
-const TrashLink = (props: { trash?: { count: number; onOpen: () => void } | undefined }) => (
-  <Show when={props.trash && props.trash.count > 0 ? props.trash : undefined}>
-    {(trash) => (
+const TrashLink = (props: { trash?: TrashOfList | undefined; filter: ListFilter }) => {
+  const count = createMemo(() => props.trash?.count(props.filter) ?? 0);
+  return (
+    <Show when={count() > 0}>
       <Button
         variant="ghost"
-        class="mt-2 h-11 w-full justify-start gap-2 px-2 text-muted-foreground md:h-8"
-        onClick={() => trash().onOpen()}
+        class="mt-2 w-full justify-start gap-2 px-2 text-muted-foreground"
+        onClick={() => props.trash?.open(props.filter)}
       >
-        <Icon icon={Trash2} /> {m.trash_open({ count: trash().count })}
+        <Icon icon={Trash2} /> {m.trash_open({ count: count() })}
       </Button>
-    )}
-  </Show>
-);
+    </Show>
+  );
+};
 
 /** The search and, for an open vault, the way to its people beside it (#274) */
 const SearchRow = (props: {
@@ -253,21 +255,31 @@ export const EntryList = (props: {
   covered?: boolean | undefined;
   /** Whether the security overview is there to link to, as a chip below lg */
   security?: boolean | undefined;
-  /** The trash of this list (issue 176): how many entries it holds and how to open it */
-  trash?: { count: number; onOpen: () => void } | undefined;
+  trash?: TrashOfList | undefined;
   /** What can be done with several entries at once (issue 176); none offline and in the demo */
   bulk?: Bulk | undefined;
   /** An owner's first steps instead of „Keine Einträge“, while there is no entry at all (#179) */
   firstSteps?: boolean | undefined;
   /** The account waits for its confirmation: the notice above the list says for whom (#179) */
   waiting?: Waiting | undefined;
+  /** The first load still runs: the entries there are may not be all (#325) */
+  loading?: boolean | undefined;
 }) => {
   const [search, setSearch] = createSignal("");
   const [selecting, setSelecting] = createSignal(false);
   const all = () => props.entries ?? [];
-  const shown = createMemo(() => shownEntries(all(), props.filter, search()));
-  const row = createRows((id) => props.vaultName?.(id) ?? m.vaults_unnamed());
-  const items = createMemo(() => shown().map(row));
+  // Opening an entry makes the filter's object anew. Kept while it says the same, it does not make
+  // the list go through all entries again, nor the choice of a vault set its value, which has the
+  // browser place the whole page once more
+  const filter = createMemo(() => props.filter, { equals: sameFilter });
+  const shown = createMemo(() => shownEntries(all(), filter(), search()));
+  const row = createRows(
+    (id) => props.vaultName?.(id) ?? m.vaults_unnamed(),
+    () => filter().kind === "to-change",
+  );
+  const drawn = createPortions(shown);
+  const items = createMemo(() => drawn().map(row));
+  const places = createMemo(() => new Map(shown().map((entry, at) => [entry.id, at])));
   return (
     <section
       aria-labelledby="list-title"
@@ -284,9 +296,9 @@ export const EntryList = (props: {
           <h1
             id="list-title"
             class="min-w-0 flex-1 truncate text-[28px] font-semibold md:text-[15px]"
-            title={listTitle(props.filter, props.vaults)}
+            title={listTitle(filter(), props.vaults)}
           >
-            {listTitle(props.filter, props.vaults)}
+            {listTitle(filter(), props.vaults)}
           </h1>
           <Show when={props.bulk}>
             <SelectToggle
@@ -297,7 +309,7 @@ export const EntryList = (props: {
           </Show>
           <Show when={props.onNew}>
             {(onNew) => (
-              <Button class="h-11 md:h-8" onClick={() => onNew()()}>
+              <Button onClick={() => onNew()()}>
                 <Icon icon={Plus} /> {m.entry_new()}
               </Button>
             )}
@@ -305,7 +317,7 @@ export const EntryList = (props: {
         </div>
         <SearchRow
           nav={props.nav}
-          filter={props.filter}
+          filter={filter()}
           vaults={props.vaults}
           search={search()}
           onSearch={setSearch}
@@ -313,7 +325,7 @@ export const EntryList = (props: {
         />
         <Filters
           nav={props.nav}
-          filter={props.filter}
+          filter={filter()}
           chips={chips(all(), props.security === true)}
           vaults={props.vaults}
         />
@@ -325,25 +337,35 @@ export const EntryList = (props: {
           fallback={
             <ListEmpty
               nav={props.nav}
+              loading={props.loading === true}
               firstSteps={props.firstSteps === true && all().length === 0}
+              search={search().trim()}
+              inAll={
+                filter().kind === "all" ? 0 : shownEntries(all(), { kind: "all" }, search()).length
+              }
               onNew={props.onNew}
             />
           }
         >
           <Rows
-            label={listTitle(props.filter, props.vaults)}
-            entries={shown()}
+            label={listTitle(filter(), props.vaults)}
+            entries={drawn()}
+            all={shown()}
             items={items()}
+            places={places()}
             selected={props.selected}
             onOpen={(id) =>
-              props.nav.go(routePath({ page: "entries", filter: props.filter, entry: id }))
+              props.nav.go(routePath({ page: "entries", filter: filter(), entry: id }))
             }
             bulk={selecting() ? props.bulk : undefined}
             onDone={() => setSelecting(false)}
             toasts={props.toasts}
           />
+          <Show when={props.loading}>
+            <MoreLoading />
+          </Show>
         </Show>
-        <TrashLink trash={props.trash} />
+        <TrashLink trash={props.trash} filter={filter()} />
       </div>
     </section>
   );

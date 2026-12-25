@@ -52,7 +52,7 @@ describe("Button", () => {
     expect(save?.getAttribute("type")).toBe("button");
     expect(save?.className).toContain("bg-primary");
     expect(copy?.getAttribute("aria-label")).toBe("Kopieren");
-    expect(copy?.className).toContain("size-8");
+    expect(copy?.className).toContain("size-(--control)");
   });
 });
 
@@ -92,6 +92,10 @@ describe("Input and SearchInput", () => {
   });
 });
 
+/** The text of the options a list shows as chosen */
+const chosen = (root: ParentNode) =>
+  all(root, '[aria-selected="true"]').map((el) => el.textContent);
+
 describe("List", () => {
   const items = [
     { id: "bank", label: "Sparkasse", description: "weber-haustechnik" },
@@ -105,9 +109,6 @@ describe("List", () => {
     ));
     return { root, list: root.querySelector('[role="listbox"]') as HTMLElement };
   };
-  const chosen = (root: ParentNode) =>
-    all(root, '[aria-selected="true"]').map((el) => el.textContent);
-
   it("moves the selection with the arrows, Home and End, and names the active option", () => {
     const { root, list } = listed();
     key(list, "ArrowDown");
@@ -154,6 +155,68 @@ describe("List", () => {
     flush();
     expect(chosen(root)).toEqual(["wlanWLAN Büro"]);
     expect(made).not.toHaveBeenCalled();
+  });
+});
+
+// #292
+describe("List: longer than the screen", () => {
+  const long = Array.from({ length: 100 }, (_, i) => ({
+    id: `n${i + 1}`,
+    label: `Eintrag ${i + 1}`,
+    leading: () => <i>{i + 1}</i>,
+  }));
+  const options = (root: ParentNode) => all(root, '[role="option"]');
+  const places = (root: ParentNode) =>
+    options(root).map((el) => [el.getAttribute("aria-posinset"), el.getAttribute("aria-setsize")]);
+
+  it("says every option's place in the whole list, also after one is gone", () => {
+    const [shown, setShown] = createSignal(long);
+    const root = mount(() => <List label="Einträge" items={shown()} onSelect={() => {}} />);
+    expect(places(root)).toEqual(long.map((_, i) => [String(i + 1), "100"]));
+    setShown(long.slice(1));
+    flush();
+    expect(options(root).map((el) => el.textContent)).toEqual(
+      long.slice(1).map((item, i) => `${i + 2}${item.label}`),
+    );
+    expect(places(root)).toEqual(long.slice(1).map((_, i) => [String(i + 1), "99"]));
+  });
+
+  it("changes only the option chosen before and the one chosen now", async () => {
+    const [selected, setSelected] = createSignal<string | undefined>("n3");
+    const root = mount(() => (
+      <List label="Einträge" items={long} selected={selected()} onSelect={setSelected} />
+    ));
+    const changed = new Set<string>();
+    const watch = new MutationObserver((records) => {
+      for (const { target } of records) changed.add((target as Element).id.split("-").at(-1) ?? "");
+    });
+    for (const option of options(root)) watch.observe(option, { attributes: true });
+    key(root.querySelector('[role="listbox"]') as HTMLElement, "End");
+    await vi.waitFor(() => expect([...changed].sort()).toEqual(["n100", "n3"]));
+    expect(chosen(root)).toEqual(["100Eintrag 100"]);
+    setSelected(undefined);
+    flush();
+    expect(chosen(root)).toEqual([]);
+    watch.disconnect();
+  });
+
+  it("gives only the options near the screen what stands before their text", () => {
+    const [near, setNear] = createSignal({ from: 0, to: 16 });
+    const root = mount(() => (
+      <List label="Einträge" items={long} near={near()} onSelect={() => {}} />
+    ));
+    const marked = () => all(root, "i").map((el) => Number(el.textContent));
+    expect(marked()).toEqual(Array.from({ length: 16 }, (_, i) => i + 1));
+    const [first, last] = [options(root)[0], options(root)[99]];
+    setNear({ from: 90, to: 100 });
+    flush();
+    expect(marked()).toContain(100);
+    expect(marked()).toContain(91);
+    expect(marked()).not.toContain(1);
+    // The rows themselves and their text stay: the browser's own search finds and marks them
+    expect(options(root)).toHaveLength(100);
+    expect([options(root)[0], options(root)[99]]).toEqual([first, last]);
+    expect(first?.textContent).toBe("Eintrag 1");
   });
 });
 
@@ -271,6 +334,48 @@ describe("Combobox", () => {
 });
 
 describe("Toasts", () => {
+  // #325: it came up under a resting mouse and covered the button there for good
+  it("stay for a pointer moved onto them, not for one they came up under nor on a phone", () => {
+    const device = { mouse: true };
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: device.mouse && query === "(any-hover: hover)",
+    }));
+    vi.useFakeTimers();
+    try {
+      const toasts = createToasts();
+      const root = mount(() => <Toaster toasts={toasts} />);
+      const region = root.querySelector("section") as HTMLElement;
+      const pointer = (type: string) =>
+        region.dispatchEvent(new PointerEvent(type, { bubbles: true }));
+      toasts.show("Kopiert");
+      pointer("pointerenter");
+      vi.advanceTimersByTime(TOAST_MS);
+      flush();
+      expect(toasts.toasts()).toHaveLength(0);
+
+      toasts.show("Kopiert");
+      pointer("pointerenter");
+      pointer("pointermove");
+      vi.advanceTimersByTime(TOAST_MS);
+      flush();
+      expect(toasts.toasts()).toHaveLength(1);
+      pointer("pointerleave");
+      vi.advanceTimersByTime(TOAST_MS);
+      flush();
+      expect(toasts.toasts()).toHaveLength(0);
+
+      device.mouse = false;
+      toasts.show("Kopiert");
+      pointer("pointermove");
+      vi.advanceTimersByTime(TOAST_MS);
+      flush();
+      expect(toasts.toasts()).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("expire after a while, but not while held", () => {
     vi.useFakeTimers();
     try {

@@ -8,11 +8,12 @@
  * libs/importer/src/importers/bitwarden/bitwarden-json-importer.ts and its test data.
  */
 import { z } from "zod";
-import { err, ok } from "../result.ts";
+import { err, ok, type Result } from "../result.ts";
 import {
   custom,
   type DraftField,
   expiry,
+  historyTime,
   imported,
   joinFilled,
   joinLines,
@@ -21,10 +22,11 @@ import {
 } from "./entry.ts";
 import { flag, list, section, text } from "./schema.ts";
 import { readJson } from "./text.ts";
-import type { ImportedEntry, Parser } from "./types.ts";
+import type { ImportError, ImportedEntry, Parser } from "./types.ts";
 
 const Field = z.object({ name: text, value: text, type: z.number() });
 const Item = z.object({
+  id: text,
   type: z.number(),
   name: text,
   notes: text,
@@ -87,7 +89,7 @@ const history = (item: Item) =>
   item.passwordHistory.map((old) => ({
     fieldId: "password",
     value: old.password,
-    replacedAt: Math.max(0, Date.parse(old.lastUsedDate) || 0),
+    replacedAt: historyTime(Date.parse(old.lastUsedDate)),
   }));
 
 const identityFields = ({ identity: id }: Item): DraftField[] => [
@@ -144,7 +146,10 @@ const KINDS = new Map<
   ],
 ]);
 
-const entryOf = (folders: Names, collections: Names) => (item: Item) => {
+/** The files the item has, for an export that brings them (bitwarden-zip.ts) */
+export type FilesOf = (item: Pick<Item, "id" | "name">) => DraftField[];
+
+const entryOf = (folders: Names, collections: Names, filesOf: FilesOf) => (item: Item) => {
   const named = (names: Names, ids: string[]) => ids.map((id) => names.get(id) ?? "");
   const base = {
     title: item.name,
@@ -158,7 +163,7 @@ const entryOf = (folders: Names, collections: Names) => (item: Item) => {
     return imported({
       ...base,
       type: kind.type,
-      fields: [...kind.fields(item), ...ownFields(item)],
+      fields: [...kind.fields(item), ...ownFields(item), ...filesOf(item)],
     });
   return login({
     ...base,
@@ -166,14 +171,18 @@ const entryOf = (folders: Names, collections: Names) => (item: Item) => {
     password: item.login.password,
     urls: item.login.uris.map((uri) => uri.uri),
     totp: item.login.totp,
-    fields: ownFields(item),
+    fields: [...ownFields(item), ...filesOf(item)],
   });
 };
 
 const byId = (named: { id: string; name: string }[]): Names =>
   new Map(named.map((entry) => [entry.id, entry.name]));
 
-export const parseBitwardenJson: Parser = (input) => {
+/** `attach` sees all items once, before their entries are made, and says which files each has */
+export const readBitwardenJson = (
+  input: string | Uint8Array,
+  attach: (items: readonly Pick<Item, "id" | "name">[]) => FilesOf,
+): Result<ImportedEntry[], ImportError> => {
   const json = readJson(input, Export);
   if (!json.ok) return json;
   const file = json.value;
@@ -183,5 +192,8 @@ export const parseBitwardenJson: Parser = (input) => {
   // Bitwarden refuses it too (bitwarden/clients, libs/importer/src/importers/bitwarden/
   // bitwarden-json-importer.ts, parse: `results.items == null` fails the import)
   if (!file.items) return err("wrong-format");
-  return ok(file.items.map(entryOf(byId(file.folders), byId(file.collections))));
+  const { folders, collections, items } = file;
+  return ok(items.map(entryOf(byId(folders), byId(collections), attach(items))));
 };
+
+export const parseBitwardenJson: Parser = (input) => readBitwardenJson(input, () => () => []);

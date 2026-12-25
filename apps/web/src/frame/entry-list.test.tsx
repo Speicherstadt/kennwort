@@ -44,13 +44,14 @@ describe("EntryList: the badge of an expiring entry", () => {
       ],
       "2026-12-11",
     );
+    const [filter, setFilter] = createSignal<ListFilter>({ kind: "all" });
     const root = document.createElement("div");
     document.body.append(root);
     dispose = render(
       () => (
         <EntryList
           nav={createNavigation(window)}
-          filter={{ kind: "all" }}
+          filter={filter()}
           selected={undefined}
           toasts={createToasts()}
           entries={entries}
@@ -59,22 +60,35 @@ describe("EntryList: the badge of an expiring entry", () => {
       root,
     );
     flush();
-    const badges = [...root.querySelectorAll('[role="option"]')].map((option) => {
-      const badge = [...option.querySelectorAll("span")].find((s) => s.textContent === "ändern");
-      const tone = badge?.className.includes("bg-danger")
-        ? "danger"
-        : badge?.className.includes("text-warning")
-          ? "warning"
-          : "none";
-      return [option.textContent?.slice(0, 1), tone];
-    });
-    expect(badges).toEqual([
+    const badgesNow = () =>
+      [...root.querySelectorAll('[role="option"]')].map((option) => {
+        const badge = [...option.querySelectorAll("span")].find((s) => s.textContent === "ändern");
+        const tone = badge?.className.includes("bg-danger")
+          ? "danger"
+          : badge?.className.includes("text-warning")
+            ? "warning"
+            : "none";
+        return [option.textContent?.slice(0, 1), tone];
+      });
+    expect(badgesNow()).toEqual([
       ["A", "warning"],
       ["B", "warning"],
       ["C", "danger"],
       ["D", "danger"],
       ["E", "none"],
     ]);
+    // Under „Zum Ändern“ all are to be changed: only what is urgent stands out (#325)
+    setFilter({ kind: "to-change" });
+    flush();
+    expect(badgesNow()).toEqual([
+      ["A", "none"],
+      ["B", "none"],
+      ["C", "danger"],
+      ["D", "danger"],
+    ]);
+    expect(root.querySelector('[role="option"] [title]')?.getAttribute("title")).toBe(
+      "A in 30 Tagen",
+    );
   });
 });
 
@@ -174,12 +188,15 @@ describe("EntryList: the rows there are", () => {
     const [entries, setEntries] = createSignal<ShownEntry[]>(
       ["Aral", "Baumarkt", "Bauhof"].map((title) => expiring(title, "")),
     );
+    const counted: ListFilter[] = [];
+    const count = (filter: ListFilter) => counted.push(filter);
     const root = document.createElement("div");
     document.body.append(root);
     dispose = render(
       () => (
         <EntryList
           nav={createNavigation(window)}
+          trash={{ count, open: () => {} }}
           filter={route().filter}
           selected={route().selected}
           toasts={createToasts()}
@@ -193,6 +210,7 @@ describe("EntryList: the rows there are", () => {
       root,
       setRoute,
       setEntries,
+      counted,
       rows: () => [...root.querySelectorAll('[role="option"]')],
     };
   };
@@ -211,6 +229,16 @@ describe("EntryList: the rows there are", () => {
     flush();
     expect(rows()[1]).toBe(baumarkt);
     expect(baumarkt?.getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("are not looked through again when an entry opens, but in another list (#292)", () => {
+    const { setRoute, counted } = shownList();
+    setRoute({ filter: { kind: "all" }, selected: "Aral" });
+    flush();
+    expect(counted).toEqual([{ kind: "all" }]);
+    setRoute({ filter: { kind: "vault", id: "v" }, selected: "Aral" });
+    flush();
+    expect(counted).toEqual([{ kind: "all" }, { kind: "vault", id: "v" }]);
   });
 
   it("stay after a sync that gives every entry anew, but for the entry that changed", () => {

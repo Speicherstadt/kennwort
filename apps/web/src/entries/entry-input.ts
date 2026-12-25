@@ -7,7 +7,7 @@
 import type { LoginInput } from "@kennwort/client/entries/entries.ts";
 import { historyAfter } from "@kennwort/client/entries/entry-history.ts";
 import { type EntryType, fieldsOf, templateField } from "@kennwort/client/entries/entry-types.ts";
-import { type EntryContent, EXPIRES_FIELD } from "@kennwort/core";
+import { type EntryContent, EXPIRES_FIELD, isAttachment } from "@kennwort/core";
 
 type StoredField = EntryContent["fields"][number];
 /**
@@ -51,7 +51,8 @@ export const loginInput = (login: LoginInput): EntryInput => {
 export const inputOf = (content: EntryContent): EntryInput => {
   const stored = (id: string) => content.fields.find((f) => f.id === id);
   const own = content.fields
-    .filter((f) => !templateField(content.type, f.id))
+    // Files are no fields to type in: they are attached and removed in the entry itself (P-29)
+    .filter((f) => !templateField(content.type, f.id) && !isAttachment(f))
     .map((f) => ({ ...f, own: true }));
   return {
     type: content.type,
@@ -99,16 +100,34 @@ const isStored = (field: InputField) =>
   (!field.added || field.name.trim() !== "") && !(field.id === EXPIRES_FIELD && field.value === "");
 
 /**
+ * What the form gives for a stored entry's field: the stored one as it was if nothing was typed. The
+ * form names the type's fields in the app's language and adds the ones the entry lacks; neither is a
+ * change of the person's, and a merge would take it for one (issue #321).
+ */
+const asStored =
+  (base: EntryContent | undefined) =>
+  (field: InputField): StoredField[] => {
+    if (!base) return [trimmed(field)];
+    const stored = base.fields.find((f) => f.id === field.id);
+    if (!stored) return field.own || field.value !== "" ? [trimmed(field)] : [];
+    const name = field.own ? field.name : stored.name;
+    const same = stored.name === name && stored.value === field.value && stored.kind === field.kind;
+    return [same ? stored : trimmed({ ...field, name })];
+  };
+
+/**
  * The content to save; a field added in the dialog and left without a name is left out, and so
  * is an expiry without a day, so an entry that never expires is stored as before. `now`
- * (seconds, as the merge's) dates the secrets the change replaced.
+ * (seconds, as the merge's) dates the secrets the change replaced. `base` is the entry as the form
+ * opened with it; what came in meanwhile, files too (P-29), the sync merges in.
  */
 export const contentOf = (
   input: EntryInput,
   base?: EntryContent,
   now = Math.floor(Date.now() / 1000),
 ): EntryContent => {
-  const fields = input.fields.filter(isStored).map(trimmed);
+  const files = base?.fields.filter(isAttachment) ?? [];
+  const fields = [...input.fields.filter(isStored).flatMap(asStored(base)), ...files];
   return {
     type: input.type,
     title: input.title.trim(),

@@ -6,6 +6,7 @@
  */
 import type { LogState, Trust } from "../membership/verify-log.ts";
 import { idKey } from "../membership/verify-log.ts";
+import { pushNaming } from "./attachment-claims.ts";
 import { markForChange, marksOf, settleMarks, withMarks } from "./change-marks.ts";
 import { type EntryContent, mergeContent } from "./content.ts";
 import type { PushRefusal, SyncServer } from "./memory-server.ts";
@@ -15,11 +16,13 @@ import {
   type EntryKey,
   entryKeyFor,
   NO_CONTENT,
-  recordOpener,
   sealRecord,
   sealTombstone,
   type VaultKeyring,
 } from "./record.ts";
+import { taking } from "./take.ts";
+import { inTurns } from "./turns.ts";
+import { joined } from "./waiting.ts";
 
 /**
  * An entry as the device knows it; key is the entry key it was opened or sealed with, kept only in
@@ -36,18 +39,22 @@ export type Known = {
 };
 /** Someone who left: their account (base64url), when, and the epochs whose vault key they held */
 export type Exposure = { account: string; at: number; epochs: readonly number[] };
+/** A version of an entry a change started from */
+export type EditBase = { version: number; content: EntryContent };
 /**
  * A change; base is the version it started from, absent for a new entry. rekey seals it under a
  * new entry key, whatever key a pull brings meanwhile: revoking a share (P-10). exposedTo marks the
  * secrets of the version it replaces "to change" if that version lay in an epoch the person who
- * left could read (P-11). gone writes a tombstone instead of content (P-09)
+ * left could read (P-11). gone writes a tombstone instead of content (P-09). exact writes onto the
+ * version in base and no other: once the entry moved on, or came to be, the change is dropped, not merged
  */
 export type Pending = {
   entryId: Uint8Array;
-  base: { version: number; content: EntryContent } | undefined;
+  base: EditBase | undefined;
   content: EntryContent;
   rekey?: true;
   gone?: true;
+  exact?: true;
   exposedTo?: Exposure;
 };
 export type Device = { known: ReadonlyMap<string, Known>; queue: readonly Pending[] };
@@ -93,21 +100,36 @@ const carryMarks = (previous: EntryContent | undefined, content: EntryContent) =
 
 /**
  * Queues a change; a second change to the same entry before a sync keeps the first one's base. An
- * entry that is gone, or about to be, takes no change
+ * entry that is gone, or about to be, takes no change. `from` is the version the person saw when
+ * they began, for a form that was open while the device pulled a newer one: the sync then merges
+ * against it, and what they left alone does not count as theirs (issue #321). A change that waited
+ * goes along with it (waiting.ts).
  */
-export const edit = (device: Device, entryId: Uint8Array, content: EntryContent): Device => {
+export const edit = (
+  device: Device,
+  entryId: Uint8Array,
+  content: EntryContent,
+  from?: EditBase,
+  now = Math.floor(Date.now() / 1000),
+): Device => {
   const queued = device.queue.find((op) => idKey(op.entryId) === idKey(entryId));
   const known = device.known.get(idKey(entryId));
   if (queued?.gone || known?.gone) return device;
   if (queued) {
-    const next = carryMarks(queued.content, content);
+    const next = from
+      ? joined(
+          { base: queued.base ?? from, content: queued.content },
+          { base: from, content: carryMarks(from.content, content) },
+          now,
+        )
+      : { content: carryMarks(queued.content, content) };
     return {
       ...device,
-      queue: device.queue.map((op) => (op === queued ? { ...op, content: next } : op)),
+      queue: device.queue.map((op) => (op === queued ? { ...op, ...next } : op)),
     };
   }
-  const base = known && { version: known.version, content: known.content };
-  const op = { entryId, base, content: carryMarks(known?.content, content) };
+  const base = from ?? (known && { version: known.version, content: known.content });
+  const op = { entryId, base, content: carryMarks(base?.content, content) };
   return { ...device, queue: [...device.queue, op] };
 };
 
@@ -175,11 +197,12 @@ export type Pulled = {
   blocked?: "stale-key" | "rotation-due";
   /** A limit of the server kept a change queued (#181): the first one it named */
   limit?: PushRefusal;
+  /**
+   * Entries whose change ended without a version the server confirmed to this device: a tombstone
+   * found there may be anyone's, this device's own too if an earlier answer was lost
+   */
+  settled?: readonly Uint8Array[];
 };
-
-/** The key a record of this epoch was sealed under, if the device holds it; else the current one */
-export const ringOf = (ctx: SyncContext, epoch: number) =>
-  ctx.older?.find((ring) => ring.epoch === epoch) ?? ctx.ring;
 
 /**
  * The records with the versions of each entry in the order they were written, entries as they came:
@@ -195,47 +218,30 @@ export const inVersionOrder = <R extends { entryId: Uint8Array; version: number 
   );
 };
 
+/** Throws once the account was locked: what is under way ends there */
+const assertUnlocked = (locked: (() => boolean) | undefined) => {
+  if (locked?.()) throw new Error("locked"); // i18n-ignore: never shown
+};
+
+/**
+ * Checks the server's records in turns, so a large vault does not hold up the page (#293). Once
+ * `locked` holds it opens nothing more and rejects: what it has opened so far is dropped with it.
+ */
 export const pull = async (
   device: Device,
   server: SyncServer,
   ctx: SyncContext,
+  locked?: () => boolean,
 ): Promise<Pulled> => {
   const known = new Map(device.known);
   const refused: Refused[] = [];
   const records = await server.pull();
-  const open = recordOpener(ctx.log, ctx.trust);
-  for (const record of inVersionOrder(records)) {
-    const mine = known.get(idKey(record.entryId));
-    const knownVersion = mine?.version ?? 0;
-    if (record.epoch > ctx.log.epoch) {
-      refused.push({ entryId: record.entryId, version: record.version, error: "newer-epoch" });
-      continue;
-    }
-    const opened = open(record, ringOf(ctx, record.epoch), knownVersion);
-    // An entry's epoch never goes back: every honest writer seals the next version under the key
-    // of the newest epoch it opened the entry in, and the server takes versions only in the current
-    // epoch (P-11). A newer version of an older epoch comes from a writer kept from the rotation.
-    if (opened.ok && record.epoch < (mine?.key?.epoch ?? 0))
-      refused.push({ entryId: record.entryId, version: record.version, error: "older-epoch" });
-    // Only another tombstone follows a tombstone: no server and no editor brings an entry back
-    else if (opened.ok && mine?.gone && !opened.value.gone)
-      refused.push({ entryId: record.entryId, version: record.version, error: "deleted" });
-    else if (opened.ok)
-      known.set(idKey(record.entryId), {
-        entryId: record.entryId,
-        version: record.version,
-        content: opened.value.content,
-        key: { entryKey: opened.value.entryKey, epoch: record.epoch },
-        ...(opened.value.gone && { gone: true as const }),
-      });
-    // The version the device already has is no news; an older one is a rollback (E-13)
-    else if (opened.error !== "stale" || record.version < knownVersion)
-      refused.push({
-        entryId: record.entryId,
-        version: record.version,
-        error: opened.error === "stale" ? "rollback" : opened.error,
-      });
-  }
+  const take = taking(ctx, known, refused);
+  await inTurns(inVersionOrder(records), (record) => {
+    assertUnlocked(locked);
+    take(record);
+  });
+  assertUnlocked(locked);
   // Deleting is a signed tombstone (P-09); an entry that just vanishes is hidden, not gone
   const shown = new Set(records.map((record) => idKey(record.entryId)));
   for (const mine of device.known.values())
@@ -295,9 +301,11 @@ const refusedAbove = (refused: readonly Refused[], entryId: Uint8Array) =>
 /**
  * Whether a change has nothing left to write. A tombstone: the device does not know the entry,
  * someone else deleted it meanwhile, or took it back out of the trash it was deleted from. Anything
- * else: the entry is gone, and a late change does not bring it back (P-09).
+ * else: the entry is gone, and a late change does not bring it back (P-09). An exact change: the
+ * entry is no longer at the version it was made for.
  */
 const isSettled = (op: Pending, current: Known | undefined) => {
+  if (op.exact && current?.version !== op.base?.version) return true;
   if (!op.gone) return current?.gone === true;
   if (!current) return true;
   const newer = current.version > (op.base?.version ?? 0);
@@ -334,33 +342,39 @@ const pushChange = async (
   server: SyncServer,
   ctx: SyncContext,
   seen: Refused[][],
+  locked: (() => boolean) | undefined,
 ) => {
   let state = start;
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     const current = state.device.known.get(idKey(op.entryId));
-    if (isSettled(op, current)) return { state, done: true };
+    if (isSettled(op, current)) return { state, done: true, settled: true };
     const version = Math.max(current?.version ?? 0, refusedAbove(state.refused, op.entryId)) + 1;
+    assertUnlocked(locked);
     const next = nextVersion(op, ctx, current, version);
-    const pushed = await server.push(next.record);
+    const pushed = await pushNaming(server, next.record, next.known.content, current?.content);
     if (pushed.ok) {
       const known = new Map(state.device.known).set(idKey(op.entryId), next.known);
       return { state: { ...state, device: { ...state.device, known } }, done: true };
     }
     // No conflict to pull and merge: the server takes no such record, whatever its version
     if ("refused" in pushed) return { state, done: false, limit: pushed.refused };
-    state = await pull(state.device, server, ctx);
+    state = await pull(state.device, server, ctx, locked);
     seen.push(state.refused);
   }
   return { state, done: false };
 };
 
-/** Pulls, then pushes every queued change; what the server keeps refusing stays queued */
+/**
+ * Pulls, then pushes every queued change; what the server keeps refusing stays queued. Once `locked`
+ * holds it opens, seals and sends nothing more and rejects (P-03).
+ */
 export const sync = async (
   device: Device,
   server: SyncServer,
   ctx: SyncContext,
+  locked?: () => boolean,
 ): Promise<Pulled> => {
-  let state: Pulled = await pull(device, server, ctx);
+  let state: Pulled = await pull(device, server, ctx, locked);
   // Never a new version under a key the log has moved on from: whoever left may hold it (E-26)
   if (ctx.ring.epoch !== ctx.log.epoch) return { ...state, blocked: "stale-key" };
   // Nor under the current key while a rotation is due: whoever left holds that one too (P-11)
@@ -368,16 +382,19 @@ export const sync = async (
   const seen = [state.refused];
   const left: Pending[] = [];
   const limits: PushRefusal[] = [];
+  const settled: Uint8Array[] = [];
   for (const op of state.device.queue) {
-    const result = await pushChange(state, op, server, ctx, seen);
+    const result = await pushChange(state, op, server, ctx, seen, locked);
     state = result.state;
     if (!result.done) left.push(op);
     if (result.limit) limits.push(result.limit);
+    if (result.settled) settled.push(op.entryId);
   }
   const [limit] = limits;
   return {
     device: { ...state.device, queue: left },
     refused: allRefused(seen),
     ...(limit ? { limit } : {}),
+    ...(settled.length > 0 ? { settled } : {}),
   };
 };

@@ -47,6 +47,7 @@ the build of the web app, with the same interface and the same
 | Connection to your own server | available | missing, comes with the build on the Mac |
 | Live sync of notifications and vaults | available | – |
 | Filling in other apps and browsers | available (autofill service) | AutoFill extension with passkeys to follow |
+| Files of an entry | attach and look at images and text, not yet tried on a real phone; no saving | – |
 | Clearing the clipboard, screen protection | available | copies like the web app |
 | Unlocking with fingerprint or face | built, not yet tried on a real phone ([more](#fingerabdruck-oder-gesicht)) | not yet |
 | Sign-in via OIDC | not yet | not yet |
@@ -68,6 +69,9 @@ as for any other app. Its content security policy therefore still allows no conn
 any host. For a **different server** you delete the app's data (on Android
 **Settings → Apps → Kennwort → Storage → Clear data**) and set it up anew.
 
+The recovery kit, invitation links, one-time links and labels made in the app carry the address of
+this server, so they open on any other device.
+
 New notifications and changes by others arrive **live**, as in the web app. For this, too, it is
 not the interface that opens the connection but the core of the app: only to the two live streams of
 the configured server, without a redirect, and each message may be at most 4 KiB in size and
@@ -75,6 +79,14 @@ come no faster than 20 per second (briefly up to 200 at once). If the server sen
 the app ends the stream and reconnects after a pause: first after 2 seconds, then each time
 twice as long, at most after 30 seconds. When locking and signing out, the app closes the stream.
 None of this is logged.
+
+[Files](eintraege.md#dateien) of an entry go the same way, in encrypted pieces of 1 MiB, which the core of the app passes on only
+to and from the addresses for files. You attach them with the phone's own picker, photos included, and can
+look at images and text. **Saving a file on the phone** the app does not offer: its interface has no way to
+hand a file to the phone, and building one is a step of its own. Use the web app in the browser for that.
+
+**Websites** of your entries open in the phone's browser (Android; not yet tried on a real phone). The app itself
+shows only its own pages.
 
 Not in the app yet: sign-in through your company's identity provider (OIDC). On the
 iPhone the connection is still missing entirely; it comes with the build on the Mac.
@@ -160,11 +172,25 @@ app or website; it is saved only when you tap **Save** there.
 Kennwort does not fill in one-time codes; you copy those from
 the entry.
 
+### Scanning QR codes with the camera { #kamera }
+
+Where Kennwort reads a QR code, for a [one-time code](eintraege.md#einmalcodes-totp) or the
+[export from Google Authenticator](import-export.md), you tap **Use camera** and Android asks once whether
+the app may use it. The picture stays on the phone and is not saved. The app never asks for the microphone.
+
+If you refuse, Kennwort says so, and you take a picture or screenshot of the code with **Choose image** instead.
+From Android 11 on, Android does not ask again after two refusals; on Android 8 to 10 it asks each time until
+you tick **Don't ask again**. After that you allow it under **Settings → Apps → Kennwort → Permissions →
+Camera**. A phone without a camera can install the app as well.
+
+For [connecting a new device](konto.md#neues-gerat-verbinden) the app has no scanner of its own: you paste the link.
+
 ### Clipboard and screen protection { #zwischenablage-und-bildschirmschutz }
 
 If you copy a password, a one-time code or another field, Kennwort clears the
 clipboard again: the app on Android after 30 seconds, the web app after 30 seconds or
-with your next click after that. The notice after copying says which applies.
+with your next click after that. The notice after copying says which applies; it is about
+the last copy only, as the clipboard holds no other.
 
 - **App on Android**: The app clears only if the clipboard still holds exactly the copied
   value; if you have copied something else in the meantime, that is left untouched. The copy is marked as
@@ -262,6 +288,15 @@ Fingerprint and face need a real phone with Android 11 or later, too. A person c
     `PASSPHRASE_EVERY_MS` in `apps/web/src/mobile/biometric.ts` set to a few minutes: it asks for the
     passphrase after that. This checks the rule on the phone, not the number; a test checks the 7 days.
     Otherwise leave the phone on for 7 days without typing the passphrase.
+
+The camera and links to websites need a real phone as well. A person checks before a release:
+
+1. Edit a login, tap **Scan QR code → Use camera**: Android asks, and after allowing it the picture appears and
+   a setup code is read. Close the dialog: Android's camera dot goes out.
+2. Take the permission away in Android's settings, scan again and refuse twice (Android 11 or later):
+   each time the message appears, and **Choose image** reads a screenshot of the code. A third time the message comes without a question.
+3. Allow it again in the settings: the camera works without another question.
+4. Tap the website of an entry: it opens in the phone's browser, and Kennwort stays as it was.
 
 ### iOS on a Mac { #ios-auf-einem-mac }
 

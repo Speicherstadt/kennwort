@@ -6,13 +6,14 @@
   "exports": {
     ".": "./src/index.ts",
     "./password-alert": "./src/password-alert.ts",
+    "./export-archive": "./src/export-archive.ts",
     "./vectors/*": "./vectors/*"
   },
   "dependencies": {
     "@noble/ciphers": "2.5.0",
-    "@noble/curves": "2.5.0",
-    "@noble/hashes": "2.5.0",
-    "@noble/post-quantum": "0.8.0"
+    "@noble/curves": "2.5.2",
+    "@noble/hashes": "2.5.1",
+    "@noble/post-quantum": "0.8.1"
   },
   "scripts": {
     "mutation": "stryker run"

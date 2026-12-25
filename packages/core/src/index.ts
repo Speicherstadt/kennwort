@@ -238,6 +238,7 @@ export {
   strengthOf,
   UPPER,
 } from "./generator/generator.ts";
+export type { FileProblem, ImportedFiles } from "./import/files.ts";
 export { IMPORT_FORMATS, type ImportFormat } from "./import/formats.ts";
 export { migrationBatch } from "./import/google-migration.ts";
 export {
@@ -249,6 +250,7 @@ export {
   type ImportedCode,
   type VaultLogin,
 } from "./import/match-codes.ts";
+export type { ByteSource } from "./import/source.ts";
 export { type Columns, csvColumns, parseTableCsv } from "./import/table.ts";
 export type {
   FileParser,
@@ -270,96 +272,7 @@ export { isRangePrefix, parseRange } from "./leaks/range.ts";
 export * from "./links/index.ts";
 export * from "./membership/index.ts";
 export * from "./notifications/index.ts";
-export {
-  type Attachment,
-  attachFile,
-  isAttachment,
-  MAX_ATTACHMENT_SIZE,
-  readAttachment,
-} from "./sync/attachment.ts";
-export { bytes, bytesUpTo, encodeBytes, MAX_FIELD_BYTES } from "./sync/bytes.ts";
-export {
-  ChangeMark,
-  markForChange,
-  marksOf,
-  mergeMarks,
-  secretFieldIds,
-  settleMarks,
-  withMarks,
-} from "./sync/change-marks.ts";
-export {
-  EntryContent,
-  EntryType,
-  Field,
-  FieldKind,
-  HistoryItem,
-  mergeContent,
-} from "./sync/content.ts";
-export {
-  type Device,
-  type Exposure,
-  edit,
-  emptyDevice,
-  inVersionOrder,
-  type Known,
-  type Pending,
-  type Pulled,
-  pull,
-  type Refused,
-  rekey,
-  rotateEntries,
-  type SyncContext,
-  sync,
-} from "./sync/device.ts";
-export { type Connection, httpServer, type LiveEvent, watchVault } from "./sync/http.ts";
-export {
-  memoryServer,
-  type PushRefusal,
-  type PushResult,
-  type SyncServer,
-} from "./sync/memory-server.ts";
-export { leaving, moveIn } from "./sync/move.ts";
-export {
-  type AcceptError,
-  type Author,
-  type EntryKey,
-  EntryRecord,
-  entryKeyFor,
-  isSignedBy,
-  isTombstone,
-  type Opened,
-  openRecord,
-  openRecordWithKey,
-  recordOpener,
-  recordToWire,
-  sealRecord,
-  sealTombstone,
-  type VaultKeyring,
-} from "./sync/record.ts";
-export { refusedByReaders, resaveBy, restoreRefused, writtenByReaders } from "./sync/resave.ts";
-export {
-  genuineShares,
-  makeShare,
-  openShared,
-  reshare,
-  Share,
-  type SharedError,
-  type ShareReader,
-  SharesWire,
-  shareToWire,
-  WRAPPED_ENTRY_KEY_LENGTH,
-} from "./sync/share.ts";
-export { parseSse, type SseEvent } from "./sync/sse.ts";
-export { purge, restore, trash } from "./sync/trash.ts";
-export {
-  CertificateWire,
-  LogEntryWire,
-  toWire,
-  VaultKeysWire,
-  VaultListWire,
-  VaultLogWire,
-  VaultRequestsWire,
-} from "./sync/wire.ts";
+export * from "./sync/index.ts";
 export {
   base32Decode,
   base32Encode,
