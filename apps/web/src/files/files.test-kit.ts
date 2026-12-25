@@ -116,7 +116,7 @@ export const officeServer = (accountId: Uint8Array) => {
 /** Jonas with both vaults open and the router's login in Büro */
 export const office = async () => {
   const w = await jonasWithVaults();
-  const buero = await newVault(w.api, w.c.session, "Büro");
+  const buero = await newVault(w.api, w.c.session, "Büro"); // i18n-ignore: sample data
   const books = await newVault(w.api, w.c.session, "Buchhaltung");
   if (!buero.ok || !books.ok) throw new Error("no vaults");
   const loaded = await loadVaults(w.api, w.c.session);

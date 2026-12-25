@@ -3658,7 +3658,7 @@ Over HTTP (all routes need a session and see only vaults of the account's own co
 | `PUT …/attachments/:file/chunks/:number` | store the next chunk of one's own upload, exactly as long as it must be |
 | `DELETE …/attachments/:file` | cancel one's own upload; `409` once a version has named the file |
 | `GET …/attachments/:file/chunks/:number` | one chunk of a file an entry has named |
-| `GET /api/shared/:id/:entry/attachments/:file/chunks/:number` | the same through a valid share, only for files the newest version names |
+| `GET /api/shared/:id/:entry/attachments/:file/chunks/:number` | the same through a valid share, only for files the newest version names, or all of the entry's after a version by an old client ([P-29](#p-29-anhange)) |
 
 With a tombstone ([P-09](#p-09-eintrage-speichern-und-lesen)) the server deletes all earlier
 versions of the entry and its shares ([P-10](#p-10-einzelnen-eintrag-teilen)); the tombstone
@@ -4329,7 +4329,9 @@ subtitle. Tests hold this for the sync, the web app's editor and the extension's
   malicious server or a stolen database can still give them the chunks later, as it can the entry's old
   versions. They cannot change the file unnoticed (digest).
 - **Shares** ([P-10](#p-10-einzelnen-eintrag-teilen)): Whoever can open the entry can open its files. After a
-  revocation the same holds as after leaving: the server no longer delivers the chunks. Through a share it delivers only files the newest version names, since a share opens no earlier one.
+  revocation the same holds as after leaving: the server no longer delivers the chunks. Through a share it delivers only files the newest version names, since a share opens no earlier one. After a version by an old
+  client, which says nothing about files, that is every file the entry still has: without the key from an
+  earlier version, the chunks of a removed one open nothing.
 - **Moving and copying** to another vault: The AAD binds the chunks to vault and entry, so the client has to open the
   file and seal it anew for the target, with a new ID and key: first the chunks, then the entry
   there, then the tombstone here (`packages/client/src/entries/move-files.ts`, `apps/web/src/files/carry.ts`). Before the entry

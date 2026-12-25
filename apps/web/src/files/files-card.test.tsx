@@ -11,10 +11,10 @@ import type { Upload } from "./uploads.ts";
 
 // #195: the card „Dateien“ in the entry's detail; what it does with bytes is tested in
 // file-store.test.ts, the real worker, canvas and choice of files in e2e/files.spec.ts
-let dispose = () => {};
+const mounted = { dispose: () => {} };
 beforeEach(() => setLocale("de", { reload: false }));
 afterEach(() => {
-  dispose();
+  mounted.dispose();
   document.body.innerHTML = "";
 });
 
@@ -80,7 +80,7 @@ const card = (of: ShownEntry, more: Partial<FileStore> = {}, offline = false) =>
   const toasts = createToasts();
   const root = document.createElement("div");
   document.body.append(root);
-  dispose = render(
+  mounted.dispose = render(
     () => (
       <FilesCard entry={of} host={{ deps: {} as never, store }} offline={offline} toasts={toasts} />
     ),
