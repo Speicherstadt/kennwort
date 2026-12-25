@@ -1841,6 +1841,9 @@ hash), so the link cannot be formed again later, even though `s` is sealed on th
 server. There is no comparison code for the way via the link: the MAC under `s` is the
 check (step 4). An invitation always makes an employee: the client certifies the role `member`,
 no matter what the server claims. Only an owner gives a higher role, in a separate step.
+Right after confirming, the manager's app can offer the shared vaults they manage: it gives access with the
+same signed log entry as **Team → Vaults** ([P-06](#p-06-mitgliedschafts-log)) and only to the certificate
+that the freshly loaded and checked list holds. Nothing is chosen beforehand.
 Only someone who has the root key can certify. An invitation certifies exactly one account:
 before the client uploads the certificate, it remembers invitation and account in the account state (and
 the bundle's fingerprint among the known bundles). In doing so it checks against the account state

@@ -6,7 +6,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
 import { newDevice, setUpCompany, test, unlock } from "./account.ts";
-import { openTeam, personJoins } from "./company.ts";
+import { createVault, openTeam, openVaults, personJoins } from "./company.ts";
 
 test.use({ locale: "de-DE" });
 
@@ -164,5 +164,39 @@ test.describe("open invitations", { tag: "@phone" }, () => {
     await expect(role).toHaveValue("owner");
     await openMembers(page);
     await expect(role).toHaveValue("owner");
+  });
+
+  test("confirming Anna, Jonas gives her a vault at once, and she sees it", async ({
+    page,
+    browser,
+  }) => {
+    test.slow();
+    await setUpCompany(page);
+    await openVaults(page);
+    await createVault(page, "Büro");
+    const anna = await personJoins(page, browser, "Anna", "Anna Heizung Bad Fliese", {
+      confirm: false,
+    });
+    await openMembers(page);
+    const row = page
+      .getByRole("list", { name: "Mitglieder" })
+      .getByRole("listitem")
+      .filter({ hasText: "Anna" });
+    await row.getByRole("button", { name: "Bestätigen" }).click();
+    const offer = page.getByRole("dialog", { name: "Tresore für Anna" });
+    await expect(offer).toBeVisible();
+    await expect(offer.getByRole("combobox")).toHaveCount(1);
+    await expect(offer.getByRole("button", { name: "Freigeben" })).toBeDisabled();
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations.map((v) => v.id)).toEqual([]);
+    await offer.getByLabel("Büro").selectOption({ label: "Lesen" });
+    await offer.getByRole("button", { name: "Freigeben" }).click();
+    await expect(offer).toBeHidden();
+    await expect(row).toContainText("Bestätigt");
+    // Her device finds out by itself that she is confirmed, and has the vault then
+    await openVaults(anna);
+    await expect(anna.getByRole("button", { name: /Büro/ }).first()).toBeVisible({
+      timeout: 30_000,
+    });
   });
 });

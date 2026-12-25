@@ -67,6 +67,10 @@ As an owner or admin you invite people here:
    confirmation it also signs the name from step 1 with their keys; until then it is marked
    **Name unconfirmed** ([Confirm and change names](team.md#mitglieder)).
 
+If you manage shared vaults, Kennwort then asks which of them the person may open, with a role for
+each. Nothing is chosen beforehand and you can skip it; later you give access under **Team → Vaults**.
+If it does not work for a vault, the page names it.
+
 Whoever created the invitation can confirm. An invitation always makes an employee and
 is valid for exactly one account, even if the server later shows a second one for it. You do not compare
 a code here: the link carries a secret with which your device checks the person's keys.

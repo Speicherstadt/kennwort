@@ -226,7 +226,9 @@ weiter). Rail und Tab-Leiste markieren „Team“ auf beiden.
 gibt): je Zeile Name, „Eingeladen am … · gültig bis …“, „Link kopieren“ nur auf dem Gerät, das den
 Link noch hat, und „Zurücknehmen“. „Inhaber“ in der Rollen-Auswahl fragt mit einem Dialog nach
 (`sm`, nicht destruktiv: Hauptknopf „Zum Inhaber machen“); bis zur Antwort zeigt die Auswahl die
-bisherige Rolle. „Firmenschlüssel“ (Vergleichscode, „Neuen Firmenschlüssel anlegen“) ist das letzte Panel
+bisherige Rolle. Nach „Bestätigen“ (auch nach dem Code-Vergleich beim Anmeldedienst) fragt der Dialog „Tresore für {Name}“,
+wenn es gemeinsame Tresore gibt, die man verwaltet: je Tresor eine Auswahl, zuerst „Kein Zugriff“, dazu „Überspringen“
+und „Freigeben“ (gesperrt, bis etwas gewählt ist). Was scheitert, bleibt mit Namen und Rolle im Dialog stehen. „Firmenschlüssel“ (Vergleichscode, „Neuen Firmenschlüssel anlegen“) ist das letzte Panel
 der rechten Spalte und eingeklappt (`Disclosure`): Man braucht es selten, und nie beim Einladen.
 
 **Team → Tresore**: zweispaltig ohne Dialog für Mitglieder (links 264 px Liste der geteilten Tresore

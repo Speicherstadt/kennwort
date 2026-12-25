@@ -74,7 +74,10 @@ const EnrolForm = (props: {
       </Show>
       <p class="text-[13px] text-muted-foreground">{m.oidc_enrol_text()}</p>
       <form class="grid gap-4" onSubmit={submit}>
-        <PassphraseFields errors={props.errors} onInput={(value, repeated) => setPassphrase({ value, repeated })} />
+        <PassphraseFields
+          errors={props.errors}
+          onInput={(value, repeated) => setPassphrase({ value, repeated })}
+        />
         <Button type="submit" variant="primary" disabled={busy()}>
           {busy() ? m.working() : m.invite_submit()}
         </Button>
