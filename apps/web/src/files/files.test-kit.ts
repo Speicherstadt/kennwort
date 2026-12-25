@@ -1,0 +1,95 @@
+// Attached files in the web tests (#195): Jonas with Büro and Buchhaltung, one server in memory for
+// records and files that stores no version naming a file it does not have (P-29), and an entry
+import { createEntryStore, type ServerFor } from "@kennwort/client/entries/entry-store.ts";
+import { loadVaults, newVault } from "@kennwort/client/vaults/vaults.ts";
+import { encodeBytes, isTombstone, memoryServer, type SyncServer } from "@kennwort/core";
+import { standInAttachments } from "@kennwort/core/testing/attachment-server";
+import { loginContent } from "../entries/entries.test-kit.ts";
+import { jonasWithVaults } from "../vaults/vaults.test-kit.ts";
+
+const names = { username: "Benutzername", password: "Passwort", website: "Website" };
+export const router = loginContent(
+  { title: "Router Lager", username: "admin", password: "Kupfer-17!", website: "" },
+  names,
+);
+
+/** Records and files of every vault; `down` ends every answer, `asked` lists the file requests */
+export const officeServer = (accountId: Uint8Array) => {
+  const records = new Map<string, ReturnType<typeof memoryServer>>();
+  const gone = new Set<string>();
+  const session = { accountId: encodeBytes(accountId), companyId: "weber" };
+  const files = standInAttachments({
+    isGone: (vaultId, entryId) => gone.has(`${vaultId}/${entryId}`),
+    isSharedWith: () => true,
+  });
+  const state = { down: false, asked: [] as string[] };
+  const answering = () => {
+    if (state.down) throw new TypeError("Failed to fetch");
+  };
+  const serverFor: ServerFor = (_token, vaultId) => {
+    const key = encodeBytes(vaultId);
+    const memory = records.get(key) ?? memoryServer();
+    records.set(key, memory);
+    const server: SyncServer = {
+      pull: async () => {
+        answering();
+        return memory.pull();
+      },
+      push: async (record, attachments) => {
+        answering();
+        const entryId = encodeBytes(record.entryId);
+        const ended = isTombstone(record);
+        const missing = files.settle(key, entryId, attachments?.map(encodeBytes), ended);
+        if (missing) return { ok: false, missing: missing.map((m) => Buffer.from(m, "base64url")) };
+        if (ended) gone.add(`${key}/${entryId}`);
+        return memory.push(record);
+      },
+      versions: async (entryId) => memory.versions(entryId),
+    };
+    return server;
+  };
+  const fetch = (async (input: string, init: RequestInit = {}) => {
+    init.signal?.throwIfAborted();
+    answering();
+    const method = init.method ?? "GET";
+    const path = new URL(input, "https://kennwort.test").pathname;
+    state.asked.push(`${method} ${path.replace(/^\/api\/(vaults|shared)\//, "")}`);
+    const body = new Uint8Array(await new Response(init.body ?? null).arrayBuffer());
+    const [, vaultId = "", rest = ""] = path.match(/^\/api\/vaults\/([^/]+)(\/.+)/) ?? [];
+    return (
+      files.shared(session, method, path) ??
+      files.inVault(session, vaultId, "manage", method, rest, body) ??
+      new Response(null, { status: 404 })
+    );
+  }) as unknown as typeof globalThis.fetch;
+  return { serverFor, fetch, state, files };
+};
+
+/** Jonas with both vaults open and the router's login in Büro */
+export const office = async () => {
+  const w = await jonasWithVaults();
+  const buero = await newVault(w.api, w.c.session, "Büro");
+  const books = await newVault(w.api, w.c.session, "Buchhaltung");
+  if (!buero.ok || !books.ok) throw new Error("no vaults");
+  const loaded = await loadVaults(w.api, w.c.session);
+  if (!loaded.ok) throw new Error(loaded.error);
+  const server = officeServer(w.c.opened.accountId);
+  const open = async () => {
+    const store = createEntryStore(server.serverFor, w.c.session);
+    await store.load(loaded.value.vaults, loaded.value.trust);
+    return store;
+  };
+  const store = await open();
+  const saved = await store.save(buero.value, router);
+  if (!saved.ok) throw new Error(saved.error);
+  return {
+    ...server,
+    session: w.c.session,
+    store,
+    open,
+    buero: buero.value,
+    books: books.value,
+    entryId: saved.value,
+  };
+};
+export type Office = Awaited<ReturnType<typeof office>>;
