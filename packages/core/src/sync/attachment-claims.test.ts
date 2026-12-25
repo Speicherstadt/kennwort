@@ -1,7 +1,7 @@
 // Every version a client syncs names the entry's files beside it (#195, P-29): so the server keeps
 // what the entry names, and an entry never points to a file that is not there
 import { describe, expect, it } from "vitest";
-import { attachFile, attachmentIds } from "./attachment.ts";
+import { attachFile, attachmentIds, withoutAttachments } from "./attachment.ts";
 import { encodeBytes } from "./bytes.ts";
 import type { EntryContent, Field } from "./content.ts";
 import { edit, emptyDevice, sync } from "./device.ts";
@@ -115,13 +115,42 @@ describe("naming the files of a version (P-29)", () => {
     expect(answers).toHaveLength(0);
   });
 
+  it("merges when someone was faster than the version without its lost file", async () => {
+    const a = file("a");
+    const memory = memoryServer();
+    const ctx = contextFor(jonas);
+    const push = (record: Parameters<typeof memory.push>[0]) => memory.push(record);
+    const first = edit(emptyDevice(), entryId, withFiles(a.field));
+    const known = await sync(first, { ...memory, push }, ctx);
+    const answers: PushResult[] = [
+      { ok: false, missing: [a.id] },
+      { ok: false, current: undefined },
+    ];
+    const server: SyncServer = {
+      ...memory,
+      push: (record) => answers.shift() ?? memory.push(record),
+    };
+    const change = edit(known.device, entryId, { ...withFiles(a.field), title: "neu" });
+    const done = await sync(change, server, ctx);
+    expect(done.limit).toBeUndefined();
+    expect(done.device.queue).toEqual([]);
+    expect(answers).toHaveLength(0);
+  });
+
   it("counts a file of a later format by its field, so the server keeps it", () => {
     const a = file("a");
     const later = { ...a.field, value: '{"version":2}' };
     expect(attachmentIds(withFiles(later))).toEqual([a.id]);
     expect(attachmentIds(withFiles({ ...later, id: `${later.id}~1800000000` }))).toEqual([a.id]);
     expect(attachmentIds(withFiles({ ...later, id: "attachment:quatsch" }))).toEqual([]);
+    // Any other field is none, whatever its ID would say from the same place on
+    const other = later.id.replace("attachment:", "mein-feld1:");
+    expect(attachmentIds(withFiles({ ...later, id: other }))).toEqual([]);
   });
+});
+
+it("leaves the files behind, and nothing else, for an entry written anew elsewhere", () => {
+  expect(withoutAttachments(withFiles(file("a").field, file("b").field))).toEqual(bank);
 });
 
 describe("the answer over HTTP", () => {

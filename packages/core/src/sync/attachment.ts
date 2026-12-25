@@ -104,9 +104,10 @@ const idInFieldId = (field: Field) => {
  * left out, the server would take the file for a removed one and delete it.
  */
 export const attachmentIds = (content: Pick<EntryContent, "fields">): Uint8Array[] => {
-  const ids = content.fields.filter(isAttachment).flatMap((field) => {
+  const ids = content.fields.flatMap((field) => {
     const read = readAttachment(field);
-    const id = read?.ok ? read.value.id : idInFieldId(field);
+    if (!read) return [];
+    const id = read.ok ? read.value.id : idInFieldId(field);
     return id ? [id] : [];
   });
   return [...new Map(ids.map((id) => [encodeBytes(id), id])).values()];

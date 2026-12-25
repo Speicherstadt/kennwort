@@ -29,7 +29,7 @@ export const pushNaming = async (
   const pushed = await server.push(record, named);
   if (pushed.ok || !("missing" in pushed)) return pushed;
   const missing = new Set(pushed.missing.map(idKey));
-  const known = new Set((before ? attachmentIds(before) : []).map(idKey));
+  const known = new Set(attachmentIds(before ?? { fields: [] }).map(idKey));
   const there = named.filter((id) => !missing.has(idKey(id)));
   const lost = named.filter((id) => missing.has(idKey(id)));
   if (lost.length === 0 || lost.some((id) => !known.has(idKey(id)))) return refused;
