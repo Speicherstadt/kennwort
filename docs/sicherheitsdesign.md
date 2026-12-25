@@ -900,6 +900,8 @@ log and audit entry) and `packages/core/src/auth/sign-in.ts` (the device's side)
   save begins after locking, and one that began before never goes on under the keys of a later unlock. Signing
   rejects a key of all zeros. If a save from the editor may not have arrived, the app says so after unlocking,
   without naming the entry.
+- **A request under way opens nothing after locking**, with one exception: setup, an invitation and recovery
+  still open the account they made or recovered, since its new kit has not been shown yet.
 - **After locking, nothing more is sealed with AK.** Steps that need AK after waiting for the server or the
   authenticator (account state, key block after a change of the root, passkey, deposit for company recovery,
   new vault) check whether it has been overwritten, and then abort without uploading anything. In addition,
