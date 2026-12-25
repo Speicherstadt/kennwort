@@ -1132,12 +1132,12 @@ program. What the program and its user's other processes do with it is outside w
 everything before that is:
 
 1. The files of `--env-file` and the inherited environment are read, and the program is looked up, before
-   anything is unlocked. All references are resolved before anything starts; one that is missing or
-   ambiguous stops the command.
+   anything is unlocked. Once the entries are loaded, the session is signed out at the server and AK
+   overwritten, as for every command. All references are resolved before anything starts; one that is
+   missing or ambiguous stops the command.
 2. stderr shows the program with its full path and arguments and, per variable, field, entry, vault and the reference
    with IDs, never a value; then `kennwort` asks once (`--yes` skips only the question).
-3. The session is signed out at the server and AK overwritten as for every command. Then `kennwort`
-   **replaces itself** with the program (`execve`, no shell): the operating system discards the memory that held
+3. Then `kennwort` **replaces itself** with the program (`execve`, no shell): the operating system discards the memory that held
    the passphrase, the Secret Key and the other entries, and no process of Kennwort remains. A waiting parent
    process would keep them for as long as the program runs, because JavaScript cannot overwrite a string.
    Exit code, signals, terminal and stdin are the program's own for the same reason.
@@ -3652,7 +3652,7 @@ membership anew before every message and every ping and ends as soon as someone 
 their time has expired. A sender decides how long the body of a request takes. So every route that takes one
 checks the session, the exit from the company and the role again once the body is there, in the same step
 as it writes; the check before it only spares the server bodies it would refuse anyway
-(`apps/server/src/tenancy/after-body.ts`). The stand-in (`packages/core/src/standin/`) checks the same and accepts
+(`apps/server/src/tenancy/after-body.ts`). The stand-in (`packages/core/src/standin/`) gets the body whole; it checks the same memberships and accepts
 log entries like the server: It runs `verifyLog` with the root key, the certificates and the
 clock of the company that it is given, accepts the genesis only from the account that created the vault,
 after that requires a manager by its clock, accepts a
@@ -4360,7 +4360,7 @@ Residual risks:
 - Someone using a client from before attachments can edit the reference by hand like any secret field, and such a client
   still puts it into one-time links, plaintext exports and the output of `kennwort get`. The key in it opens nothing without the chunks, which the server gives only to those with access.
 - A field counts as a file by its ID alone. Someone who may edit can, with a client of their own, put any secret into a field
-  `attachment:…`; it is then missing from plaintext exports, one-time links and `kennwort get`. The entry's page and
+  `attachment:…`; it is then missing from plaintext exports, one-time links, `kennwort get` and `kennwort run`. The entry's page and
   the mark “To change” still show it. The interface should name a reference it cannot read (to be built).
 
 **Defends against:** E-12, E-13, E-15, E-16, E-17.
