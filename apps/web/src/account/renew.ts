@@ -58,7 +58,7 @@ export const confirmRenewed = async (
   if (!certificate) return false;
   return (
     (await api.certify(opened.token, certificate)) &&
-    (await rememberTaken(api, opened, session.updateState, certificate))
+    (await rememberTaken(api, opened, session.updateState, certificate)) === "ok"
   );
 };
 

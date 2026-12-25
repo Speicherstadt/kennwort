@@ -215,12 +215,16 @@ export const setRole = async (
   if (saved === "stale") await session.updateState(api, (state) => state);
   if (saved !== "ok") return saved;
   const remembered = await rememberTaken(api, opened, session.updateState, certificate);
+  const ownerLeft = view.role === "owner" && role !== "owner";
+  // The old role still counts then, so nothing may go on as if it were gone (P-07). Unless the root
+  // was replaced just after: a former owner still holds the recovery key (P-13)
+  if (remembered === "replaced")
+    return ownerLeft && !(await afterOwnerLeft(api, session)) ? "failed" : "stale";
   // Whoever loses the root with the new role still has a copy of it (P-07)
   if (view.role !== "member" && role === "member" && !(await afterManagerLeft(api, session)))
     return "failed";
-  if (view.role === "owner" && role !== "owner" && !(await afterOwnerLeft(api, session)))
-    return "failed";
-  return remembered ? "ok" : "failed";
+  if (ownerLeft && !(await afterOwnerLeft(api, session))) return "failed";
+  return remembered;
 };
 
 /** Who invites and to which company, as the link says it (#326): each only when it is signed */
