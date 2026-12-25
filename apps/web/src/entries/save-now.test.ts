@@ -170,3 +170,16 @@ it("a colleague's new password stays, the own one is kept, and saved anew it cou
   const second = await saveTry(w.store, newTries(), w.buero, stored(), make);
   expect(second.saved.ok && loginOf(second.saved.content).password).toBe("Jonas-2028!");
 });
+
+it("undoing a deletion without the server leaves the entries in the trash, also after another save", async () => {
+  const w = await setup();
+  const both = [w.bank, w.telekom];
+  expect(await w.store.trashEntries(w.buero, both)).toMatchObject({ value: { done: both } });
+  w.down.add(w.buero);
+  expect(await w.store.restoreEntries(w.buero, both)).toEqual({ ok: false, error: "unreachable" });
+  w.down.clear();
+  expect((await w.store.save(w.buero, login("Anderes"))).ok).toBe(true);
+  expect(w.inVault(await w.open(), w.buero)).toEqual(["Anderes", "Großhandel Portal"]);
+  expect(await w.store.restoreEntries(w.buero, both)).toMatchObject({ value: { done: both } });
+  expect(w.inVault(await w.open(), w.buero)).toContain("Sparkasse");
+});

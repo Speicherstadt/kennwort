@@ -11,7 +11,15 @@ import type { ImportWrite } from "@kennwort/client/entries/entry-import.ts";
 import { typeLabel } from "@kennwort/client/entries/entry-types.ts";
 import { saveErrorText } from "@kennwort/client/entries/save-error-text.ts";
 import type { ImportedEntry } from "@kennwort/core";
-import { Button, Checkbox, m, Progress, panelClass, panelTitleClass } from "@kennwort/ui";
+import {
+  Button,
+  buttonClass,
+  Checkbox,
+  m,
+  Progress,
+  panelClass,
+  panelTitleClass,
+} from "@kennwort/ui";
 import { createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
 import { createTarget, TargetChoice, type TargetVault } from "../entries/target-vault.tsx";
 import { resealError, sizeText, uploadError } from "../files/file-texts.ts";
@@ -231,6 +239,8 @@ const missingText = (why: MissingFile["why"]): string => {
 
 export const DoneStep = (props: {
   nav: Navigation;
+  /** The vault the entries went into */
+  vault: string;
   outcome: FilesOutcome;
   weak: number;
   unplaced: FileSource["unplaced"];
@@ -266,8 +276,17 @@ export const DoneStep = (props: {
         {m.import_to_change()}
       </Link>
     </Show>
-    <Button class="w-fit" onClick={() => props.onAgain()}>
-      {m.import_again()}
-    </Button>
+    <div class="flex flex-wrap gap-2">
+      <Show when={props.outcome.imported > 0}>
+        <Link
+          nav={props.nav}
+          href={`/vaults/${props.vault}`}
+          class={buttonClass({ variant: "primary" })}
+        >
+          {m.import_see_entries()}
+        </Link>
+      </Show>
+      <Button onClick={() => props.onAgain()}>{m.import_again()}</Button>
+    </div>
   </div>
 );

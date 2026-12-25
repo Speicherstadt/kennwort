@@ -73,6 +73,7 @@ const trashOf = (store: ReturnType<typeof createEntryStore>) => ({
   trashEntry: store.trashEntry,
   trashEntries: store.trashEntries,
   restoreEntry: store.restoreEntry,
+  restoreEntries: store.restoreEntries,
   purgeEntry: store.purgeEntry,
 });
 
