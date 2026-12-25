@@ -13,10 +13,14 @@ import { describe, expect, it } from "vitest";
 const root = join(import.meta.dirname, "..");
 const FLAGS = ["--no-compile-autoload-dotenv", "--no-compile-autoload-bunfig"];
 
-/** Each build of a program in the text, as a shell command or as a list of arguments */
+/** Each build of a program in the text: a shell command, a list of arguments, or Bun.build */
 const compileCommands = (text: string) =>
   [
-    ...text.matchAll(/build --compile(?:\\\n|[^\n])*|"--compile"[^\]]*|\bcompile:\s*(?:true|\{)/g),
+    ...text
+      .replace(/\\\n/g, " ")
+      .matchAll(
+        /[^\n]*\bbuild\b[^\n]* --compile\b[^\n]*|\[[^\]]*"--compile"[^\]]*|\bcompile:\s*(?:true|[{"'`])/g,
+      ),
   ].map(([command]) => command);
 
 /** Everything that may build a program: not the docs, and no comment that only mentions it */
@@ -42,6 +46,19 @@ describe("every build of a program", () => {
       command,
     })),
   );
+
+  it.each([
+    "bun build --compile a.ts",
+    "bun build --minify --compile a.ts",
+    "bun build a.ts --compile --outfile x",
+    "bun build \\\n  --compile a.ts",
+    '["build", "--minify", "--compile", "a.ts"]',
+    "Bun.build({ compile: true })",
+    "Bun.build({ compile: { outfile } })",
+    'Bun.build({ compile: "bun-linux-x64" })',
+  ])("is recognised: %j", (command) => {
+    expect(compileCommands(command)).toHaveLength(1);
+  });
 
   it("is found: the packages, the release and the tests", () => {
     const paths = found.map(({ path }) => path);
