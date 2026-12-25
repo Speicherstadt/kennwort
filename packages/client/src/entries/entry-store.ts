@@ -13,10 +13,8 @@
 import {
   type Connection,
   type Device,
-  type EntryContent,
   type EntryRecord,
   emptyDevice,
-  encodeBytes,
   httpServer,
   idKey,
   openRecordWithKey,
@@ -34,12 +32,12 @@ import { createSignal } from "solid-js";
 import type { OpenAccount } from "../session/open-account.ts";
 import type { Vault } from "../vaults/vaults.ts";
 import { withPulled, withSynced } from "./device-merge.ts";
-import type { StoredEntry } from "./entries.ts";
 import { entryImport } from "./entry-import.ts";
 import { entryLive } from "./entry-live.ts";
 import { entryMove } from "./entry-move.ts";
 import { entryResave } from "./entry-resave.ts";
 import { entryRotation } from "./entry-rotation.ts";
+import { holdsUnknown, storedIn } from "./entry-shown.ts";
 import { entryTrash, isExpired, isTrashed } from "./entry-trash.ts";
 import { entryWrites } from "./entry-writes.ts";
 
@@ -194,7 +192,7 @@ const vaultSync = (deps: {
     return ctx && server ? { ctx, server } : undefined;
   };
 
-  /** Pulls a vault anew into its device as it is now; nothing while locked or unanswered */
+  /** Pulls a vault anew into its device as it is now; nothing while locked or without an answer */
   const pullNow = async (state: VaultState) => {
     const open = openOf(state);
     const pulled = open && (await pull(state.device, open.server, open.ctx).catch(() => undefined));
@@ -262,24 +260,6 @@ const entrySyncs = (deps: {
 
   return { syncEntries, syncChange };
 };
-
-/** The vaults' entries that are not gone and that `keep` takes, as the app shows them */
-const storedIn = (
-  states: readonly VaultState[],
-  keep: (content: EntryContent) => boolean,
-): StoredEntry[] =>
-  states.flatMap((state) =>
-    [...state.device.known.values()]
-      .filter((known) => !known.gone && keep(known.content))
-      .map((known) => ({
-        idText: encodeBytes(known.entryId),
-        vaultIdText: state.vault.idText,
-        role: state.vault.role,
-        rotationDue: state.vault.log.rotationDue,
-        version: known.version,
-        content: known.content,
-      })),
-  );
 
 export const createEntryStore = (serverFor: ServerFor, session: Session, copy?: EntryCopy) => {
   const [states, setStates] = createSignal<VaultState[]>([]);
@@ -372,8 +352,7 @@ export const createEntryStore = (serverFor: ServerFor, session: Session, copy?: 
     const now = Math.floor(Date.now() / 1000);
     return storedIn(states(), (content) => isTrashed(content) && !isExpired(content, now));
   };
-  /** Whether a vault never answered this device: it may hold entries nobody here knows of */
-  const unanswered = () => states().some((s) => !s.answered);
+  const incomplete = () => states().some(holdsUnknown);
   const refused = () => states().flatMap((s) => s.refused);
   return {
     load,
@@ -387,7 +366,7 @@ export const createEntryStore = (serverFor: ServerFor, session: Session, copy?: 
     ...entryLive({ states: () => all, current, pullNow }),
     ...entryMove(syncEntries, current, update),
     entries,
-    unanswered,
+    incomplete,
     refused,
   };
 };

@@ -39,7 +39,7 @@ const switchedOffOver = async (state: AccountState) => {
     nav: createNavigation(window),
     store: { shown: () => ({ state: "loading" }) } as unknown as VaultStore,
     entries: () => [],
-    loads: { ended: () => true, unanswered: () => false },
+    loads: { ended: () => true, incomplete: () => false },
     vaultName: () => "Büro",
     now: () => NOW,
   };
@@ -78,7 +78,7 @@ describe("createSecurity, switching the leak check", () => {
 // Review of #273: what the page says while the entries are not there, or not all of them
 describe("createSecurity, entries that are missing", () => {
   type Shown = ReturnType<VaultStore["shown"]>;
-  const said = (shown: Shown, ended: boolean, unanswered = false) => {
+  const said = (shown: Shown, ended: boolean, incomplete = false) => {
     setLocale("de");
     const container = document.createElement("div");
     document.body.append(container);
@@ -87,7 +87,7 @@ describe("createSecurity, entries that are missing", () => {
       nav: createNavigation(window),
       store: { shown: () => shown },
       entries: () => [],
-      loads: { ended: () => ended, unanswered: () => unanswered },
+      loads: { ended: () => ended, incomplete: () => incomplete },
       vaultName: () => "Büro",
     } as unknown as SecurityWiring;
     const stop = render(createSecurity(wiring).page, container);
@@ -105,8 +105,8 @@ describe("createSecurity, entries that are missing", () => {
       "Die Tresore konnten nicht geladen oder nicht geprüft werden.",
     );
     expect(said({ state: "failed", error: "untrusted" }, false)).toContain("nicht prüfen");
-    expect(said(ready(), true, true)).toContain("Nicht alle Tresore ließen sich laden.");
-    expect(said(ready([{}]), true)).toContain("Nicht alle Tresore ließen sich laden.");
+    expect(said(ready(), true, true)).toContain("Nicht alles aus deinen Tresoren ließ sich laden.");
+    expect(said(ready([{}]), true)).toContain("Nicht alles aus deinen Tresoren ließ sich laden.");
     expect(said(ready(), true)).toBe("Nichts zu tun, aber Datenlecks sind nicht geprüft.");
   });
 });

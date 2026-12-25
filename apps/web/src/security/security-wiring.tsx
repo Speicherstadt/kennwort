@@ -32,7 +32,7 @@ export type SecurityWiring = {
   store: VaultStore;
   entries: () => ShownEntry[];
   /** Whether the first load of the entries ended, and whether a vault gave none for want of an answer */
-  loads: { ended: () => boolean; unanswered: () => boolean };
+  loads: { ended: () => boolean; incomplete: () => boolean };
   vaultName: (id: string) => string;
   now?: () => number;
 };
@@ -46,7 +46,7 @@ const loadNotice = (wiring: SecurityWiring) => {
   if (vaults.state === "failed" && !wiring.loads.ended())
     return vaults.error === "untrusted" ? m.vaults_untrusted() : m.vaults_unreachable();
   const refused = vaults.state === "ready" && vaults.refused.length > 0;
-  return wiring.loads.ended() && (refused || wiring.loads.unanswered())
+  return wiring.loads.ended() && (refused || wiring.loads.incomplete())
     ? m.security_incomplete()
     : undefined;
 };

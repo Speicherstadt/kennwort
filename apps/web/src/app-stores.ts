@@ -83,6 +83,6 @@ export const createStores = (props: {
   const exporting = exportDeps(props.api, props.session, store, entries.stored);
   const links = createLinks(props.api, props.session);
   /** What is known of the entries: whether the first load ended, and whether a vault stayed silent */
-  const loads = { ended: entriesLoaded, unanswered: entries.unanswered };
+  const loads = { ended: entriesLoaded, incomplete: entries.incomplete };
   return { entries, sharing, exits, store, exporting, links, loads };
 };

@@ -164,21 +164,21 @@ describe("entry store", () => {
       },
     };
     const store = createEntryStore(() => server, w.c.session);
-    expect(store.unanswered()).toBe(false);
+    expect(store.incomplete()).toBe(false);
     await store.load(w.loaded.vaults, w.loaded.trust);
     flush();
-    expect(store.unanswered()).toBe(true);
+    expect(store.incomplete()).toBe(true);
     net.down = false;
     await store.load(w.loaded.vaults, w.loaded.trust);
     flush();
-    expect(store.unanswered()).toBe(false);
+    expect(store.incomplete()).toBe(false);
     // What it answered once stays known: a later pull that fails leaves nothing out
     await store.save(w.vaultIdText, loginContent(sparkasse, names));
     net.down = true;
     await store.load(w.loaded.vaults, w.loaded.trust);
     flush();
     expect(store.entries()).toHaveLength(1);
-    expect(store.unanswered()).toBe(false);
+    expect(store.incomplete()).toBe(false);
   });
 
   // Issue 199: the form says „nicht gespeichert“ and keeps what was typed, so the change must not

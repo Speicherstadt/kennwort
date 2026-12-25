@@ -113,6 +113,8 @@ describe("entries from the offline copy", () => {
     const store = await reopen();
     await idle(copy);
     expect(store.refused().map((r) => r.error)).toEqual(["bad-signature"]);
+    // The version it knows is still there, nothing is missing
+    expect(store.incomplete()).toBe(false);
     expect((await copy.records(vaultIdText)).map((r) => r.version)).toEqual([2]);
   });
 });
@@ -136,14 +138,14 @@ describe("a vault without entries, and one that never answered", () => {
       const load = async (shown = vaults) => {
         await store.load(shown, trust);
         flush();
-        return store.unanswered();
+        return store.incomplete();
       };
       return { store, load };
     };
     return { opened, kept, copy, vaultIdText: made.value };
   };
 
-  it("stays unanswered while the vaults load again, until the answer is there", async () => {
+  it("stays incomplete while the vaults load again, until the answer is there", async () => {
     const { opened } = await buero();
     const answer = Promise.withResolvers<EntryRecord[]>();
     const pulls = [() => Promise.reject(down), () => answer.promise];
@@ -152,12 +154,21 @@ describe("a vault without entries, and one that never answered", () => {
     const again = load();
     await new Promise((resolve) => setTimeout(resolve, 5));
     flush();
-    expect(store.unanswered()).toBe(true);
+    expect(store.incomplete()).toBe(true);
     answer.resolve([]);
     expect(await again).toBe(false);
   });
 
-  it("counts a newly shared vault as unanswered while it still loads, and a removed one no more", async () => {
+  it("does not take a vault for empty whose entries the device refused (P-09)", async () => {
+    const { v1 } = await savedTwice();
+    const { opened } = await buero();
+    const { store, load } = opened(async () => v1);
+    expect(await load()).toBe(true);
+    expect(store.refused()).toHaveLength(1);
+    expect(store.entries()).toEqual([]);
+  });
+
+  it("counts a newly shared vault as incomplete while it still loads, and a removed one no more", async () => {
     const { opened } = await buero();
     const answer = Promise.withResolvers<EntryRecord[]>();
     const { store, load } = opened(() => answer.promise);
@@ -165,7 +176,7 @@ describe("a vault without entries, and one that never answered", () => {
     const shared = load();
     await new Promise((resolve) => setTimeout(resolve, 5));
     flush();
-    expect(store.unanswered()).toBe(true);
+    expect(store.incomplete()).toBe(true);
     expect(await load([])).toBe(false);
     answer.resolve([]);
     await shared;

@@ -353,7 +353,7 @@ describe("SecurityPage, loading", () => {
     expect(result(root)).toBe("3 Einträge · Ein Tresor fehlt.");
     // The report is printed and passed on without the line above it
     const report = root.querySelector('[aria-labelledby="security-report"]');
-    expect(report?.textContent).toContain("Ihre Zahlen fehlen in diesem Bericht.");
+    expect(report?.textContent).toContain("Es fehlt in den Zahlen dieses Berichts.");
     dispose();
     const empty = setup({ entries: alone, notice: "Ein Tresor fehlt.", on: true }).root;
     await until(() => empty.textContent?.includes("Geprüft.") === true);
