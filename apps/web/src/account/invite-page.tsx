@@ -18,7 +18,7 @@ import { createCheckedCompany } from "../companies/company-name.ts";
 import type { LinkNames } from "../members/members.ts";
 import type { Navigation } from "../navigation.ts";
 import type { NewKeys, Session } from "../session/session.ts";
-import { Card, errorText, passphraseProblem } from "./form.tsx";
+import { Card, createFormError, passphraseProblem } from "./form.tsx";
 import { Kit } from "./kit.tsx";
 import { PassphraseFields } from "./setup-page.tsx";
 
@@ -97,14 +97,15 @@ export const InvitePage = (props: {
 }) => {
   const invitation = readInvitation(props.hash);
   const [passphrase, setPassphrase] = createSignal({ value: "", repeated: "" });
-  const [error, setError] = createSignal<string>();
+  const errors = createFormError();
   const [busy, setBusy] = createSignal(false);
   const [keys, setKeys] = createSignal<NewKeys>();
   const company = createCheckedCompany(props);
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     const problem = passphraseProblem(passphrase().value, passphrase().repeated);
-    if (problem || !invitation) return setError(problem ? errorText(problem) : m.invite_broken());
+    if (problem) return errors.fail(problem);
+    if (!invitation) return errors.say(m.invite_broken());
     setBusy(true);
     const result = await props.session.accept(
       props.id,
@@ -114,7 +115,7 @@ export const InvitePage = (props: {
       passphrase().value,
     );
     setBusy(false);
-    if (!result.ok) return setError(errorText(result.error));
+    if (!result.ok) return errors.fail(result.error);
     setKeys(result.value);
     // Not awaited: the keys show at once, the company's name as soon as it is checked
     void company.check();
@@ -123,12 +124,15 @@ export const InvitePage = (props: {
     <Show
       when={keys()}
       fallback={
-        <Card title={m.invite_title()} error={invitation ? error() : m.invite_broken()}>
+        <Card title={m.invite_title()} error={invitation ? errors.card() : m.invite_broken()}>
           <Show when={invitation}>
             <form class="grid gap-4" onSubmit={submit}>
               <ClaimedNames names={invitation ?? {}} />
               <p class="text-[13px] text-muted-foreground">{m.invite_name_text()}</p>
-              <PassphraseFields onInput={(value, repeated) => setPassphrase({ value, repeated })} />
+              <PassphraseFields
+                errors={errors}
+                onInput={(value, repeated) => setPassphrase({ value, repeated })}
+              />
               <Button type="submit" variant="primary" disabled={busy()}>
                 {busy() ? m.working() : m.invite_submit()}
               </Button>

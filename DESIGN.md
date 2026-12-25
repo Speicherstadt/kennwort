@@ -172,6 +172,16 @@ das als Fehler über dem Notfall-Blatt.
 ginge die Tastatur auf. Ein Gerät ohne gemerktes Konto bietet „Mit Notfall-Blatt anmelden“ an, so heißt dann auch die
 Seite; „Anderes Konto“ steht nur dort, wo schon eins gemerkt ist. Ein leeres Feld nennt der Fehler beim Namen.
 
+**Passphrase eintippen** (`PassphraseInput`: Entsperren, Firma anlegen, Einladung annehmen, Passphrase zurücksetzen und
+ändern): Das Feld ist verdeckt, rechts daneben „{Feld} aufdecken“ mit `Eye`/`EyeOff` und `aria-pressed`; jedes Feld hat seinen
+eigenen Knopf. Beim Abschicken ist es wieder verdeckt. Aufgedeckt bleibt es dasselbe Feld für Passwortmanager, ohne
+Rechtschreibprüfung und Autokorrektur.
+
+**Fehler in den Konto-Formularen**: Geht es sicher um ein Feld, steht der Fehler unter diesem Feld (`error` an `Input`: Rand und
+Text in `--danger`, `aria-invalid`, `aria-describedby`) und der Cursor springt dorthin, erst beim Abschicken, nie beim
+Tippen. Kommen mehrere Felder in Frage („Konto-ID, Geräteschlüssel oder Passphrase stimmt nicht“) oder keins, steht er
+wie bisher oben auf der Karte. Es gibt immer nur einen Fehler.
+
 **Notfall-Blatt**: Konto-ID, Geräteschlüssel und Wiederherstellungsschlüssel, jeder mit einem Satz in
 `--muted-foreground` dazu, wofür man ihn braucht, zwischen Name und Wert. Darunter nebeneinander
 „Drucken“ und „Als PDF speichern“ (umrandet), die Bestätigung als Checkbox und „Weiter“ als Hauptaktion.
