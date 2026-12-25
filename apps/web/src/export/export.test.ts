@@ -152,7 +152,7 @@ describe("runExport", () => {
       ok: true,
       count: 1,
       files: 0,
-      left: { entries: [], vaults: 0 },
+      left: { entries: [], outdated: [], vaults: 0 },
       name: fileName("csv", NOW),
     });
     expect(order).toEqual([

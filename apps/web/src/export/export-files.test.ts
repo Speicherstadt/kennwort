@@ -30,7 +30,7 @@ describe("the encrypted export with files", () => {
       count: 1,
       files: 0,
       missing: [],
-      left: { entries: [], vaults: 0 },
+      left: { entries: [], outdated: [], vaults: 0 },
       name,
     });
     expect(done.order).toEqual(["audit kennwort-json/all/BwcHBwcHBwcHBwcHBwcHBw", `save ${name}`]);

@@ -44,7 +44,7 @@ import {
   type Session,
   serversOf,
 } from "./entry-servers.ts";
-import { holdsUnknown, storedIn, unreadIn, unreadyIn } from "./entry-shown.ts";
+import { gapsOf, holdsUnknown, storedIn } from "./entry-shown.ts";
 import { entryTrash, isTrashed } from "./entry-trash.ts";
 import { entryWrites } from "./entry-writes.ts";
 import { lockedSince, ownAccount } from "./locked.ts";
@@ -356,8 +356,7 @@ export const createEntryStore = (serverFor: ServerFor, onScreen: Session, copy?:
     ...entryMove({ syncEntries, current, update, pullNow }),
     entries,
     incomplete,
-    unready: () => unreadyIn(states()),
-    unread: () => unreadIn(states()),
+    gaps: gapsOf(states),
     refused,
   };
 };

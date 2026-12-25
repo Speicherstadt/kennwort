@@ -922,6 +922,16 @@
       }
     }
   ],
+  "export_left_outdated": [
+    {
+      "declarations": ["input count", "input vault", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "1 Eintrag in „{vault}“ steht nur in einer älteren Fassung in der Datei: Die neueste ließ sich auf diesem Gerät nicht lesen.",
+        "n=*": "{count} Einträge in „{vault}“ stehen nur in einer älteren Fassung in der Datei: Die neueste ließ sich auf diesem Gerät nicht lesen."
+      }
+    }
+  ],
   "export_left_vaults": [
     {
       "declarations": ["input count", "local n = count: plural"],

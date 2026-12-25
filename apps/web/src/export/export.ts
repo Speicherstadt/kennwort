@@ -59,19 +59,25 @@ export const waitingFor = (scope: ExportScope, deps: Pick<ExportDeps, "vaults" |
   return vaultsIn(scope, deps.vaults()).filter((vault) => unready.has(vault.idText));
 };
 
-/** What the file will lack because this device could not read it: entries by vault, whole vaults */
-export type LeftOut = { entries: { vault: string; count: number }[]; vaults: number };
+type InVault = { vault: string; count: number };
+/**
+ * What the file will lack because this device could not read it: entries by vault, those of which
+ * it holds an older version only, whole vaults
+ */
+export type LeftOut = { entries: InVault[]; outdated: InVault[]; vaults: number };
 
 export const leftOut = (
   scope: ExportScope,
-  deps: Pick<ExportDeps, "vaults" | "unread" | "closed">,
+  deps: Pick<ExportDeps, "vaults" | "unread" | "outdated" | "closed">,
 ): LeftOut => {
-  const unread = deps.unread?.();
-  return {
-    entries: vaultsIn(scope, deps.vaults()).flatMap(({ idText, name }) => {
-      const count = unread?.get(idText) ?? 0;
+  const named = (counts: ReadonlyMap<string, number> | undefined) =>
+    vaultsIn(scope, deps.vaults()).flatMap(({ idText, name }): InVault[] => {
+      const count = counts?.get(idText) ?? 0;
       return count > 0 ? [{ vault: name, count }] : [];
-    }),
+    });
+  return {
+    entries: named(deps.unread?.()),
+    outdated: named(deps.outdated?.()),
     vaults: scope.kind === "all" ? (deps.closed?.() ?? 0) : 0,
   };
 };
@@ -115,6 +121,8 @@ export type ExportDeps = {
   unready?: () => readonly string[];
   /** How many entries of each vault, by ID, this device could not read: the file lacks them */
   unread?: () => ReadonlyMap<string, number>;
+  /** How many the file holds in an older version, since this device could not read the newest */
+  outdated?: () => ReadonlyMap<string, number>;
   /** How many vaults this device could not open at all; their names are sealed as well */
   closed?: () => number;
   /** Signs the export into the audit log; true once the server took it */

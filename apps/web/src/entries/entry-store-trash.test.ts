@@ -35,20 +35,30 @@ const vaultServer = () => {
   let lie: ((records: EntryRecord[]) => EntryRecord[]) | undefined;
   let oldLie: ((ages: Age[]) => Age[]) | undefined;
   let held: Promise<EntryRecord[]> | undefined;
+  /** While one is set, the server's answer waits for it */
+  const gates: { ages?: Promise<void>; push?: Promise<void> } = {};
   const server: SyncServer = {
     pull: async () => {
       const late = held;
       held = undefined;
       return late ?? (lie ? lie(real.pull()) : real.pull());
     },
-    push: async (record) => real.push(record),
+    push: async (record) => {
+      await gates.push;
+      return real.push(record);
+    },
     versions: async (entryId) => real.versions(entryId),
-    ages: async () => (oldLie ? oldLie(real.ages()) : real.ages()),
+    ages: async () => {
+      const ages = oldLie ? oldLie(real.ages()) : real.ages();
+      await gates.ages;
+      return ages;
+    },
   };
   const serverFor: ServerFor = () => server;
   return {
     real,
     serverFor,
+    gates,
     lieWith: (rewrite: typeof lie) => {
       lie = rewrite;
     },
@@ -275,6 +285,38 @@ describe("the trash of a vault", () => {
       throw new Error("404");
     });
     expect(await purgedBy()).toBe(false);
+  });
+
+  it("says for an export which entries are here only in an older version (#323)", async () => {
+    const w = await buero();
+    const laptop = await w.open();
+    expect(laptop.gaps.outdated()).toEqual(new Map([[w.vault, 0]]));
+    await w.phone.save(w.vault, login("Sparkasse neu"), w.bank);
+    const unreadable = (records: EntryRecord[]) =>
+      records.map((r) => (r.version > 1 ? { ...r, signature: new Uint8Array(64) } : r));
+    w.lieWith(unreadable);
+    await laptop.pullVault(w.vault);
+    expect(w.titles(laptop).entries).toContain("Sparkasse");
+    expect(laptop.gaps.outdated()).toEqual(new Map([[w.vault, 1]]));
+    expect(laptop.gaps.unread()).toEqual(new Map([[w.vault, 0]]));
+    // hidden or played back, the newest version is still the one this device has
+    w.lieWith((records) => records.filter((r) => r.version === 1));
+    await w.phone.pullVault(w.vault);
+    expect(w.phone.refused()).toHaveLength(1);
+    expect(w.phone.gaps.outdated()).toEqual(new Map([[w.vault, 0]]));
+  });
+
+  it("counts an entry known only from the trash as missing from an export (#323)", async () => {
+    const w = await buero();
+    await w.phone.trashEntry(w.vault, w.bank);
+    const laptop = await w.open();
+    await w.phone.restoreEntry(w.vault, w.bank);
+    w.lieWith((records) =>
+      records.map((r) => (r.version > 2 ? { ...r, signature: new Uint8Array(64) } : r)),
+    );
+    await laptop.pullVault(w.vault);
+    expect(laptop.gaps.unread()).toEqual(new Map([[w.vault, 1]]));
+    expect(laptop.gaps.outdated()).toEqual(new Map([[w.vault, 0]]));
   });
 
   it("lets a server that lies about the time delete nothing early (#323)", async () => {

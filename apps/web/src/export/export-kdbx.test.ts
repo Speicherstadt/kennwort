@@ -56,7 +56,7 @@ describe("the KDBX export with files", () => {
       count: 1,
       files: 0,
       missing: [],
-      left: { entries: [], vaults: 0 },
+      left: { entries: [], outdated: [], vaults: 0 },
       name,
     });
     expect(order).toEqual(["audit kdbx/all/BwcHBwcHBwcHBwcHBwcHBw", `save ${name}`]);

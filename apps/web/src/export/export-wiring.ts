@@ -58,6 +58,7 @@ export const exportDeps = (
     stored: () => StoredEntry[];
     unready: () => string[];
     unread: () => ReadonlyMap<string, number>;
+    outdated: () => ReadonlyMap<string, number>;
   },
 ): ExportPageDeps => ({
   allowed: () => mayExport(meOf(store, session)),
@@ -76,6 +77,7 @@ export const exportDeps = (
   },
   unready: entries.unready,
   unread: entries.unread,
+  outdated: entries.outdated,
   closed: () => {
     const shown = store.shown();
     return shown.state === "ready" ? shown.refused.length : 0;

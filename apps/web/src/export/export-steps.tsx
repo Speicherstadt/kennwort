@@ -25,11 +25,13 @@ export const FilesLeft = (props: { count: number }) => (
   </Show>
 );
 
-/** Said before the export and after it: what this device could not read is not in the file (#323) */
+/** Said before the export and after it: what this device could not read is not in the file, or
+ * only as it was before (#323) */
 export const NotRead = (props: { left: LeftOut }) => (
-  <Show when={props.left.entries.length > 0 || props.left.vaults > 0}>
+  <Show when={props.left.entries.length + props.left.outdated.length > 0 || props.left.vaults > 0}>
     <div role="note" class={warningClass}>
       <For each={props.left.entries}>{(vault) => <p>{m.export_left_entries(vault)}</p>}</For>
+      <For each={props.left.outdated}>{(vault) => <p>{m.export_left_outdated(vault)}</p>}</For>
       <Show when={props.left.vaults > 0}>
         <p>{m.export_left_vaults({ count: props.left.vaults })}</p>
       </Show>
