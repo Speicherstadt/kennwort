@@ -39,8 +39,13 @@ export type PreviewRow = {
 /** What duplicates and codes are compared by, as an entry of the vault shows it */
 export type Comparable = VaultLogin & { username: string; website: string };
 
-/** An address as compared: no case, no slash at the end, no spaces around */
-const normalUrl = (url: string) => url.trim().toLocaleLowerCase().replace(/\/+$/, "");
+/** An address as compared: no case, no https://, no slash at the end, no spaces around */
+const normalUrl = (url: string) =>
+  url
+    .trim()
+    .toLocaleLowerCase()
+    .replace(/^https:\/\//, "")
+    .replace(/\/+$/, "");
 
 /** Title, username and address, compared without case and the spaces around them */
 const sameKey = (entry: Pick<Comparable, "title" | "username" | "website">) =>
