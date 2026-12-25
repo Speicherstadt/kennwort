@@ -25,12 +25,12 @@ describe("the padded length", () => {
       .map(([power, off]) => 2 ** power + off),
   );
 
-  it("never cuts, adds at most 12 % above 256 bytes, and stays where it is when padded again", () => {
+  it("never cuts, adds at most 6.25 % above 4 KiB, and stays where it is when padded again", () => {
     fc.assert(
       fc.property(anySize, (size) => {
         const padded = attachmentLength(size);
-        expect(padded).toBeGreaterThanOrEqual(Math.max(size, 256));
-        expect(padded - size).toBeLessThanOrEqual(Math.max(256, size * 0.12));
+        expect(padded).toBeGreaterThanOrEqual(Math.max(size, 4096));
+        expect(padded - size).toBeLessThanOrEqual(Math.max(4096, size * 0.0625));
         expect(attachmentLength(padded)).toBe(padded);
       }),
       { numRuns: 1000 },

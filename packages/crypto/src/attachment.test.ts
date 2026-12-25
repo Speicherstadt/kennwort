@@ -89,16 +89,22 @@ describe("padding", () => {
   const lengthsOf = (size: number) =>
     sealAttachment(file(size), place).chunks.map((chunk) => chunk.length);
 
-  it("shows the server the same for every file up to 256 bytes, and one class of larger ones", () => {
-    for (const size of [0, 1, 255, 256]) expect(lengthsOf(size)).toEqual([256 + 41]);
-    for (const size of [257, 272]) expect(lengthsOf(size)).toEqual([272 + 41]);
+  it("shows the server the same for every file up to 4 KiB, and one class of larger ones", () => {
+    for (const size of [0, 1, 256, 4095, 4096]) expect(lengthsOf(size)).toEqual([4096 + 41]);
+    for (const size of [4097, 4352]) expect(lengthsOf(size)).toEqual([4352 + 41]);
     expect(lengthsOf(CHUNK + 1)).toEqual(lengthsOf(CHUNK + 32768));
+  });
+
+  it("hides which kind of private key a file is", () => {
+    // PKCS#8 as PEM from OpenSSL: Ed25519, P-256, RSA-2048 and RSA-4096
+    const lengths = [119, 241, 1704, 3272].map(attachmentLength);
+    expect(new Set(lengths).size).toBe(1);
   });
 
   it("refuses a file whose padding is not all zeros, wherever the other byte stands", () => {
     const { id, key } = three.secret;
     const nonces = [bytes(24, 1)];
-    for (const index of [5, 100, 255]) {
+    for (const index of [5, 256, 4095]) {
       const filled = padded(file(5));
       filled[index] = 1;
       // Sealed right by someone who knows the key, with the digest to match

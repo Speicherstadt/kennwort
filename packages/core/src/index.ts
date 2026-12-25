@@ -260,6 +260,7 @@ export * from "./notifications/index.ts";
 export {
   type Attachment,
   attachFile,
+  isAttachment,
   MAX_ATTACHMENT_SIZE,
   readAttachment,
 } from "./sync/attachment.ts";

@@ -1,7 +1,9 @@
 import { type AttachmentSecret, openAttachment } from "@kennwort/crypto";
 import { describe, expect, it } from "vitest";
+import { flatEntry } from "../export/flat.ts";
+import { encodeLinkContent, linkContentOfEntry } from "../links/content.ts";
 import { idKey } from "../membership/verify-log.ts";
-import { attachFile, MAX_ATTACHMENT_SIZE, readAttachment } from "./attachment.ts";
+import { attachFile, isAttachment, MAX_ATTACHMENT_SIZE, readAttachment } from "./attachment.ts";
 import { encodeBytes } from "./bytes.ts";
 import { markForChange } from "./change-marks.ts";
 import { EntryContent, type Field, mergeContent } from "./content.ts";
@@ -42,16 +44,8 @@ describe("attachFile and readAttachment (F-16)", () => {
       kind: "secret",
     });
     const value = JSON.parse(field.value);
-    expect(Object.keys(value)).toEqual([
-      "version",
-      "id",
-      "key",
-      "digest",
-      "type",
-      "size",
-      "chunks",
-    ]);
-    expect(value).toMatchObject({ version: 1, type: "application/pdf", size: 14, chunks: 1 });
+    expect(Object.keys(value)).toEqual(["version", "id", "key", "digest", "type", "size"]);
+    expect(value).toMatchObject({ version: 1, type: "application/pdf", size: 14 });
 
     const read = readAttachment(field);
     expect(read).toEqual({
@@ -94,7 +88,7 @@ describe("attachFile and readAttachment (F-16)", () => {
         });
   });
 
-  it("refuses a value that is damaged or contradicts itself", () => {
+  it("refuses a value that is damaged", () => {
     const { field } = attach();
     const value = JSON.parse(field.value);
     const { type: _, ...untyped } = value;
@@ -111,11 +105,7 @@ describe("attachFile and readAttachment (F-16)", () => {
       { ...value, size: 1.5 },
       { ...value, size: "14" },
       // Whole numbers only as far as a number holds them exactly
-      { ...value, size: 2 ** 60, chunks: 2 ** 40 },
-      // One MiB more or less than the number of chunks says
-      { ...value, chunks: 0 },
-      { ...value, chunks: 2 },
-      { ...value, size: 1024 * 1024 + 1 },
+      { ...value, size: 2 ** 60 },
     ])
       expect(readAttachment({ ...field, value: JSON.stringify(changed) })).toEqual({
         ok: false,
@@ -127,7 +117,7 @@ describe("attachFile and readAttachment (F-16)", () => {
   it("reads a huge size without taking memory for it; the chunks then refuse it", () => {
     const { field, chunks } = attach();
     const size = 2 ** 50;
-    const value = JSON.stringify({ ...JSON.parse(field.value), size, chunks: 2 ** 30 });
+    const value = JSON.stringify({ ...JSON.parse(field.value), size });
     const read = readAttachment({ ...field, value });
     expect(read).toMatchObject({ ok: true, value: { size } });
     const secret = (read as { value: AttachmentSecret }).value;
@@ -184,6 +174,33 @@ describe("a client from before attachments (P-29)", () => {
       error: "not-authentic",
     });
     expect(openAttachment(attachment as AttachmentSecret, place, chunks).ok).toBe(true);
+  });
+});
+
+describe("where an entry's fields leave the vault (P-29)", () => {
+  const link = (content: EntryContent) =>
+    linkContentOfEntry({
+      ...content,
+      fields: content.fields.map((f) => ({ ...f, label: f.name })),
+    });
+
+  it("tells an attachment by its field's ID, also a broken one", () => {
+    const { field } = attach();
+    expect(isAttachment(field)).toBe(true);
+    expect(isAttachment({ id: "attachment:x" })).toBe(true);
+    for (const { id } of [...bank.fields, { id: `my-${field.id}` }])
+      expect(isAttachment({ id })).toBe(false);
+  });
+
+  it("carries none of it in a one-time link, nor stumbles over a long file name", () => {
+    const { field } = attach({ ...pdf, name: `${"a".repeat(230)}.pdf` });
+    expect(link(withFile(bank, field))).toEqual(link(bank));
+    expect(() => encodeLinkContent(link(withFile(bank, field)))).not.toThrow();
+  });
+
+  it("carries none of it into the columns and extra fields of CSV and KDBX", () => {
+    const { field } = attach();
+    expect(flatEntry(withFile(bank, field))).toEqual(flatEntry(bank));
   });
 });
 

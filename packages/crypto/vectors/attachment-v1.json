@@ -2,47 +2,47 @@
   "lengths": [
     {
       "size": 0,
-      "padded": 256
+      "padded": 4096
     },
     {
       "size": 1,
-      "padded": 256
-    },
-    {
-      "size": 255,
-      "padded": 256
+      "padded": 4096
     },
     {
       "size": 256,
-      "padded": 256
+      "padded": 4096
     },
     {
-      "size": 257,
-      "padded": 272
+      "size": 4095,
+      "padded": 4096
     },
     {
-      "size": 272,
-      "padded": 272
+      "size": 4096,
+      "padded": 4096
     },
     {
-      "size": 273,
-      "padded": 288
+      "size": 4097,
+      "padded": 4352
     },
     {
-      "size": 511,
-      "padded": 512
+      "size": 4352,
+      "padded": 4352
     },
     {
-      "size": 512,
-      "padded": 512
+      "size": 4353,
+      "padded": 4608
     },
     {
-      "size": 513,
-      "padded": 544
+      "size": 8191,
+      "padded": 8192
     },
     {
-      "size": 1000,
-      "padded": 1024
+      "size": 8192,
+      "padded": 8192
+    },
+    {
+      "size": 8193,
+      "padded": 8704
     },
     {
       "size": 16385,
@@ -145,16 +145,15 @@
       "id": "404142434445464748494a4b4c4d4e4f",
       "key": "606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f",
       "size": 0,
-      "padded": 256,
+      "padded": 4096,
       "chunks": [
         {
           "nonce": "909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7",
-          "length": 297,
-          "hash": "ae7150a47731f8789b4534c4e22306e76c5f3cf6975d6f42d97dcb2fd8641589",
-          "chunk": "01909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7c2c4c668f693a303d0b9589bd0a2726f7a82e1fa08c85c2a672772939b7ed8a5b6d2c454b9d6ebc2f1ac335f540d7c452a69dea304c46688b120ac48ca7965446c2f7c9a6c76b2e397f5c34e995ef252f5954da0910f6b04ff10f01ea5c7814d3037175f7502660909603353997d8f7cb9ecd3fdb9da6169b65fb5c385379fa825191f7836acd81815ef71d1d58788d42704960c2019493858515623324e6181d142ae312d53ca55d27dd80baf19b78e780fb4452d23eb40108e1e011cf2ba3d9a041e0922d1ff583aa489c79f2d4734c7fbc97344042dfe72719c3acb25e0e253fa8cfb49cac17286825d792aa4d22aa1f484db3a6345ef9694fde934aa4f81ab100ba22722470e6adbda212bff04eb"
+          "length": 4137,
+          "hash": "9c52905358d060f06666c7ca02a5a1cf19b9aba2e15bc17a3d090389aec6299a"
         }
       ],
-      "digest": "e79422625facdcddba967e8c48f270a4f49078919e3ea39943fa6508e5e69b2a"
+      "digest": "33b0c8760cc7a16a3f8da9823d29f44fc19e75809dae9549e75e37e01a9ad000"
     },
     {
       "name": "a short file",
@@ -163,16 +162,15 @@
       "id": "4142434445464748494a4b4c4d4e4f50",
       "key": "6162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f80",
       "size": 20,
-      "padded": 256,
+      "padded": 4096,
       "chunks": [
         {
           "nonce": "9192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8",
-          "length": 297,
-          "hash": "abce2a8e9b9773331cf941fd38029f6a7025e7a3750ba0f7fb16281f9337ec3c",
-          "chunk": "019192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a83c2572eedd12e3446c1d86654abe755fe4f0db643bd275a7d50ecc0c8c4a5edeff7990f8349321b97bbb02ace562f9cff60a47e13b48fa6e84a4fa0718bed6b00ab8751faca114ea1bfeb6f119a925c5f4ccb1f8630f6d1c651bea9be1baf5b527d221c9158a96ccea311de20138fe03d2b3785f481e910ef0ff7fba68df37fb3b64a67fbc67803a861e31deae83203021878f789b016054bb3489a0b905c059eac04a43c01728bd6d77b12e1e686066656c0ae54381b470a914e3e8bb3bf6b572c67c1fb73e96e2dd19df056fdf822f847395eaeb5547b92a2e1b163e1bb963ae0d9386bb464682e4a43faaec856123aca9f7fb5f13c7b77af60abd04e7265215304fb436363d953caeeff419d1630f"
+          "length": 4137,
+          "hash": "fde9162fdde817c547d7f8286d0de4047fed3c6b24993da25b41319d878d8770"
         }
       ],
-      "digest": "74b6794a8353c2c57dd7d345d748beac0f958787e79fce3507ca18f87dbdc64e"
+      "digest": "115f417f1eeec4d8e2109d709aea253a8f2e668d59cd1297d1576efd41346fd9"
     },
     {
       "name": "exactly one full chunk, the last",

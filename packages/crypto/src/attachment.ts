@@ -38,16 +38,19 @@ export type AttachmentSecret = {
 };
 export type AttachmentOpenError = "wrong-size" | "wrong-digest" | "not-authentic" | "wrong-padding";
 
-/** No file is padded to less, as no entry is (P-09): up to here the server cannot tell files apart */
-const MIN_LENGTH = 256;
+/**
+ * No file is padded to less: up to here the server cannot tell files apart. Private keys lie below
+ * it whatever their kind (as PEM, Ed25519 has 119 bytes, RSA-4096 3,272), and so do recovery codes.
+ */
+const MIN_LENGTH = 4096;
 /** ⌊log₂ value⌋ of a whole number, read off its binary digits: Math.log2 rounds near a power of two */
 const floorLog2 = (value: number) => value.toString(2).length - 1;
 
 /**
  * The length a file is padded to before it is sealed, so its chunks show only a class of sizes:
  * Padmé (Nikitin et al., "Reducing Metadata Leakage from Encrypted Files and Communication with
- * PURBs", PoPETs 2019), a length whose binary digits after the first few are zero, at most 12 %
- * more. Exact for every size a number holds exactly: it divides and multiplies by powers of two.
+ * PURBs", PoPETs 2019), a length whose binary digits after the first few are zero, at most 6.25 %
+ * more from the minimum on. Exact for every size a number holds exactly: it divides and multiplies by powers of two.
  */
 export const attachmentLength = (size: number) => {
   const length = Math.max(size, MIN_LENGTH);

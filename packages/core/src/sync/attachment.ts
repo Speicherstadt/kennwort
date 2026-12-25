@@ -1,8 +1,7 @@
 /**
  * A file attached to an entry (docs/sicherheitsdesign.md, F-16 and P-29, #195). The entry holds
  * all the server must not see as an ordinary secret field: its ID starts with `attachment:`, its
- * name is the file's name, its value a JSON reference with key, digest, type, size and number of
- * chunks. Not as a key of its own beside the fields: a client from before #195 parses the content
+ * name is the file's name, its value a JSON reference with key, digest, type and size. Not as a key of its own beside the fields: a client from before #195 parses the content
  * with a schema that drops keys it does not know, so its next write would lose every file; a field
  * it keeps, like the expiry day (expiry.ts). A secret field, so it stays masked there, out of the
  * search, and marked "to change" when someone leaves (P-11).
@@ -15,7 +14,6 @@ import {
   ATTACHMENT_V1,
   type AttachmentPlace,
   type AttachmentSecret,
-  attachmentChunks,
   DIGEST_LENGTH,
   KEY_LENGTH,
   sealAttachment,
@@ -34,16 +32,19 @@ export const MAX_ATTACHMENT_SIZE = 25 * 1024 * 1024;
 export type Attachment = AttachmentSecret & { name: string; type: string };
 
 const Versioned = z.object({ version: z.number() });
-const Reference = z
-  .object({
-    id: bytes(ATTACHMENT_ID_LENGTH),
-    key: bytes(KEY_LENGTH),
-    digest: bytes(DIGEST_LENGTH),
-    type: z.string(),
-    size: z.number().int().nonnegative(),
-    chunks: z.number(),
-  })
-  .refine(({ size, chunks }) => chunks === attachmentChunks(size));
+const Reference = z.object({
+  id: bytes(ATTACHMENT_ID_LENGTH),
+  key: bytes(KEY_LENGTH),
+  digest: bytes(DIGEST_LENGTH),
+  type: z.string(),
+  size: z.number().int().nonnegative(),
+});
+
+/**
+ * Whether a field stands for a file, by its ID alone, so also one this client cannot read. Its value
+ * holds the file's key: whatever takes fields out of the vault as text leaves such a field out.
+ */
+export const isAttachment = (field: Pick<Field, "id">) => field.id.startsWith(FIELD_ID);
 
 /** Seals the file for this entry: the field to add to its content, and the chunks to upload */
 export const attachFile = (
@@ -61,7 +62,6 @@ export const attachFile = (
     digest: encodeBytes(secret.digest),
     type: file.type,
     size: secret.size,
-    chunks: chunks.length,
   });
   const field: Field = { id: `${FIELD_ID}${id}`, name: file.name, value, kind: "secret" };
   return ok({ field, id: secret.id, chunks });
@@ -74,7 +74,7 @@ export const attachFile = (
 export const readAttachment = (
   field: Field,
 ): Result<Attachment, "not-json" | "malformed" | "unknown-version"> | undefined => {
-  if (!field.id.startsWith(FIELD_ID)) return undefined;
+  if (!isAttachment(field)) return undefined;
   const json = parseJson(field.value);
   if (!json.ok) return json;
   const versioned = Versioned.safeParse(json.value);
@@ -82,6 +82,5 @@ export const readAttachment = (
   if (versioned.data.version !== ATTACHMENT_V1) return err("unknown-version");
   const reference = Reference.safeParse(json.value);
   if (!reference.success) return err("malformed");
-  const { chunks: _, ...secret } = reference.data;
-  return ok({ ...secret, name: field.name });
+  return ok({ ...reference.data, name: field.name });
 };

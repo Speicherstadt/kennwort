@@ -22,8 +22,6 @@ describe.each(vectors.files)("F-16 vector: $name (libsodium, node:crypto)", (vec
     expect(chunks.map((chunk) => ({ length: chunk.length, hash: hash(chunk) }))).toEqual(
       vector.chunks.map(({ length, hash }) => ({ length, hash })),
     );
-    for (const [index, stated] of vector.chunks.entries())
-      if ("chunk" in stated) expect(hex(chunks[index] as Uint8Array)).toBe(stated.chunk);
     expect(hex(secret.digest)).toBe(vector.digest);
     expect(secret.size).toBe(vector.size);
     expect(chunks.reduce((sum, chunk) => sum + chunk.length - 41, 0)).toBe(vector.padded);

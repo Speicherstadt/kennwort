@@ -562,7 +562,7 @@ they check (Argon2id and HKDF from `node:crypto`, AEAD from libsodium,
 ```text
 key       = 32 random bytes, new for each file
 id        = 16 random bytes, new for each file
-length    = Padmé(max(size, 256))                                                    (fixed in v1)
+length    = Padmé(max(size, 4096))                                                   (fixed in v1)
 padded    = file ‖ zeros, length bytes together
 n         = ⌈length / 1,048,576⌉
 partᵢ     = the bytes of padded from i · 1,048,576, at most 1,048,576 of them        (fixed in v1)
@@ -570,7 +570,7 @@ chunkᵢ    = F-01(key, partᵢ, purpose "attachment",
                  context 1, vault ID, entry ID, id, i, last)                         i = 0 … n − 1
 last      = 1 for i = n − 1, otherwise 0
 digest    = SHA-512/256(enc("kennwort/attachment/v1", SHA-512/256(chunk₀), …, SHA-512/256(chunkₙ₋₁)))
-reference = JSON {version 1, id, key, digest, type, size, chunks: n}, bytes as base64url
+reference = JSON {version 1, id, key, digest, type, size}, bytes as base64url
 field     = {id: "attachment:" ‖ base64url(id), name: file name, value: reference, kind: "secret"}
 ```
 
@@ -593,10 +593,12 @@ and transferred on its own: 25 MiB are 25 chunks, and one with its 41 extra byte
   E = ⌊log₂ L⌋,  S = ⌊log₂ E⌋ + 1,  Padmé(L) = L rounded up to a multiple of 2^(E − S)
   ```
 
-  So only the first few binary digits of the length say anything. It costs at most 12 % by the paper; with the
-  minimum of 256 bytes it is at most 6.25 % above that, and nothing for exactly 1 MiB or 25 MiB. The minimum
-  is the block of an entry (P-09): recovery codes and keys, the files whose size would say most, all look alike, for
-  hardly any storage. It is computed in whole numbers without a floating-point logarithm. The true size is
+  So only the first few binary digits of the length say anything. From the
+  minimum of 4 KiB on it costs at most 6.25 %, and nothing for exactly 1 MiB or 25 MiB. The minimum is larger than the
+  256-byte block of an entry (P-09), because with that the length would tell which kind of private key a file
+  holds: as PEM (PKCS#8) an Ed25519 key has 119 bytes, one of RSA-2048 1,704 and one of RSA-4096 3,272. Below
+  4 KiB they all look alike, as do short lists of recovery codes; larger files such as PDFs or
+  certificates with their chain show their class. It is computed in whole numbers without a floating-point logarithm. The true size is
   only in the reference.
 - **Digest**: the AEAD alone does not say *who* sealed a chunk. A member who may only read, the recipient
   of a share or someone who left knows the file's key and could, together with the server, put another
@@ -609,6 +611,8 @@ and transferred on its own: 25 MiB are 25 chunks, and one with its 41 extra byte
   decrypts chunk by chunk one day for larger files must treat everything as unchecked until the last chunk, the
   digest and the padding have passed.
 - **Limit**: a client attaches at most 25 MiB, counted without padding (`MAX_ATTACHMENT_SIZE`); this is a setting, not part of the format.
+- **Number of chunks**: it follows from `size` and is not in the reference; a second statement could only
+  contradict the first.
 - **A key seals once**: ID and key are drawn inside the sealing function. A file never changes in place;
   a new state of it is a new attachment.
 
@@ -2589,7 +2593,7 @@ malicious server, as everywhere, only the check in the client protects.
 
 The size of the ciphertexts reveals the approximate length of an entry; contents are padded to a
 multiple of 256 bytes before encryption. An attached file is padded by Padmé ([F-16](#f-16-anhang-v1)): the
-server sees one of 403 lengths up to 25 MiB. All files up to 256 bytes look the same; at 1 MiB a class spans
+server sees one of 339 lengths up to 25 MiB. All files up to 4 KiB look the same; at 1 MiB a class spans
 32 KiB, from 16 MiB on 512 KiB. A file that is publicly known can thus be ruled out by its size, but rarely
 recognized for sure.
 
@@ -4234,7 +4238,7 @@ Implemented in `packages/core/src/membership/account-deletion.ts` (mutation test
     what is marked “to be built” below is what those parts have to keep to.
 
 Everything about a file that the server must not see is a **field of the entry** ([F-16](#f-16-anhang-v1)): name, type,
-size, number of chunks, key and digest. So it is encrypted, signed, versioned and merged like every field
+size, key and digest. So it is encrypted, signed, versioned and merged like every field
 ([P-09](#p-09-eintrage-speichern-und-lesen)). The server gets the chunks, which nobody opens without the entry.
 
 **Why an ordinary secret field.** Clients of older versions parse the content with a schema that drops keys it
@@ -4271,6 +4275,13 @@ subtitle. Tests hold this for the sync, the web app's editor and the extension's
   and the client says so.
 - **Deleting for good** (tombstone) also deletes the entry's chunks (to be built). As with entries, nothing enforces this
   against a malicious server.
+- **Leaving Kennwort as text**: The field's value holds the file's key, so nothing that hands out fields as text may
+  take it along. One-time links, the CSV and KDBX export, `kennwort get` (with and without `--field`) and the line under
+  an entry's title leave out every field that `isAttachment` recognizes by its ID. Copying in the list, filling in and
+  the checks for weak, reused and leaked passwords read only fields with fixed IDs. Kennwort's own
+  encrypted export ([F-13](#f-13-verschlusselter-export-v1)) still carries the reference, without the file (to be
+  decided with the export). The entry's page, its editor and the emergency access view would show the
+  value masked, like any secret field, until they show files (to be built).
 - **Opening**: name and type come from whoever attached the file. The interface must clean the name for
   downloads and show a file only in a sandbox with an opaque origin
   ([P-16](#csp-und-sicherheits-kopfzeilen)) (to be built).
@@ -4279,7 +4290,7 @@ Residual risks:
 
 - The server can withhold or delete chunks; the client notices (`wrong-size`), but the file is gone.
 - The server sees the class of sizes of each file and who fetches it when ([P-15](#p-15-was-der-server-sieht)).
-- Someone using an old client can edit the reference by hand like any secret field, or put it into a one-time link or an export
-  in plaintext. The key in it opens nothing without the chunks, which the server gives only to those with access.
+- Someone using a client from before attachments can edit the reference by hand like any secret field, and such a client
+  still puts it into one-time links, plaintext exports and the output of `kennwort get`. The key in it opens nothing without the chunks, which the server gives only to those with access.
 
 **Defends against:** E-12, E-13, E-15, E-16, E-17.
