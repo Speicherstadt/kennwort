@@ -9,6 +9,7 @@
 import { changePassphrase, type Derive, encodeBytes, type Stored } from "@kennwort/core";
 import type { Api } from "../session/api.ts";
 import type { Opened } from "../session/open-account.ts";
+import type { PassphraseAnswer } from "../session/passphrase-api.ts";
 
 export type PassphraseApi = Pick<Api, "keys" | "changePassphrase">;
 export type PassphraseError =
@@ -61,6 +62,21 @@ export const sentWithoutAnswer = async (
   return swapped ? ("ok" as const) : ("unreachable" as const);
 };
 
+/**
+ * What became of the change. A refusal does not settle it: a browser sends a request again by itself
+ * when the connection broke, and when the first one counted, the server refuses the second (#322).
+ */
+const settled = async (
+  api: PassphraseApi,
+  token: string,
+  sentBox: Uint8Array,
+  sent: PassphraseAnswer,
+) => {
+  if (sent === "ok") return sent;
+  const found = await sentWithoutAnswer(api, token, sentBox);
+  return found === "unreachable" ? sent : found;
+};
+
 /** One attempt on top of the state the server holds now, and the next one when it was stale */
 const attempt = async (
   api: PassphraseApi,
@@ -81,10 +97,7 @@ const attempt = async (
   if (!made.ok) return { ok: false, error: ERRORS[made.error] };
   const { upload, state } = made.value;
   const sent = await api.changePassphrase(opened.token, upload);
-  const answer =
-    sent === "unreachable"
-      ? await sentWithoutAnswer(api, opened.token, upload.unlockPassphrase)
-      : sent;
+  const answer = await settled(api, opened.token, upload.unlockPassphrase, sent);
   if (answer === "stale") return attempt(api, opened, input, left - 1);
   if (answer !== "ok") return { ok: false, error: answer };
   return {
