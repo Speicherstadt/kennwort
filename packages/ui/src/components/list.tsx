@@ -94,6 +94,15 @@ const Option = (props: OptionProps) => (
   </div>
 );
 
+/**
+ * While the keys move through the list, the browser must not hold a row in its place: after a change
+ * of width, Firefox does so with places from before and takes the row back out of view that a key has
+ * just brought in (#292). With a finger or a mouse it helps: a new entry above moves nothing away.
+ */
+const holdRows = (list: HTMLElement, hold: boolean) => {
+  list.style.setProperty("overflow-anchor", hold ? "auto" : "none");
+};
+
 export const List = (props: ListProps) => {
   const base = createUniqueId();
   const selectedIndex = () => props.items.findIndex((item) => item.id === props.selected);
@@ -111,6 +120,7 @@ export const List = (props: ListProps) => {
     if (next === undefined) return;
     event.preventDefault();
     const item = props.items[next];
+    holdRows(event.currentTarget as HTMLElement, false);
     if (item) props.onSelect(item.id);
     document.getElementById(optionId(base, item?.id ?? ""))?.scrollIntoView?.({ block: "nearest" });
   };
@@ -126,6 +136,7 @@ export const List = (props: ListProps) => {
       }
       class="grid grid-cols-[minmax(0,1fr)] gap-0.5 rounded-lg p-1 focus-visible:outline-2"
       onKeyDown={onKeyDown}
+      onPointerMove={(event) => holdRows(event.currentTarget, true)}
       onClick={(event) => {
         // The click focused the option, and its element goes when it moves to another block
         event.currentTarget.focus({ preventScroll: true });
