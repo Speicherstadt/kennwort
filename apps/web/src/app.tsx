@@ -12,7 +12,7 @@ import type { JSX } from "@solidjs/web";
 import { QueryClientProvider } from "@tanstack/solid-query";
 import { createMemo, createSignal, Match, onSettled, Show, Switch, untrack } from "solid-js";
 import { InvitePage } from "./account/invite-page.tsx";
-import { renewPage } from "./account/renew-route.tsx";
+import { passphrasePage, renewPage } from "./account/renew-route.tsx";
 import { readDeviceLink, UnlockPage, WelcomePage } from "./account/unlock-page.tsx";
 import {
   auditPage,
@@ -53,7 +53,6 @@ import {
   AddDevicePage,
   CompaniesPage,
   PairPage,
-  PassphrasePage,
   RecoverCompanyPage,
   RecoverPage,
   SetupPage,
@@ -79,11 +78,6 @@ export type AutofillHost = (deps: {
  * change, and loads anew once the server answers. After every load a manager's client catches up
  * on what its vaults owe since someone left (K-307, P-11).
  */
-/** The page to change the passphrase (#185) */
-const passphrasePage = (props: { nav: Navigation; session: Session; api: AppApi }) => () => (
-  <PassphrasePage nav={props.nav} session={props.session} api={props.api} />
-);
-
 const OpenedFrame = (props: {
   nav: Navigation;
   session: Session;
