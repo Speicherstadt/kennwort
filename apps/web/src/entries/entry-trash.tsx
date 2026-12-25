@@ -7,7 +7,8 @@
 import type { ShownEntry } from "@kennwort/client/entries/entries.ts";
 import type { SaveError } from "@kennwort/client/entries/entry-store.ts";
 import { TRASH_DAYS } from "@kennwort/client/entries/entry-trash.ts";
-import { Button, Dialog, getLocale, Icon, IconButton, m } from "@kennwort/ui";
+import { saveErrorText } from "@kennwort/client/entries/save-error-text.ts";
+import { Button, Dialog, getLocale, Icon, IconButton, m, type Toasts } from "@kennwort/ui";
 import { Trash2 } from "@kennwort/ui/icons";
 import { createSignal, For, Show } from "solid-js";
 import type { Navigation } from "../navigation.ts";
@@ -30,6 +31,8 @@ export type TrashDeps = {
   /** Several entries of one vault to its trash, in one step */
   trashEntries: (vaultIdText: string, entryIdTexts: string[]) => Promise<Many>;
   restoreEntry: Write;
+  /** Several entries of one vault out of its trash, in one step */
+  restoreEntries: (vaultIdText: string, entryIdTexts: string[]) => Promise<Many>;
   purgeEntry: Write;
   vaultName: (id: string) => string;
 };
@@ -42,21 +45,12 @@ export const trashOf = (entries: readonly TrashedEntry[], filter: ListFilter) =>
       ? entries.filter((entry) => entry.vault === filter.id)
       : [];
 
-const errorText = (error: SaveError) =>
-  error === "read-only"
-    ? m.trash_error_read_only()
-    : error === "rotation-due"
-      ? m.trash_error_rotation_due()
-      : error === "not-saved"
-        ? m.trash_error_not_saved()
-        : m.trash_error_unreachable();
-
 /** Why a write did not work; `text` in place of the reason where it was not all or nothing */
 export const ErrorNote = (props: { error: SaveError | undefined; text?: string | undefined }) => (
   <Show when={props.error}>
     {(error) => (
       <p role="alert" class="rounded-lg border border-danger px-3 py-2 text-[13px] text-danger">
-        {props.text ?? errorText(error())}
+        {props.text ?? saveErrorText(error())}
       </p>
     )}
   </Show>
@@ -218,19 +212,18 @@ const TrashDialog = (props: { entries: TrashedEntry[]; deps: TrashDeps; onClose:
 };
 
 /**
- * Each vault's entries among these to its trash. Done when every vault took all of them; else the
- * first failure, or "not-saved" for an entry a vault did not take, and how many are in the trash
- * now: the question stays open and says so, and asking again sends only the others
+ * Each vault's entries among these to its trash or back. Done when every vault took all of them;
+ * else the first failure, or "not-saved" for an entry a vault did not take, and how many it took
  */
-const trashAll = async (
-  deps: TrashDeps,
+const writeAll = async (
+  write: TrashDeps["trashEntries"],
   entries: readonly ShownEntry[],
   done: Set<string>,
 ): Promise<Done> => {
   const byVault = Map.groupBy(entries, (entry) => entry.vault);
   const results = await Promise.all(
     [...byVault].map(([vault, inVault]) =>
-      deps.trashEntries(
+      write(
         vault,
         inVault.map((entry) => entry.id),
       ),
@@ -244,7 +237,38 @@ const trashAll = async (
   return { ok: false, error: failed?.error ?? "not-saved", done: done.size - before };
 };
 
-export const createTrash = (deps: TrashDeps, nav: Navigation) => {
+/** Says what is in the trash now, and takes back exactly that on „Rückgängig“ (#326) */
+const createTold = (deps: TrashDeps, toasts: Toasts) => {
+  const undo = async (entries: readonly ShownEntry[]) => {
+    const [first] = entries;
+    const count = entries.length;
+    const back = await writeAll(deps.restoreEntries, entries, new Set());
+    if (back.ok)
+      return toasts.show(
+        count === 1 && first
+          ? m.trash_restored_one({ title: first.title })
+          : m.trash_restored_many({ count }),
+        "success",
+      );
+    const done = back.done ?? 0;
+    toasts.show(
+      done > 0 ? m.trash_restored_partial({ done, count }) : saveErrorText(back.error),
+      "danger",
+    );
+  };
+  return (entries: readonly ShownEntry[]) => {
+    const [first] = entries;
+    if (!first) return;
+    const text =
+      entries.length === 1
+        ? m.trash_done_one({ title: first.title })
+        : m.trash_done_many({ count: entries.length });
+    toasts.show(text, "success", undefined, { label: m.ui_undo(), run: () => void undo(entries) });
+  };
+};
+
+export const createTrash = (deps: TrashDeps, nav: Navigation, toasts: Toasts) => {
+  const tell = createTold(deps, toasts);
   const [deleting, setDeleting] = createSignal<ShownEntry>();
   const [deletingMany, setDeletingMany] = createSignal<ShownEntry[]>();
   const [shown, setShown] = createSignal<ListFilter>();
@@ -265,6 +289,8 @@ export const createTrash = (deps: TrashDeps, nav: Navigation) => {
     },
     /** How many entries the trash of a list holds; the list links to it only when it holds any */
     count: (filter: ListFilter) => trashOf(deps.trashed(), filter).length,
+    /** How many the trash of every vault holds */
+    total: () => deps.trashed().length,
     open: (filter: ListFilter) => setShown(filter),
     dialogs: () => (
       <>
@@ -277,7 +303,9 @@ export const createTrash = (deps: TrashDeps, nav: Navigation) => {
               write={() => deps.trashEntry(entry.vault, entry.id)}
               onClose={(done) => {
                 setDeleting(undefined);
-                if (done) leaveEntry();
+                if (!done) return;
+                leaveEntry();
+                tell([entry]);
               }}
             />
           )}
@@ -291,10 +319,12 @@ export const createTrash = (deps: TrashDeps, nav: Navigation) => {
                 text={m.trash_delete_many_text({ days: TRASH_DAYS })}
                 confirm={m.trash_delete_confirm()}
                 count={entries.length}
-                write={() => trashAll(deps, entries, done)}
+                // The question stays open while some are left; asking again sends only those
+                write={() => writeAll(deps.trashEntries, entries, done)}
                 onClose={() => {
                   setDeletingMany(undefined);
                   leaveEntry((id) => done.has(id));
+                  tell(entries.filter((entry) => done.has(entry.id)));
                 }}
               />
             );
