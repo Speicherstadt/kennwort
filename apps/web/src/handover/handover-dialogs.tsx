@@ -31,7 +31,9 @@ export const HandoverStart = (props: {
   onStart: (target: string) => void;
   onClose: () => void;
 }) => {
-  const [target, setTarget] = createSignal<string>();
+  const [chosen, setChosen] = createSignal<string>();
+  // Looked up as the list is now: a company that is gone is no longer the choice
+  const target = () => props.companies.find((company) => company.id === chosen())?.id;
   const name = () => props.vault.name ?? m.vaults_unnamed();
   return (
     <Dialog
@@ -43,17 +45,18 @@ export const HandoverStart = (props: {
       <div class="grid gap-3">
         <fieldset class="grid gap-2">
           <legend class="mb-2 text-xs font-medium">{m.handover_target()}</legend>
-          <For each={props.companies}>
+          <For each={props.companies} keyed={(company) => company.id}>
             {(company) => (
               <label class={choiceCardClass}>
                 <input
                   type="radio"
                   name="handover-target"
-                  value={company.id}
-                  onChange={() => setTarget(company.id)}
+                  value={company().id}
+                  checked={chosen() === company().id}
+                  onChange={() => setChosen(company().id)}
                 />
                 <Icon icon={Building2} class="text-muted-foreground" />
-                {company.name}
+                {company().name}
               </label>
             )}
           </For>
@@ -92,10 +95,13 @@ export const HandoverFinish = (props: {
   onHandOver: (customer: Certificate) => Promise<HandoverStep | undefined>;
   onCancel: () => void;
 }) => {
-  const [customer, setCustomer] = createSignal<Certificate>();
+  const [chosen, setChosen] = createSignal<string>();
   const [busy, setBusy] = createSignal(false);
   const [failed, setFailed] = createSignal<HandoverStep>();
-  const chosen = () => customers(props.people ?? [], props.me);
+  const possible = () => customers(props.people ?? [], props.me);
+  // Looked up as the list is now: nobody who left takes the vault over, and no replaced certificate
+  const customer = () =>
+    possible().find((person) => idKey(person.accountId) === chosen())?.certificate;
   const submit = async () => {
     const taker = customer();
     if (!taker) return;
@@ -112,7 +118,7 @@ export const HandoverFinish = (props: {
     >
       <div class="grid gap-3">
         <Show
-          when={chosen().length > 0}
+          when={possible().length > 0}
           fallback={
             <p class="text-[13px] text-muted-foreground">
               {props.people ? m.handover_no_customer() : m.vaults_loading()}
@@ -121,13 +127,14 @@ export const HandoverFinish = (props: {
         >
           <fieldset class="grid gap-2">
             <legend class="mb-2 text-xs font-medium">{m.handover_customer()}</legend>
-            <For each={chosen()} keyed={(person) => idKey(person.accountId)}>
+            <For each={possible()} keyed={(person) => idKey(person.accountId)}>
               {(person) => (
                 <label class={choiceCardClass}>
                   <input
                     type="radio"
                     name="handover-customer"
-                    onChange={() => setCustomer(person().certificate)}
+                    checked={chosen() === idKey(person().accountId)}
+                    onChange={() => setChosen(idKey(person().accountId))}
                   />
                   <Icon icon={User} class="text-muted-foreground" />
                   {personLabel(person()) ?? m.members_unnamed()}
