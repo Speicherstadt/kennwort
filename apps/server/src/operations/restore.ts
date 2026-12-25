@@ -10,6 +10,7 @@ import { Database } from "bun:sqlite";
 import {
   closeSync,
   existsSync,
+  fsyncSync,
   mkdirSync,
   openSync,
   readdirSync,
@@ -78,6 +79,13 @@ const randomSuffix = () => Buffer.from(crypto.getRandomValues(new Uint8Array(6))
 
 const PIECE_BYTES = 1024 * 1024;
 
+/** What decides the order on the disk */
+export type Disk = {
+  sync: (fd: number) => void;
+  rename: (from: string, to: string) => void;
+};
+const realDisk: Disk = { sync: fsyncSync, rename: renameSync };
+
 /** Writes all of the piece; false for an empty one, the end of the file */
 const writePiece = (fd: number, piece: Uint8Array) => {
   // On a descriptor writeFileSync goes on until everything is written, writeSync may stop short
@@ -89,7 +97,7 @@ const writePiece = (fd: number, piece: Uint8Array) => {
  * Creates the file anew, readable by the owner alone from the first byte: "wx" fails on anything
  * already there, a planted link included, so nothing is written through it (review of K-703)
  */
-const copyExclusive = (from: string, to: string) => {
+const copyExclusive = (from: string, to: string, disk: Disk) => {
   const target = openSync(to, "wx", 0o600);
   try {
     const source = openSync(from, "r");
@@ -97,11 +105,24 @@ const copyExclusive = (from: string, to: string) => {
       // Piece by piece: with attached files (#195) a backup is larger than the memory
       const piece = new Uint8Array(PIECE_BYTES);
       while (writePiece(target, piece.subarray(0, readSync(source, piece)))) {}
+      // On the disk before it takes the database's name: after a power cut the name could else
+      // stand for an empty file, and a server would start with that
+      disk.sync(target);
     } finally {
       closeSync(source);
     }
   } finally {
     closeSync(target);
+  }
+};
+
+/** Puts the names in a directory on the disk; syncing a file does not do that for its name */
+const syncNames = (directory: string, disk: Disk) => {
+  const fd = openSync(directory, "r");
+  try {
+    disk.sync(fd);
+  } finally {
+    closeSync(fd);
   }
 };
 
@@ -131,19 +152,25 @@ export type RestoreDeps = {
   now: () => number;
   /** The migrations this server knows; only tests pass others */
   migrations?: readonly EmbeddedMigration[];
+  /** Only tests pass another, to see the order */
+  disk?: Disk;
 };
 
 export const restoreDatabase = (backup: string, database: string, deps: RestoreDeps) => {
+  const disk = deps.disk ?? realDisk;
   const checked = checkBackup(backup, deps.migrations ?? migrations);
   if (!checked.ok) return checked;
   if (existsSync(database) && !notInUse(database)) return err<RestoreError>("in-use");
   mkdirSync(dirname(database), { recursive: true, mode: 0o700 });
   const incoming = `${database}${RESTORING}${randomSuffix()}`;
-  copyExclusive(backup, incoming);
+  copyExclusive(backup, incoming, disk);
+  // First the copy's name, so that interruptedRestore finds a trace of whatever comes after
+  syncNames(dirname(database), disk);
   const replaced = existsSync(database) ? `${database}${REPLACED}${deps.now()}` : undefined;
-  if (replaced) renameSync(database, replaced);
+  if (replaced) disk.rename(database, replaced);
   // Left over only from a server that did not shut down cleanly; they belong to the old file
   for (const suffix of ["-wal", "-shm"]) rmSync(`${database}${suffix}`, { force: true });
-  renameSync(incoming, database);
+  disk.rename(incoming, database);
+  syncNames(dirname(database), disk);
   return ok({ replaced, migrations: checked.value });
 };
