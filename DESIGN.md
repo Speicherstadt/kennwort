@@ -268,7 +268,9 @@ einer Listenzeile mit Steuerung (Mitglieder) bekommt die Steuerung eine eigene Z
 „Favoriten“, „Für <Host>“ mit Treffern (Kopieren von Benutzername, Passwort und Einmalcode als
 Icon-Knöpfe; ausgefüllt wird im Inline-Menü), darunter alle Einträge, Fußzeile mit „Generator“,
 Sperrzeit und Link zur Web-App. Ein Treffer mit Einmalcode zeigt
-ihn als dritte Zeile: Geist Mono 13 px in zwei Gruppen, daneben klein „noch 25 s“. Generator und
+ihn als dritte Zeile: Geist Mono 13 px in zwei Gruppen, daneben klein „noch 25 s“.
+Beim Öffnen steht der Cursor in der Suche, gesperrt in der Passphrase, beim Verbinden im ersten leeren Feld
+(`createStartFocus`; nur mit Maus, am Handy ginge sonst die Tastatur auf). Generator und
 Einstellungen ersetzen die Liste, ihr Knopf ist dann gedrückt; die Einstellungen sind Schalter mit
 Titel und einer Zeile Erklärung, darunter das Tastenkürzel als `kbd`. Gesperrt: Schloss, „Kennwort ist gesperrt“, der Server darunter in Geist Mono, die
 Passphrase mit dem Hauptknopf „Entsperren“, Link „Anderes Konto“; „Mit Passkey entsperren“ wird der

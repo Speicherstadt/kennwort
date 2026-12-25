@@ -176,20 +176,6 @@ describe("the open popup", () => {
     expect(sections(root).map((s) => s.entries)).toEqual([[]]);
   });
 
-  // #325
-  it("says what it did not find, and leads from the favorites to the hits in all entries", async () => {
-    const { root } = await show(undefined);
-    search(root, "gibt es nicht");
-    expect(root.textContent).toContain("Nichts gefunden für „gibt es nicht“.");
-    expect(button(root, "1 Treffer in allen Einträgen")).toBeUndefined();
-    button(root, texts.de.favorites).click();
-    search(root, "test BANK");
-    expect(sections(root).map((s) => s.entries)).toEqual([[]]);
-    button(root, "1 Treffer in allen Einträgen").click();
-    flush();
-    expect(sections(root).map((s) => s.entries)).toEqual([["Bank"]]);
-  });
-
   it("filters the favorites", async () => {
     const { root } = await show("bank.test");
     button(root, texts.de.favorites).click();
@@ -233,6 +219,41 @@ describe("the open popup", () => {
     const { root } = await show("bank.test");
     expect(root.querySelector("[role=alert]")?.textContent).toContain("Firmen-Schlüssel");
     expect(root.querySelectorAll("li")).toHaveLength(0);
+  });
+});
+
+describe("the search of the open popup", () => {
+  // #325: type at once, and the generator's button keeps the focus when the list comes back
+  it("starts in the search where there is a mouse, only once", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(hover: hover)" }));
+    try {
+      const { root } = await show(undefined);
+      expect(document.activeElement).toBe(root.querySelector("input[type=search]"));
+      const generator = button(root, texts.de.generator);
+      generator.focus();
+      generator.click();
+      await settle();
+      generator.click();
+      await settle();
+      expect(root.querySelector("input[type=search]")).not.toBeNull();
+      expect(document.activeElement).toBe(generator);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  // #325
+  it("says what it did not find, and leads from the favorites to the hits in all entries", async () => {
+    const { root } = await show(undefined);
+    search(root, "gibt es nicht");
+    expect(root.textContent).toContain("Nichts gefunden für „gibt es nicht“.");
+    expect(button(root, "1 Treffer in allen Einträgen")).toBeUndefined();
+    button(root, texts.de.favorites).click();
+    search(root, "test BANK");
+    expect(sections(root).map((s) => s.entries)).toEqual([[]]);
+    button(root, "1 Treffer in allen Einträgen").click();
+    flush();
+    expect(sections(root).map((s) => s.entries)).toEqual([["Bank"]]);
   });
 });
 
