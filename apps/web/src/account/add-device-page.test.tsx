@@ -18,6 +18,8 @@ afterEach(() => {
 });
 
 /** An unlocked account, a pairing someone announced, and what the server was sent */
+const SERVER = "https://kennwort.example";
+
 const setup = async () => {
   const account = fakeApi();
   const session = createSession({ api: account, storage: memory(), derive });
@@ -27,6 +29,7 @@ const setup = async () => {
   const keys = xwingKeyPair();
   const sent: Uint8Array[] = [];
   const api = {
+    server: SERVER,
     keys: () => account.keys("signed-in-0"),
     announcePairing: async () => ({ id: "p1", pollToken: "t1" }),
     pairingKey: async () => keys.publicKey,
@@ -80,16 +83,34 @@ const alert = (root: ParentNode) => root.querySelector("[role=alert]")?.textCont
 const code = (root: ParentNode) => root.querySelector("[data-testid=pairing-code]");
 
 /** The link of a pairing whose one-time key is the one the stand-in hands out */
-const linkOf = (made: Awaited<ReturnType<typeof setup>>) => {
+const linkOf = (made: Awaited<ReturnType<typeof setup>>, server = SERVER) => {
   const link = {
     id: "p1",
     fingerprint: deviceFingerprint(made.keys.publicKey),
     secret: made.secret,
+    server,
   };
-  return { link, text: pairingLink("https://kennwort.example", link) };
+  return { link, text: pairingLink(link) };
 };
 
 describe("the add-device page", () => {
+  it("says so when the new device is connected to another server or runs an older version", async () => {
+    const made = await setup();
+    const root = mount(made, undefined);
+    const enter = async (text: string) => {
+      type(field(root, "Link vom neuen Gerät"), text);
+      await submit(root, () => !!alert(root));
+      return alert(root);
+    };
+    const { text } = linkOf(made, "https://evil.example");
+    expect(await enter(text)).toContain("mit einem anderen Server verbunden");
+    const before = linkOf(made).text.replace(/&s=.*/, "");
+    type(field(root, "Link vom neuen Gerät"), before);
+    await submit(root, () => alert(root)?.includes("älteres Kennwort") ?? false);
+    expect(alert(root)).toContain("Auf dem neuen Gerät läuft ein älteres Kennwort");
+    expect(made.sent).toEqual([]);
+  });
+
   it("says what the other device gets and sends nothing without the entry code", async () => {
     const made = await setup();
     const { link, text } = linkOf(made);
@@ -105,7 +126,7 @@ describe("the add-device page", () => {
     );
     expect(made.sent).toEqual([]);
 
-    const entry = deviceEntryCode(made.keys.publicKey, link.secret);
+    const entry = deviceEntryCode(made.keys.publicKey, link.secret, SERVER);
     type(field(root, "Gerätecode vom neuen Gerät"), `${entry.slice(0, 3)} ${entry.slice(3)}`);
     type(field(root, "Deine Passphrase"), PASSPHRASE);
     await submit(root, () => !!code(root));
@@ -129,7 +150,7 @@ describe("the add-device page", () => {
       else type(field(root, "Link vom neuen Gerät"), text);
       type(
         field(root, "Gerätecode vom neuen Gerät"),
-        deviceEntryCode(made.keys.publicKey, link.secret),
+        deviceEntryCode(made.keys.publicKey, link.secret, SERVER),
       );
       await submit(root, () => !!alert(root));
       expect(alert(root)).toBe("Die Passphrase stimmt nicht. Es wurde nichts gesendet.");

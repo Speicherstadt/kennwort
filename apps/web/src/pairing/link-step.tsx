@@ -9,7 +9,7 @@ import { entryCode, type NewDevicePairing } from "./pairing.ts";
 import { QrCode } from "./qr-code.tsx";
 
 export const LinkStep = (props: { text: string; pairing: NewDevicePairing }) => {
-  const link = () => pairingLink(location.origin, props.pairing.link);
+  const link = () => pairingLink(props.pairing.link);
   const code = () => entryCode(props.pairing);
   return (
     <>

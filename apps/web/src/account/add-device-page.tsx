@@ -31,6 +31,8 @@ const answerError = (error: AnswerError | ApproveError) =>
     "no-key": m.add_error_no_key(),
     "no-deposit": m.add_error_no_deposit(),
     refused: m.add_error_refused(),
+    "other-server": m.add_error_server(),
+    "link-outdated": m.add_error_link_outdated(),
     "wrong-code": m.add_error_code(),
     "wrong-passphrase": m.add_error_passphrase(),
   })[error];

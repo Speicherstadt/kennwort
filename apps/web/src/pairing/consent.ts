@@ -10,6 +10,7 @@ import {
   type Derive,
   PAIRING_SECRET_LENGTH,
   type Stored,
+  serverAddress,
   unlockWithPassphrase,
 } from "@kennwort/core";
 import { constantTimeEqual, deviceEntryCode } from "@kennwort/crypto";
@@ -24,12 +25,20 @@ export type ConsentError = "wrong-code" | "wrong-passphrase";
 
 const utf8 = new TextEncoder();
 
-/** Whether the typed code is the one of this one-time key and pairing secret; spaces do not count */
-export const entryCodeMatches = (publicKey: Uint8Array, pairingSecret: Uint8Array, typed: string) =>
+/**
+ * Whether the typed code is the one of this one-time key and pairing secret at `server`, the address
+ * this device is connected to itself, not the one in the link; spaces do not count
+ */
+export const entryCodeMatches = (
+  publicKey: Uint8Array,
+  pairingSecret: Uint8Array,
+  server: string,
+  typed: string,
+) =>
   pairingSecret.length === PAIRING_SECRET_LENGTH &&
   constantTimeEqual(
     utf8.encode(typed.replace(/\s/g, "")),
-    utf8.encode(deviceEntryCode(publicKey, pairingSecret)),
+    utf8.encode(deviceEntryCode(publicKey, pairingSecret, serverAddress(server) ?? "")),
   );
 
 /**

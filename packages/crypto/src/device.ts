@@ -8,8 +8,9 @@
  *   fp   = SHA-512/256(enc("kennwort/fp-device/v1", pk))
  *   code = SHA-512/256(enc("kennwort/device/v1", pk, package)), its first four bytes as a number
  *          (big-endian) mod 10⁶, written as six digits
- *   entry = SHA-512/256(enc("kennwort/device-entry/v1", pk, r)), written the same way; r is the
- *           pairing secret from the QR code
+ *   entry = SHA-512/256(enc("kennwort/device-entry/v2", pk, r, server)), written the same way; r is
+ *           the pairing secret from the QR code, server the address the device is connected to (each
+ *           device takes its own), so the code fails across two servers. v1 did not name it
  */
 import { sha512_256 } from "@noble/hashes/sha2.js";
 import { encode } from "./encoding.ts";
@@ -25,5 +26,9 @@ const sixDigits = (hash: Uint8Array) => {
 export const deviceCode = (xwingPublicKey: Uint8Array, pkg: Uint8Array) =>
   sixDigits(sha512_256(encode("kennwort/device/v1", xwingPublicKey, pkg)));
 
-export const deviceEntryCode = (xwingPublicKey: Uint8Array, pairingSecret: Uint8Array) =>
-  sixDigits(sha512_256(encode("kennwort/device-entry/v1", xwingPublicKey, pairingSecret)));
+export const deviceEntryCode = (
+  xwingPublicKey: Uint8Array,
+  pairingSecret: Uint8Array,
+  server: string,
+) =>
+  sixDigits(sha512_256(encode("kennwort/device-entry/v2", xwingPublicKey, pairingSecret, server)));

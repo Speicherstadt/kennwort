@@ -1197,17 +1197,19 @@ before that is:
    server (`POST /auth/pairings`) and gets a pairing ID and a polling token, of which
    the server keeps only a hash. It shows a QR code with the pairing ID, the fingerprint
    of the key – `SHA-512/256(enc("kennwort/fp-device/v1", pk))` – and a random
-   pairing secret `r` (32 bytes) that never goes to the server. The key itself (1216 bytes)
+   pairing secret `r` (32 bytes) that never goes to the server, and the address of the server it is
+   connected to (`s`, spelled as in [F-03](#f-03-signatur-v1)). The key itself (1216 bytes)
    does not fit well into a QR code; the fingerprint binds it just as well. Below the QR code is
-   the **device code** from `SHA-512/256(enc("kennwort/device-entry/v1", pk, r))`, the first four
+   the **device code** from `SHA-512/256(enc("kennwort/device-entry/v2", pk, r, s))`, the first four
    bytes as a number modulo 10⁶, six digits.
-2. An unlocked device scans it, loads the key from the server and accepts it only if its
+2. An unlocked device scans it and goes on only if `s` is the address it is connected to itself (see
+   “Foreign server” below). It loads the key from the server and accepts it only if its
    fingerprint matches the one in the QR code; this way the key gets past the server without the server
    being able to swap it.
 3. Before it wraps anything, it demands the person's consent: the dialog says in one
    sentence that the other device gets the whole account and must be in front of them, and demands the
    device code, which they read off the new device and type in, and their passphrase. The unlocked
-   device recomputes the code from `pk` and `r`. It checks the passphrase itself: together with the
+   device recomputes the code from `pk`, `r` and its own server address. It checks the passphrase itself: together with the
    device's Secret Key, it must open the sealed AK of the home account, even if a further company
    is open ([P-27](#p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten); checked as when
    deleting the account, [P-28](#p-28-konto-loschen-und-daten-herunterladen)); neither it nor a key
@@ -1233,6 +1235,15 @@ before that is:
    confirmation, only the server had named the code. It loads the account state and accepts it only if its
    hash matches. A pairing is valid for ten minutes; the server deletes expired ones the next time a
    device is registered, and it accepts only a package of exactly the size of a device package.
+
+**Foreign server.** A new device, such as the mobile app, may be connected to a foreign server that
+passes the pairing on to the genuine one. Both codes would match, and after the confirmation the
+foreign server, which polls, would have a session of the account, or of the member in a company
+recovery ([P-13](#p-13-firmen-recovery)). So the link names the server, and an unlocked device connected to
+another one sends nothing. If the link is changed on its way, the device code no longer matches: the
+new device computes it with its own address. A link without an address comes from an older version
+and is refused with a message to update; an older unlocked device expects the code without the address and
+says that the device code is wrong.
 
 **Someone else's link (issue #175).** Anyone can register a pairing without a session; whoever does so knows
 the ephemeral key, `r` and the polling token. If they send the link or QR code to a member, “Add
@@ -1272,6 +1283,7 @@ themselves and then to confirm the comparison code gets the account – like som
 they dictate passphrase and Secret Key. If the attacker is the server, it already has the package
 as soon as code and passphrase are entered. The attack tests are in
 `apps/server/src/adversary/pairing-attacks.test.ts` (no package before the confirmation, over HTTP),
+`apps/server/src/adversary/pairing-relay.test.ts` (a foreign server passes the pairing on),
 `apps/web/src/pairing/pairing.test.ts` (a server that releases every package immediately gets none without
 code and passphrase), `apps/web/src/account/add-device-page.test.tsx` and
 `e2e/pairing.spec.ts` (the victim opens the link and clicks “Connect”; the victim pastes link and

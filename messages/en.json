@@ -178,6 +178,8 @@
   "add_done": "The device has been added.",
   "add_done_back": "Done",
   "add_error_link": "This is not a link to connect.",
+  "add_error_server": "The new device is connected to another server than this one. Check the server's address there. Nothing was sent.",
+  "add_error_link_outdated": "The new device runs an older Kennwort. Update it and start the connection again there. Nothing was sent.",
   "add_error_gone": "This connection no longer exists. Start it again on the new device.",
   "add_error_key": "The server delivered a different key than the code shows. The device was not added.",
   "add_error_code": "The device code is wrong. It is shown on the new device below the QR code. Nothing was sent.",

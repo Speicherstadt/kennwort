@@ -146,6 +146,7 @@ extension, the mobile app and the CLI alike.
 If someone opens the server under another address, such as its IP address or a second host name, the client says
 that the server is set up for another address, and the security log has a line
 [`sign-in-other-address`](verwaltung.md#sicherheits-log) with both. That does not count as a failed attempt.
+Adding a device and company recovery likewise work only between devices that use the same address.
 Correct the setting and restart, or have people use the configured address; redirect further
 host names to it in the reverse proxy. The extension, the mobile app and the CLI follow no redirect and need
 the configured address itself.

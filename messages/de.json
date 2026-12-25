@@ -178,6 +178,8 @@
   "add_done": "Das Gerät ist hinzugefügt.",
   "add_done_back": "Fertig",
   "add_error_link": "Das ist kein Link zum Verbinden.",
+  "add_error_server": "Das neue Gerät ist mit einem anderen Server verbunden als dieses. Prüfe dort die Adresse des Servers. Es wurde nichts gesendet.",
+  "add_error_link_outdated": "Auf dem neuen Gerät läuft ein älteres Kennwort. Aktualisiere es und starte die Verbindung dort neu. Es wurde nichts gesendet.",
   "add_error_gone": "Diese Verbindung gibt es nicht mehr. Starte sie auf dem neuen Gerät neu.",
   "add_error_key": "Der Server hat einen anderen Schlüssel geliefert als der Code zeigt. Das Gerät wurde nicht hinzugefügt.",
   "add_error_code": "Der Gerätecode stimmt nicht. Er steht auf dem neuen Gerät unter dem QR-Code. Es wurde nichts gesendet.",
