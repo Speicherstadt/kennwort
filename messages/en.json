@@ -109,6 +109,15 @@
   "kit_recovery_key_for": "Gets you back into your account when you have forgotten your passphrase.",
   "kit_saved": "I have stored the recovery kit safely.",
   "kit_continue": "Continue",
+  "kit_locked_title": "Kennwort is locked",
+  "kit_locked_text": "Once locked, Kennwort no longer shows the recovery kit. If you have not saved it yet, unlock Kennwort with your passphrase and get a new one under Settings → Renew keys. Unless you are an owner or admin yourself, one of them then has to confirm your new keys.",
+  "kit_locked_joined": "Once locked, Kennwort no longer shows the recovery kit. If you have not saved it yet, unlock Kennwort with your passphrase. As soon as you are confirmed in the company, you get a new one under Settings → Renew keys; an owner or admin then has to confirm your new keys.",
+  "kit_locked_forgotten": "Once locked, Kennwort no longer shows the recovery kit, and this device could not remember your account. To unlock you need the account ID and the Secret Key from the kit you saved.",
+  "kit_not_remembered": "This device could not remember your account. Save the kit now, before Kennwort locks: after that, only the kit gets you back into your account.",
+  "kit_cut_by_lock": "Kennwort locked before you were done here. If you have not saved your new recovery kit, renew the keys once more. Unless you are an owner or admin yourself, one of them then has to confirm your new keys.",
+  "save_cut_by_lock": "Kennwort locked while you were saving. The change may not have arrived: check the entry.",
+  "notice_understood": "Got it",
+  "renew_unconfirmed": "You are not confirmed in the company yet. Only after that can you renew your keys, or nobody could confirm you any more.",
   "unlock_title": "Kennwort is locked",
   "unlock_submit": "Unlock",
   "unlock_secret_key": "Secret Key",
@@ -840,8 +849,8 @@
   "export_scope": "What to export",
   "export_scope_all": "All vaults",
   "export_format": "Format",
-  "export_format_json": "Encrypted JSON (recommended)",
-  "export_format_json_hint": "For Kennwort, with everything: fields, history, tags, favorites, one-time codes and passkeys. Protected by a passphrase.",
+  "export_format_json": "Kennwort export (encrypted, recommended)",
+  "export_format_json_hint": "For Kennwort, with everything: fields, history, tags, favorites, one-time codes, passkeys and, if you like, files. Protected by a passphrase.",
   "export_format_kdbx": "KeePass (KDBX 4)",
   "export_format_kdbx_hint": "For KeePass, KeePassXC and anything that reads KDBX. Protected by a password; favorites and passkeys stay out.",
   "export_format_csv": "CSV in Bitwarden's format (not encrypted)",
@@ -874,6 +883,7 @@
   "export_csv_confirm_missing": "First confirm that you want an unencrypted file.",
   "export_audit_hint": "Every export goes into the audit log with your name, the scope and the format before the file is made.",
   "export_start": "Export",
+  "export_waiting": "Not fully loaded yet: {vaults}. The export waits for this, so that nothing is missing. If it stays like this, check the connection or export the other vaults one by one.",
   "export_busy": "Recording the export in the audit log and making the file – this can take a few seconds …",
   "export_error_empty": "There is no vault this device can open in this scope.",
   "export_error_refused": "The server did not record the export in the audit log. Without an entry there is no export – check the connection and try again.",
@@ -888,11 +898,21 @@
       }
     }
   ],
+  "export_files_left": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "1 attached file does not come along. Download it from its entry if you need it.",
+        "n=*": "{count} attached files do not come along. Download them from their entries if you need them."
+      }
+    }
+  ],
   "export_done_keep": "Keep the file and its passphrase apart and safe.",
   "export_done_csv": "Delete the CSV file as soon as the other password manager has read it – from Downloads and the trash too.",
   "export_again": "Another export",
-  "import_howto_kennwort_json": "Choose the file Kennwort wrote as encrypted JSON under “Settings” → “Export”, and enter its passphrase.",
-  "import_kennwort_file": "Choose export file (.json)",
+  "import_howto_kennwort_json": "Choose the encrypted file Kennwort wrote under “Settings” → “Export”, and enter its passphrase. Attached files come along if they are in the export.",
+  "import_kennwort_file": "Choose the export file (.json or .kennwort)",
   "import_kennwort_passphrase": "Passphrase of the export",
   "import_kennwort_open": "Open export",
   "import_kennwort_opening": "Decrypting the export …",
@@ -1315,6 +1335,7 @@
   "privacy_stored_account": "Your account: a random ID, your company and its name, your role and when it was created",
   "privacy_stored_keys": "Your public keys and your certificate with your name; your private keys and your account state only encrypted",
   "privacy_stored_vaults": "Vaults and entries only encrypted, along with the signed membership logs",
+  "privacy_stored_files": "Files attached to entries only encrypted, along with their IDs, vault and entry, their size rounded up, who uploaded them and when, when an entry first named them and when they were removed",
   "privacy_stored_devices": "Your devices and sessions (name, browser, IP address, times), the IDs of the devices you ever signed in from, passkeys and push addresses",
   "privacy_stored_notifications": "Notifications to you, with IDs, never with names",
   "privacy_stored_audit": "The company's audit log: who did what when, with account IDs",
@@ -1480,7 +1501,7 @@
   "move_target": "Target vault",
   "move_confirm": "Move",
   "move_quoted": "“{title}”",
-  "move_not_deleted": "In the target vault, but not deleted in the old one: {titles}. These entries are now in both vaults; delete them in the old vault if you no longer need them there.",
+  "move_not_deleted": "In the target vault, but not deleted in the old one: {titles}. These entries are now in both vaults; delete them in the old vault if you no longer need them there. Compare them first: someone may have changed them there meanwhile.",
   "move_not_moved": "Not moved: {titles}. They are still in their vault; try again.",
   "move_gone": "In the target vault, but no longer in the old vault: {titles}. These entries may have been deleted or moved on another device or by someone else. The copy in the target vault stays, as it could be the only one: check whether you need it or have it twice.",
   "move_error_unreachable": "The server cannot be reached. Nothing was deleted in the old vault.",
@@ -1775,5 +1796,164 @@
   "audit_accept_scope": "This applies to your account on every device. Other accounts decide for themselves.",
   "audit_accept_failed": "The new state could not be saved. Check the connection and try again.",
   "audit_accept_changed": "Another device of your account has saved a different state meanwhile. Read again what it says above before you accept.",
-  "audit_unchecked_help": "That happens when an account or its new keys are not confirmed yet, or when someone renewed them twice before they were confirmed. It can also be a forgery: ask the person whether it was them."
+  "audit_unchecked_help": "That happens when an account or its new keys are not confirmed yet, or when someone renewed them twice before they were confirmed. It can also be a forgery: ask the person whether it was them.",
+  "limit_missing_file": "An attached file is not on the server completely. The change was not saved. Upload the file again.",
+  "file_unnamed": "Unnamed file",
+  "file_title": "Files",
+  "file_add": "Add file",
+  "file_drop": "Drop files here",
+  "file_limit": "Up to 25 MiB per file. Kennwort encrypts them on this device.",
+  "file_offline": "Files need the connection to the server: offline you can neither open nor attach them.",
+  "file_waiting": "waiting",
+  "file_sealing": "encrypting",
+  "file_uploading": "uploading, {percent} %",
+  "file_saving": "saving in the entry",
+  "file_loading": "loading, {percent} %",
+  "file_checking": "checking and decrypting",
+  "file_cancel": "Cancel {name}",
+  "file_cancel_short": "Cancel",
+  "file_retry": "Try {name} again",
+  "file_retry_short": "Try again",
+  "file_dismiss": "Do not upload {name}",
+  "file_dismiss_short": "Do not upload",
+  "file_view": "View {name}",
+  "file_view_short": "View",
+  "file_download": "Download {name}",
+  "file_download_short": "Download",
+  "file_remove": "Delete {name}",
+  "file_remove_short": "Delete",
+  "file_added": "{name} is attached.",
+  "file_removed": "{name} is deleted.",
+  "file_remove_title": "Delete file?",
+  "file_remove_text": "“{name}” disappears from the entry, on all devices and for everyone in the vault. The server deletes the file for good 30 days later.",
+  "file_remove_confirm": "Delete",
+  "file_error_too_large": "The file is larger than 25 MiB. Kennwort does not take files that large.",
+  "file_error_server_size": "The file is larger than your server allows. Ask whoever runs it.",
+  "file_error_storage": "Your company's storage for files is full. Delete files you no longer need or ask whoever runs your server.",
+  "file_error_open_uploads": "Too many files were started and not finished. Wait until others are done; the server clears unfinished uploads after a day.",
+  "file_error_unreachable": "The server does not answer. Check the connection and try again.",
+  "file_error_unreadable": "The file on your device cannot be read. Choose it again.",
+  "file_error_worker": "The part of the app for files could not be loaded. Reload the page.",
+  "file_error_not_saved": "The entry could not be saved. The file is not attached.",
+  "file_error_read_only": "You may only read in this vault now. Nothing was changed.",
+  "file_error_rotation_due": "A new key is due for this vault. Until then nothing can be changed.",
+  "file_error_missing": "The server does not have this file. Ask whoever attached it whether it still exists.",
+  "file_error_tampered": "This file did not pass the check: it is damaged or was changed. Kennwort does not open it.",
+  "file_unreadable_newer": "Attached with a newer version of Kennwort. Update the app to open it.",
+  "file_unreadable_damaged": "What the entry says about this file is damaged. It cannot be opened.",
+  "file_preview_none": "There is no preview for this file: its content is no image and no plain text Kennwort shows. Download it if you trust it.",
+  "file_preview_none_app": "There is no preview for this file: its content is no image and no plain text Kennwort shows.",
+  "file_app_no_save": "Saving works in the browser: in the app Kennwort only shows images and texts.",
+  "file_emergency": "Not reachable through emergency access: it opens entries, not files.",
+  "file_editor_hint": "You attach files in the entry itself, after saving.",
+  "move_files_unreachable": "Not moved because the server did not answer: {titles}. The move deleted nothing in the old vault; try again.",
+  "move_files_no_room": "Not moved because the server has no room for the files right now: {titles}. During a move every file is there twice for a moment. Delete files you no longer need, or ask whoever runs your server.",
+  "move_files_unreadable": "Not moved because an attached file cannot be opened: {titles}. Open the files in the entry one by one to see which it is. Delete it there if it is lost.",
+  "move_files_changed": "Not moved because someone changed the entry meanwhile: {titles}. Try again.",
+  "move_files_gone": "Moved without all of their files: {titles}. The other files could no longer be taken along, because the old entry had been deleted by then.",
+  "move_files_last": "Perhaps no longer stored anywhere: {titles}. These entries are no longer in the old vault, and the target vault has not confirmed them. Try again while this dialog is open; if you close it, their content may be lost.",
+  "move_again": "Try again",
+  "move_close_anyway": "Close anyway",
+  "move_files_target_changed": "Not moved, because someone changed, restored or deleted the new entry in the target vault meanwhile: {titles}. The move deleted nothing in the old vault.",
+  "move_copy_trash": "Look in the trash of “{vault}”: an incomplete copy of {titles} may lie there, without passwords and without files that can be opened. Delete it there for good.",
+  "move_copy_vault": "Look in the vault “{vault}” and in its trash: a copy of {titles} may be there. Compare it with the entry in the old vault before you delete either.",
+  "move_stopping": "Cancelling. What is in the target vault already is being deleted there.",
+  "move_file_progress": "Taking “{name}” along: opened, encrypted anew and uploaded. Keep Kennwort open until then.",
+  "handover_files": "Attached files do not come along: download them and pass them on yourself.",
+  "file_preview_image": "Image {name}",
+  "file_earlier": "Earlier files",
+  "file_removed_at": "deleted on {date}, can be opened until {until}",
+  "file_to_change": "to change: replace it or tick it off",
+  "file_tick_off": "Tick off {name}: it stays as it is",
+  "file_tick_off_short": "Tick off",
+  "file_ticked_off": "{name} is ticked off.",
+  "export_with_files": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "Take {count} attached file along ({size})",
+        "n=*": "Take {count} attached files along ({size})"
+      }
+    }
+  ],
+  "export_with_files_hint": "Kennwort loads them from the server for this; with many files that takes a while. The export then ends in .kennwort instead of .json.",
+  "export_files_too_many": "This is too much for one export: more than 1 GiB or 10,000 files do not fit at once. Export the vaults one by one or without files.",
+  "export_files_progress": "File {number} of {of}: {name}",
+  "export_files_stay": "Keep this page open until the export is done.",
+  "export_cancel": "Cancel",
+  "export_error_stopped": "Export canceled. No file was made.",
+  "export_error_unreachable": "The server did not deliver “{file}”. No file was made. Check the connection and try again.",
+  "export_error_no_space": "Your browser does not have enough room for this export. Export the vaults one by one, without files or on a computer.",
+  "export_files_missing": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "One file is missing from the export:",
+        "n=*": "{count} files are missing from the export:"
+      }
+    }
+  ],
+  "files_missing_item": "{name} ({entry})",
+  "import_files_found": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "{count} attached file comes along ({size}).",
+        "n=*": "{count} attached files come along ({size})."
+      }
+    }
+  ],
+  "import_files_not_in_file": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "{count} attached file is missing from this export. Its entry arrives without it.",
+        "n=*": "{count} attached files are missing from this export. Their entries arrive without them."
+      }
+    }
+  ],
+  "import_files_progress": "“{name}” is being encrypted and uploaded. Keep this page open.",
+  "import_files_missing": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "One file is now missing from its entry:",
+        "n=*": "{count} files are now missing from their entries:"
+      }
+    }
+  ],
+  "import_file_not_in_export": "Not in the export.",
+  "import_file_not_saved": "Uploaded, but not saved in the entry.",
+  "import_stopped": "You canceled the import. If you import the file again, entries already saved are marked as duplicates.",
+  "import_file_stopped": "Canceled before it was this file's turn.",
+  "import_file_unreadable": "The export file could no longer be read at this point.",
+  "import_vendor_kennwort": "Kennwort export",
+  "export_lock_hint": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "Kennwort locks after one minute without input; the export then stops.",
+        "n=*": "Kennwort locks after {count} minutes without input; the export then stops."
+      }
+    }
+  ],
+  "import_lock_hint": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "Kennwort locks after one minute without input; the import then stops.",
+        "n=*": "Kennwort locks after {count} minutes without input; the import then stops."
+      }
+    }
+  ],
+  "export_cut_by_lock": "Kennwort locked and stopped the export. No file was made.",
+  "import_cut_by_lock": "Kennwort locked during the import and stopped it. Done: {finished} of {total}. Further entries may lack files. If you import the file again, entries that are there are marked as duplicates; if one lacks files, delete it first.",
+  "import_files_part": "This entry is saved, but not with all its files. Importing again skips it as a duplicate. If you want all the files, delete it and import the file again."
 }

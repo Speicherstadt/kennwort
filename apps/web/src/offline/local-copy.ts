@@ -17,11 +17,13 @@ import { keptExclusively } from "@kennwort/client/session/kept-state.ts";
 import type { KeptState } from "@kennwort/client/session/state-sync.ts";
 import {
   bytes,
-  EntryRecord,
+  type EntryRecord,
   encodeBytes,
   idKey,
+  inTurns,
   inVersionOrder,
   isTombstone,
+  parsedRecords,
   recordToWire,
   type Stored,
   StoredWire,
@@ -55,14 +57,37 @@ const parseKept = (text: string | undefined): KeptState | undefined => {
     : undefined;
 };
 
-const parseRecords = (text: string | undefined) => {
-  const items = parseJson(text);
-  return Array.isArray(items)
-    ? items.flatMap((item) => {
-        const record = EntryRecord.safeParse(item);
-        return record.success ? [record.data] : [];
-      })
-    : [];
+/**
+ * The kept records with every offered one that replaces what is kept and passes the check, or
+ * undefined when none does. In turns, as every load of a large vault (#293)
+ */
+const withOffered = async (
+  kept: EntryRecord[],
+  offered: EntryRecord[],
+  check: (record: EntryRecord) => boolean,
+) => {
+  const records = new Map(kept.map((r) => [idKey(r.entryId), r]));
+  const taken: EntryRecord[] = [];
+  // By version, as in pull: an older epoch's newer version comes after the newer epoch's
+  await inTurns(inVersionOrder(offered), (record) => {
+    const known = records.get(idKey(record.entryId));
+    // An entry's epoch never goes back, as in pull (P-11): a newer version of an older epoch
+    // was written by someone the server kept from the rotation
+    const replaces = !known || (known.version < record.version && known.epoch <= record.epoch);
+    // Nor does an entry follow a tombstone, as in pull (P-09): the copy would forget the
+    // deletion and the next start take the entry a server plays back above it
+    const revives = known !== undefined && isTombstone(known) && !isTombstone(record);
+    if (!replaces || revives || !check(record)) return;
+    records.set(idKey(record.entryId), record);
+    taken.push(record);
+  });
+  return taken.length > 0 ? [...records.values()] : undefined;
+};
+
+const recordsText = async (records: EntryRecord[]) => {
+  const wire: unknown[] = [];
+  await inTurns(records, (record) => wire.push(recordToWire(record)));
+  return JSON.stringify(wire);
 };
 
 /** The account's ciphertexts, for the session to unlock with when the server does not answer */
@@ -84,9 +109,9 @@ const accountPart = (store: KeyValue, scope: ReturnType<typeof createCopyScope>)
         undefined,
       ),
     keepKeys: (id: string, stored: Stored) =>
-      scope.forAccount(
+      scope.forAccount<void>(
         id,
-        () => store.set("keys", JSON.stringify(storedToWire(stored))),
+        async () => void (await scope.write("keys", JSON.stringify(storedToWire(stored)))),
         undefined,
       ),
     state: (id: string) => scope.forAccount(id, keptState, undefined),
@@ -103,7 +128,7 @@ const accountPart = (store: KeyValue, scope: ReturnType<typeof createCopyScope>)
           keptExclusively(async () => {
             const kept = merged(await keptState());
             if (!kept) return;
-            await store.set(
+            await scope.write(
               "state",
               JSON.stringify({ counter: kept.counter, sealed: encodeBytes(kept.sealed) }),
             );
@@ -114,56 +139,69 @@ const accountPart = (store: KeyValue, scope: ReturnType<typeof createCopyScope>)
 };
 
 /** The checked records of each vault's entries */
-const recordsPart = (store: KeyValue, scope: ReturnType<typeof createCopyScope>) => ({
-  /** The records kept for a vault, to be checked like any the server sends */
-  records: (vaultIdText: string) =>
-    scope.forCurrent(
-      async () => parseRecords(await store.get(`records:${vaultIdText}`)),
-      [] as EntryRecord[],
-    ),
-  /** Whether anything was kept of the vault, if only that it has no entries */
-  answered: (vaultIdText: string) =>
-    scope.forCurrent(
-      async () => Array.isArray(parseJson(await store.get(`records:${vaultIdText}`))),
-      false,
-    ),
-  /**
-   * Keeps each record that is newer than the kept one of its entry, in no older epoch, no entry
-   * above a tombstone, and passes the check: the check is P-09's, so a record the device refused
-   * never becomes what it checks against. An answer without records is kept as an empty list
-   */
-  keepRecords: (vaultIdText: string, records: EntryRecord[], check: (r: EntryRecord) => boolean) =>
-    scope.forCurrent(async () => {
-      const key = `records:${vaultIdText}`;
-      const text = await store.get(key);
-      const kept = new Map(parseRecords(text).map((r) => [idKey(r.entryId), r]));
-      let changed = text === undefined && records.length === 0;
-      // By version, as in pull: an older epoch's newer version comes after the newer epoch's
-      for (const record of inVersionOrder(records)) {
-        const known = kept.get(idKey(record.entryId));
-        // An entry's epoch never goes back, as in pull (P-11): a newer version of an older epoch
-        // was written by someone the server kept from the rotation
-        const replaces = !known || (known.version < record.version && known.epoch <= record.epoch);
-        // Nor does an entry follow a tombstone, as in pull (P-09): the copy would forget the
-        // deletion and the next start take the entry a server plays back above it
-        const revives = known !== undefined && isTombstone(known) && !isTombstone(record);
-        if (!replaces || revives || !check(record)) continue;
-        kept.set(idKey(record.entryId), record);
-        changed = true;
-      }
-      if (changed) await store.set(key, JSON.stringify([...kept.values()].map(recordToWire)));
-    }, undefined),
-  /**
-   * A vault a manager deleted (issue #177), by the checked log that ends with the deletion: its
-   * records and the kept answer with its wrapped keys go from this device too. The log stays, as
-   * the server serves it: the proof of the deletion
-   */
-  forgetVault: (vaultIdText: string) =>
-    scope.forCurrent(async () => {
-      await store.set(`records:${vaultIdText}`, "[]");
-      await store.set(`read:/api/vaults/${vaultIdText}/keys`, JSON.stringify({ keys: [] }));
-    }, undefined),
-});
+const recordsPart = (store: KeyValue, scope: ReturnType<typeof createCopyScope>) => {
+  /** Deleted for good: a load that began before may still bring their records (#293) */
+  const deleted = new Set<string>();
+  return {
+    /** The records kept for a vault, to be checked like any the server sends */
+    records: (vaultIdText: string) =>
+      scope.forCurrent(
+        async () => parsedRecords(parseJson(await store.get(`records:${vaultIdText}`))),
+        [] as EntryRecord[],
+      ),
+    /** Whether anything was kept of the vault, if only that it has no entries */
+    answered: (vaultIdText: string) =>
+      scope.forCurrent(
+        async () => Array.isArray(parseJson(await store.get(`records:${vaultIdText}`))),
+        false,
+      ),
+    /**
+     * Keeps each record that is newer than the kept one of its entry, in no older epoch, no entry
+     * above a tombstone, and passes the check: the check is P-09's, so a record the device refused
+     * never becomes what it checks against. An answer without records is kept as an empty list. Only
+     * for the account whose records they are: it may have locked and another one opened meanwhile
+     */
+    keepRecords: (
+      accountIdText: string,
+      vaultIdText: string,
+      records: EntryRecord[],
+      check: (r: EntryRecord) => boolean,
+    ) =>
+      scope.forAccount(
+        accountIdText,
+        async () => {
+          const key = `records:${vaultIdText}`;
+          for (;;) {
+            const text = await store.get(key);
+            const kept = await withOffered(await parsedRecords(parseJson(text)), records, check);
+            if (!kept && (text !== undefined || records.length > 0)) return;
+            const next = await recordsText(kept ?? []);
+            if (deleted.has(vaultIdText)) return;
+            if (await scope.write(key, next, { [key]: text })) return;
+            // Another tab kept newer records meanwhile: then on top of those. Otherwise the copy
+            // is another account's by now, or the device keeps nothing more
+            if (!(await scope.holds(accountIdText)) || (await store.get(key)) === text) return;
+          }
+        },
+        undefined,
+      ),
+    /**
+     * A vault a manager deleted (issue #177), by the checked log that ends with the deletion: its
+     * records and the kept answer with its wrapped keys go from this device too. The log stays, as
+     * the server serves it: the proof of the deletion
+     */
+    forgetVault: (accountIdText: string, vaultIdText: string) =>
+      scope.forAccount(
+        accountIdText,
+        async () => {
+          deleted.add(vaultIdText);
+          await scope.write(`records:${vaultIdText}`, "[]");
+          await scope.write(`read:/api/vaults/${vaultIdText}/keys`, JSON.stringify({ keys: [] }));
+        },
+        undefined,
+      ),
+  };
+};
 
 export const createLocalCopy = (store: KeyValue, now: () => number = Date.now) => {
   const scope = createCopyScope(store, now);

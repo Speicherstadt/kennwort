@@ -1,9 +1,9 @@
 import type { EntryContent } from "@kennwort/core";
 import { setLocale } from "@kennwort/ui";
 import { render } from "@solidjs/web";
-import { flush } from "solid-js";
+import { createSignal, flush } from "solid-js";
 import { afterEach, describe, expect, it } from "vitest";
-import type { ExportFile } from "./export.ts";
+import { type ExportFile, runExport } from "./export.ts";
 import { ExportPage, type ExportPageDeps } from "./export-page.tsx";
 
 // K-504: the page „Exportieren“ from the choice to the reminder to keep the file safe
@@ -82,6 +82,62 @@ describe("ExportPage", () => {
     expect(root.querySelector("h1")?.textContent).toBe("Exportieren");
     expect(root.textContent).toContain("Exportieren dürfen nur Inhaber und Admins der Firma.");
     expect(root.querySelector("form")).toBeNull();
+  });
+
+  it("says before and after the export how many attached files stay behind", async () => {
+    const file = {
+      id: "attachment:AAAA",
+      name: "vertrag.pdf",
+      value: "{}",
+      kind: "secret",
+    } as const;
+    const withFile: EntryContent = { ...entry, fields: [...entry.fields, file] };
+    const vaults = () => [
+      { idText: "buero", name: "Büro", entries: [entry] },
+      { idText: "technik", name: "Technik", entries: [withFile] },
+    ];
+    const root = show(deps({ vaults }).deps);
+    const left = "1 angehängte Datei kommt nicht mit.";
+    expect(root.textContent).toContain(left);
+    const scope = root.querySelector("select") as HTMLSelectElement;
+    const pick = (value: string) => {
+      scope.value = value;
+      scope.dispatchEvent(new Event("change", { bubbles: true }));
+      flush();
+    };
+    pick("buero");
+    expect(root.textContent).not.toContain("kommt nicht mit");
+    pick("technik");
+    choose(root, "csv");
+    input(root, 'input[name="plain-text"]').click();
+    await submit(root);
+    expect(root.textContent).toContain("Export fertig");
+    expect(root.textContent).toContain(left);
+  });
+
+  it("names the vaults that are not all here yet and exports none of them (#293)", async () => {
+    const [unready, setUnready] = createSignal(["technik"]);
+    const { deps: d, audited } = deps({ unready });
+    const root = show(d);
+    const button = () => root.querySelector('button[type="submit"]') as HTMLButtonElement;
+    const waiting = "Noch nicht vollständig geladen: Technik.";
+    expect(root.textContent).toContain(waiting);
+    expect(button().disabled).toBe(true);
+    const request = { format: "csv", scope: { kind: "all" }, passphrase: "" } as const;
+    expect(await runExport(d, request)).toEqual({ ok: false, error: "unready" });
+    expect(audited).toEqual([]);
+    const scope = root.querySelector("select") as HTMLSelectElement;
+    scope.value = "buero";
+    scope.dispatchEvent(new Event("change", { bubbles: true }));
+    flush();
+    expect(root.textContent).not.toContain(waiting);
+    expect(button().disabled).toBe(false);
+    scope.value = "all";
+    scope.dispatchEvent(new Event("change", { bubbles: true }));
+    setUnready([]);
+    flush();
+    expect(root.textContent).not.toContain(waiting);
+    expect(button().disabled).toBe(false);
   });
 
   it("offers all vaults or one, and three formats with encrypted JSON first", () => {

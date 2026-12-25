@@ -3,17 +3,24 @@
  * to pull. Every answer is parsed against the schemas before the device checks signatures; a
  * record that does not parse is left out, and if the device knew it, pull reports it as missing.
  */
+import { ATTACHMENT_ID_LENGTH } from "@kennwort/crypto";
 import { z } from "zod";
 import { bytes, encodeBytes } from "./bytes.ts";
 import type { SyncServer } from "./memory-server.ts";
 import { EntryRecord, parseJson, recordToWire } from "./record.ts";
 import { parseSse } from "./sse.ts";
+import { inTurns } from "./turns.ts";
 
 export type Connection = { fetch: typeof fetch; baseUrl: string; token: string };
 
 const Conflict = z.object({ current: z.unknown() });
 /** A limit of the server that keeps this record out (#181) */
 const Limit = z.object({ error: z.literal("limit"), limit: z.enum(["versions", "storage"]) });
+/** Files the version names that the server does not have whole, so it stored nothing (P-29) */
+const Missing = z.object({
+  error: z.literal("attachments"),
+  missing: z.array(bytes(ATTACHMENT_ID_LENGTH)),
+});
 const Change = z.object({ entryId: bytes(16), version: z.number().int().positive() });
 const ParsedChange = z.object({ ok: z.literal(true), value: Change });
 export type LiveEvent = { type: "ready" } | ({ type: "change" } & z.infer<typeof Change>);
@@ -27,13 +34,19 @@ export const authorization = (connection: Connection) => ({
 /** Network failures and unexpected statuses reject: the device's state stays as it was */
 export const unexpected = (what: string, status: number) => new Error(`${what}: ${status}`); // i18n-ignore
 
-const parsedRecords = (body: unknown) =>
-  Array.isArray(body)
-    ? body.flatMap((item) => {
-        const record = EntryRecord.safeParse(item);
-        return record.success ? [record.data] : [];
-      })
-    : [];
+/**
+ * The records of an answer as they came, checked for their form in turns (#293); one that does not
+ * parse is left out. The offline copy reads what it kept the same way
+ */
+export const parsedRecords = async (body: unknown): Promise<EntryRecord[]> => {
+  if (!Array.isArray(body)) return [];
+  const records: EntryRecord[] = [];
+  await inTurns(body, (item) => {
+    const record = EntryRecord.safeParse(item);
+    if (record.success) records.push(record.data);
+  });
+  return records;
+};
 
 export const httpServer = (connection: Connection, vaultId: Uint8Array): SyncServer => ({
   pull: async () => {
@@ -59,6 +72,8 @@ export const httpServer = (connection: Connection, vaultId: Uint8Array): SyncSer
     const limit = Limit.safeParse(response.status === 403 ? body : undefined);
     if (limit.success) return { ok: false, refused: limit.data.limit };
     if (response.status !== 409) throw unexpected("push", response.status);
+    const files = Missing.safeParse(body);
+    if (files.success) return { ok: false, missing: files.data.missing };
     const conflict = Conflict.safeParse(body);
     const current = EntryRecord.safeParse(conflict.success ? conflict.data.current : undefined);
     return { ok: false, current: current.success ? current.data : undefined };

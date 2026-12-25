@@ -11,16 +11,14 @@ import {
   type StoredEntry,
   shown,
 } from "@kennwort/client/entries/entries.ts";
-import {
-  createEntryStore,
-  type EntryCopy,
-  type ServerFor,
-} from "@kennwort/client/entries/entry-store.ts";
+import type { EntryCopy } from "@kennwort/client/entries/entry-servers.ts";
+import { createEntryStore, type ServerFor } from "@kennwort/client/entries/entry-store.ts";
 import { m } from "@kennwort/ui";
 import { createEffect, createSignal, Show } from "solid-js";
 import type { Navigation } from "../navigation.ts";
 import type { Session } from "../session/session.ts";
 import type { VaultStore } from "../vaults/vault-store.ts";
+import { createCutSave } from "./cut-save.tsx";
 import { EntryEditor } from "./entry-editor.tsx";
 import { contentOf, type EntryInput, inputOf, loginInput, newInput } from "./entry-input.ts";
 
@@ -64,7 +62,7 @@ const openedVault = (nav: Navigation) => {
 };
 
 /** Saves what the editor holds, now or not at all: the form keeps it, nothing waits on the device */
-const saveInput = (
+const saveInput = async (
   store: ReturnType<typeof createEntryStore>,
   what: Editing,
   before: StoredEntry | undefined,
@@ -72,16 +70,27 @@ const saveInput = (
   vaultIdText: string | undefined,
 ) => {
   // Deleted or taken away while it was being changed: nothing to write to
-  if (what.kind === "change" && !before)
-    return Promise.resolve({ ok: false, error: "gone" } as const);
+  if (what.kind === "change" && !before) return { ok: false, error: "gone" } as const;
   const content = contentOf(input, before?.content, Math.floor(Date.now() / 1000));
   return store.saveNow(vaultIdText ?? before?.vaultIdText ?? "", content, before?.idText);
 };
 
+/** Every stored entry as list and detail show it, worked out once and kept no longer than it (#293) */
+const shownOnce = () => {
+  const kept = new WeakMap<StoredEntry, ShownEntry>();
+  return (entry: StoredEntry) => {
+    const known = kept.get(entry) ?? shown(entry);
+    kept.set(entry, known);
+    return known;
+  };
+};
+
 export const createEntries = (serverFor: ServerFor, session: Session, copy?: EntryCopy) => {
   const store = createEntryStore(serverFor, session, copy);
+  const cutSave = createCutSave(session);
   const [editing, setEditing] = createSignal<Editing>();
-  const entries = () => store.entries().map(shown);
+  const show = shownOnce();
+  const entries = () => store.entries().map(show);
   const storedOf = (id: string) => store.entries().find((e) => e.idText === id);
   const editor = (props: { nav: Navigation; vaults: VaultStore; offline?: boolean }) => {
     const close = (savedId?: string) => {
@@ -115,7 +124,9 @@ export const createEntries = (serverFor: ServerFor, session: Session, copy?: Ent
               vaults={what.kind === "new" ? writableVaults(props.vaults) : undefined}
               opened={openedVault(props.nav)}
               loading={props.vaults.shown().state === "loading"}
-              onSave={(input, vaultIdText) => saveInput(store, what, stored(), input, vaultIdText)}
+              onSave={(input, vaultIdText) =>
+                cutSave.watch(saveInput(store, what, stored(), input, vaultIdText))
+              }
               onClose={close}
             />
           );
@@ -127,6 +138,8 @@ export const createEntries = (serverFor: ServerFor, session: Session, copy?: Ent
     load: store.load,
     entries,
     incomplete: store.incomplete,
+    /** The vaults whose entries are not all here, which the export must not take for all (#293) */
+    unready: store.unready,
     /** The entry keys, for sharing an entry and revoking a share (P-10) */
     keys: { keyOf: store.keyOf, refresh: store.refresh, rekey: store.rekey },
     /** After someone left: every entry written anew under the vault's new key (P-11) */
@@ -145,9 +158,15 @@ export const createEntries = (serverFor: ServerFor, session: Session, copy?: Ent
     pullVault: store.pullVault,
     /** The vaults and entries as this device knows them, for the exit report */
     seen: store.seen,
-    /** Every entry with its decrypted content, for the export (K-504) */
+    /** Names an uploaded file in its entry, takes one out, and ticks one off (#195, P-29) */
+    addFile: store.addFile,
+    removeFile: store.removeFile,
+    tickOffFile: store.tickOffFile,
+    /** Every entry with its decrypted content, for the export (K-504) and its files */
     stored: store.entries,
     editor,
+    /** After unlocking: the lock came before a save of the editor was through */
+    cutSaveNotice: cutSave.notice,
     /** Whether the editor is open, so the frame shows it in the entry pane */
     editing: () => editing() !== undefined,
     /** New entries and codes for logins from an import, a batch in one sync (K-501, K-503) */

@@ -14,7 +14,8 @@ import type { PrivacyApi } from "@kennwort/client/session/privacy-api.ts";
 import type { PwnedApi } from "@kennwort/client/session/pwned-api.ts";
 import type { ShareApi } from "@kennwort/client/session/shares-api.ts";
 import type { VaultApi } from "@kennwort/client/session/vaults-api.ts";
-import { createSignal } from "solid-js";
+import { encodeBytes } from "@kennwort/core";
+import { createSignal, untrack } from "solid-js";
 import type { PairDeps } from "./account/pair-page.tsx";
 import { renewEmergency } from "./emergency/emergency.ts";
 import { createEntries } from "./entries/entries-wiring.tsx";
@@ -52,6 +53,8 @@ export const createStores = (props: {
   api: AppApi;
   copy: LocalCopy | undefined;
 }) => {
+  // The account these stores are for: the frame is built anew for every other one
+  const own = untrack(() => props.session.opened());
   const entries = createEntries(httpServerFor(props.api.syncFetch), props.session, props.copy);
   const sharing = createSharing(props.api, props.session, entries.keys);
   const exits = createExits(
@@ -69,7 +72,8 @@ export const createStores = (props: {
   const [entriesLoaded, setEntriesLoaded] = createSignal(false);
   const store: VaultStore = createVaultStore(props.api, props.session, async (loaded) => {
     // What a manager deleted goes from this device's offline copy as well (issue #177)
-    for (const gone of loaded.deleted) void props.copy?.forgetVault(gone.idText);
+    for (const gone of loaded.deleted)
+      if (own) void props.copy?.forgetVault(encodeBytes(own.accountId), gone.idText);
     await Promise.all([entries.load(loaded.vaults, loaded.trust), sharing.load(loaded)]);
     setEntriesLoaded(true);
     // Not awaited: what lay in the trash for its thirty days is deleted for good (issue 176)
@@ -80,7 +84,7 @@ export const createStores = (props: {
     void renewEmergency(props.api, props.session, loaded);
   });
   // The export (K-504) reads the vaults and their entries' content as loaded
-  const exporting = exportDeps(props.api, props.session, store, entries.stored);
+  const exporting = exportDeps(props.api, props.session, store, entries.stored, entries.unready);
   const links = createLinks(props.api, props.session);
   /** What is known of the entries: whether the first load ended, and whether a vault stayed silent */
   const loads = { ended: entriesLoaded, incomplete: entries.incomplete };

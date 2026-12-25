@@ -2,7 +2,9 @@
  * The page „Exportieren“ (K-504): what (a vault or all), the format, the passphrase for JSON and
  * KDBX or, for CSV, the confirmation that the file is plain text. The passphrase is read from its
  * fields when the form is sent and the form is reset at once, so the page keeps it no longer than
- * the file takes to make; the file itself goes straight to a download (export.ts).
+ * the file takes to make; the file itself goes straight to a download (export.ts). The encrypted
+ * export takes the attached files along unless told otherwise (#195), which the page shows step by
+ * step; cancelled, left or locked meanwhile, it ends without a file.
  */
 import type { ExportFormat, ExportScope } from "@kennwort/core";
 import {
@@ -13,12 +15,32 @@ import {
   m,
   pageClass,
   panelClass,
-  panelTitleClass,
   selectClass,
 } from "@kennwort/ui";
-import { createSignal, createUniqueId, For, Match, Show, Switch } from "solid-js";
+import {
+  createMemo,
+  createSignal,
+  createUniqueId,
+  For,
+  Match,
+  onCleanup,
+  Show,
+  Switch,
+} from "solid-js";
+import { guardLeaving } from "../files/guard-leaving.ts";
+import { watchLock } from "../files/lock-told.ts";
 import { Alert } from "../import/import-steps.tsx";
-import { type ExportDeps, type ExportOutcome, MIN_PASSPHRASE, runExport } from "./export.ts";
+import {
+  type ExportDeps,
+  type ExportOutcome,
+  filesLeft,
+  MIN_PASSPHRASE,
+  runExport,
+  vaultsIn,
+  waitingFor,
+} from "./export.ts";
+import { type FileProgress, filesIn } from "./export-files.ts";
+import { BusyStep, CsvWarning, DoneStep, FilesChoice, FilesLeft } from "./export-steps.tsx";
 
 export type ExportPageDeps = ExportDeps & {
   /** Only owners and admins export; the page says so to anyone else */
@@ -35,10 +57,11 @@ const ALL = "all";
 const scopeOf = (value: string): ExportScope =>
   value === ALL ? { kind: "all" } : { kind: "vault", vaultId: value };
 
+type Exported = Extract<ExportOutcome, { ok: true }>;
 type State =
   | { state: "form"; error?: string | undefined }
-  | { state: "busy" }
-  | { state: "done"; count: number; name: string; csv: boolean };
+  | { state: "busy"; progress?: FileProgress; stop?: () => void }
+  | { state: "done"; outcome: Exported; csv: boolean };
 
 /** Why the passphrase fields do not do, if they do not */
 const passphraseError = (passphrase: string, repeated: string) => {
@@ -47,24 +70,33 @@ const passphraseError = (passphrase: string, repeated: string) => {
   return passphrase === repeated ? undefined : m.export_passphrase_mismatch();
 };
 
-const ERROR_TEXT = {
-  empty: () => m.export_error_empty(),
-  refused: () => m.export_error_refused(),
-  failed: () => m.export_error_failed(),
-};
+const errorText = (outcome: Extract<ExportOutcome, { ok: false }>) =>
+  outcome.error === "unreachable"
+    ? m.export_error_unreachable({ file: outcome.file })
+    : {
+        empty: m.export_error_empty,
+        // The form itself says which vaults it waits for
+        unready: () => undefined,
+        refused: m.export_error_refused,
+        failed: m.export_error_failed,
+        stopped: m.export_error_stopped,
+        "no-worker": m.file_error_worker,
+        "no-space": m.export_error_no_space,
+      }[outcome.error]();
 
 const outcomeState = (outcome: ExportOutcome, csv: boolean): State =>
-  outcome.ok
-    ? { state: "done", count: outcome.count, name: outcome.name, csv }
-    : {
-        state: "form",
-        error: ERROR_TEXT[outcome.error](),
-      };
+  outcome.ok ? { state: "done", outcome, csv } : { state: "form", error: errorText(outcome) };
 
-const CsvWarning = () => (
-  <p role="note" class="rounded-lg border border-danger px-3 py-2 text-[13px] text-danger">
-    {m.export_csv_warning()}
-  </p>
+/** Which vaults still load or do not answer: a file without their entries would look complete */
+const Waiting = (props: { names: string[] }) => (
+  <Show when={props.names.length > 0}>
+    <p
+      role="status"
+      class="rounded-lg border border-warning bg-warning-surface px-3 py-2 text-[13px] text-warning"
+    >
+      {m.export_waiting({ vaults: props.names.join(", ") })}
+    </p>
+  </Show>
 );
 
 const FormatChoice = (props: { value: ExportFormat; onChange: (format: ExportFormat) => void }) => {
@@ -96,25 +128,35 @@ const FormatChoice = (props: { value: ExportFormat; onChange: (format: ExportFor
   );
 };
 
+type ExportRequest = Omit<Parameters<typeof runExport>[1], "withFiles"> & { takeFiles: boolean };
+
 /** What the form chose; kept by the page, so an error does not reset it */
 type Choice = {
   format: () => ExportFormat;
   setFormat: (format: ExportFormat) => void;
   scope: () => string;
   setScope: (scope: string) => void;
+  withFiles: () => boolean;
+  setWithFiles: (on: boolean) => void;
 };
 
 const ExportForm = (props: {
   deps: ExportPageDeps;
   choice: Choice;
-  onState: (state: State) => void;
+  onExport: (request: ExportRequest) => void;
   error?: string | undefined;
 }) => {
   const id = createUniqueId();
-  const { format, setFormat, scope, setScope } = props.choice;
+  const { format, setFormat, scope, setScope, withFiles, setWithFiles } = props.choice;
   const [missing, setMissing] = createSignal<string>();
   const csv = () => format() === "csv";
-  const submit = async (form: HTMLFormElement) => {
+  const chosen = () => vaultsIn(scopeOf(scope()), props.deps.vaults());
+  const files = createMemo(() => filesIn(chosen()));
+  /** Whether there are files this export could take along */
+  const takes = () =>
+    format() === "kennwort-json" && props.deps.files !== undefined && files().count > 0;
+  const waiting = () => waitingFor(scopeOf(scope()), props.deps).map((vault) => vault.name);
+  const submit = (form: HTMLFormElement) => {
     const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement | null;
     const passphrase = field("passphrase")?.value ?? "";
     const repeated = field("passphrase-repeat")?.value ?? "";
@@ -122,18 +164,18 @@ const ExportForm = (props: {
       ? field("plain-text")?.checked
         ? undefined
         : m.export_csv_confirm_missing()
-      : passphraseError(passphrase, repeated);
+      : takes() && withFiles() && !files().fits
+        ? m.export_files_too_many()
+        : passphraseError(passphrase, repeated);
     // The fields let go of the passphrase at once: the request is all the export keeps
     form.reset();
     if (problem) return setMissing(problem);
-    const chosen = format();
-    props.onState({ state: "busy" });
-    const outcome = await runExport(props.deps, {
-      format: chosen,
+    props.onExport({
+      format: format(),
       scope: scopeOf(scope()),
       passphrase,
+      takeFiles: takes() && withFiles(),
     });
-    props.onState(outcomeState(outcome, chosen === "csv"));
   };
   return (
     <form
@@ -141,7 +183,7 @@ const ExportForm = (props: {
       onSubmit={(event) => {
         event.preventDefault();
         setMissing(undefined);
-        void submit(event.currentTarget);
+        submit(event.currentTarget);
       }}
     >
       <div class="grid gap-1.5">
@@ -161,6 +203,14 @@ const ExportForm = (props: {
         </select>
       </div>
       <FormatChoice value={format()} onChange={setFormat} />
+      <Show when={takes()}>
+        <FilesChoice
+          files={files()}
+          checked={withFiles()}
+          lockMinutes={props.deps.files?.lock?.minutes()}
+          onChange={setWithFiles}
+        />
+      </Show>
       <Show
         when={csv()}
         fallback={
@@ -187,36 +237,56 @@ const ExportForm = (props: {
           {m.export_csv_confirm()}
         </label>
       </Show>
+      <FilesLeft
+        count={
+          takes() && withFiles()
+            ? files().unreadable
+            : filesLeft(scopeOf(scope()), props.deps.vaults())
+        }
+      />
       <p class="text-xs text-muted-foreground">{m.export_audit_hint()}</p>
       <Alert text={missing() ?? props.error} />
-      <Button type="submit" variant="primary" class="w-fit">
+      <Waiting names={waiting()} />
+      <Button type="submit" variant="primary" class="w-fit" disabled={waiting().length > 0}>
         {m.export_start()}
       </Button>
     </form>
   );
 };
 
-const DoneStep = (props: { count: number; name: string; csv: boolean; onAgain: () => void }) => (
-  <div class={`${panelClass} gap-4`} role="status">
-    <h2 class={panelTitleClass}>{m.export_done_title()}</h2>
-    <p>{m.export_done({ count: props.count, name: props.name })}</p>
-    <p
-      role="note"
-      class="rounded-lg border border-warning bg-warning-surface px-3 py-2 text-[13px] text-warning"
-    >
-      {props.csv ? m.export_done_csv() : m.export_done_keep()}
-    </p>
-    <Button class="w-fit" onClick={() => props.onAgain()}>
-      {m.export_again()}
-    </Button>
-  </div>
-);
-
 export const ExportPage = (props: { deps: ExportPageDeps }) => {
   const [state, setState] = createSignal<State>({ state: "form" });
   const [format, setFormat] = createSignal<ExportFormat>("kennwort-json");
   const [scope, setScope] = createSignal(ALL);
-  const choice = { format, setFormat, scope, setScope };
+  const [withFiles, setWithFiles] = createSignal(true);
+  const choice = { format, setFormat, scope, setScope, withFiles, setWithFiles };
+  const stop = { last: undefined as AbortController | undefined };
+  watchLock(
+    () => props.deps.files?.lock,
+    "export",
+    () => (state().state === "busy" ? { finished: 0, total: 1 } : undefined),
+  );
+  // Left or locked: files on their way end, and no export is saved
+  onCleanup(() => stop.last?.abort());
+  guardLeaving(() => state().state === "busy");
+  const cutText = () => props.deps.files?.lock?.cut("export") && m.export_cut_by_lock();
+  const run = async ({ takeFiles, ...request }: ExportRequest) => {
+    const controller = new AbortController();
+    stop.last = controller;
+    props.deps.files?.lock?.clear();
+    const end = () => controller.abort();
+    setState({ state: "busy" });
+    const outcome = await runExport(props.deps, {
+      ...request,
+      withFiles: takeFiles
+        ? {
+            signal: controller.signal,
+            onProgress: (progress) => setState({ state: "busy", progress, stop: end }),
+          }
+        : undefined,
+    });
+    setState(outcomeState(outcome, request.format === "csv"));
+  };
   return (
     <section aria-labelledby="page-title" class={pageClass()}>
       <h1 id="page-title" class="mb-1 text-[28px] font-semibold md:text-lg">
@@ -228,10 +298,19 @@ export const ExportPage = (props: { deps: ExportPageDeps }) => {
       >
         <p class={introClass}>{m.export_intro()}</p>
         <Switch>
-          <Match when={state().state === "busy"}>
-            <p role="status" class={`${panelClass} text-[13px] text-muted-foreground`}>
-              {m.export_busy()}
-            </p>
+          <Match
+            when={(() => {
+              const s = state();
+              return s.state === "busy" ? s : undefined;
+            })()}
+          >
+            {(busy) => (
+              <BusyStep
+                progress={busy().progress}
+                lockMinutes={props.deps.files?.lock?.minutes()}
+                onStop={busy().stop}
+              />
+            )}
           </Match>
           <Match
             when={(() => {
@@ -241,8 +320,7 @@ export const ExportPage = (props: { deps: ExportPageDeps }) => {
           >
             {(done) => (
               <DoneStep
-                count={done().count}
-                name={done().name}
+                outcome={done().outcome}
                 csv={done().csv}
                 onAgain={() => setState({ state: "form" })}
               />
@@ -255,12 +333,16 @@ export const ExportPage = (props: { deps: ExportPageDeps }) => {
             })()}
           >
             {(form) => (
-              <ExportForm
-                deps={props.deps}
-                choice={choice}
-                onState={setState}
-                error={form().error}
-              />
+              <div class="grid gap-4">
+                {/* Above the form: whoever unlocks again sees the top of the page */}
+                <Alert text={cutText()} />
+                <ExportForm
+                  deps={props.deps}
+                  choice={choice}
+                  onExport={(request) => void run(request)}
+                  error={form().error}
+                />
+              </div>
             )}
           </Match>
         </Switch>

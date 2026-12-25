@@ -13,7 +13,6 @@
 import {
   type Connection,
   type Device,
-  type EntryRecord,
   emptyDevice,
   httpServer,
   idKey,
@@ -22,32 +21,42 @@ import {
   pastExposures,
   pull,
   type Refused,
-  recordOpener,
   type SyncContext,
   type SyncServer,
   sync,
   type Trust,
 } from "@kennwort/core";
 import { createSignal } from "solid-js";
-import type { OpenAccount } from "../session/open-account.ts";
+import { type Writing, writing } from "../session/closing.ts";
 import type { Vault } from "../vaults/vaults.ts";
 import { withPulled, withSynced } from "./device-merge.ts";
+import { entryFiles } from "./entry-files.ts";
 import { entryImport } from "./entry-import.ts";
 import { entryLive } from "./entry-live.ts";
 import { entryMove } from "./entry-move.ts";
 import { entryResave } from "./entry-resave.ts";
 import { entryRotation } from "./entry-rotation.ts";
-import { holdsUnknown, storedIn } from "./entry-shown.ts";
+import {
+  copyServer,
+  createChecks,
+  type EntryCopy,
+  type Session,
+  serversOf,
+} from "./entry-servers.ts";
+import { holdsUnknown, storedIn, unreadyIn } from "./entry-shown.ts";
 import { entryTrash, isExpired, isTrashed } from "./entry-trash.ts";
 import { entryWrites } from "./entry-writes.ts";
+import { lockedSince, ownAccount } from "./locked.ts";
 
-export type ServerFor = (token: string, vaultId: Uint8Array) => SyncServer;
+/** `signal` ends the requests of a write the lock does not wait for any longer */
+export type ServerFor = (token: string, vaultId: Uint8Array, signal?: AbortSignal) => SyncServer;
 
 /** The sync server of the app: same origin, the session's token */
 export const httpServerFor =
   (send: typeof fetch = fetch): ServerFor =>
-  (token, vaultId) => {
-    const connection: Connection = { fetch: send, baseUrl: "", token };
+  (token, vaultId, signal) => {
+    const until: typeof fetch = (input, init) => send(input, { ...init, signal: signal ?? null });
+    const connection: Connection = { fetch: signal ? until : send, baseUrl: "", token };
     return httpServer(connection, vaultId);
   };
 
@@ -57,10 +66,13 @@ export type VaultState = {
   refused: Refused[];
   /** The vault answered this device once, now or in the copy: only then can it be empty (#273) */
   answered: boolean;
+  /** Its server was asked for the first time and the answer is not checked yet (#293) */
+  loading?: boolean;
 };
 /**
  * rotation-due: someone left and the vault key is not rotated yet, so nothing is written (P-11).
- * too-large, versions, storage: the server's limits (#181); the change stays queued
+ * too-large, versions, storage: the server's limits (#181); missing-file: a file the change adds is
+ * not on the server (P-29); the change stays queued
  */
 export type SaveError =
   | "locked"
@@ -97,73 +109,6 @@ export type SyncEntries = (
   | { ok: false; error: SaveError }
 >;
 
-/**
- * What the store uses of an offline copy: the web app's (apps/web/src/offline/local-copy.ts) keeps
- * it in IndexedDB; the extension, which may keep nothing on the disk, passes none
- */
-export type EntryCopy = {
-  records: (vaultIdText: string) => Promise<EntryRecord[]>;
-  /** Whether the vault's server ever answered this copy, be it with no record at all */
-  answered: (vaultIdText: string) => Promise<boolean>;
-  keepRecords: (
-    vaultIdText: string,
-    records: EntryRecord[],
-    check: (record: EntryRecord) => boolean,
-  ) => Promise<unknown>;
-};
-
-/** What the store needs of the open account */
-type Session = Pick<OpenAccount, "opened">;
-
-/**
- * The copy as a server to pull from: the same checks as for the real one, and no writes. It does
- * not answer for a vault it never heard of
- */
-const copyServer = (copy: EntryCopy, vaultIdText: string): SyncServer => ({
-  pull: async () => {
-    if (await copy.answered(vaultIdText)) return copy.records(vaultIdText);
-    throw new Error("the offline copy does not know the vault"); // i18n-ignore: never shown
-  },
-  push: async () => {
-    throw new Error("the offline copy takes no writes"); // i18n-ignore: never shown
-  },
-});
-
-/**
- * The server with the copy behind it: every record it pulls and every record it took is offered to
- * the copy, which keeps it only if it opens under the vault's checked log (P-09)
- */
-const keeping = (server: SyncServer, keep: (records: EntryRecord[]) => void): SyncServer => ({
-  ...(server.versions && { versions: server.versions }),
-  pull: async () => {
-    const records = await server.pull();
-    keep(records);
-    return records;
-  },
-  push: async (record) => {
-    const result = await server.push(record);
-    if (result.ok) keep([record]);
-    return result;
-  },
-});
-
-/** The vault's server for one operation under ctx; offline the token is empty and it fails */
-const serversOf =
-  (serverFor: ServerFor, session: Session, copy: EntryCopy | undefined) =>
-  (vault: Vault, ctx: SyncContext) => {
-    const opened = session.opened();
-    if (!opened) return undefined;
-    const server = serverFor(opened.token, vault.ring.vaultId);
-    if (!copy) return server;
-    const open = recordOpener(ctx.log, ctx.trust);
-    // Under the key of the record's own epoch: one a rotation has not re-encrypted yet stays too
-    const check = (record: EntryRecord) => {
-      const ring = [ctx.ring, ...(ctx.older ?? [])].find((r) => r.epoch === record.epoch);
-      return ring !== undefined && open(record, ring, 0).ok;
-    };
-    return keeping(server, (records) => void copy.keepRecords(vault.idText, records, check));
-  };
-
 const contextOf = (session: Session, vault: Vault, trust: Trust): SyncContext | undefined => {
   const opened = session.opened();
   if (!opened) return undefined;
@@ -195,17 +140,21 @@ const vaultSync = (deps: {
 }) => {
   const { session, serverOf, update } = deps;
   /** The vault's sync context and server as things are now; nothing while locked */
-  const openOf = (state: VaultState) => {
+  const openOf = (state: VaultState, write?: Writing) => {
     const trust = deps.trust();
     const ctx = trust && contextOf(session, state.vault, trust);
-    const server = ctx && serverOf(state.vault, ctx);
+    const server = ctx && serverOf(state.vault, ctx, undefined, write);
     return ctx && server ? { ctx, server } : undefined;
   };
 
   /** Pulls a vault anew into its device as it is now; nothing while locked or without an answer */
   const pullNow = async (state: VaultState) => {
     const open = openOf(state);
-    const pulled = open && (await pull(state.device, open.server, open.ctx).catch(() => undefined));
+    const pulled =
+      open &&
+      (await pull(state.device, open.server, open.ctx, lockedSince(session)).catch(
+        () => undefined,
+      ));
     if (!pulled) return undefined;
     update(state.vault.idText, (s) => ({
       ...s,
@@ -216,16 +165,27 @@ const vaultSync = (deps: {
     return pulled;
   };
 
-  /** Syncs the device a change makes of the vault's state, and keeps what the sync left */
+  /**
+   * Syncs the device a change makes of the vault's state, and keeps what the sync left. A lock
+   * meanwhile leaves it two seconds (closing.ts)
+   */
   const syncDevice: SyncDevice = async (state, change) => {
-    const open = openOf(state);
+    const opened = session.opened();
+    return opened ? writing(opened, (write) => syncWhile(write, state, change)) : "locked";
+  };
+  const syncWhile = async (
+    write: Writing,
+    state: VaultState,
+    change: (device: Device) => Device,
+  ): ReturnType<SyncDevice> => {
+    const open = openOf(state, write);
     if (!open) return "locked";
     const { ctx, server } = open;
     const queued = change(state.device);
     // The very device that is sent: withSynced knows the ops it took by their identity
     update(state.vault.idText, (s) => ({ ...s, device: queued }));
-    const synced = await sync(queued, server, ctx).catch(() => undefined);
-    if (!synced) return "unreachable";
+    const synced = await sync(queued, server, ctx, write.ended).catch(() => undefined);
+    if (!synced) return write.ended() ? "locked" : "unreachable";
     update(state.vault.idText, (s) => ({
       ...s,
       device: withSynced(s.device, queued, synced.device, ctx.now),
@@ -271,12 +231,23 @@ const entrySyncs = (deps: {
   return { syncEntries, syncChange };
 };
 
-export const createEntryStore = (serverFor: ServerFor, session: Session, copy?: EntryCopy) => {
+/** A vault's state as its load begins: what the device knew of it stays until the answer */
+const loadingState = (vault: Vault, before: VaultState | undefined): VaultState => ({
+  vault,
+  device: before?.device ?? emptyDevice(),
+  refused: before?.refused ?? [],
+  answered: before?.answered ?? false,
+  loading: before?.loading ?? true,
+});
+
+export const createEntryStore = (serverFor: ServerFor, onScreen: Session, copy?: EntryCopy) => {
+  const session = ownAccount(onScreen);
   const [states, setStates] = createSignal<VaultState[]>([]);
   let trust: Trust | undefined;
   /** Only the newest load writes: an older one that ends later would bring back old vaults */
   let generation = 0;
-  const serverOf = serversOf(serverFor, session, copy);
+  const checks = createChecks();
+  const serverOf = serversOf(serverFor, session, copy, checks);
   /** Changes one vault's state as it is now, never a copy read before an await */
   // A plain mirror of the signal: Solid 2 hands back the old value until the next flush, and a
   // save or a pull must build on the state as it is right now
@@ -292,22 +263,17 @@ export const createEntryStore = (serverFor: ServerFor, session: Session, copy?: 
   /** Pulls every vault anew; a vault that does not answer keeps what it had */
   const load = async (vaults: Vault[], checkedBy: Trust) => {
     const mine = ++generation;
+    session.hold();
     trust = checkedBy;
     const before = new Map(all.map((s) => [s.vault.idText, s]));
     // Known at once, so a change made while the vaults still pull has a vault to go to
-    write(
-      vaults.map((vault) => ({
-        vault,
-        device: before.get(vault.idText)?.device ?? emptyDevice(),
-        refused: before.get(vault.idText)?.refused ?? [],
-        answered: before.get(vault.idText)?.answered ?? false,
-      })),
-    );
+    write(vaults.map((vault) => loadingState(vault, before.get(vault.idText))));
     await Promise.all(
       vaults.map(async (vault) => {
         if (copy && !before.has(vault.idText))
           await pullFrom(vault, checkedBy, mine, () => copyServer(copy, vault.idText));
-        await pullFrom(vault, checkedBy, mine, (ctx) => serverOf(vault, ctx));
+        await pullFrom(vault, checkedBy, mine, (ctx, pulling) => serverOf(vault, ctx, pulling));
+        if (mine === generation) update(vault.idText, (s) => ({ ...s, loading: false }));
       }),
     );
   };
@@ -317,13 +283,15 @@ export const createEntryStore = (serverFor: ServerFor, session: Session, copy?: 
     vault: Vault,
     checkedBy: Trust,
     mine: number,
-    source: (ctx: SyncContext) => SyncServer | undefined,
+    source: (ctx: SyncContext, pulling: { ended: Promise<void> }) => SyncServer | undefined,
   ) => {
+    const { promise: ended, resolve: end } = Promise.withResolvers<void>();
     const ctx = contextOf(session, vault, checkedBy);
-    const server = ctx && source(ctx);
+    const server = ctx && source(ctx, { ended });
     const start = current(vault.idText)?.device;
     if (!ctx || !server || !start) return;
-    const pulled = await pull(start, server, ctx).catch(() => undefined);
+    const run = (from: SyncServer) => pull(start, from, ctx, lockedSince(session));
+    const pulled = await checks.during(server, run, { ended, end });
     if (!pulled || mine !== generation) return;
     update(vault.idText, (s) => ({
       ...s,
@@ -370,13 +338,15 @@ export const createEntryStore = (serverFor: ServerFor, session: Session, copy?: 
     trashed,
     refresh,
     ...entryWrites(syncChange, current, update),
+    ...entryFiles(syncChange, current, update),
     ...entryImport(syncEntries, current, update),
     ...entryRotation({ current, states, pullNow, syncDevice }),
     ...entryResave({ current, pullNow, syncDevice, serverNow }),
     ...entryLive({ states: () => all, current, pullNow }),
-    ...entryMove({ syncEntries, current, update }),
+    ...entryMove({ syncEntries, current, update, pullNow }),
     entries,
     incomplete,
+    unready: () => unreadyIn(states()),
     refused,
   };
 };

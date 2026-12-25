@@ -24,6 +24,7 @@ import {
   auditPage,
   devicesFor,
   emergencyPage,
+  exportPage,
   importPage,
   membersPage,
   noAccessFor,
@@ -36,8 +37,10 @@ import { type CompanySwitcher, createCompanySwitch } from "./companies/company-s
 import { nameRows } from "./companies/name-rows.tsx";
 import { EmergencyNotice } from "./emergency/emergency-notice.tsx";
 import { createEntryActions } from "./entries/entry-actions.tsx";
+import { inPane } from "./entries/in-pane.ts";
 import { markToChange } from "./entries/to-change.ts";
 import { createToday } from "./entries/today.ts";
+import { createFiles } from "./files/files-wiring.tsx";
 import { Frame } from "./frame/frame.tsx";
 import { createHandover } from "./handover/handover-wiring.tsx";
 import { createLabels } from "./labels/label-wiring.tsx";
@@ -53,7 +56,6 @@ import { OfflineNotice } from "./offline/offline-notice.tsx";
 import { createOfflineView } from "./offline/offline-view.ts";
 import { OidcPage } from "./oidc/oidc-page.tsx";
 import { createOidcName } from "./oidc/sign-in-button.tsx";
-import { ExportPage } from "./parts/parts.ts";
 import { ApplyPolicy } from "./policy/policy-section.tsx";
 import { privacyPage } from "./privacy/privacy-wiring.tsx";
 import { createAccountQueries } from "./queries.ts";
@@ -124,8 +126,9 @@ const OpenedFrame = (props: {
     stored: entries.stored,
     saveImport: entries.saveImport,
   });
+  const files = createFiles(props, { entries, shared: sharing.stored, offline });
   const labels = createLabels();
-  const actions = createEntryActions(entries, store, vaultName, props.nav);
+  const actions = createEntryActions(entries, store, vaultName, props.nav, files.carrier);
   // The links of the invitations made since unlocking: gone with this frame at the lock (P-08)
   const invitationLinks = createInvitationLinks();
   return (
@@ -153,6 +156,7 @@ const OpenedFrame = (props: {
         trash={online(actions.trash)}
         onMoveEntry={online(actions.moveOne())}
         bulk={online(actions.bulk())}
+        files={files.view}
         companies={props.switcher}
         companiesPage={() => (
           <CompaniesPage session={props.session} api={props.api} switcher={props.switcher} />
@@ -162,8 +166,10 @@ const OpenedFrame = (props: {
         noAccess={noAccessFor(props, store, entries.editing)}
         notifications={notifications}
         vaultsPage={vaultsPage(props, { store, exits, entries: allEntries }, handover)}
-        importPage={importPage(props.nav, store, allEntries, () => online(entries.saveImport))}
-        exportPage={() => <ExportPage deps={exporting} />}
+        importPage={importPage(props.nav, store, allEntries, files.transfer, () =>
+          online(entries.saveImport),
+        )}
+        exportPage={exportPage(exporting, files.transfer)}
         canExport={exporting.allowed()}
         auditPage={auditPage(props, store, exporting.allowed)}
         privacyPage={privacyPage(props, store, exporting.allowed)}
@@ -182,20 +188,13 @@ const OpenedFrame = (props: {
       {labels.dialog()}
       {actions.dialogs()}
       <RotationNotice vaults={shownVaults()} />
+      {entries.cutSaveNotice()}
       <EmergencyNotice api={props.api} session={props.session} nav={props.nav} />
       {notifications.live(entries.pullVault)}
       {props.autofill?.({ entries: allEntries, onSave: inPane(props.nav, entries.startNewLogin) })}
     </QueryClientProvider>
   );
 };
-
-/** Opens the editor where it lives, in the entry pane, from any page (the mobile autofill) */
-const inPane =
-  <T,>(nav: Navigation, open: (value: T) => void) =>
-  (value: T) => {
-    open(value);
-    if (nav.route().page !== "entries") nav.go("/entries");
-  };
 
 /** The fragment meant for a page, empty for any other */
 const hashFor = (shown: TakenFragment, page: TakenFragment["page"]) =>

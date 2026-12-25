@@ -109,6 +109,15 @@
   "kit_recovery_key_for": "Damit kommst du wieder an dein Konto, wenn du deine Passphrase vergessen hast.",
   "kit_saved": "Ich habe das Notfall-Blatt sicher aufbewahrt.",
   "kit_continue": "Weiter",
+  "kit_locked_title": "Kennwort ist gesperrt",
+  "kit_locked_text": "Das Notfall-Blatt wird nach dem Sperren nicht mehr gezeigt. Hast du es noch nicht gesichert, entsperre Kennwort mit deiner Passphrase und hol dir unter Einstellungen → Schlüssel erneuern ein neues. Bist du nicht selbst Inhaber oder Admin, muss danach einer deine neuen Schlüssel bestätigen.",
+  "kit_locked_joined": "Das Notfall-Blatt wird nach dem Sperren nicht mehr gezeigt. Hast du es noch nicht gesichert, entsperre Kennwort mit deiner Passphrase. Sobald du in der Firma bestätigt bist, bekommst du unter Einstellungen → Schlüssel erneuern ein neues; danach muss ein Inhaber oder Admin deine neuen Schlüssel bestätigen.",
+  "kit_locked_forgotten": "Das Notfall-Blatt wird nach dem Sperren nicht mehr gezeigt, und dieses Gerät konnte sich dein Konto nicht merken. Zum Entsperren brauchst du die Konto-ID und den Geräteschlüssel vom gesicherten Blatt.",
+  "kit_not_remembered": "Dieses Gerät konnte sich dein Konto nicht merken. Sichere das Blatt jetzt, bevor Kennwort sich sperrt: Danach kommst du nur mit dem Blatt wieder an dein Konto.",
+  "kit_cut_by_lock": "Kennwort hat sich gesperrt, bevor du hier fertig warst. Hast du dein neues Notfall-Blatt nicht gesichert, erneuere die Schlüssel noch einmal. Bist du nicht selbst Inhaber oder Admin, muss danach einer deine neuen Schlüssel bestätigen.",
+  "save_cut_by_lock": "Kennwort hat sich gesperrt, während du gespeichert hast. Vielleicht ist die Änderung nicht angekommen: Sieh im Eintrag nach.",
+  "notice_understood": "Verstanden",
+  "renew_unconfirmed": "Du bist in der Firma noch nicht bestätigt. Erst danach kannst du deine Schlüssel erneuern, sonst könnte dich niemand mehr bestätigen.",
   "unlock_title": "Kennwort ist gesperrt",
   "unlock_submit": "Entsperren",
   "unlock_secret_key": "Geräteschlüssel (Secret Key)",
@@ -840,8 +849,8 @@
   "export_scope": "Was exportieren",
   "export_scope_all": "Alle Tresore",
   "export_format": "Format",
-  "export_format_json": "Verschlüsseltes JSON (empfohlen)",
-  "export_format_json_hint": "Für Kennwort, mit allem: Felder, Verlauf, Tags, Favoriten, Einmalcodes und Passkeys. Geschützt mit einer Passphrase.",
+  "export_format_json": "Kennwort-Export (verschlüsselt, empfohlen)",
+  "export_format_json_hint": "Für Kennwort, mit allem: Felder, Verlauf, Tags, Favoriten, Einmalcodes, Passkeys und auf Wunsch Dateien. Geschützt mit einer Passphrase.",
   "export_format_kdbx": "KeePass (KDBX 4)",
   "export_format_kdbx_hint": "Für KeePass, KeePassXC und alle, die KDBX lesen. Geschützt mit einem Passwort; Favoriten und Passkeys bleiben draußen.",
   "export_format_csv": "CSV im Bitwarden-Format (unverschlüsselt)",
@@ -874,6 +883,7 @@
   "export_csv_confirm_missing": "Bestätige zuerst, dass du eine unverschlüsselte Datei willst.",
   "export_audit_hint": "Jeder Export kommt mit deinem Namen, dem Umfang und dem Format ins Protokoll, bevor die Datei entsteht.",
   "export_start": "Exportieren",
+  "export_waiting": "Noch nicht vollständig geladen: {vaults}. Der Export wartet darauf, damit nichts fehlt. Bleibt das so, prüfe die Verbindung oder exportiere die anderen Tresore einzeln.",
   "export_busy": "Export wird ins Protokoll eingetragen und die Datei erstellt – das kann einige Sekunden dauern …",
   "export_error_empty": "In diesem Umfang gibt es keinen Tresor, den dieses Gerät öffnen kann.",
   "export_error_refused": "Der Server hat den Export nicht ins Protokoll eingetragen. Ohne Eintrag gibt es keinen Export – prüfe die Verbindung und versuche es noch einmal.",
@@ -888,11 +898,21 @@
       }
     }
   ],
+  "export_files_left": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "1 angehängte Datei kommt nicht mit. Lade sie im Eintrag einzeln herunter, wenn du sie brauchst.",
+        "n=*": "{count} angehängte Dateien kommen nicht mit. Lade sie in den Einträgen einzeln herunter, wenn du sie brauchst."
+      }
+    }
+  ],
   "export_done_keep": "Bewahre die Datei und ihre Passphrase getrennt und sicher auf.",
   "export_done_csv": "Lösche die CSV-Datei, sobald der andere Passwortmanager sie gelesen hat – auch aus Downloads und Papierkorb.",
   "export_again": "Noch einen Export",
-  "import_howto_kennwort_json": "Wähle die Datei, die Kennwort unter „Einstellungen“ → „Exportieren“ als verschlüsseltes JSON geschrieben hat, und gib ihre Passphrase ein.",
-  "import_kennwort_file": "Exportdatei (.json) wählen",
+  "import_howto_kennwort_json": "Wähle die Datei, die Kennwort unter „Einstellungen“ → „Exportieren“ verschlüsselt geschrieben hat, und gib ihre Passphrase ein. Angehängte Dateien kommen mit, wenn sie im Export sind.",
+  "import_kennwort_file": "Exportdatei (.json oder .kennwort) wählen",
   "import_kennwort_passphrase": "Passphrase des Exports",
   "import_kennwort_open": "Export öffnen",
   "import_kennwort_opening": "Export wird entschlüsselt …",
@@ -1315,6 +1335,7 @@
   "privacy_stored_account": "Dein Konto: eine zufällige ID, deine Firma und ihr Name, deine Rolle und wann es angelegt wurde",
   "privacy_stored_keys": "Deine öffentlichen Schlüssel und dein Zertifikat mit deinem Namen; deine privaten Schlüssel und dein Kontozustand nur verschlüsselt",
   "privacy_stored_vaults": "Tresore und Einträge nur verschlüsselt, dazu die signierten Mitgliedschafts-Logs",
+  "privacy_stored_files": "Dateien, die an Einträge angehängt sind, nur verschlüsselt, dazu ihre IDs mit Tresor und Eintrag, ihre aufgerundete Größe, wer sie wann hochgeladen hat, wann ein Eintrag sie zuerst nannte und wann sie entfernt wurden",
   "privacy_stored_devices": "Deine Geräte und Sitzungen (Name, Browser, IP-Adresse, Zeiten), die IDs der Geräte, von denen du dich je angemeldet hast, Passkeys und Push-Adressen",
   "privacy_stored_notifications": "Mitteilungen an dich, mit IDs, nie mit Namen",
   "privacy_stored_audit": "Das Protokoll der Firma: wer wann was getan hat, mit Konto-IDs",
@@ -1480,7 +1501,7 @@
   "move_target": "Ziel-Tresor",
   "move_confirm": "Verschieben",
   "move_quoted": "„{title}“",
-  "move_not_deleted": "Im Ziel-Tresor, aber im alten Tresor nicht gelöscht: {titles}. Diese Einträge stehen jetzt in beiden Tresoren; lösche sie im alten Tresor, wenn du sie dort nicht mehr brauchst.",
+  "move_not_deleted": "Im Ziel-Tresor, aber im alten Tresor nicht gelöscht: {titles}. Diese Einträge stehen jetzt in beiden Tresoren; lösche sie im alten Tresor, wenn du sie dort nicht mehr brauchst. Vergleiche sie vorher: Jemand kann sie währenddessen dort geändert haben.",
   "move_not_moved": "Nicht verschoben: {titles}. Sie stehen weiter in ihrem Tresor; versuch es noch einmal.",
   "move_gone": "Im Ziel-Tresor, aber im alten Tresor nicht mehr da: {titles}. Vielleicht wurden diese Einträge auf einem anderen Gerät oder von jemand anderem gelöscht oder verschoben. Die Kopie im Ziel-Tresor bleibt, sie könnte die einzige sein: Sieh nach, ob du sie brauchst oder ob sie doppelt ist.",
   "move_error_unreachable": "Der Server ist nicht erreichbar. Im alten Tresor wurde nichts gelöscht.",
@@ -1775,5 +1796,164 @@
   "audit_accept_scope": "Das gilt für dein Konto auf allen Geräten. Andere Konten entscheiden selbst.",
   "audit_accept_failed": "Der neue Stand ließ sich nicht speichern. Prüfe die Verbindung und versuche es noch einmal.",
   "audit_accept_changed": "Ein anderes Gerät deines Kontos hat inzwischen einen anderen Stand gespeichert. Lies noch einmal, was oben steht, bevor du annimmst.",
-  "audit_unchecked_help": "Das kommt vor, wenn ein Konto oder seine neuen Schlüssel noch nicht bestätigt sind oder jemand sie zweimal erneuert hat, bevor sie bestätigt waren. Es kann aber auch eine Fälschung sein: Frag die Person, ob sie das war."
+  "audit_unchecked_help": "Das kommt vor, wenn ein Konto oder seine neuen Schlüssel noch nicht bestätigt sind oder jemand sie zweimal erneuert hat, bevor sie bestätigt waren. Es kann aber auch eine Fälschung sein: Frag die Person, ob sie das war.",
+  "limit_missing_file": "Eine angehängte Datei liegt nicht vollständig auf dem Server. Die Änderung ist nicht gespeichert. Lade die Datei noch einmal hoch.",
+  "file_unnamed": "Datei ohne Namen",
+  "file_title": "Dateien",
+  "file_add": "Datei hinzufügen",
+  "file_drop": "Dateien hier ablegen",
+  "file_limit": "Bis 25 MiB je Datei. Kennwort verschlüsselt sie auf diesem Gerät.",
+  "file_offline": "Dateien brauchen die Verbindung zum Server: Offline lassen sie sich weder öffnen noch anhängen.",
+  "file_waiting": "wartet",
+  "file_sealing": "wird verschlüsselt",
+  "file_uploading": "wird hochgeladen, {percent} %",
+  "file_saving": "wird im Eintrag gespeichert",
+  "file_loading": "wird geladen, {percent} %",
+  "file_checking": "wird geprüft und entschlüsselt",
+  "file_cancel": "{name} abbrechen",
+  "file_cancel_short": "Abbrechen",
+  "file_retry": "{name} noch einmal versuchen",
+  "file_retry_short": "Noch einmal versuchen",
+  "file_dismiss": "{name} nicht hochladen",
+  "file_dismiss_short": "Nicht hochladen",
+  "file_view": "{name} ansehen",
+  "file_view_short": "Ansehen",
+  "file_download": "{name} herunterladen",
+  "file_download_short": "Herunterladen",
+  "file_remove": "{name} löschen",
+  "file_remove_short": "Löschen",
+  "file_added": "{name} ist angehängt.",
+  "file_removed": "{name} ist gelöscht.",
+  "file_remove_title": "Datei löschen?",
+  "file_remove_text": "„{name}“ verschwindet aus dem Eintrag, auf allen Geräten und für alle im Tresor. Der Server löscht die Datei 30 Tage später endgültig.",
+  "file_remove_confirm": "Löschen",
+  "file_error_too_large": "Die Datei ist größer als 25 MiB. So große Dateien nimmt Kennwort nicht an.",
+  "file_error_server_size": "Die Datei ist größer, als euer Server erlaubt. Frag, wer ihn betreibt.",
+  "file_error_storage": "Der Speicher eurer Firma für Dateien ist voll. Lösche Dateien, die ihr nicht mehr braucht, oder frag, wer euren Server betreibt.",
+  "file_error_open_uploads": "Zu viele Dateien sind angefangen und nicht fertig hochgeladen. Warte, bis andere fertig sind; Angefangenes räumt der Server nach einem Tag weg.",
+  "file_error_unreachable": "Der Server antwortet nicht. Prüfe die Verbindung und versuche es noch einmal.",
+  "file_error_unreadable": "Die Datei auf deinem Gerät lässt sich nicht lesen. Wähle sie noch einmal aus.",
+  "file_error_worker": "Der Teil der App für Dateien ließ sich nicht laden. Lade die Seite neu.",
+  "file_error_not_saved": "Der Eintrag ließ sich nicht speichern. Die Datei ist nicht angehängt.",
+  "file_error_read_only": "In diesem Tresor darfst du nur noch lesen. Es ist nichts geändert.",
+  "file_error_rotation_due": "Für diesen Tresor steht ein neuer Schlüssel an. Bis dahin lässt sich nichts ändern.",
+  "file_error_missing": "Der Server hat diese Datei nicht. Frag, wer sie angehängt hat, ob es sie noch gibt.",
+  "file_error_tampered": "Diese Datei hat die Prüfung nicht bestanden: Sie ist beschädigt oder verändert. Kennwort öffnet sie nicht.",
+  "file_unreadable_newer": "Mit einer neueren Version von Kennwort angehängt. Aktualisiere die App, um sie zu öffnen.",
+  "file_unreadable_damaged": "Die Angaben zu dieser Datei im Eintrag sind beschädigt. Sie lässt sich nicht öffnen.",
+  "file_preview_none": "Für diese Datei gibt es keine Vorschau: Ihr Inhalt ist kein Bild und kein reiner Text, den Kennwort anzeigt. Lade sie herunter, wenn du ihr vertraust.",
+  "file_preview_none_app": "Für diese Datei gibt es keine Vorschau: Ihr Inhalt ist kein Bild und kein reiner Text, den Kennwort anzeigt.",
+  "file_app_no_save": "Speichern geht im Browser: In der App zeigt Kennwort Bilder und Texte nur an.",
+  "file_emergency": "Über den Notfallzugriff nicht erreichbar: Er öffnet Einträge, keine Dateien.",
+  "file_editor_hint": "Dateien hängst du nach dem Speichern im Eintrag selbst an.",
+  "move_files_unreachable": "Nicht verschoben, weil der Server nicht geantwortet hat: {titles}. Das Verschieben hat im alten Tresor nichts gelöscht; versuch es noch einmal.",
+  "move_files_no_room": "Nicht verschoben, weil auf dem Server gerade kein Platz für die Dateien ist: {titles}. Beim Verschieben liegt jede Datei kurz doppelt dort. Lösche Dateien, die ihr nicht mehr braucht, oder frag, wer euren Server betreibt.",
+  "move_files_unreadable": "Nicht verschoben, weil sich eine angehängte Datei nicht öffnen lässt: {titles}. Öffne die Dateien im Eintrag einzeln, dann siehst du, welche es ist. Lösche sie dort, wenn sie verloren ist.",
+  "move_files_changed": "Nicht verschoben, weil jemand den Eintrag währenddessen geändert hat: {titles}. Versuch es noch einmal.",
+  "move_files_gone": "Ohne alle ihre Dateien verschoben: {titles}. Die übrigen Dateien ließen sich nicht mehr mitnehmen, weil der alte Eintrag inzwischen gelöscht war.",
+  "move_files_last": "Vielleicht nirgends mehr gespeichert: {titles}. Im alten Tresor gibt es diese Einträge nicht mehr, und der Ziel-Tresor hat sie nicht bestätigt. Versuch es noch einmal, solange dieser Dialog offen ist; schließt du ihn, kann ihr Inhalt verloren sein.",
+  "move_again": "Noch einmal versuchen",
+  "move_close_anyway": "Trotzdem schließen",
+  "move_files_target_changed": "Nicht verschoben, weil jemand den neuen Eintrag im Ziel-Tresor währenddessen geändert, wiederhergestellt oder gelöscht hat: {titles}. Das Verschieben hat im alten Tresor nichts gelöscht.",
+  "move_copy_trash": "Schau in den Papierkorb von „{vault}“: Dort kann eine unvollständige Kopie von {titles} liegen, ohne Passwörter und ohne Dateien, die sich öffnen lassen. Lösche sie dort endgültig.",
+  "move_copy_vault": "Schau in den Tresor „{vault}“ und in seinen Papierkorb: Dort kann eine Kopie von {titles} sein. Vergleiche sie mit dem Eintrag im alten Tresor, bevor du eins von beiden löschst.",
+  "move_stopping": "Wird abgebrochen. Was schon im Ziel-Tresor liegt, wird dort gelöscht.",
+  "move_file_progress": "„{name}“ wird mitgenommen: geöffnet, neu verschlüsselt und hochgeladen. Lass Kennwort so lange offen.",
+  "handover_files": "Angehängte Dateien gehen nicht mit: Lade sie herunter und gib sie selbst weiter.",
+  "file_preview_image": "Bild {name}",
+  "file_earlier": "Frühere Dateien",
+  "file_removed_at": "gelöscht am {date}, bis {until} noch zu öffnen",
+  "file_to_change": "zum Ändern: ersetzen oder abhaken",
+  "file_tick_off": "{name} abhaken: bleibt, wie sie ist",
+  "file_tick_off_short": "Abhaken",
+  "file_ticked_off": "{name} ist abgehakt.",
+  "export_with_files": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "{count} angehängte Datei mitnehmen ({size})",
+        "n=*": "{count} angehängte Dateien mitnehmen ({size})"
+      }
+    }
+  ],
+  "export_with_files_hint": "Kennwort lädt sie dafür vom Server; bei vielen Dateien dauert das. Der Export heißt dann .kennwort statt .json.",
+  "export_files_too_many": "Das ist zu viel für einen Export: Mehr als 1 GiB oder 10.000 Dateien gehen nicht auf einmal. Exportiere die Tresore einzeln oder ohne Dateien.",
+  "export_files_progress": "Datei {number} von {of}: {name}",
+  "export_files_stay": "Lass diese Seite offen, bis der Export fertig ist.",
+  "export_cancel": "Abbrechen",
+  "export_error_stopped": "Export abgebrochen. Es ist keine Datei entstanden.",
+  "export_error_unreachable": "Der Server hat „{file}“ nicht geliefert. Es ist keine Datei entstanden. Prüfe die Verbindung und versuche es noch einmal.",
+  "export_error_no_space": "Dein Browser hat nicht genug Platz für diesen Export. Exportiere die Tresore einzeln, ohne Dateien oder an einem Computer.",
+  "export_files_missing": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "Eine Datei fehlt im Export:",
+        "n=*": "{count} Dateien fehlen im Export:"
+      }
+    }
+  ],
+  "files_missing_item": "{name} ({entry})",
+  "import_files_found": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "{count} angehängte Datei kommt mit ({size}).",
+        "n=*": "{count} angehängte Dateien kommen mit ({size})."
+      }
+    }
+  ],
+  "import_files_not_in_file": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "{count} angehängte Datei fehlt in diesem Export. Ihr Eintrag kommt ohne sie an.",
+        "n=*": "{count} angehängte Dateien fehlen in diesem Export. Ihre Einträge kommen ohne sie an."
+      }
+    }
+  ],
+  "import_files_progress": "„{name}“ wird verschlüsselt und hochgeladen. Lass diese Seite offen.",
+  "import_files_missing": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "Eine Datei fehlt jetzt in ihrem Eintrag:",
+        "n=*": "{count} Dateien fehlen jetzt in ihren Einträgen:"
+      }
+    }
+  ],
+  "import_file_not_in_export": "Nicht im Export enthalten.",
+  "import_file_not_saved": "Hochgeladen, aber nicht im Eintrag gespeichert.",
+  "import_stopped": "Du hast den Import abgebrochen. Wenn du die Datei noch einmal importierst, sind schon gespeicherte Einträge als doppelt markiert.",
+  "import_file_stopped": "Abgebrochen, bevor diese Datei an der Reihe war.",
+  "import_file_unreadable": "Die Exportdatei ließ sich an dieser Stelle nicht mehr lesen.",
+  "import_vendor_kennwort": "Kennwort-Export",
+  "export_lock_hint": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "Nach einer Minute ohne Eingabe sperrt sich Kennwort; der Export bricht dann ab.",
+        "n=*": "Nach {count} Minuten ohne Eingabe sperrt sich Kennwort; der Export bricht dann ab."
+      }
+    }
+  ],
+  "import_lock_hint": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "Nach einer Minute ohne Eingabe sperrt sich Kennwort; der Import bricht dann ab.",
+        "n=*": "Nach {count} Minuten ohne Eingabe sperrt sich Kennwort; der Import bricht dann ab."
+      }
+    }
+  ],
+  "export_cut_by_lock": "Kennwort hat sich gesperrt und den Export abgebrochen. Es ist keine Datei entstanden.",
+  "import_cut_by_lock": "Kennwort hat sich während des Imports gesperrt und ihn abgebrochen. Fertig: {finished} von {total}. Bei weiteren Einträgen können Dateien fehlen. Importierst du die Datei noch einmal, sind vorhandene Einträge als doppelt markiert; fehlen einem Dateien, lösche ihn vorher.",
+  "import_files_part": "Dieser Eintrag ist gespeichert, aber nicht mit allen Dateien. Ein neuer Import überspringt ihn als doppelt. Willst du alle Dateien, lösche ihn und importiere die Datei noch einmal."
 }
