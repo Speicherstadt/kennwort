@@ -37,8 +37,9 @@ those; **All**, or another tap on the same number, brings back the whole list. T
 **Show more** the next ones. As long as the [breach check](#prufung-gegen-datenlecks) is off or has not
 worked, the number for data breaches says “not checked” – not zero.
 
-If a vault could not be loaded, or your device refused an entry in it because its signature is not right,
-the page says so: what there is to change there is missing from the list.
+If a vault could not be loaded, or your device could not verify an entry in it and refused it, the page
+says so: what there is to change there is missing from the list. Your device does not keep what it refused, so
+without a connection this notice about a refused entry can be missing.
 Without a connection, a vault counts as loaded if this device has loaded it before.
 
 A tap on a row opens the entry. The page never shows a password.
