@@ -153,7 +153,8 @@ describe("kennwort run against the real server", { timeout: 120_000 }, () => {
     ]);
     expect(ran.code).toBe(0);
     expect(ran.transcript).toContain("typed Heizung");
-    expect(ran.transcript).toMatch(/ icanon .* echo /s);
+    // On, so without a dash before it; a terminal without a width gets one setting per line
+    expect(ran.transcript).toMatch(/\sicanon\s.*\secho\s/s);
     expect(ran.transcript).not.toContain(JONAS_PASSPHRASE);
   });
 
