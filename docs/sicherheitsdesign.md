@@ -892,7 +892,8 @@ log and audit entry) and `packages/core/src/auth/sign-in.ts` (the device's side)
   until AK is open or the attempt has failed, then they are overwritten. If the server names another salt or
   account with the ciphertexts than at the sign-in, the client derives them anew.
 - **Locking:** After idle time, the client deletes all keys from memory; the web app after ten minutes without
-  a keystroke or click, and it overwrites AK.
+  a keystroke or click, and it overwrites AK. Ten minutes are the default; the company policy (F-07) can set
+  1 to 60 minutes instead.
 - **After locking, nothing more is sealed with AK.** Steps that need AK after waiting for the server or the
   authenticator (account state, key block after a change of the root, passkey, deposit for company recovery,
   new vault) check whether it has been overwritten, and then abort without uploading anything. In addition,
@@ -2784,8 +2785,10 @@ same table (`packages/core/src/headers/security-headers.ts`).
   (`KENNWORT_WEB_ROOT=<path to apps/web/dist>`), on every file of the build and every page of the app (every
   path without a file extension, such as `/entries/…` or `/s/<id>`, gets `index.html`). Its own answers
   (`/api`, `/auth`, `/health`, errors and redirects too) get the same headers, but the policy
-  `default-src 'none'; frame-ancestors 'none'; sandbox`: opened as a page, nothing runs in them. `/assets/…`
-  (named by content) may stay in the cache for a year, everything else, including `sw.js`, `release.json` and
+  `default-src 'none'; frame-ancestors 'none'; sandbox`: opened as a page, nothing runs in them. The same holds
+  for `/operator`, which exists only if `KENNWORT_OPERATOR_TOKEN` is set
+  ([Operator status](verwaltung.md#betreiber-auskunft)); otherwise it answers 404. `/assets/…` (named by
+  content) may stay in the cache for a year, everything else, including `sw.js`, `release.json` and
   `release.sig`, only with `no-cache`.
 - **The service worker** sets them on every answer from its caches, which hold only the checked bytes, not the
   network's headers. The headers are thus part of `sw.js`, not of the release manifest. It does not set HSTS,
@@ -2886,8 +2889,9 @@ Everything that `bun run build` builds is compared:
 | Output | Reproducible |
 | --- | --- |
 | `apps/web/dist` with `release.json`, `release.sig` and `sw.js` | yes |
-| `apps/extension/dist/chrome`, `firefox`, `safari` | yes (the build makes no ZIP files; packaging for the stores is done by hand) |
+| `apps/extension/dist/chrome`, `firefox`, `safari` | yes; the build makes no ZIP files, `release.yml` packs one per browser from these folders for the release, and the comparison does not cover the ZIP files |
 | `apps/server/dist/kennwort-server` (`bun build --compile`) | yes, with the same Bun version and platform; the binary contains Bun's runtime |
+| `apps/cli/dist/kennwort` (`bun build --compile`) | yes, under the same conditions |
 
 What else could vary is ruled out: the sequence number comes from the history instead of the clock; Ed25519
 signs without randomness (RFC 8032), so the same manifest and key give the same `release.sig`; `release.json`
@@ -2990,11 +2994,17 @@ changed password:
   event) and `requestSubmit()` of a script capture nothing, not even directly after a click elsewhere (such as
   on a cookie banner) or on a label that the page ties to the form's button. Only shown fields in an allowed
   frame are read.
-- **Where the login is:** The content script hands username and password to the service worker at once and
-  keeps nothing; the password never enters the page's DOM. The service worker holds the login only in memory,
-  in no storage area, per tab the newest one. It offers it once to the topmost frame of the tab that asks for
-  it within 30 seconds, and gives it once to the bar whose nonce this frame confirms; after that and after one
-  minute at the latest it no longer has it, likewise if the browser terminates it.
+- **Where the login is:** The content script hands username and password to the service worker at once; the
+  password never enters the page's DOM. The service worker holds the login only in memory, in no
+  storage area, per tab the newest one. It offers it once to the topmost frame of the tab that asks for it within
+  30 seconds, and gives it once to the bar whose nonce this frame confirms; after that and after one minute at
+  the latest it no longer has it, likewise if the browser terminates it.
+- **Limit: the content script keeps the login for up to ten seconds.** Once the service worker has accepted
+  it, the content script holds username and password in its own memory, in no storage area, to recognize the
+  same login submitted twice and to notice the end of the sign-in. It drops them earlier when the password
+  field is gone or hidden (checked every 250 ms), when the page is left or when another login is captured.
+  Until then, whoever can read the memory of the page's process finds the password there
+  (`apps/extension/src/content/save-watch.ts`).
 - **The bar** is a page of the extension, embedded like the menu, with its own nonce. It opens invisibly,
   opens the account that the popup unlocked (without postponing the lock time), compares with the entries for
   the exact host and appears only if there is something to offer. Decrypted entries thus exist only in pages
