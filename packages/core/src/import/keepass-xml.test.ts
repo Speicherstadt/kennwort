@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { parseKeePassXml } from "./keepass-xml.ts";
@@ -188,6 +189,19 @@ describe("KeePass XML (K-502)", () => {
   });
 
   // #195: KeePassXC's KdbxXmlWriter::writeBinaries: Base64 under Meta, packed with gzip or not
+  // Review of #195: checking its Base64 overflowed the stack from about 3 MiB on
+  it("brings a file as large as the apps attach", async () => {
+    const bytes = new Uint8Array(randomBytes(25 * 1024 * 1024));
+    const xml = `<KeePassFile><Meta><Binaries><Binary ID="0">${Buffer.from(bytes).toString("base64")}</Binary></Binaries></Meta>
+      <Root><Group><Entry><Binary><Key>a</Key><Value Ref="0"/></Binary></Entry></Group></Root></KeePassFile>`;
+    const result = parseKeePassXml(xml);
+    const file = result.ok ? result.value[0]?.content.fields[0] : undefined;
+    if (!result.ok || !file) throw new Error("no file");
+    expect(result.files?.find(file)).toEqual({ ok: true, value: bytes.length });
+    const read = (await result.files?.read(file)) ?? new Uint8Array();
+    expect(Buffer.compare(read, bytes)).toBe(0);
+  }, 60_000);
+
   it("brings the files under Meta/Binaries, packed or not, to the entries that name them", async () => {
     const base64 = (data: string | Uint8Array) => Buffer.from(data).toString("base64");
     const packed = (text: string) => new Uint8Array(gzipSync(text));
@@ -215,6 +229,10 @@ describe("KeePass XML (K-502)", () => {
       ${file("5", "f")}${file("6", "g")}${file("7", "h")}
       <Binary><Key>i</Key><Value>${base64("inline")}</Value></Binary>
       <Binary><Key>j</Key></Binary>
+      <Binary><Key>k</Key><Value Compressed="True">${base64(packed("gepackt"))}</Value></Binary>
+      <Binary><Key>l</Key><Value/></Binary>
+      <Binary><Key>m</Key><Value Protected="True">${base64("x")}</Value></Binary>
+      <Binary><Key>n</Key><Value ProtectInMemory="True">${base64("x")}</Value></Binary>
       <History><Entry>${file("1", "alt.txt")}</Entry></History>
     </Entry></Group></Root></KeePassFile>`;
     const result = parseKeePassXml(xml);
@@ -227,8 +245,12 @@ describe("KeePass XML (K-502)", () => {
       ["f", undefined],
       ["g", "(too-large)"],
       ["h", "(not-in-export)"],
-      ["i", "(not-in-export)"],
+      ["i", "inline"],
       ["j", "(not-in-export)"],
+      ["k", "gepackt"],
+      ["l", ""],
+      ["m", undefined],
+      ["n", undefined],
     ]);
     // Whoever takes a file overwrites it; the next entry with the same file gets it whole
     const ports = result.ok && result.value[0]?.content.fields.find(({ name }) => name === "b.txt");

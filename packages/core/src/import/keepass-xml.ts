@@ -15,13 +15,13 @@
  */
 
 import { EXPIRES_FIELD, isDay, utcDayOf } from "../expiry.ts";
-import { err, ok, type Result } from "../result.ts";
+import { err } from "../result.ts";
 import { fromBase64 } from "./base64.ts";
 import { custom, type DraftField, known, login } from "./entry.ts";
 import { type FoundFile, fileField, withFiles } from "./files.ts";
 import { gunzip } from "./gunzip.ts";
 import { decodeText } from "./text.ts";
-import type { ImportedEntry, Parser } from "./types.ts";
+import type { ImportedEntry, ImportResult, Parser } from "./types.ts";
 import { child, children, childText, parseXml, type XmlElement } from "./xml.ts";
 
 const STANDARD = new Set(["Title", "UserName", "Password", "URL", "Notes"]);
@@ -86,56 +86,6 @@ const historyOf = (entry: XmlElement, current: string) =>
     }))
     .filter((old) => old.value !== "" && old.value !== current);
 
-/** The files of the entry, by the number of their binary (KdbxXmlReader::parseEntryBinary) */
-const filesOf = (entry: XmlElement): DraftField[] =>
-  children(entry, "Binary").map((file) =>
-    fileField(child(file, "Value")?.attributes.get("Ref"), childText(file, "Key")),
-  );
-
-const entryOf = (entry: XmlElement, folder: string): ImportedEntry => {
-  const strings = stringsOf(entry);
-  const value = (key: string) => stringValue(strings, key);
-  const own: DraftField[] = strings
-    .filter(({ key }) => !STANDARD.has(key) && !TOTP_KEYS.has(key) && !isExtraUrl(key))
-    .map(({ key, value: v, secret }) => custom(key, v, secret ? "secret" : "text"));
-  return login({
-    title: value("Title"),
-    username: value("UserName"),
-    password: value("Password"),
-    urls: [value("URL"), ...strings.filter((s) => isExtraUrl(s.key)).map((s) => s.value)],
-    totp: strings.find((s) => TOTP_KEYS.has(s.key))?.value,
-    fields: [...own, ...expiryOf(entry), ...filesOf(entry)],
-    notes: value("Notes"),
-    tags: childText(entry, "Tags").split(/[;,]/),
-    folders: [folder],
-    history: historyOf(entry, value("Password")),
-  });
-};
-
-/** Every entry below the root group with its path, without recursion and without the bin */
-const walk = (root: XmlElement, recycleBin: string): ImportedEntry[] => {
-  const entries: ImportedEntry[] = [];
-  // The path as a string: copying a list per level would be quadratic in deeply nested files
-  const pending: { group: XmlElement; path: string }[] = [{ group: root, path: "" }];
-  for (let next = pending.pop(); next; next = pending.pop()) {
-    const { group, path } = next;
-    if (recycleBin !== "" && childText(group, "UUID") === recycleBin) continue;
-    for (const entry of children(group, "Entry")) entries.push(entryOf(entry, path));
-    for (const sub of children(group, "Group").reverse()) {
-      const name = childText(sub, "Name");
-      pending.push({ group: sub, path: path === "" ? name : `${path}/${name}` });
-    }
-  }
-  return entries;
-};
-
-/** The entries of a parsed `KeePassFile`, the XML export's or a KDBX database's (kdbx.ts) */
-export const keePassEntries = (file: XmlElement): Result<ImportedEntry[], "wrong-format"> => {
-  const root = child(child(file, "Root"), "Group");
-  if (file.name !== "KeePassFile" || !root) return err("wrong-format");
-  return ok(walk(root, childText(child(file, "Meta"), "RecycleBinUUID")));
-};
-
 const UNREADABLE: FoundFile = { size: 0, read: async () => undefined };
 
 /** One of the files: Base64, packed with gzip where it says so, whose last four bytes are its size
@@ -156,6 +106,86 @@ const binaryOf = (node: XmlElement): FoundFile => {
   };
 };
 
+/**
+ * The files of the entry (KdbxXmlReader::parseEntryBinary): each names one of the database's binaries
+ * by its number, or holds it itself, which goes into `inline`. One that was hidden by the inner
+ * stream of a database is text by now (kdbx-xml.ts), no file; KDBX 4 writes none like that.
+ */
+const filesOf = (entry: XmlElement, inline: Map<string, FoundFile>): DraftField[] =>
+  children(entry, "Binary").map((file) => {
+    const value = child(file, "Value");
+    const ref = value?.attributes.get("Ref");
+    const name = childText(file, "Key");
+    if (!value || ref !== undefined) return fileField(ref, name);
+    const key = `inline ${inline.size}`;
+    const hidden = ["Protected", "ProtectInMemory"].some((mark) =>
+      TRUE.test(String(value.attributes.get(mark))),
+    );
+    inline.set(key, hidden ? UNREADABLE : binaryOf(value));
+    return fileField(key, name);
+  });
+
+const entryOf = (
+  entry: XmlElement,
+  folder: string,
+  inline: Map<string, FoundFile>,
+): ImportedEntry => {
+  const strings = stringsOf(entry);
+  const value = (key: string) => stringValue(strings, key);
+  const own: DraftField[] = strings
+    .filter(({ key }) => !STANDARD.has(key) && !TOTP_KEYS.has(key) && !isExtraUrl(key))
+    .map(({ key, value: v, secret }) => custom(key, v, secret ? "secret" : "text"));
+  return login({
+    title: value("Title"),
+    username: value("UserName"),
+    password: value("Password"),
+    urls: [value("URL"), ...strings.filter((s) => isExtraUrl(s.key)).map((s) => s.value)],
+    totp: strings.find((s) => TOTP_KEYS.has(s.key))?.value,
+    fields: [...own, ...expiryOf(entry), ...filesOf(entry, inline)],
+    notes: value("Notes"),
+    tags: childText(entry, "Tags").split(/[;,]/),
+    folders: [folder],
+    history: historyOf(entry, value("Password")),
+  });
+};
+
+/** Every entry below the root group with its path, without recursion and without the bin */
+const walk = (
+  root: XmlElement,
+  recycleBin: string,
+  inline: Map<string, FoundFile>,
+): ImportedEntry[] => {
+  const entries: ImportedEntry[] = [];
+  // The path as a string: copying a list per level would be quadratic in deeply nested files
+  const pending: { group: XmlElement; path: string }[] = [{ group: root, path: "" }];
+  for (let next = pending.pop(); next; next = pending.pop()) {
+    const { group, path } = next;
+    if (recycleBin !== "" && childText(group, "UUID") === recycleBin) continue;
+    for (const entry of children(group, "Entry")) entries.push(entryOf(entry, path, inline));
+    for (const sub of children(group, "Group").reverse()) {
+      const name = childText(sub, "Name");
+      pending.push({ group: sub, path: path === "" ? name : `${path}/${name}` });
+    }
+  }
+  return entries;
+};
+
+/**
+ * The entries of a parsed `KeePassFile`, the XML export's or a KDBX database's (kdbx.ts), with their
+ * files out of `binaries`
+ */
+export const keePassEntries = (
+  file: XmlElement,
+  binaries: ReadonlyMap<string, FoundFile>,
+  wipe?: () => void,
+): ImportResult => {
+  const root = child(child(file, "Root"), "Group");
+  if (file.name !== "KeePassFile" || !root) return err("wrong-format");
+  const inline = new Map<string, FoundFile>();
+  const entries = walk(root, childText(child(file, "Meta"), "RecycleBinUUID"), inline);
+  return withFiles(entries, new Map([...binaries, ...inline]), wipe);
+};
+
 /** The files of the XML export, by ID (KdbxXmlReader::parseBinaries, readCompressedBinary) */
 const binariesOf = (file: XmlElement) =>
   new Map(
@@ -170,6 +200,5 @@ export const parseKeePassXml: Parser = (input) => {
   if (!text.ok) return text;
   const xml = parseXml(text.value);
   if (!xml.ok) return xml;
-  const entries = keePassEntries(xml.value);
-  return entries.ok ? withFiles(entries.value, binariesOf(xml.value)) : entries;
+  return keePassEntries(xml.value, binariesOf(xml.value));
 };

@@ -71,7 +71,7 @@ with zeros.
 | 1Password | 1PUX (1Password 8) | all categories: logins, passwords, servers and databases as a login, cards, identities, Wi-Fi routers, API credentials, SSH keys, everything else as a note with its fields; sections as custom fields, one-time codes, several addresses, vaults as folders, tags, favorites, earlier passwords, archived entries, [attached files](#dateien-beim-import) and documents; checkboxes from sign-in forms stay out |
 | 1Password | CSV (1Password 8) | logins with one-time code, tags, favorites |
 | KeePass / KeePassXC / Passbolt | KDBX 4, the database itself, with master password and optionally a key file | everything as with the KeePass 2 XML (next row) |
-| KeePass / KeePassXC | KeePass 2 XML | groups as folders, protected fields as secret fields, one-time codes (KeePassXC and KeePass 2.47+), further addresses, tags, earlier passwords, the expiry date as [Expires on](eintraege.md#ablaufdatum) (the day in UTC), [attached files](#dateien-beim-import); the trash stays out |
+| KeePass / KeePassXC | KeePass 2 XML | groups as folders, protected fields as secret fields, one-time codes (KeePassXC and KeePass 2.47+), further addresses, tags, earlier passwords, the expiry date as [Expires on](eintraege.md#ablaufdatum) (the day in UTC); the trash stays out. For attached files take the KDBX: KeePassXC leaves them out of the XML of a KDBX 4 database |
 | KeePassXC | CSV | groups as folders, one-time codes; the trash stays out |
 | KeePass 2 | CSV | logins with notes |
 | Passbolt | CSV (KeePass layout) | folders, one-time codes |
@@ -269,7 +269,7 @@ can grow, and are tested with random and randomly damaged files.
 
 ### Attached files { #dateien-beim-import }
 
-Files come along from KeePass (KDBX and XML), 1Password (1PUX), Bitwarden (ZIP), Proton Pass (ZIP) and Kennwort's own
+Files come along from KeePass (KDBX), 1Password (1PUX), Bitwarden (ZIP), Proton Pass (ZIP) and Kennwort's own
 export; CSV and every other format bring none. The preview says how many there are and how large. Kennwort encrypts one
 file after the other on the device and uploads it, then saves its entry; keep the page open meanwhile.
 
@@ -278,11 +278,15 @@ An entry arrives even if a file of it cannot. At the end the page names every mi
 import takes. An entry you skip as a duplicate takes its files with it.
 
 - **Bitwarden** puts files into folders named after the entry, not after its ID. If two entries share a name and only one
-  has files, the export does not say which. Kennwort does not guess: it lists such files, and you attach them yourself.
-- **1Password** and **Proton Pass**: a file in the ZIP that no entry names is listed the same way.
+  has files, the export does not say which; the same goes for a second “Bank” next to an entry called “Bank_1”. Kennwort
+  does not guess: it lists all files of such entries, and you attach them yourself.
+- **1Password** and **Proton Pass**: a file in the ZIP that no entry names is listed the same way, and so are two
+  files under one 1Password ID.
 - **KeePass**: files only an earlier version of an entry had stay out, like the rest of that version except its password.
-- A KDBX or XML file is in memory as a whole, so all its files together are limited by the 64 MiB of the database. The
-  ZIP formats are read from the disk piece by piece.
+- **KeePass XML** brings files if they are in it. KeePassXC writes only their names there for a KDBX 4 database; Kennwort
+  then names them as missing.
+- A KDBX file is in memory as a whole, so all its files together are limited by the 64 MiB of the database. The ZIP
+  formats are read from the disk piece by piece.
 
 ### ZIP files { #zip-dateien }
 

@@ -3358,7 +3358,7 @@ untrusted: name, size, number, and which entry they belong to.
 - Names from a ZIP are only looked up, never used as a path, and are shown without control characters.
 - A file is attached only where the export names the entry for certain. Otherwise it is listed and left out: guessing could
   put a file in front of people who may not see it.
-- KDBX and KeePass XML are in memory as a whole (64 MiB); the unpacked KDBX payload is overwritten when the import ends or
+- KDBX (at most 64 MiB unpacked) and KeePass XML are in memory as a whole; the unpacked KDBX payload is overwritten when the import ends or
   the page is left. Strings and the Base64 of an XML file cannot be overwritten in JavaScript.
 
 Residual risk: What a device can decrypt, a modified client can also write down without an

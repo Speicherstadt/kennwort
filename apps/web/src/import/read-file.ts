@@ -5,6 +5,7 @@
  */
 import { type Columns, type ImportError, type ImportResult, parseTableCsv } from "@kennwort/core";
 import { m } from "@kennwort/ui";
+import type { UnlockRequest } from "./import-unlock.tsx";
 import { onDisk } from "./open-export.ts";
 import type { VendorChoice } from "./vendors.ts";
 
@@ -39,7 +40,7 @@ export const readBytes = (file: File) =>
     () => undefined,
   );
 
-/** The entries of the file; undefined when it can no longer be read */
+/** The entries of the file; undefined when it cannot be read */
 export const readExport = async (
   choice: VendorChoice,
   file: File,
@@ -49,8 +50,28 @@ export const readExport = async (
   if (open) return open(onDisk(file)).catch(() => undefined);
   const bytes = await readBytes(file);
   if (!bytes) return undefined;
-  const result = await parseChoice(choice, bytes);
+  // A parser never throws; should one, the page must not wait for it forever (#195)
+  const result = await parseChoice(choice, bytes).catch(() => undefined);
   bytes.fill(0);
+  return result;
+};
+
+/**
+ * The entries of an encrypted file with its password (and a KeePass key file); undefined when either
+ * cannot be read. The bytes of both are zeroed once the reader is done; the password string only
+ * lives in this call.
+ */
+export const unlockExport = async (
+  { format }: VendorChoice,
+  { file, password, keyFile }: UnlockRequest,
+): Promise<ImportResult | undefined> => {
+  const bytes = await readBytes(file);
+  const key = keyFile && (await readBytes(keyFile));
+  const open = async () =>
+    bytes && !(keyFile && !key) ? format?.unlock?.(bytes, { password, keyFile: key }) : undefined;
+  const result = await open().catch(() => undefined);
+  bytes?.fill(0);
+  key?.fill(0);
   return result;
 };
 

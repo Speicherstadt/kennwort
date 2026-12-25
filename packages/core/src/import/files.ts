@@ -31,7 +31,7 @@ export type FoundFile = {
   read: () => Promise<Uint8Array | undefined>;
   /** What to call it, and the entry it seems to belong to, should no entry name it */
   name?: string;
-  entry?: string;
+  entry?: string | undefined;
 };
 
 export type FileProblem = "too-large" | "too-many" | "not-in-export";

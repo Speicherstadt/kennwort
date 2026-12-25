@@ -1,3 +1,4 @@
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { parseBitwardenJson } from "./bitwarden-json.ts";
 import { parseBitwardenZip } from "./bitwarden-zip.ts";
@@ -81,10 +82,38 @@ describe("Bitwarden ZIP with attachments (#195)", () => {
     const third = [{ name: "Bank" }, { name: "Bank" }, { name: "Bank_1" }];
     expect(await whose(named, ["a_b/1"])).toEqual({ got: [["a/b"], ["a:b"]], unplaced: ["a_b/1"] });
     expect(await whose(third, ["Bank/1", "Bank_1/2"])).toEqual({
-      got: [["Bank", "Bank/1"], ["Bank"], ["Bank_1"]],
-      unplaced: ["Bank_1/2"],
+      got: [["Bank"], ["Bank"], ["Bank_1"]],
+      unplaced: ["Bank/1", "Bank_1/2"],
     });
   });
+
+  // Folders as getDecryptedExportZip makes them: only an item with files takes one, and counts
+  it("never puts a file into another entry, whichever entries have files", async () => {
+    const name = fc.constantFrom("Bank", "Bank_1", "Bank_2", "a/b", "a:b", "a_b", "a_b_1", "", "0");
+    await fc.assert(
+      fc.asyncProperty(
+        fc.array(fc.record({ name, attached: fc.boolean() }), { maxLength: 5 }),
+        async (all) => {
+          const items = all.map((item, i) => ({ ...item, id: `${i}` }));
+          const taken = new Map<string, number>();
+          const files = items.flatMap(({ id, name, attached }) => {
+            if (!attached) return [];
+            const n = taken.get(name) ?? 0;
+            taken.set(name, n + 1);
+            const folder = name.replace(/[/\\><:"|?*]/g, "_").replace(/__+/g, "_");
+            return [`${folder}${n === 0 ? "" : `_${n}`}/of ${id}`];
+          });
+          const result = await whose(items, files);
+          if (typeof result === "string") throw new Error(result);
+          for (const [i, [, ...own]] of result.got.entries())
+            for (const file of own) expect(file?.endsWith(`/of ${i}`)).toBe(true);
+          const found = result.got.flatMap(([, ...own]) => own).length;
+          expect(found + (result.unplaced ?? []).length).toBe(files.length);
+        },
+      ),
+      { numRuns: 1_000 },
+    );
+  }, 30_000);
 
   it("takes a folder named by the entry's ID as well", async () => {
     const items = [
@@ -93,8 +122,9 @@ describe("Bitwarden ZIP with attachments (#195)", () => {
       { id: "id-3", name: "id-1" },
     ];
     expect(await whose(items, ["id-1/a", "id-2/b", "Bank/c", "Bank_1/d"])).toEqual({
-      got: [["Bank", "id-1/a", "Bank/c"], ["Bank", "id-2/b", "Bank_1/d"], ["id-1"]],
-      unplaced: [],
+      got: [["Bank", "Bank/c"], ["Bank", "id-2/b", "Bank_1/d"], ["id-1"]],
+      // The first Bank's by its ID, or the third entry's by its name
+      unplaced: ["id-1/a"],
     });
   });
 
@@ -102,7 +132,14 @@ describe("Bitwarden ZIP with attachments (#195)", () => {
     const items = [{ name: "" }, { name: "Bank" }];
     expect(await whose(items, ["lose.txt", "Weg/a/b.txt", "Bank/c/d.txt"])).toEqual({
       got: [[""], ["Bank", "Bank/c/d.txt"]],
-      unplaced: ["/lose.txt", "Weg/a/b.txt"],
+      unplaced: ["undefined/lose.txt", "Weg/a/b.txt"],
+    });
+  });
+
+  it("gives a file in no folder to nobody, not to an entry without a name", async () => {
+    expect(await whose([{ id: "a", name: "" }], ["lose.txt"])).toEqual({
+      got: [[""]],
+      unplaced: ["undefined/lose.txt"],
     });
   });
 

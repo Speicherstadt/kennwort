@@ -24,33 +24,47 @@ const filesIn = (zip: Zip): InFolder[] =>
   zippedFiles(zip, "attachments/").map(({ path, file }) => {
     const slash = path.indexOf("/");
     const [folder, name] = [path.slice(0, Math.max(0, slash)), path.slice(slash + 1)];
-    return { path, folder, name, file: { ...file, name, entry: folder } };
+    return { path, folder, name, file: { ...file, name, entry: folder || undefined } };
   });
 
 /** An item's name as a folder, as Bitwarden writes it */
 const folderName = (name: string) => name.replace(/[/\\><:"|?*]/g, "_").replace(/__+/g, "_");
 
+/** A folder an item may have */
+type Claim = { folder: string; item: Item };
+
 /**
  * The item each folder belongs to; none for one nobody can tell. Items with one name take their
- * folders in order, but only those with files: the folders say whose they are only when there is one
- * for each of the items
+ * folders in order, but only those with files. So the folders say whose they are only when there is
+ * one for each of the items and none of them could be another item's: `Bank_1` is the second `Bank`,
+ * or an item of that name. In doubt the whole group goes without, since a file in the wrong entry is
+ * worse than one the person attaches.
  */
 const ownersOf = (items: readonly Item[], folders: ReadonlySet<string>) => {
-  const owners = new Map<string, Item | undefined>();
-  for (const [name, same] of Map.groupBy(items, (item) => item.name)) {
-    const own = same.map((_, i) => (i === 0 ? folderName(name) : `${folderName(name)}_${i}`));
-    const each = own.every((folder) => folders.has(folder));
-    for (const [i, folder] of own.entries())
-      owners.set(folder, each && !owners.has(folder) ? same[i] : undefined);
-  }
-  for (const item of items) owners.set(item.id, item);
-  return owners;
+  const sameName = [...Map.groupBy(items, ({ name }) => name).values()];
+  const groups: Claim[][] = [
+    ...sameName.map((same) =>
+      same.map((item, i) => {
+        const folder = folderName(item.name);
+        return { folder: i === 0 ? folder : `${folder}_${i}`, item };
+      }),
+    ),
+    ...items.map((item) => [{ folder: item.id, item }]),
+  ];
+  const claims = Map.groupBy(groups.flat(), ({ folder }) => folder);
+  const certain = groups.filter((group) =>
+    group.every(
+      ({ folder }) => folders.has(folder) && (claims.get(folder) as Claim[]).length === 1,
+    ),
+  );
+  return new Map(certain.flat().map(({ folder, item }) => [folder, item]));
 };
 
 /** Which files each item has; what lies in no folder is nobody's, not that of an item without a name */
 const placed = (items: readonly Item[], files: readonly InFolder[]) => {
-  const owners = ownersOf(items, new Set(files.map((file) => file.folder)));
-  return Map.groupBy(files, ({ folder }) => (folder === "" ? undefined : owners.get(folder)));
+  const folders = new Set(files.map(({ folder }) => folder).filter((folder) => folder !== ""));
+  const owners = ownersOf(items, folders);
+  return Map.groupBy(files, ({ folder }) => owners.get(folder));
 };
 
 export const openBitwardenZip = openZipped(

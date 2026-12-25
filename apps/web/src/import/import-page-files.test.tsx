@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { IMPORT_FORMATS, type ImportFormat } from "@kennwort/core";
 import { setLocale } from "@kennwort/ui";
 import { render } from "@solidjs/web";
 import { flush } from "solid-js";
@@ -134,7 +135,7 @@ describe("ImportPage with another manager's files", () => {
       { name: "data.json", data: JSON.stringify({ items }) },
       { name: "attachments/Router/Port\u0007liste.txt", data: "8080" },
       { name: "attachments/Router/geheim.txt", data: "x", flags: 1 },
-      { name: "attachments/Bank/Voll\u0007macht.txt", data: "wessen?" },
+      { name: "attachments/Bank\u202E/Voll\u0007macht.txt", data: "wessen?" },
     ]);
     const root = chosen(o, "Bitwarden (ZIP)");
     const file = new File([bytes as BlobPart], "bitwarden_export.zip");
@@ -151,13 +152,35 @@ describe("ImportPage with another manager's files", () => {
     );
     expect(root.textContent).toContain("geheim.txt (Router)");
     expect(root.textContent).toContain(unplaced);
-    expect(root.textContent).not.toContain("\u0007");
+    expect(root.textContent).not.toMatch(/[\p{Cc}\p{Cf}]/u);
     expect(whole).not.toHaveBeenCalled();
     const all = await inBooks(o);
     const router = all.find(({ content }) => content.title === "Router");
     expect(all).toHaveLength(2);
     // No control character in a name anyone sees
     expect(router && (await filesIn(o, router))).toEqual([["Portliste.txt", "8080"]]);
+  }, 30_000);
+
+  // Review of #195: a parser that threw left the page at „Datei wird gelesen …“
+  it("says that a file cannot be opened when its reader breaks down", async () => {
+    const breaks = () => {
+      throw new RangeError("Maximum call stack size exceeded");
+    };
+    const formatOf = (id: string) => IMPORT_FORMATS.find((f) => f.id === id) as ImportFormat;
+    vi.spyOn(formatOf("keepass-xml"), "parse").mockImplementation(breaks);
+    vi.spyOn(formatOf("keepass-kdbx"), "unlock").mockImplementation(breaks);
+    const o = await office();
+    for (const [format, password] of [
+      ["KeePass (XML)", undefined],
+      ["KeePass / KeePassXC (KDBX)", "Weber-Haustechnik-2026"],
+    ] as const) {
+      const root = chosen(o, format);
+      pick(root, new File(["x"], "weber"), password);
+      await shows(root, "Die Datei ließ sich nicht öffnen.");
+      expect(root.textContent).not.toContain("Datei wird gelesen");
+      page.dispose();
+    }
+    vi.restoreAllMocks();
   }, 30_000);
 
   it("overwrites a KeePass database when the page is left, before it is open or after", async () => {

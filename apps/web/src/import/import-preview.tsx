@@ -47,7 +47,7 @@ const Unplaced = (props: { files: FileSource["unplaced"] }) => (
   <MissingFiles
     title={m.import_files_unplaced({ count: props.files.length })}
     files={props.files.map((file) => ({
-      entry: file.entry,
+      entry: file.entry === undefined ? undefined : fileLabel({ name: file.entry }),
       name: fileLabel(file),
       reason: m.import_files_unplaced_hint(),
     }))}

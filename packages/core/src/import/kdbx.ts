@@ -28,7 +28,6 @@ import {
   sha256,
 } from "@kennwort/crypto";
 import { err, ok } from "../result.ts";
-import { withFiles } from "./files.ts";
 import { gunzip } from "./gunzip.ts";
 import { type KdbxHeader, readKdbxHeader } from "./kdbx-header.ts";
 import { compositeCandidates } from "./kdbx-key.ts";
@@ -137,9 +136,7 @@ const entriesOf = (payload: Uint8Array): ImportResult => {
   const { stream, key, binaries } = inner.value;
   const plain = unprotect(xml.value, (length) => kdbxInnerKeystream(stream, key, length));
   if (!plain.ok) return plain;
-  const entries = keePassEntries(plain.value);
-  if (!entries.ok) return entries;
-  return withFiles(entries.value, attachedIn(binaries), () => payload.fill(0));
+  return keePassEntries(plain.value, attachedIn(binaries), () => payload.fill(0));
 };
 
 /** The header, then its SHA-256: both need no key, so a broken file fails before the KDF */

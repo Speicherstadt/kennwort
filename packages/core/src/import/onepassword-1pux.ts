@@ -285,17 +285,17 @@ const FILES = "files/";
 const AFTER_ID = "__";
 
 const attachedIn = (zip: Zip) => {
-  const seen = new Set<string>();
+  const named = zippedFiles(zip, FILES)
+    .filter(({ path }) => path.includes(AFTER_ID))
+    .map(({ path, file }) => {
+      const [id, ...name] = path.split(AFTER_ID) as [string, ...string[]];
+      return { path, id, file: { ...file, name: name.join(AFTER_ID) } };
+    });
+  // Two files under one ID: nobody can tell which one an item means, so neither is any item's
   return new Map(
-    zippedFiles(zip, FILES)
-      .filter(({ path }) => path.includes(AFTER_ID))
-      .map(({ path, file }): [string, FoundFile] => {
-        const [id, ...name] = path.split(AFTER_ID) as [string, ...string[]];
-        // A second file under one ID is nobody's, and is named as such
-        const key = seen.has(id) ? path : id;
-        seen.add(id);
-        return [key, { ...file, name: name.join(AFTER_ID) }];
-      }),
+    [...Map.groupBy(named, ({ id }) => id)].flatMap(([id, same]): [string, FoundFile][] =>
+      same.map(({ path, file }) => [same.length === 1 ? id : path, file]),
+    ),
   );
 };
 

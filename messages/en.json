@@ -502,7 +502,7 @@
   "import_howto_onepassword_csv": "In the 1Password 8 desktop app choose “File” → “Export”, pick the account, take “CSV” as the format and confirm with your account password.",
   "import_howto_onepassword_1pux": "In the 1Password 8 desktop app choose “File” → “Export”, pick the account, take “1PUX” as the format and confirm with your account password. Choose the .1pux file as it is; attached files come along.",
   "import_howto_keepass_kdbx": "Choose the database file (.kdbx) as KeePass 2, KeePassXC or Passbolt’s “KDBX” export saves it, and open it with its master password; if the database has a key file, choose it as well. Kennwort reads KDBX 4 – save an older database as KDBX 4 in KeePassXC or KeePass first. Attached files come along.",
-  "import_howto_keepass_xml": "Open the database in KeePass or KeePassXC, choose “File” → “Export” and take “KeePass XML (2.x)” or “XML file”. Attached files come along.",
+  "import_howto_keepass_xml": "Open the database in KeePass or KeePassXC, choose “File” → “Export” and take “KeePass XML (2.x)” or “XML file”. For attached files take the database itself (KDBX) instead: KeePassXC does not write them into the XML.",
   "import_howto_keepassxc_csv": "Open the database in KeePassXC and choose “Database” → “Export” → “To CSV file”.",
   "import_howto_keepass_csv": "Open the database in KeePass 2, choose “File” → “Export” and take “KeePass CSV (1.x)”.",
   "import_howto_passbolt_csv": "In Passbolt select the passwords, choose “Export” and take “CSV (KeePass)” as the format.",

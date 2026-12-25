@@ -33,7 +33,14 @@ import { Alert, FileStep, MapStep, VendorStep } from "./import-steps.tsx";
 import { type UnlockRequest, UnlockStep } from "./import-unlock.tsx";
 import { openWithFiles } from "./open-export.ts";
 import type { Comparable } from "./preview.ts";
-import { errorText, guessColumns, parseChoice, readBytes, readExport } from "./read-file.ts";
+import {
+  errorText,
+  guessColumns,
+  parseChoice,
+  readBytes,
+  readExport,
+  unlockExport,
+} from "./read-file.ts";
 import type { SaveBatch } from "./run.ts";
 import { isLocked, isQr, opensWhenEncrypted, type VendorChoice, vendorChoices } from "./vendors.ts";
 
@@ -184,9 +191,8 @@ const createImportFlow = (deps: () => Pick<ImportDeps, "save" | "files">) => {
     );
   };
 
-  const onFile = async (choice: VendorChoice, file: File) => {
+  const readFile = async (choice: VendorChoice, file: File, unreadable: () => void) => {
     setStep({ step: "file", choice, busy: true });
-    const unreadable = () => setStep({ step: "file", choice, error: m.import_error_unreadable() });
     if (choice.format) {
       const result = await readExport(choice, file);
       if (!result) return unreadable();
@@ -211,6 +217,14 @@ const createImportFlow = (deps: () => Pick<ImportDeps, "save" | "files">) => {
     });
   };
 
+  /** Whatever goes wrong on the way, the page says so and does not wait for it forever (#195) */
+  const onFile = (choice: VendorChoice, file: File) => {
+    const unreadable = () => {
+      setStep({ step: "file", choice, error: m.import_error_unreadable() });
+    };
+    return readFile(choice, file, unreadable).catch(unreadable);
+  };
+
   /** Google Authenticator's export links, scanned or pasted: text, so nothing to zero */
   const onLinks = async (choice: VendorChoice, text: string) => {
     setStep({ step: "file", choice, busy: true });
@@ -220,28 +234,15 @@ const createImportFlow = (deps: () => Pick<ImportDeps, "save" | "files">) => {
     parsed(choice, result);
   };
 
-  /**
-   * An encrypted file with its password (and a KeePass key file): the bytes of both are zeroed
-   * once the reader is done; the password string only lives in this call. A file the file step
-   * already chose (`locked`) stays chosen if the password does not fit.
-   */
+  /** A file the file step already chose (`locked`) stays chosen if the password does not fit */
   const onUnlock = async (choice: VendorChoice, request: UnlockRequest, locked?: File) => {
-    const unlock = choice.format?.unlock;
-    if (!unlock) return;
     setStep({ step: "file", choice, busy: true, locked });
     const archive =
       choice.id === "kennwort-json" && (await openWithFiles(request.file, request.password));
     if (archive) return setStep(stepAfter(choice, archive));
-    const bytes = await readBytes(request.file);
-    const keyFile = request.keyFile && (await readBytes(request.keyFile));
-    if (!bytes || (keyFile === undefined && request.keyFile)) {
-      bytes?.fill(0);
-      keyFile?.fill(0);
+    const result = await unlockExport(choice, request);
+    if (!result)
       return setStep({ step: "file", choice, error: m.import_error_unreadable(), locked });
-    }
-    const result = await unlock(bytes, { password: request.password, keyFile });
-    bytes.fill(0);
-    keyFile?.fill(0);
     parsed(choice, result, locked);
   };
 

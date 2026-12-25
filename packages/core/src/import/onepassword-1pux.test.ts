@@ -251,15 +251,16 @@ describe("1Password 1PUX (K-502)", () => {
     ]);
     const result = await parseOnePassword1pux(built.bytes);
     expect(await filesOf(result)).toEqual([
-      ["Vertrag__v2.pdf", "Vertrag"],
+      ["Vertrag__v2.pdf", "(not-in-export)"],
       ["Foto.png", "Foto"],
       ["Vorderseite.png", "vorn"],
       ["Rückseite.png", "Foto"],
       ["fehlt.pdf", "(not-in-export)"],
     ]);
     expect(result.ok && result.files?.unplaced).toEqual([
-      { name: "zu__viel.txt", entry: undefined },
+      { name: "Vertrag__v2.pdf", entry: undefined },
       { name: "zweimal.txt", entry: undefined },
+      { name: "zu__viel.txt", entry: undefined },
     ]);
   });
 
