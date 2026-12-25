@@ -57,8 +57,8 @@ export const backupName = (at: number) =>
     .replace(/\.\d+Z$/, "Z")
     .replace(/[-:]/g, "")}.db`;
 const BACKUP_NAME = /^kennwort-\d{8}T\d{6}Z\.db$/;
-/** What backup.ts writes into before the copy is checked and gets its name */
-const UNFINISHED_NAME = /^kennwort-\d{8}T\d{6}Z\.db\.partial-[0-9a-f]{12}$/;
+/** What backup.ts writes into before the copy is checked and gets its name, and SQLite's journal */
+const UNFINISHED_NAME = /^kennwort-\d{8}T\d{6}Z\.db\.partial-[0-9a-f]{12}(-journal)?$/;
 
 const isFile = (path: string) => {
   try {

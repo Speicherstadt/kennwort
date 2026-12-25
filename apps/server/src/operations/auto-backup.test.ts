@@ -182,8 +182,12 @@ describe("a backup that takes its time (#195)", () => {
       "kennwort-2026-11-23.db.partial-0123456789ab",
       "kennwort-20261101T030000Z.db.partial-abc",
       "notes.txt.partial-0123456789ab",
+      "notes.txt.partial-0123456789ab-journal",
+      "kennwort-20261101T030000Z.db.partial-0123456789ab-other",
     ];
-    for (const name of [...kept, "kennwort-20261101T030000Z.db.partial-0123456789ab"])
+    const cutOff = "kennwort-20261101T030000Z.db.partial-0123456789ab";
+    // SQLite's journal lies beside a copy it was still writing
+    for (const name of [...kept, cutOff, `${cutOff}-journal`])
       writeFileSync(join(dir, name), "half");
     await runBackupCycle(deps);
     expect(files()).toEqual([...kept, backupName(START)].sort());
