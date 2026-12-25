@@ -69,6 +69,9 @@ as for any other app. Its content security policy therefore still allows no conn
 any host. For a **different server** you delete the app's data (on Android
 **Settings → Apps → Kennwort → Storage → Clear data**) and set it up anew.
 
+The recovery kit, invitation links, one-time links and labels made in the app carry the address of
+this server, so they open on any other device.
+
 New notifications and changes by others arrive **live**, as in the web app. For this, too, it is
 not the interface that opens the connection but the core of the app: only to the two live streams of
 the configured server, without a redirect, and each message may be at most 4 KiB in size and
@@ -81,6 +84,9 @@ None of this is logged.
 to and from the addresses for files. You attach them with the phone's own picker, photos included, and can
 look at images and text. **Saving a file on the phone** the app does not offer: its interface has no way to
 hand a file to the phone, and building one is a step of its own. Use the web app in the browser for that.
+
+**Websites** of your entries open in the phone's browser (Android; not yet tried on a real phone). The app itself
+shows only its own pages.
 
 Not in the app yet: sign-in through your company's identity provider (OIDC). On the
 iPhone the connection is still missing entirely; it comes with the build on the Mac.
