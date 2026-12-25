@@ -167,7 +167,11 @@ where it stopped. Locking Kennwort or closing the window ends an upload.
   file's real ending are taken out of its name. A downloaded file lies unencrypted on your device; open it only if you
   trust whoever attached it.
 - **Deleting** a file takes it out of the entry on all devices. The server deletes it for good 30 days later.
-  Whoever has downloaded it keeps it.
+  Whoever has downloaded it keeps it. Until then the entry lists it under **Earlier files** with the date, and
+  every member of the vault can still open it there.
+- **Ticking off**: when someone leaves, the files they could read are marked [to change](#zum-andern) like passwords. A
+  contract cannot be changed: the check mark in the file's row says that it may stay as it is, for this file
+  only.
 
 Whoever may edit the entry may attach and delete files; whoever may read it, also through a
 [share](#einen-einzelnen-eintrag-teilen), can open them. The search finds an entry by its files' names, not by
@@ -175,8 +179,8 @@ what is in them.
 
 Files need the connection to the server: they are not in the copy for reading
 [without a connection](konto.md#ohne-verbindung). [Emergency access](konto.md#notfallzugriff) shows which files an
-entry has but cannot open them. The extension and the command line do not show files. An entry with files
-cannot be moved to another vault yet, and a [handover](handwerk.md) leaves its files out; both say so.
+entry has but cannot open them. The extension and the command line do not show files. A
+[handover](handwerk.md) leaves files out and says so.
 
 ## Deleting an entry { #einen-eintrag-loschen }
 
@@ -216,7 +220,10 @@ there.
   members. Change it at the service if that matters.
 - The earlier versions on the server go with the old entry; the earlier passwords are
   in the entry itself and come along.
-- An entry with [files](#dateien) stays where it is; the dialog names it.
+- [Files](#dateien) come along: Kennwort opens each one, encrypts it anew for the other vault and uploads it, so
+  keep it open until then. The entry leaves the old vault only once all of them are in the new one. If a file cannot be opened,
+  the storage is full, the connection breaks, someone changes the entry meanwhile or you cancel, the entry stays where it was with
+  all its files, and the dialog says why. Files deleted before do not come along.
 
 Moving is available as soon as you may edit in at least two vaults. Kennwort first creates the
 entry in the new vault and only then deletes it in the old one. If creating it fails, everything stays
@@ -225,7 +232,7 @@ at the moment, the dialog names the entries: they are then in both vaults, and K
 the deletion by itself. Delete them in the old vault if you no longer need them there.
 
 If someone else changes the entry in the old vault while you are moving it, that change
-is lost with the deletion.
+is lost with the deletion. An entry with files is checked for that once more after its files are uploaded.
 
 ### Several entries at once { #mehrere-eintrage-auf-einmal }
 
@@ -275,7 +282,7 @@ The note about someone who has left is set by the device that changes the vault 
 they leave ([When someone leaves](tresore.md#wenn-jemand-geht)), and after that by every
 device that changes an entry from the time before they left. It is stored encrypted in the entry
 itself, all members see it, and it is kept through every other change. Each field
-drops out of it as soon as its value changes; with the last field, the note disappears.
+drops out of it as soon as its value changes, a [file](#dateien) also when you tick it off; with the last field, the note disappears.
 It names a PIN or a TOTP key just like a password.
 
 Kennwort checks the passwords of logins and Wi-Fi and the passphrase of an SSH key. A
