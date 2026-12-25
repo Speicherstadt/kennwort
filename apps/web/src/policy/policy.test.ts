@@ -92,6 +92,30 @@ describe("applyPolicy", () => {
     expect(s.state.current().stateCounter).toBe(1);
   });
 
+  // Red CI on main: the answer of the load at the start arrived while a save wrote the account state
+  it("keeps a saved lock time when an older answer arrives before the state is written", async () => {
+    const j = await jonas();
+    const s = companyServer(j);
+    const gate = Promise.withResolvers<void>();
+    const older = await s.api.company("token-1");
+    const slow = applyPolicy(
+      { ...s.api, company: () => gate.promise.then(() => older) },
+      j.session,
+    );
+    const saving: PolicyDeps = {
+      ...s.api,
+      writeState: async (...args) => {
+        gate.resolve();
+        expect(await slow).toEqual({ ok: false, error: "older" });
+        return s.api.writeState(...args);
+      },
+    };
+    expect(await saveLockTime(saving, j.session, 1)).toBe(true);
+    expect(j.scheduled.at(-1)).toBe(60_000);
+    j.session.touch();
+    expect(j.scheduled.at(-1)).toBe(60_000);
+  });
+
   it("keeps ten minutes while the company has no policy", async () => {
     const j = await jonas();
     const applied = await applyPolicy(companyServer(j).api, j.session);
