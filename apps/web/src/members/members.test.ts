@@ -174,7 +174,20 @@ describe("invite", () => {
         new Uint8Array(32).fill(3),
         { by: "Jonas Weber", company: "Weber & Söhne" },
       ),
-    ).toMatch(/&root=[\w-]{43}&by=Jonas%20Weber&company=Weber%20%26%20S%C3%B6hne$/);
+    ).toMatch(
+      /#token=t&by=Jonas%20Weber&company=Weber%20%26%20S%C3%B6hne&s=[\w-]{43}&root=[\w-]{43}$/,
+    );
+  });
+
+  // Mail and chat programs leave punctuation at the end out of a link: it belongs to the sentence
+  it("ends with letters and digits, also for a company with a dot at the end", () => {
+    const fingerprint = new Uint8Array(32).fill(255);
+    const company = "Sanitär Weber e. K.";
+    const id = new Uint8Array(16);
+    const secret = new Uint8Array(32);
+    expect(invitationLink("https://k.test", id, "t", secret, fingerprint, { company })).toMatch(
+      /[A-Za-z0-9]$/,
+    );
   });
 });
 

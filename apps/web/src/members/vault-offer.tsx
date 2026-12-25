@@ -7,7 +7,7 @@
 import { personalVaultId, type Vault, type VaultDeps } from "@kennwort/client/vaults/vaults.ts";
 import { encodeBytes, idKey, type VaultRole } from "@kennwort/core";
 import { Button, Dialog, getLocale, m } from "@kennwort/ui";
-import { createSignal, For, Show } from "solid-js";
+import { createSignal, For, flush, Show } from "solid-js";
 import { Choice } from "../entries/choice.tsx";
 import type { Session } from "../session/session.ts";
 import { addToVault, certificateNow, mayManage } from "../vaults/vault-members.ts";
@@ -113,55 +113,71 @@ const roles = (): { value: VaultRole | "none"; label: string }[] => [
   ...(["read", "edit", "manage"] as const).map((role) => ({ value: role, label: roleText(role) })),
 ];
 
-export const VaultOffer = (props: { offering: ReturnType<typeof createVaultOffer> }) => (
-  <Show when={props.offering.offer()}>
-    {(offer) => (
-      <Dialog
-        open
-        onClose={props.offering.close}
-        title={m.vault_offer_title({ name: offer().name })}
-        description={m.vault_offer_text({ name: offer().name })}
-        footer={
-          <>
-            <Button disabled={props.offering.busy()} onClick={() => props.offering.close()}>
-              {m.vault_offer_skip()}
-            </Button>
-            <Button
-              variant="primary"
-              disabled={props.offering.busy() || Object.keys(props.offering.chosen()).length === 0}
-              onClick={() => void props.offering.give()}
-            >
-              {props.offering.busy() ? m.working() : m.vault_offer_submit()}
-            </Button>
-          </>
-        }
-      >
-        <Show when={props.offering.failed().length > 0}>
-          <p role="alert" class="rounded-lg border border-danger px-3 py-2 text-danger">
-            {m.vault_offer_failed({
-              vaults: new Intl.ListFormat(getLocale()).format(
-                props.offering.failed().map(vaultName),
-              ),
-            })}
-          </p>
-        </Show>
-        <For each={offer().vaults} keyed={(vault) => vault.idText}>
-          {(vault) => (
-            <Choice
-              label={vaultName(vault())}
-              value={props.offering.chosen()[vault().idText] ?? "none"}
-              options={roles()}
-              disabled={props.offering.busy()}
-              onChange={(value) =>
-                props.offering.choose(
-                  vault().idText,
-                  value === "none" ? undefined : (value as VaultRole),
-                )
-              }
-            />
-          )}
-        </For>
-      </Dialog>
-    )}
-  </Show>
-);
+export const VaultOffer = (props: { offering: ReturnType<typeof createVaultOffer> }) => {
+  const [shown, setShown] = createSignal(true);
+  const coming = { back: false };
+  /** Esc has closed the dialog already: while it gives it comes back, to say what became of it */
+  const closed = () => {
+    if (coming.back) return;
+    if (!props.offering.busy()) return props.offering.close();
+    coming.back = true;
+    setShown(false);
+    flush();
+    coming.back = false;
+    setShown(true);
+  };
+  return (
+    <Show when={props.offering.offer()}>
+      {(offer) => (
+        <Dialog
+          open={shown()}
+          onClose={closed}
+          title={m.vault_offer_title({ name: offer().name })}
+          description={m.vault_offer_text({ name: offer().name })}
+          footer={
+            <>
+              <Button disabled={props.offering.busy()} onClick={() => props.offering.close()}>
+                {m.vault_offer_skip()}
+              </Button>
+              <Button
+                variant="primary"
+                disabled={
+                  props.offering.busy() || Object.keys(props.offering.chosen()).length === 0
+                }
+                onClick={() => void props.offering.give()}
+              >
+                {props.offering.busy() ? m.working() : m.vault_offer_submit()}
+              </Button>
+            </>
+          }
+        >
+          <Show when={props.offering.failed().length > 0}>
+            <p role="alert" class="rounded-lg border border-danger px-3 py-2 text-danger">
+              {m.vault_offer_failed({
+                vaults: new Intl.ListFormat(getLocale()).format(
+                  props.offering.failed().map(vaultName),
+                ),
+              })}
+            </p>
+          </Show>
+          <For each={offer().vaults} keyed={(vault) => vault.idText}>
+            {(vault) => (
+              <Choice
+                label={vaultName(vault())}
+                value={props.offering.chosen()[vault().idText] ?? "none"}
+                options={roles()}
+                disabled={props.offering.busy()}
+                onChange={(value) =>
+                  props.offering.choose(
+                    vault().idText,
+                    value === "none" ? undefined : (value as VaultRole),
+                  )
+                }
+              />
+            )}
+          </For>
+        </Dialog>
+      )}
+    </Show>
+  );
+};

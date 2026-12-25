@@ -35,13 +35,14 @@ const confirmed = async (names: string[]) => {
   const vaults = createVaultStore(api, c.session);
   await vaults.reload();
   for (const name of names) await vaults.create(name);
-  const refusing = { vault: "" };
+  const refusing: { vault: string; until?: Promise<void> } = { vault: "" };
   const appended: string[] = [];
   const guarded: typeof api = {
     ...api,
     appendLog: async (...args) => {
       const id = encodeBytes(args[1].vaultId);
       appended.push(id);
+      await refusing.until;
       return id === refusing.vault ? "refused" : api.appendLog(...args);
     },
     certify: async (...args) => {
@@ -144,6 +145,27 @@ describe("vaults right after confirming someone", () => {
     expect(p.appended).toEqual([p.idOf("Büro")]);
     expect(p.dialog()).toBeNull();
     expect(p.roleIn("Büro")).toBe("edit");
+  });
+
+  // Closed meanwhile, nobody would hear of a vault that failed
+  it("stays open at × while it gives, and says then what failed", async () => {
+    const p = await confirmed(["Büro"]);
+    const held = Promise.withResolvers<void>();
+    p.refusing.vault = p.idOf("Büro");
+    p.refusing.until = held.promise;
+    p.choose("Büro", "read");
+    await p.click("Freigeben");
+    const close = () => p.root.querySelector<HTMLElement>('dialog [aria-label="Schließen"]');
+    close()?.click();
+    p.dialog()?.close();
+    await settle();
+    expect(p.dialog()?.open).toBe(true);
+    held.resolve();
+    await settle();
+    expect(p.root.querySelector('dialog [role="alert"]')?.textContent).toContain("Büro");
+    close()?.click();
+    await settle();
+    expect(p.dialog()).toBeNull();
   });
 });
 

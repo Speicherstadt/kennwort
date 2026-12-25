@@ -235,7 +235,8 @@ export type LinkNames = { by?: string | undefined; company?: string | undefined 
 
 /**
  * The link's fragment never reaches the server: the secret, the pinned root fingerprint and the
- * names of who invites and the company
+ * names of who invites and the company. These stand before the last part: programs that make a link
+ * of a text leave out a dot at its end, and "e. K." ends with one
  */
 export const invitationLink = (
   origin: string,
@@ -246,9 +247,9 @@ export const invitationLink = (
   names: LinkNames = {},
 ) =>
   `${origin}/invite/${encodeBytes(id)}#token=${encodeURIComponent(token)}` +
-  `&s=${encodeBytes(secret)}&root=${encodeBytes(rootFingerprint)}` +
   (names.by ? `&by=${encodeURIComponent(names.by)}` : "") +
-  (names.company ? `&company=${encodeURIComponent(names.company)}` : "");
+  (names.company ? `&company=${encodeURIComponent(names.company)}` : "") +
+  `&s=${encodeBytes(secret)}&root=${encodeBytes(rootFingerprint)}`;
 
 /**
  * The name typed for the person is remembered in the account state before the invitation exists

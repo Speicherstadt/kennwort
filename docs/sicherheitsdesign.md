@@ -1799,7 +1799,7 @@ This is how it is built: the manager's client chooses the invitation ID (16 rand
 itself and stores `s` on the server sealed under its own AK (F-01, purpose
 `invite-secret`, context the manager's account ID and the invitation ID). This way it can check the answer
 later too, and on another of its devices; the server cannot open `s`. The link
-is `/invite/<id>#token=…&s=…&root=…`, followed by `&by=…&company=…` when they are signed: the name of
+is `/invite/<id>#token=…&s=…&root=…`, with `&by=…&company=…` after the token when they are signed: the name of
 whoever invites, from their certificate, and the company's, from its policy
 ([P-07](#p-07-firmen-wurzelschlussel-und-zertifikate)); never a name that only the server states. The invited person's app reads the fragment once, before
 it displays or requests anything, and removes it at once from the address, the history and the router's
