@@ -139,8 +139,7 @@ describe("the export while the vaults load", () => {
       { auditAction: async () => true },
       t.w.c.session,
       { shown: () => shown } as never,
-      t.store.entries,
-      t.store.unready,
+      { stored: t.store.entries, unready: t.store.unready, unread: t.store.unread },
     );
     const unready = () => {
       flush();

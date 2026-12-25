@@ -899,6 +899,26 @@
       }
     }
   ],
+  "export_left_entries": [
+    {
+      "declarations": ["input count", "input vault", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "1 Eintrag in „{vault}“ ließ sich auf diesem Gerät nicht lesen und fehlt in der Datei.",
+        "n=*": "{count} Einträge in „{vault}“ ließen sich auf diesem Gerät nicht lesen und fehlen in der Datei."
+      }
+    }
+  ],
+  "export_left_vaults": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "1 Tresor ließ sich auf diesem Gerät nicht öffnen und fehlt in der Datei.",
+        "n=*": "{count} Tresore ließen sich auf diesem Gerät nicht öffnen und fehlen in der Datei."
+      }
+    }
+  ],
   "export_files_left": [
     {
       "declarations": ["input count", "local n = count: plural"],

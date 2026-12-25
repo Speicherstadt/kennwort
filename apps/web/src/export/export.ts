@@ -59,6 +59,23 @@ export const waitingFor = (scope: ExportScope, deps: Pick<ExportDeps, "vaults" |
   return vaultsIn(scope, deps.vaults()).filter((vault) => unready.has(vault.idText));
 };
 
+/** What the file will lack because this device could not read it: entries by vault, whole vaults */
+export type LeftOut = { entries: { vault: string; count: number }[]; vaults: number };
+
+export const leftOut = (
+  scope: ExportScope,
+  deps: Pick<ExportDeps, "vaults" | "unread" | "closed">,
+): LeftOut => {
+  const unread = deps.unread?.();
+  return {
+    entries: vaultsIn(scope, deps.vaults()).flatMap(({ idText, name }) => {
+      const count = unread?.get(idText) ?? 0;
+      return count > 0 ? [{ vault: name, count }] : [];
+    }),
+    vaults: scope.kind === "all" ? (deps.closed?.() ?? 0) : 0,
+  };
+};
+
 /** `kennwort-export-2026-11-22.json`, by the device's date */
 export const fileName = (format: ExportFormat, now: number) =>
   `kennwort-export-${dayOf(new Date(now))}.${FILES[format].extension}`;
@@ -96,6 +113,10 @@ export type ExportDeps = {
   vaults: () => SourceVault[];
   /** The vaults, by ID, whose entries are not all here yet: none of them is exported (#293) */
   unready?: () => readonly string[];
+  /** How many entries of each vault, by ID, this device could not read: the file lacks them */
+  unread?: () => ReadonlyMap<string, number>;
+  /** How many vaults this device could not open at all; their names are sealed as well */
+  closed?: () => number;
   /** Signs the export into the audit log; true once the server took it */
   audit: (subject: string) => Promise<boolean>;
   /** From now on: whether the account was locked meanwhile */
@@ -116,6 +137,8 @@ export type ExportOutcome =
       files: number;
       /** Those that should have come along and could not */
       missing?: MissingFile[];
+      /** What this device could not read, so the file lacks it */
+      left: LeftOut;
       name: string;
     }
   | { ok: false; error: "empty" | "unready" | "refused" | "failed" }
@@ -194,6 +217,7 @@ export const runExport = async (
   const vaults = vaultsIn(request.scope, deps.vaults());
   if (vaults.length === 0) return { ok: false, error: "empty" };
   if (waitingFor(request.scope, deps).length > 0) return { ok: false, error: "unready" };
+  const left = leftOut(request.scope, deps);
   const locked = deps.watchLock();
   const subject = exportSubject({ format: request.format, scope: request.scope, id: deps.newId() });
   if (!(await deps.audit(subject))) return { ok: false, error: "refused" };
@@ -212,6 +236,7 @@ export const runExport = async (
     count: countIn(request.format, vaults),
     files: missing ? passedOver(request.format, vaults) : filesLeft(request.scope, vaults),
     ...(missing && { missing }),
+    left,
     name,
   };
 };

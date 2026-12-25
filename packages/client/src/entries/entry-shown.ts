@@ -40,12 +40,20 @@ export const storedIn = (
       .map(storedOf(state.vault)),
   );
 
+/** Entries the device refused (P-09) without knowing an older version: none of the lists has them */
+const unknownIn = (state: VaultState) =>
+  new Set(state.refused.map((r) => idKey(r.entryId)).filter((key) => !state.device.known.has(key)))
+    .size;
+
+/** How many entries of each vault this device cannot read at all, for an export to say so */
+export const unreadIn = (states: readonly VaultState[]): ReadonlyMap<string, number> =>
+  new Map(states.map((state) => [state.vault.idText, unknownIn(state)]));
+
 /**
  * Whether a vault holds entries this device does not know: it never answered, or the device refused
  * one (P-09) without knowing an older version of it
  */
-export const holdsUnknown = (state: VaultState) =>
-  !state.answered || state.refused.some((r) => !state.device.known.has(idKey(r.entryId)));
+export const holdsUnknown = (state: VaultState) => !state.answered || unknownIn(state) > 0;
 
 /** The vaults, by ID, whose entries are not all here: they still load, or never answered (#293) */
 export const unreadyIn = (states: readonly VaultState[]) =>

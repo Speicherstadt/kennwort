@@ -43,7 +43,7 @@ import {
   type Session,
   serversOf,
 } from "./entry-servers.ts";
-import { holdsUnknown, storedIn, unreadyIn } from "./entry-shown.ts";
+import { holdsUnknown, storedIn, unreadIn, unreadyIn } from "./entry-shown.ts";
 import { entryTrash, isExpired, isTrashed } from "./entry-trash.ts";
 import { entryWrites } from "./entry-writes.ts";
 import { lockedSince, ownAccount } from "./locked.ts";
@@ -347,6 +347,7 @@ export const createEntryStore = (serverFor: ServerFor, onScreen: Session, copy?:
     entries,
     incomplete,
     unready: () => unreadyIn(states()),
+    unread: () => unreadIn(states()),
     refused,
   };
 };

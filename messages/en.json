@@ -899,6 +899,26 @@
       }
     }
   ],
+  "export_left_entries": [
+    {
+      "declarations": ["input count", "input vault", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "1 entry in “{vault}” could not be read on this device and is missing from the file.",
+        "n=*": "{count} entries in “{vault}” could not be read on this device and are missing from the file."
+      }
+    }
+  ],
+  "export_left_vaults": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "1 vault could not be opened on this device and is missing from the file.",
+        "n=*": "{count} vaults could not be opened on this device and are missing from the file."
+      }
+    }
+  ],
   "export_files_left": [
     {
       "declarations": ["input count", "local n = count: plural"],
