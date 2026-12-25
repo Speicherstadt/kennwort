@@ -1,8 +1,8 @@
 // An owner who set up a company and (unless told otherwise) uploaded the keys, with a post() for
 // the sign-in helpers of packages/core; for the account tests of K-303
-import { createCompany, encodeBytes, toWire } from "@kennwort/core";
+import { createCompany, encodeBytes, postTo, toWire } from "@kennwort/core";
 import { passphraseKeysWith } from "@kennwort/crypto";
-import { signInSetup } from "./sign-in-setup.ts";
+import { SERVER_ORIGIN, signInSetup } from "./sign-in-setup.ts";
 
 /** Argon2id light enough for tests; the real parameters are in packages/crypto (F-05) */
 export const quick = (p: string, salt: Uint8Array, key: Uint8Array, account: Uint8Array) =>
@@ -48,9 +48,9 @@ export const ownerWithKeys = async (
         certificate: toWire(company.certificate),
       },
     });
-  const post = async (path: string, body: unknown) => {
+  const post = postTo(more.origin ?? SERVER_ORIGIN, async (path, body) => {
     const answer = await setup.request(path, { body });
     return { status: answer.status, json: await answer.json() };
-  };
+  });
   return { setup, owner, company, token, post };
 };

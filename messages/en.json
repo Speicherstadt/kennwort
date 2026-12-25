@@ -1629,6 +1629,8 @@
   "vault_access_vault_menu": "More actions for {vault}",
   "error_passphrase_common": "This passphrase is too easy to guess: a common password, a repetition or a row of the keyboard.",
   "error_rolled_back": "This passphrase was replaced by a new one, yet the server still accepted it. The account stays locked. Unlock with the new passphrase and tell whoever runs your server.",
+  "error_other_address": "This server is set up for another address than the one you are connected to. Check the address; if it is right, tell whoever runs your server that KENNWORT_PUBLIC_URL does not match it.",
+  "error_server_outdated": "The server runs an older Kennwort that this version no longer signs in to. Tell whoever runs your server to update it.",
   "cli_error_rolled_back": "This passphrase was replaced by a new one, yet the server still accepted it. Nothing was opened; use the new passphrase and tell whoever runs the server.",
   "settings_passphrase": "Change passphrase",
   "settings_passphrase_help": "Secret Key, recovery kit and passkeys stay.",

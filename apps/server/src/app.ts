@@ -50,8 +50,8 @@ import { webFiles } from "./web/static-files.ts";
 export type SignIn = {
   auth: Auth;
   secret: string;
-  /** The server's own origin for CSRF checks on cookie-bearing /api requests */
-  origin?: string | undefined;
+  /** The server's own origin: what sign-in signatures name, and for CSRF checks on cookies */
+  origin: string;
   now: () => number;
   random: (length: number) => Uint8Array;
   allow: (key: string) => boolean;

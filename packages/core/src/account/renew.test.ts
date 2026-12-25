@@ -138,7 +138,7 @@ describe("the renewal proof", () => {
     for (const other of changed)
       expect(verify(spent, proof, RENEWAL_PURPOSE, ...renewalFields(id, other))).toBe(false);
     expect(verify(spent, proof, RENEWAL_PURPOSE, ...renewalFields("jemand", values))).toBe(false);
-    expect(verify(spent, proof, "login-recovery", ...renewalFields(id, values))).toBe(false);
+    expect(verify(spent, proof, "server-login-recovery", ...renewalFields(id, values))).toBe(false);
     expect(
       verify(values.recoveryLoginPublicKey, proof, RENEWAL_PURPOSE, ...renewalFields(id, values)),
     ).toBe(false);

@@ -288,6 +288,19 @@ signature = 0x01 ‖ Ed25519.Sign(sk, enc("kennwort/sig/v1", purpose, field₁, 
 Every signature names its purpose; a signature for a log entry never counts as a certificate or
 vice versa. Verification is strict per RFC 8032 (canonical S, no point of small order).
 
+The answer to a server's challenge (P-02, P-12, P-28) also names the server it is for:
+
+```text
+answer  = F-03(sign-in key, purpose, server address, account ID (Base64url text), challenge (32 bytes))
+purpose = "server-login" | "server-login-recovery" | "server-delete-account"
+```
+
+The server address is an origin as the URL standard serializes it: scheme, host in lower case and as
+punycode, the port only if it is not the default one, no slash at the end. Implemented in
+`packages/core/src/auth/answer.ts`; the test vectors in `packages/crypto/vectors/answer-v2.json` are made
+with libsodium. The purposes before it (`login`, `login-recovery`, `delete-account`) named no server;
+no client signs them and no server accepts them any more.
+
 ### F-05 Derivation from the passphrase v1 { #f-05-ableitung-aus-der-passphrase-v1 }
 
 ```text
@@ -794,8 +807,19 @@ ciphertexts.
   the key from `login` either. That is why the Recovery Key yields its own Ed25519 key:
   `kdf(recoveryKey, salt = empty, "kennwort/login-recovery/v1", account ID)`. The server knows its
   public part (uploaded with the ciphertexts); the challenge names the way
-  (`recovery`), and the signature has its own purpose (`login-recovery`), so that it never counts as a
+  (`recovery`), and the signature has its own purpose (`server-login-recovery`), so that it never counts as a
   sign-in with the passphrase and vice versa. Failed attempts count toward the same lockout.
+- **For one server only**: the answer names the address of the server ([F-03](#f-03-signatur-v1)), so a
+  foreign server to which a device was lured gains nothing by passing on the challenge of the
+  genuine one. The device takes the address it is connected to (the page's origin in the web app, the stored
+  server in the extension, the mobile app and the CLI), never one the server names. The server checks
+  against `KENNWORT_PUBLIC_URL`, never against `Host` or a forwarded header. A signature by the right key
+  for another address gets `other-address` (409): no session, no failed attempt, and a line in the
+  security log with both addresses. A server that is reachable under several addresses
+  therefore signs people in with passphrase or Recovery Key only under the configured one.
+- **Older versions**: the challenge says `version: 2`. Without it a client signs nothing and says that the
+  server is too old; it never falls back to the signature without an address. An answer without an
+  address gets `client-outdated` (400), before anything is checked or counted.
 - Rate limits per address for challenge, response, accepting an invitation and Better Auth's
   endpoints (passkeys). The address is that of the connection; behind a reverse proxy
   (`KENNWORT_BEHIND_PROXY=true`), the last entry in `X-Forwarded-For` counts only if the
@@ -834,7 +858,8 @@ ciphertexts.
   account: it would again be a lockout that third parties trigger. A new device without a session can still
   be locked out by whoever shares its address, for 15 minutes; behind a proxy that
   `KENNWORT_BEHIND_PROXY` does not name, everyone shares one address. Whoever learns a device ID (from the
-  device itself, from the database or from a data export of the account) gets its five
+  device itself, from the database, from a data export of the account or as a foreign server the device
+  connected to) gets its five
   attempts on top and can lock this device out for 15 minutes. And whoever manages more than 50,000 failed attempts in
   15 minutes displaces the oldest counters; the rate limits per address keep that expensive.
 - An unknown account gets a challenge with a constant
@@ -845,13 +870,14 @@ ciphertexts.
   at startup and every hour after that (`auth/cleanup.ts`); the counter in
   memory forgets addresses that have made no request for the length of a window.
 - **Visible** to the operator: every failed attempt (`sign-in-failed`), the lockout
-  (`sign-in-locked`), every attempt from a locked source (`sign-in-while-locked`) and every
+  (`sign-in-locked`), every attempt from a locked source (`sign-in-while-locked`), every signature meant for another
+  address (`sign-in-other-address`) and every
   reached limit of a route under `/auth` (`rate-limited`, including Better Auth's own) is a
   `security` log line with this address, for fail2ban
   ([Administration](verwaltung.md#sicherheits-log)); `KENNWORT_LOG_ADDRESSES=false` leaves the address
   out. The line names only what the server itself has chosen or checked: a fixed
   event name, the address from the rule above (never a foreign `X-Forwarded-For`), the ID of an
-  account that exists, and the path of the route. What someone sends as an account name is never in it:
+  account that exists, the path of the route, and an address that this account's own key has signed. What someone sends as an account name is never in it:
   it could be a mistyped passphrase or a forged line. Every log line is one
   line of JSON, including the error messages of Better Auth that name an `Origin` or a `callbackURL`
   from the request; line breaks in a value, including U+0085, U+2028 and U+2029, are
@@ -4303,7 +4329,7 @@ deletion goes through the same signed membership changes as someone leaving.
    (`unlockWithPassphrase`); a typo deletes nothing and does not count as a failed attempt. Then it uses the session to fetch
    a challenge (`POST /api/account/deletion/challenge`, valid for two minutes,
    only for this account, `way = delete`) and answers with the login key from passphrase and
-   Secret Key (F-05) under the purpose `delete-account` (F-03). Such an answer never signs in, a
+   Secret Key (F-05) under the purpose `server-delete-account` and for this server only (F-03). Such an answer never signs in, a
    sign-in answer never deletes, and `POST /auth/login-key/verify` accepts no deletion challenge. So a
    stolen session alone deletes nothing; a wrong answer counts towards the lockout like a wrong
    sign-in.

@@ -7,6 +7,7 @@ import {
   createCompany,
   emptyState,
   encodeBytes,
+  postTo,
   type Stored,
   sealState,
   signInWithPassphrase,
@@ -16,7 +17,7 @@ import {
 import { passphraseKeysWith } from "@kennwort/crypto";
 import { sql } from "drizzle-orm";
 import { companies } from "../db/schema.ts";
-import { invitationBody, signInSetup } from "../testing/sign-in-setup.ts";
+import { invitationBody, SERVER_ORIGIN, signInSetup } from "../testing/sign-in-setup.ts";
 
 const quick = (p: string, salt: Uint8Array, key: Uint8Array, account: Uint8Array) =>
   passphraseKeysWith({ m: 8, t: 1, p: 1 }, p, salt, key, account);
@@ -59,10 +60,10 @@ const unlockElsewhere = async (
   account: ReturnType<typeof createAccount>,
   passphrase: string,
 ) => {
-  const post = async (path: string, body: unknown) => {
+  const post = postTo(SERVER_ORIGIN, async (path: string, body: unknown) => {
     const response = await setup.request(path, { body });
     return { status: response.status, json: await response.json() };
-  };
+  });
   const signedIn = await signInWithPassphrase(
     post,
     account.accountId,

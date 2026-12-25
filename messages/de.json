@@ -1629,6 +1629,8 @@
   "vault_access_vault_menu": "Weitere Aktionen für {vault}",
   "error_passphrase_common": "Diese Passphrase ist zu leicht zu erraten: ein häufiges Passwort, eine Wiederholung oder eine Reihe von der Tastatur.",
   "error_rolled_back": "Diese Passphrase wurde durch eine neue abgelöst, der Server hat sie trotzdem angenommen. Das Konto bleibt gesperrt. Entsperre mit der neuen Passphrase und sag dem Betreiber deines Servers Bescheid.",
+  "error_other_address": "Dieser Server ist für eine andere Adresse eingerichtet als die, mit der du verbunden bist. Prüfe die Adresse; stimmt sie, sag dem Betreiber deines Servers, dass KENNWORT_PUBLIC_URL nicht zu ihr passt.",
+  "error_server_outdated": "Auf dem Server läuft ein älteres Kennwort, an dem sich diese Version nicht mehr anmeldet. Sag dem Betreiber deines Servers, dass er ihn aktualisieren muss.",
   "cli_error_rolled_back": "Diese Passphrase wurde durch eine neue abgelöst, der Server hat sie trotzdem angenommen. Nichts wurde geöffnet; nimm die neue Passphrase und sag dem Betreiber des Servers Bescheid.",
   "settings_passphrase": "Passphrase ändern",
   "settings_passphrase_help": "Geräteschlüssel, Notfall-Blatt und Passkeys bleiben.",

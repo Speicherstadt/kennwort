@@ -182,6 +182,7 @@ export {
   headOf,
   isWhole,
 } from "./audit/stretch.ts";
+export * from "./auth/answer.ts";
 export {
   OidcLinkWire,
   OidcProviderWire,
@@ -191,13 +192,10 @@ export {
   OidcTicketWire,
 } from "./auth/oidc.ts";
 export {
-  answerChallenge,
-  answerDeletionChallenge,
-  answerRecoveryChallenge,
-  DELETION_PURPOSE,
   type Derive,
   loginKeyPair,
   type Post,
+  postTo,
   recoveryLoginKeyPair,
   type SignInResult,
   signInWithLoginKey,

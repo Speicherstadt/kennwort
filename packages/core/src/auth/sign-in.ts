@@ -5,11 +5,20 @@
  * sign-in; the passphrase, Secret Key and every key derived from them stay on the device. Who forgot
  * the passphrase signs in with the key the Recovery Key gives (P-12), under a purpose of its own.
  */
-import { ed25519KeyPair, passphraseKeys, recoveryLoginSeed, sign } from "@kennwort/crypto";
+import { ed25519KeyPair, passphraseKeys, recoveryLoginSeed } from "@kennwort/crypto";
 import { z } from "zod";
 import { bytes, encodeBytes } from "../sync/bytes.ts";
+import { ANSWER_VERSION, answerChallenge, serverAddress } from "./answer.ts";
 
-export type Post = (path: string, body: unknown) => Promise<{ status: number; json: unknown }>;
+/** Posts to one server and says which: what the device signs names the address it is connected to */
+export type Post = ((path: string, body: unknown) => Promise<{ status: number; json: unknown }>) & {
+  readonly server: string;
+};
+/** The address as the device connected to it, never as the server names itself (answer.ts) */
+export const postTo = (
+  server: string,
+  post: (path: string, body: unknown) => Promise<{ status: number; json: unknown }>,
+): Post => Object.assign((path: string, body: unknown) => post(path, body), { server });
 export type Derive = typeof passphraseKeys;
 
 /** The sign-in key pair of an account, derived with its 16-byte ID as F-05 says (`konto-ID`) */
@@ -25,41 +34,29 @@ export const loginKeyPair = (
 export const recoveryLoginKeyPair = (recoveryKey: Uint8Array, accountId: Uint8Array) =>
   ed25519KeyPair(recoveryLoginSeed(recoveryKey, accountId));
 
-/** The signature that answers a challenge; bound to its purpose, the account and the challenge */
-export const answerChallenge = (secretKey: Uint8Array, accountId: string, challenge: Uint8Array) =>
-  sign(secretKey, "login", accountId, challenge);
-
-/** The same for the Recovery Key's sign-in key: its own purpose, so it never counts as the other */
-export const answerRecoveryChallenge = (
-  secretKey: Uint8Array,
-  accountId: string,
-  challenge: Uint8Array,
-) => sign(secretKey, "login-recovery", accountId, challenge);
-
-/**
- * Deleting the account (K-607, P-28) is confirmed with the passphrase: the sign-in key answers a
- * challenge the server gave the account's own session, under a purpose of its own, so the answer
- * never signs anyone in and a sign-in answer never deletes
- */
-export const DELETION_PURPOSE = "delete-account";
-export const answerDeletionChallenge = (
-  secretKey: Uint8Array,
-  accountId: string,
-  challenge: Uint8Array,
-) => sign(secretKey, DELETION_PURPOSE, accountId, challenge);
-
 const Challenge = z.object({
   challengeId: z.string(),
   challenge: bytes(32),
   accountSalt: bytes(16),
+  version: z.number().optional(),
 });
 const Token = z.object({ token: z.string().min(1) });
+const OtherAddress = z.object({ error: z.literal("other-address") });
 
 export type SignInResult =
   | { ok: true; token: string }
   | {
       ok: false;
-      error: "denied" | "locked" | "too-many-requests" | "unreachable" | "unexpected";
+      error:
+        | "denied"
+        | "locked"
+        | "too-many-requests"
+        | "unreachable"
+        | "unexpected"
+        /** The server is configured with another address than the one the device is connected to */
+        | "other-address"
+        /** The server cannot check for which server an answer is, so it gets none */
+        | "server-outdated";
     };
 
 const failure = (status: number): SignInResult => ({
@@ -77,25 +74,34 @@ const failure = (status: number): SignInResult => ({
             : "unexpected",
 });
 
-type Answer = (challenge: z.infer<typeof Challenge>, wireId: string) => Uint8Array;
+/** The secret key that answers this challenge */
+type KeyFor = (challenge: z.infer<typeof Challenge>) => Uint8Array;
 
 /** Challenge, signature, token: the same for both ways, only the key and purpose differ */
 const signIn = async (
   post: Post,
   accountId: Uint8Array,
   way: "passphrase" | "recovery",
-  answer: Answer,
+  keyFor: KeyFor,
 ): Promise<SignInResult> => {
   // On the wire and in the signature the ID is its base64url text, as the server keeps it
   const wireId = encodeBytes(accountId);
+  const server = serverAddress(post.server);
+  if (server === undefined) return { ok: false, error: "unexpected" };
   const started = await post("/auth/login-key/challenge", { accountId: wireId, way });
   const challenge = Challenge.safeParse(started.json);
   if (started.status !== 200 || !challenge.success) return failure(started.status);
+  // Nothing is signed for a server of before: an answer without an address works at any server
+  if (challenge.data.version !== ANSWER_VERSION) return { ok: false, error: "server-outdated" };
+  const { challengeId, challenge: asked } = challenge.data;
+  const signature = answerChallenge(way, keyFor(challenge.data), server, wireId, asked);
   const verified = await post("/auth/login-key/verify", {
-    challengeId: challenge.data.challengeId,
-    signature: encodeBytes(answer(challenge.data, wireId)),
+    challengeId,
+    signature: encodeBytes(signature),
+    server,
   });
   const token = Token.safeParse(verified.json);
+  if (OtherAddress.safeParse(verified.json).success) return { ok: false, error: "other-address" };
   return verified.status === 200 && token.success
     ? { ok: true, token: token.data.token }
     : failure(verified.status);
@@ -108,10 +114,13 @@ export const signInWithPassphrase = (
   secretKey: Uint8Array,
   derive: Derive = passphraseKeys,
 ): Promise<SignInResult> =>
-  signIn(post, accountId, "passphrase", (challenge, wireId) => {
-    const keys = loginKeyPair(passphrase, challenge.accountSalt, secretKey, accountId, derive);
-    return answerChallenge(keys.secretKey, wireId, challenge.challenge);
-  });
+  signIn(
+    post,
+    accountId,
+    "passphrase",
+    ({ accountSalt }) =>
+      loginKeyPair(passphrase, accountSalt, secretKey, accountId, derive).secretKey,
+  );
 
 /**
  * The same sign-in with a sign-in key derived earlier: a device that unlocked from its offline
@@ -122,10 +131,7 @@ export const signInWithLoginKey = (
   post: Post,
   accountId: Uint8Array,
   loginSecretKey: Uint8Array,
-): Promise<SignInResult> =>
-  signIn(post, accountId, "passphrase", (challenge, wireId) =>
-    answerChallenge(loginSecretKey, wireId, challenge.challenge),
-  );
+): Promise<SignInResult> => signIn(post, accountId, "passphrase", () => loginSecretKey);
 
 /** Signing in without the passphrase, with the Recovery Key alone (P-12) */
 export const signInWithRecoveryKey = (
@@ -133,10 +139,4 @@ export const signInWithRecoveryKey = (
   accountId: Uint8Array,
   recoveryKey: Uint8Array,
 ): Promise<SignInResult> =>
-  signIn(post, accountId, "recovery", (challenge, wireId) =>
-    answerRecoveryChallenge(
-      recoveryLoginKeyPair(recoveryKey, accountId).secretKey,
-      wireId,
-      challenge.challenge,
-    ),
-  );
+  signIn(post, accountId, "recovery", () => recoveryLoginKeyPair(recoveryKey, accountId).secretKey);

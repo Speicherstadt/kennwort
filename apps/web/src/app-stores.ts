@@ -39,6 +39,7 @@ export type AppApi = PairDeps &
   AuditApi &
   OidcApi &
   PrivacyApi &
+  Pick<Api, "server"> &
   Pick<AccountApi, "replaceUnlock" | "signIn" | "keys"> &
   Pick<Api, "rekey" | "changePassphrase"> & { syncFetch: typeof fetch };
 

@@ -30,11 +30,12 @@ if (root) {
   // Before anything renders: a link's secret leaves the address at once (P-04, P-12)
   const hash = takeStartFragment(nav);
   const [updateReady, setUpdateReady] = createSignal(false);
-  const start = (send: typeof fetch, app?: InApp) => {
+  /** `server`: the address `send` connects to, which sign-in signatures name (P-02) */
+  const start = (send: typeof fetch, server: string, app?: InApp) => {
     // Ciphertext only, to unlock and read without the server (K-308 part b)
     const copy = createLocalCopy(indexedDbKeyValue(globalThis.indexedDB));
     const identity = deviceIdentity(globalThis.localStorage, navigator.userAgent);
-    const api = createApi(copy.fetch(send), identity);
+    const api = createApi(copy.fetch(send), server, identity);
     const call = callerOf(send, identity);
     const session = createSession({
       api,
@@ -69,7 +70,8 @@ if (root) {
   // here and not above, so the web build leaves all of it out, with the autofill's domain list
   if (import.meta.env.MODE === "mobile")
     void import("./mobile/start.tsx").then(({ startInApp }) => startInApp(root, start));
-  else start(fetch);
+  // Its own origin serves the app and the API
+  else start(fetch, location.origin);
   // Only a production build has a signed release to check (P-16); the dev server has none, and the
   // mobile app's build (Vite mode "mobile", K-801) is updated by its store, never by a worker
   if (import.meta.env.PROD && import.meta.env.MODE !== "mobile" && "serviceWorker" in navigator) {

@@ -11,6 +11,8 @@ import { createLog, type Log } from "../log.ts";
 import type { PushDeps } from "../notifications/push.ts";
 import type { Provider } from "../oidc/provider.ts";
 
+/** The address the test server is configured with (KENNWORT_PUBLIC_URL) */
+export const SERVER_ORIGIN = "http://localhost:28100";
 export const SECRET = "test-secret-of-at-least-thirty-two-chars";
 
 /** What a client sends to invite: an ID it picked and its sealed secret, here random bytes (P-08) */
@@ -36,6 +38,8 @@ export const signInSetup = async (
     push?: PushDeps;
     /** Sign-in with OpenID Connect against a provider such as testing/fake-idp.ts (K-604) */
     oidc?: (now: () => number) => Provider;
+    /** An address other than SERVER_ORIGIN */
+    origin?: string;
     /** Limits other than the defaults (#181) */
     limits?: Partial<Limits>;
   } = {},
@@ -44,7 +48,7 @@ export const signInSetup = async (
   migrate(db);
   let time = 1_800_000_000_000;
   const clock = { now: () => time, advance: (ms: number) => (time += ms) };
-  const origin = "http://localhost:28100";
+  const origin = options.origin ?? SERVER_ORIGIN;
   const auth = createAuth(db, {
     secret: SECRET,
     baseURL: origin,

@@ -80,6 +80,7 @@ const setup = () => {
   const signIn = {
     auth,
     secret: "test-secret-of-at-least-thirty-two-chars",
+    origin: "http://localhost:28100",
     now: () => 1,
     random,
     allow: () => true,
@@ -444,6 +445,7 @@ const cases: Record<string, () => Promise<void>> = {
     const answer = await jonasSends("DELETE", "/api/account", {
       challengeId: "max-delete",
       signature: encodeBytes(new Uint8Array(65)),
+      server: "http://localhost:28100",
     });
     expect(answer.status).toBe(401);
     expect(app.db.select().from(accounts).where(eq(accounts.id, "max")).get()?.leftAt).toBeNull();

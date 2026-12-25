@@ -12,6 +12,7 @@ import {
   type Policy,
   type Post,
   policyToWire,
+  postTo,
   SessionWire,
   type Stored,
   StoredWire,
@@ -112,9 +113,25 @@ const session = (answer: { status: number; json: unknown }): Answer<string> => {
     : { ok: false, error: errorOf(answer.status) };
 };
 
-export const createApi = (send: typeof fetch = fetch, identity?: DeviceIdentity) => {
+const signInCalls = (post: Post) => ({
+  signIn: (accountId: Uint8Array, passphrase: string, secretKey: Uint8Array, derive?: Derive) =>
+    signInWithPassphrase(post, accountId, passphrase, secretKey, derive),
+  /** Signing in with the sign-in key kept after unlocking offline (K-308 part b) */
+  signInWithLoginKey: (accountId: Uint8Array, loginKey: Uint8Array) =>
+    signInWithLoginKey(post, accountId, loginKey),
+  /** Signing in with the Recovery Key alone (P-12) */
+  signInWithRecovery: (accountId: Uint8Array, recoveryKey: Uint8Array) =>
+    signInWithRecoveryKey(post, accountId, recoveryKey),
+});
+
+/**
+ * `server` is the address `send` really connects to: the page's own origin in the web app, the
+ * connected server elsewhere. Sign-in signatures count there only (P-02), so it never comes from
+ * an answer of the server.
+ */
+export const createApi = (send: typeof fetch, server: string, identity?: DeviceIdentity) => {
   const call = callerOf(send, identity);
-  const post: Post = (path, body) => call("POST", path, body);
+  const post = postTo(server, (path, body) => call("POST", path, body));
   /** fetch for the sync (K-306): every request names the device, as the API's own calls do */
   const syncFetch: typeof fetch = (input, init = {}) =>
     send(input, {
@@ -123,6 +140,7 @@ export const createApi = (send: typeof fetch = fetch, identity?: DeviceIdentity)
     });
   return {
     syncFetch,
+    server,
     ...pairingCalls(call),
     ...deviceCalls(call),
     ...memberCalls(call),
@@ -180,14 +198,7 @@ export const createApi = (send: typeof fetch = fetch, identity?: DeviceIdentity)
       );
       return parsed.success ? parsed.data : undefined;
     },
-    signIn: (accountId: Uint8Array, passphrase: string, secretKey: Uint8Array, derive?: Derive) =>
-      signInWithPassphrase(post, accountId, passphrase, secretKey, derive),
-    /** Signing in with the sign-in key kept after unlocking offline (K-308 part b) */
-    signInWithLoginKey: (accountId: Uint8Array, loginKey: Uint8Array) =>
-      signInWithLoginKey(post, accountId, loginKey),
-    /** Signing in with the Recovery Key alone (P-12) */
-    signInWithRecovery: (accountId: Uint8Array, recoveryKey: Uint8Array) =>
-      signInWithRecoveryKey(post, accountId, recoveryKey),
+    ...signInCalls(post),
     /** New passphrase and Recovery Key after the old Recovery Key was used */
     replaceUnlock: async (token: string, upload: UnlockUpload) =>
       (
@@ -220,6 +231,7 @@ export type Api = ReturnType<typeof createApi>;
 export type AccountApi = Omit<
   Api,
   | "syncFetch"
+  | "server"
   | "rekey"
   | "changePassphrase"
   | keyof ReturnType<typeof pairingCalls>

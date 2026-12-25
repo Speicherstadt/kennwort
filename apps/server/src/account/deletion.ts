@@ -1,18 +1,23 @@
 /**
  * Deleting one's own account (K-607, docs/sicherheitsdesign.md P-28). The person confirms with the
- * passphrase: the device answers a challenge with the sign-in key (P-02) under the purpose
- * `delete-account`, so a stolen session alone deletes nothing. The same rules as on the device
- * (`deletionPlan`, `companyFate` in packages/core) decide: the last owner does not leave others
- * behind without one, the only manager of a vault others are in does not leave it without one.
+ * passphrase: the device answers a challenge with the sign-in key (P-02) under a purpose of its own
+ * and for this server only, so a stolen session alone deletes nothing. The same rules as on the
+ * device (`deletionPlan`, `companyFate` in packages/core) decide: the last owner does not leave
+ * others behind without one, the only manager of a vault others are in does not leave it without one.
  * Then the account leaves the company as on removal (P-11): the vaults it was in owe a removal and
  * a rotation, which the managers' clients sign; where the device could, it signed its own removal
  * first. A vault nobody else is in goes with it; the last account of a company takes the company.
  */
-import { bytes, companyFate, DELETION_PURPOSE, deletionPlan, encodeBytes } from "@kennwort/core";
-import { verify } from "@kennwort/crypto";
+import {
+  ANSWER_VERSION,
+  bytes,
+  checkAnswer,
+  companyFate,
+  deletionPlan,
+  encodeBytes,
+} from "@kennwort/core";
 import { and, eq, gt } from "drizzle-orm";
 import { Hono } from "hono";
-import { z } from "zod";
 import type { ClientAddress, ClientEnv } from "../auth/client-address.ts";
 import {
   clearFailures,
@@ -21,6 +26,7 @@ import {
   knownDeviceOrigin,
   sessionOrigin,
 } from "../auth/limits.ts";
+import { AnswerRequest } from "../auth/login-key.ts";
 import { noSecurityEvents, type SecurityEvents } from "../auth/security-events.ts";
 import type { Db } from "../db/database.ts";
 import { accounts, loginChallenges, loginKeys, vaults } from "../db/schema.ts";
@@ -32,10 +38,11 @@ import { eraseAccount, eraseCompany, eraseVault } from "./erase.ts";
 import { privacyRoutes } from "./privacy-export.ts";
 
 const CHALLENGE_MS = 2 * 60 * 1000;
-const Confirmation = z.object({ challengeId: z.string().min(1).max(64), signature: bytes(65) });
 
 export type DeletionDeps = {
   db: Db;
+  /** The server's own origin (KENNWORT_PUBLIC_URL), which the confirmation has to name */
+  origin: string;
   now: () => number;
   random: (length: number) => Uint8Array;
   notify: Notify;
@@ -88,19 +95,22 @@ const takeChallenge = (db: Db, id: string, accountId: string, at: number) =>
     .returning()
     .get();
 
-/** Whether the sign-in key signed this challenge for a deletion */
-const confirmed = (db: Db, accountId: string, challenge: string, signature: Uint8Array) => {
+/** Whether the sign-in key signed this challenge for a deletion at this server */
+const confirmed = (
+  { db, origin }: DeletionDeps,
+  accountId: string,
+  challenge: string,
+  { signature, signedFor }: { signature: Uint8Array; signedFor: string },
+) => {
   const key = db.select().from(loginKeys).where(eq(loginKeys.accountId, accountId)).get();
-  return (
-    key !== undefined &&
-    verify(
-      bytes(32).parse(key.publicKey),
-      signature,
-      DELETION_PURPOSE,
-      accountId,
-      bytes(32).parse(challenge),
-    )
-  );
+  if (!key) return "denied";
+  return checkAnswer(bytes(32).parse(key.publicKey), origin, {
+    way: "delete",
+    signature,
+    signedFor,
+    accountId,
+    challenge: bytes(32).parse(challenge),
+  });
 };
 
 /** The deletion itself, in one transaction */
@@ -116,8 +126,10 @@ const deleteAccount = (deps: DeletionDeps) =>
   afterBody((c, body) => {
     const { db, now, security = noSecurityEvents } = deps;
     const { session, scope } = c.var;
-    const parsed = Confirmation.safeParse(body);
+    const parsed = AnswerRequest.safeParse(body);
     if (!parsed.success) return c.json({ error: "invalid" }, 400);
+    const { signature, server: signedFor } = parsed.data;
+    if (signedFor === undefined) return c.json({ error: "client-outdated" }, 400);
     const at = now();
     const { accountId, companyId } = session;
     const challenge = takeChallenge(db, parsed.data.challengeId, accountId, at);
@@ -131,7 +143,12 @@ const deleteAccount = (deps: DeletionDeps) =>
       security.signInWhileLocked(attempt);
       return c.json({ error: "locked" }, 423);
     }
-    if (!confirmed(db, accountId, challenge.challenge, parsed.data.signature)) {
+    const checked = confirmed(deps, accountId, challenge.challenge, { signature, signedFor });
+    if (checked === "other-address") {
+      security.signedForOther({ ...attempt, signedFor, expected: deps.origin });
+      return c.json({ error: "other-address" }, 409);
+    }
+    if (checked === "denied") {
       const locked = failedSignIn(deps, accountId, origin, at);
       security.signInFailed({ ...attempt, way: challenge.way, at, locked });
       return c.json({ error: "denied" }, 401);
@@ -173,7 +190,12 @@ export const deletionRoutes = (deps: DeletionDeps) =>
         .insert(loginChallenges)
         .values({ id, accountId, way: "delete", challenge, expiresAt: deps.now() + CHALLENGE_MS })
         .run();
-      return c.json({ challengeId: id, challenge, accountSalt: key.accountSalt });
+      return c.json({
+        challengeId: id,
+        challenge,
+        accountSalt: key.accountSalt,
+        version: ANSWER_VERSION,
+      });
     })
     .delete("/account", deleteAccount(deps))
     // What the server keeps about the account, for the person to download (Art. 15 and 20 GDPR)

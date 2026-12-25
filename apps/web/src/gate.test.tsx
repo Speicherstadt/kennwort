@@ -13,7 +13,7 @@ import type { Session } from "./session/session.ts";
 // The gate tests never reach the server; a pairing page would see it as unreachable
 const unreachable = createApi(async () => {
   throw new TypeError("offline");
-});
+}, "https://kennwort.weber-haustechnik.test");
 
 let dispose = () => {};
 let nav: Navigation | undefined;
