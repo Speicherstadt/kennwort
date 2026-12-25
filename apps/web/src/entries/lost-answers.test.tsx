@@ -1,3 +1,4 @@
+import { flush } from "solid-js";
 import { afterEach, describe, expect, it } from "vitest";
 import { passkey } from "./entry-store-move.test-kit.ts";
 import {
@@ -119,6 +120,57 @@ describe.each([
     expect(secrets(now)).toContain("anders");
     expect(f.notice()).toContain("Passwort");
   });
+});
+
+it("a save that arrives only while the next one is on its way is told, never passed over", async () => {
+  const f = await formOpen();
+  f.type("alt-1", "vertippt");
+  f.net.late = true;
+  await f.save();
+  f.net.late = false;
+  f.type("vertippt", "alt-1");
+  await f.save();
+  const now = await f.stored();
+  expect(valueIn(now, "password")).toBe("vertippt");
+  expect(secrets(now)).toContain("alt-1");
+  expect(f.notice()).toContain("Passwort");
+});
+
+it("a new entry saved again after its answer was lost is one entry, as typed last", async () => {
+  const f = await formOpen();
+  f.entries.startNew();
+  flush();
+  f.type("", "Neu");
+  await saveUnanswered(f);
+  f.type("Neu", "Neuer");
+  await f.save();
+  expect(f.isOpen()).toBe(false);
+  expect(f.notice()).toBe("");
+  await f.stored();
+  expect(f.other.entries().map((e) => e.content.title)).toEqual(["Router", "Neuer"]);
+});
+
+it("a favorite that waits above a colleague's version the form has not seen resets nothing", async () => {
+  const f = await formOpen();
+  await f.colleague(withValues({ "c-note": "Dach", username: "root" }));
+  await f.pullHere();
+  const [entry] = f.entries.entries();
+  if (!entry) throw new Error("no entry");
+  f.net.down = true;
+  expect((await f.entries.toggleFavorite(entry)).ok).toBe(false);
+  f.net.down = false;
+  f.type("alt-1", "vertippt");
+  await saveUnanswered(f);
+  f.type("vertippt", "richtig");
+  await f.save();
+  const now = await f.stored();
+  expect(["c-note", "username", "password"].map((id) => valueIn(now, id))).toEqual([
+    "Dach",
+    "root",
+    "richtig",
+  ]);
+  expect(now?.favorite).toBe(true);
+  expect(f.notice()).toBe("");
 });
 
 it("a favorite that waited for the server goes along with the form, saved again or not", async () => {

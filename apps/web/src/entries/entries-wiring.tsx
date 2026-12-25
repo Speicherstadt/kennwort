@@ -14,6 +14,8 @@ import {
 import type { EntryCopy } from "@kennwort/client/entries/entry-servers.ts";
 import { createEntryStore, type ServerFor } from "@kennwort/client/entries/entry-store.ts";
 import type { Unanswered } from "@kennwort/client/entries/lost-answers.ts";
+import { encodeBytes } from "@kennwort/core";
+import { randomBytes } from "@kennwort/crypto";
 import { m } from "@kennwort/ui";
 import { createEffect, createSignal, Show } from "solid-js";
 import type { Navigation } from "../navigation.ts";
@@ -25,12 +27,21 @@ import { EntryEditor } from "./entry-editor.tsx";
 import { contentOf, type EntryInput, inputOf, loginInput, newInput } from "./entry-input.ts";
 
 /**
- * What the editor opened with: the form starts from it, a sync while editing leaves it be. A change
- * also keeps its saves that got no answer
+ * What the editor opened with: the form starts from it, a sync while editing leaves it be. It
+ * also keeps its saves that got no answer, and a new entry its ID in each vault it was sent to: saved
+ * again, it is the same entry and not a second one
  */
-type Editing =
-  | { kind: "new"; initial: EntryInput }
-  | { kind: "change"; opened: StoredEntry; initial: EntryInput; unanswered: Unanswered[] };
+type Editing = { initial: EntryInput; unanswered: Unanswered[] } & (
+  | { kind: "new"; ids: Map<string, string> }
+  | { kind: "change"; opened: StoredEntry }
+);
+
+const newOf = (initial: EntryInput): Editing => ({
+  kind: "new",
+  initial,
+  unanswered: [],
+  ids: new Map(),
+});
 
 const changeOf = (opened: StoredEntry): Editing => ({
   kind: "change",
@@ -38,6 +49,13 @@ const changeOf = (opened: StoredEntry): Editing => ({
   initial: inputOf(opened.content),
   unanswered: [],
 });
+
+const idIn = (what: Editing, vaultIdText: string) => {
+  if (what.kind === "change") return what.opened.idText;
+  const id = what.ids.get(vaultIdText) ?? encodeBytes(randomBytes(16));
+  what.ids.set(vaultIdText, id);
+  return id;
+};
 
 /** The vaults a new entry may go to: this account may write there, and no rotation is due (P-11) */
 export const writableVaults = (vaults: VaultStore) => {
@@ -88,18 +106,20 @@ const saveInput = async (
 ) => {
   // Deleted or taken away while it was being changed: nothing to write to
   if (what.kind === "change" && !isThere) return { ok: false, error: "gone" } as const;
-  const { opened, unanswered = [] } = what.kind === "change" ? what : {};
+  const opened = what.kind === "change" ? what.opened : undefined;
   const vault = vaultIdText ?? opened?.vaultIdText ?? "";
-  const start = opened && (await store.startOf(vault, opened, unanswered));
-  if (start && !start.ok) return start;
-  const from = start?.value;
+  const id = idIn(what, vault);
+  const start = await store.startOf(vault, id, opened, what.unanswered);
+  if (!start.ok) return start;
+  const from = start.value;
   const content = contentOf(input, from?.content, Math.floor(Date.now() / 1000));
-  const saved = await store.saveNow(vault, content, opened?.idText, from);
-  if (!saved.ok && saved.sent) unanswered.push(saved.sent);
-  if (!saved.ok || !opened || !from) return saved;
+  const saved = await store.saveNow(vault, content, id, from);
+  if (!saved.ok && saved.sent) what.unanswered.push(saved.sent);
+  if (!saved.ok || !from) return saved;
   // Put into the trash at that very moment: the entry is not on screen any more, the form still is
   if (saved.content.trashedAt !== undefined) return { ok: false, error: "gone" } as const;
-  return { ...saved, lost: lostIn([opened.content, from.content], content, saved.content) };
+  const before = [...(opened ? [opened] : []), ...what.unanswered].map((b) => b.content);
+  return { ...saved, lost: lostIn(before, content, saved.content) };
 };
 
 /** Every stored entry as list and detail show it, worked out once and kept no longer than it (#293) */
@@ -206,9 +226,9 @@ export const createEntries = (serverFor: ServerFor, session: Session, copy?: Ent
     editing: () => editing() !== undefined,
     /** New entries and codes for logins from an import, a batch in one sync (K-501, K-503) */
     saveImport: store.saveImport,
-    startNew: () => setEditing({ kind: "new", initial: newInput("login") }),
+    startNew: () => setEditing(newOf(newInput("login"))),
     /** A login to save from the mobile app's autofill (K-802): saved only from the editor */
-    startNewLogin: (login: LoginInput) => setEditing({ kind: "new", initial: loginInput(login) }),
+    startNewLogin: (login: LoginInput) => setEditing(newOf(loginInput(login))),
     /** The entry as stored when "Ändern" was pressed is what the form starts from */
     startChange: (entry: ShownEntry) => {
       const opened = storedOf(entry.id);

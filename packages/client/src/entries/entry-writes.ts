@@ -9,6 +9,7 @@ import {
   type EntryContent,
   type EntryKey,
   edit,
+  emptyDevice,
   encodeBytes,
   idKey,
   rekey,
@@ -67,10 +68,9 @@ export const entryWrites = (
     if (!saved.ok) {
       // A refusal was an answer, and a lock takes the form with it
       const last = saved.error === "unreachable" ? sent.at(-1) : undefined;
-      const queue = current(vaultIdText)?.device.queue ?? [];
-      const made = queue.find((op) => idKey(op.entryId) === idKey(entryId));
+      const [alone] = edit(emptyDevice(), entryId, content, from).queue;
       unsaved(entryId);
-      return last && made ? { ...saved, sent: { ...last, content: made.content } } : saved;
+      return last && alone ? { ...saved, sent: { ...last, content: alone.content } } : saved;
     }
     const known = saved.value.known.get(idKey(entryId));
     // A change to an entry deleted for good meanwhile leaves the queue without being written
@@ -110,18 +110,24 @@ export const entryWrites = (
 
     /**
      * What a form's save starts from, once earlier ones got no answer (lost-answers.ts); without
-     * them the entry as the form opened with it
+     * them the entry as the form opened with it, and nothing for a new one
      */
     startOf: async (
       vaultIdText: string,
-      opened: EditBase,
+      entryIdText: string,
+      opened: EditBase | undefined,
       unanswered: readonly Unanswered[],
-    ): Promise<Saved<EditBase>> => {
-      if (unanswered.length === 0) return { ok: true, value: opened };
+    ): Promise<Saved<EditBase | undefined>> => {
+      const mine = unanswered.filter(({ record }) => encodeBytes(record.entryId) === entryIdText);
+      const [first] = mine;
+      if (!first) return { ok: true, value: opened };
       const state = current(vaultIdText);
       const server = state && serverOf(state);
-      const start = server && (await startAfter(server, opened, unanswered).catch(() => undefined));
-      return start ? { ok: true, value: start } : { ok: false, error: "unreachable" };
+      if (!server) return { ok: false, error: "unreachable" };
+      return startAfter(server, first.record.entryId, opened, mine).then(
+        (value) => ({ ok: true, value }) as const,
+        () => ({ ok: false, error: "unreachable" }) as const,
+      );
     },
 
     /** The entry key the device holds for an entry, to share it (P-10) */

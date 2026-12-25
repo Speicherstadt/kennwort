@@ -35,9 +35,13 @@ describe("edit", () => {
     const waiting = edit(device, e1, withField(newer.content, "url", "https://x.test"));
     const [both, ...more] = edit(waiting, e1, content, seen).queue;
     expect(more).toEqual([]);
-    expect(both?.base).toEqual({ version: 2, content: newer.content });
+    expect(both?.base).toEqual(seen);
     const value = (name: string) => both?.content.fields.find((f) => f.id === name)?.value;
-    expect(["user", "password", "url"].map(value)).toEqual(["eins", "neu", "https://x.test"]);
+    expect(["user", "password", "url"].map(value)).toEqual([
+      "eins",
+      "Weber-2026!",
+      "https://x.test",
+    ]);
     // Both changed by the same person: what the form says was typed last
     const typed = edit(waiting, e1, withField(bank, "url", "https://y.test"), seen).queue[0];
     expect(typed?.content.fields.find((f) => f.id === "url")?.value).toBe("https://y.test");

@@ -2,20 +2,16 @@
 import { type EntryContent, mergeContent } from "./content.ts";
 import type { EditBase } from "./device.ts";
 
+type Change = { base: EditBase; content: EntryContent };
+
 /**
- * One change out of the waiting one and the form's, against the newer of their two bases. Both are
- * this person's: where they changed the same field, the form's value stays, as they typed it last,
- * and the waiting one goes into the history.
+ * One change out of the waiting one and the form's, from what the form started from: the sync then
+ * takes in what others changed since. Both changes are this person's: where they changed the same
+ * field, the form's value stays, as they typed it last, and the waiting one goes into the history.
  */
-export const joined = (
-  waiting: { base: EditBase; content: EntryContent },
-  form: { base: EditBase; content: EntryContent },
-  now: number,
-): { base: EditBase; content: EntryContent } => {
-  const base = form.base.version >= waiting.base.version ? form.base : waiting.base;
-  const onBase = (change: { base: EditBase; content: EntryContent }) =>
-    change.base === base
-      ? change.content
-      : mergeContent(change.base.content, change.content, base.content, now);
-  return { base, content: mergeContent(base.content, onBase(waiting), onBase(form), now) };
+export const joined = (waiting: Change, form: Change, now: number): Change => {
+  const { base } = form;
+  // What waits, on top of what the form started from, whichever of the two is older
+  const both = mergeContent(waiting.base.content, base.content, waiting.content, now);
+  return { base, content: mergeContent(base.content, both, form.content, now) };
 };

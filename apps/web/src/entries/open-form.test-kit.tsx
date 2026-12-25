@@ -1,6 +1,12 @@
 import { createEntryStore, type ServerFor } from "@kennwort/client/entries/entry-store.ts";
 import { loadVaults, newVault } from "@kennwort/client/vaults/vaults.ts";
-import { type EntryContent, encodeBytes, memoryServer, type SyncServer } from "@kennwort/core";
+import {
+  type EntryContent,
+  type EntryRecord,
+  encodeBytes,
+  memoryServer,
+  type SyncServer,
+} from "@kennwort/core";
 import { setLocale } from "@kennwort/ui";
 import { render } from "@solidjs/web";
 import { flush } from "solid-js";
@@ -54,12 +60,21 @@ const servers = (books: string) => {
   const server = memoryServer();
   const booksServer = memoryServer();
   const isBooks = (vaultId: Uint8Array) => encodeBytes(vaultId) === books;
-  /** `down`: nothing reaches the server; `lost`: it does, but its answer does not come back */
-  const net = { lost: false, down: false };
+  /**
+   * `down`: nothing reaches the server; `lost`: it does, but its answer does not come back; `late`: it
+   * does only right before the next one
+   */
+  const net = { lost: false, down: false, late: false };
+  const underway: EntryRecord[] = [];
   const failing: SyncServer = {
     ...server,
     push: async (record) => {
       if (net.down) throw new Error("no connection");
+      if (net.late) {
+        underway.push(record);
+        throw new Error("timeout");
+      }
+      for (const earlier of underway.splice(0)) await server.push(earlier);
       const answer = await server.push(record);
       if (net.lost) throw new Error("connection lost");
       return answer;

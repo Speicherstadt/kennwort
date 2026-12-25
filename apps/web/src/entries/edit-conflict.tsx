@@ -27,8 +27,8 @@ const placeOf = (mine: Field, kept: Field, saved: EntryContent): Lost => {
 
 /**
  * What the person changed since the form opened and the entry does not say now that it is saved.
- * `before` is the entry as the form opened with it, and the form's own save it corrects if that
- * one's answer was lost: a value taken back is a change too
+ * `before` is the entry as the form opened with it, and the form's own saves without an
+ * answer, which this one corrects: a value taken back is a change too
  */
 export const lostIn = (
   before: readonly EntryContent[],
