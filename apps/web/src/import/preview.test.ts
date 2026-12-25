@@ -120,6 +120,11 @@ describe("preview rows", () => {
     expect(duplicates).toEqual([false, false, false, false, false, true]);
   });
 
+  it("tell a password apart by case even where it equals the username (#323)", () => {
+    const routers = [login("Router", "Admin", "Admin"), login("Router", "admin", "admin")];
+    expect(previewRows(routers, []).map((r) => r.duplicate)).toEqual([false, false]);
+  });
+
   it("mark a repeat within the file as a duplicate of its first row", () => {
     const rows = previewRows([note("WLAN"), note("WLAN"), note("Alarmanlage")], []);
     expect(rows.map((r) => r.duplicate)).toEqual([false, true, false]);

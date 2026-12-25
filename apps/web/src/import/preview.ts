@@ -61,7 +61,8 @@ const sameKey = (entry: Omit<Comparable, "id" | "website">) => {
     .filter((field) => field.value.trim() !== "")
     .map(({ value, kind }) => {
       if (kind === "url") return normalUrl(value);
-      return value === entry.username ? folded(value) : value;
+      // A password may equal the username, and there case counts
+      return kind !== "secret" && value === entry.username ? folded(value) : value;
     });
   const files = (entry.files ?? []).map((file) => file.name);
   return JSON.stringify([entry.type, folded(entry.title), values.sort(), files.sort()]);
