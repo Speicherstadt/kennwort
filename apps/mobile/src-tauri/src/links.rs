@@ -2,7 +2,8 @@
 //! browser, which has its address bar and its own data. The web app hands such a link to the command
 //! `open_link` (apps/web/src/mobile/open-links.ts), and on Android the Kotlin plugin `LinksPlugin`
 //! passes it on. Elsewhere (iOS for now) it does not open yet.
-//! On Android OwnPageClient.kt keeps the webview on its page; the rule here does so on iOS.
+//! On Android OwnPageClient.kt keeps the webview on its page. iOS has only the rule here, for the
+//! addresses Tauri passes to it; that app was never built yet and needs its own check first.
 
 use url::Url;
 
