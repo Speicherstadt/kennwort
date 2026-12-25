@@ -888,6 +888,16 @@
       }
     }
   ],
+  "export_files_left": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "1 attached file does not come along. Download it from its entry if you need it.",
+        "n=*": "{count} attached files do not come along. Download them from their entries if you need them."
+      }
+    }
+  ],
   "export_done_keep": "Keep the file and its passphrase apart and safe.",
   "export_done_csv": "Delete the CSV file as soon as the other password manager has read it – from Downloads and the trash too.",
   "export_again": "Another export",

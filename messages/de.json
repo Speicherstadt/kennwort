@@ -888,6 +888,16 @@
       }
     }
   ],
+  "export_files_left": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "1 angehängte Datei kommt nicht mit. Lade sie im Eintrag einzeln herunter, wenn du sie brauchst.",
+        "n=*": "{count} angehängte Dateien kommen nicht mit. Lade sie in den Einträgen einzeln herunter, wenn du sie brauchst."
+      }
+    }
+  ],
   "export_done_keep": "Bewahre die Datei und ihre Passphrase getrennt und sicher auf.",
   "export_done_csv": "Lösche die CSV-Datei, sobald der andere Passwortmanager sie gelesen hat – auch aus Downloads und Papierkorb.",
   "export_again": "Noch einen Export",
