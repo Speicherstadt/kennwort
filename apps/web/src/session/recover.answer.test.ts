@@ -60,9 +60,9 @@ describe.each(["known", "new"] as const)("the answer is lost on a %s device", (w
     expect(await r.opensWith(r.kit)).toBe(true);
   });
 
-  it("asks the server, which never got them: says so, and the old kit still counts", async () => {
+  it("asks the server, which has not got them, but may yet: open, and the old kit still counts", async () => {
     const r = await recovering(where, { arrives: false, back: true });
-    expect(r.result).toEqual({ ok: false, error: "not-taken" });
+    expect(r.result).toEqual({ ok: false, error: "unconfirmed" });
     expect(r.session.opened()).toBeUndefined();
     expect(await r.opensWith(r.old)).toBe(true);
   });

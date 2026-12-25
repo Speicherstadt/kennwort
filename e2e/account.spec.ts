@@ -270,7 +270,7 @@ test.describe("an account", { tag: "@phone" }, () => {
       await route.abort();
     });
     await other.getByRole("button", { name: "Neue Passphrase festlegen" }).click();
-    await expect(other.getByRole("alert")).toContainText("Hebe beide Blätter auf", {
+    await expect(other.getByRole("alert")).toContainText("hebe alle Blätter auf", {
       timeout: 20_000,
     });
     await expect(heading(other, "Dein Notfall-Blatt")).toBeVisible();

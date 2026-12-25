@@ -39,9 +39,7 @@ const fail = (error: RecoverError) => ({ ok: false as const, error });
 
 export type RecoverError =
   | SessionError
-  /** The connection broke, and the server still has the old ways: the old kit counts */
-  | "not-taken"
-  /** Sent, and nobody can say whether the server took it: one of the two kits counts */
+  /** Sent and not confirmed: the server may have taken it or still take it, so any kit may count */
   | "unconfirmed";
 /** Takes the new kit's keys to the screen */
 export type ShowKeys = (keys: NewKeys) => void;
@@ -115,17 +113,22 @@ const accountToRenew = async (
   };
 };
 
-/** What became of the new ways: asked for again when the answer to them is missing (#322) */
+/**
+ * What became of the new ways (#322). Only what the server serves shows that it took them: a browser
+ * sends the PUT again by itself when the connection breaks, and then the refusal of the second one
+ * is all that arrives. Without the new box there they may still be on their way, except after
+ * "stale": the server's counter only rises, so what was behind it once is never taken later.
+ */
 const replaced = async (
   api: RecoverDeps["api"],
   token: string,
   upload: ReturnType<typeof renewUnlock>["upload"],
 ) => {
   const answer = await api.replaceUnlock(token, upload);
-  if (answer === "failed") return "unexpected" as const;
-  if (answer !== "unreachable") return answer;
+  if (answer === "ok") return answer;
   const found = await sentWithoutAnswer(api, token, upload.unlock.passphrase);
-  return found === "unreachable" ? ("not-taken" as const) : found;
+  if (found === "ok") return found;
+  return answer === "stale" && found === "unreachable" ? answer : ("unconfirmed" as const);
 };
 
 /** One attempt on top of the state the server holds now, and the next one when it was stale */

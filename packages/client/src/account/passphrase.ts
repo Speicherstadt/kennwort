@@ -46,9 +46,9 @@ const ERRORS = {
 type Outcome = { ok: true; value: PassphraseDone } | { ok: false; error: PassphraseError };
 
 /**
- * No answer to a change that was sent, here or with the Recovery Key (P-12, #322): the server may have swapped everything and only its answer
- * got lost. What it serves now decides: the new box means the change counts, another one that
- * nothing arrived; when it does not answer again, nobody can tell.
+ * No answer to a change that was sent, here or with the Recovery Key (P-12, #322): the server may
+ * have swapped everything and only its answer got lost. What it serves now decides: the new box
+ * means the change counts, another one that nothing arrived so far; when it does not answer again, nobody can tell.
  */
 export const sentWithoutAnswer = async (
   api: Pick<Api, "keys">,

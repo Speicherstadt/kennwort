@@ -40,10 +40,10 @@ const recoverWith = async (answer?: "stale" | "failed" | "unreachable") => {
 describe("AK opened with the Recovery Key", () => {
   it("is overwritten when the server refuses the new ways, and after every stale attempt", async () => {
     const failed = await recoverWith("failed");
-    expect(failed.result).toEqual({ ok: false, error: "unexpected" });
+    expect(failed.result).toEqual({ ok: false, error: "unconfirmed" });
     expect(failed.wiped).toEqual([true]);
     const lost = await recoverWith("unreachable");
-    expect(lost.result).toEqual({ ok: false, error: "not-taken" });
+    expect(lost.result).toEqual({ ok: false, error: "unconfirmed" });
     expect(lost.wiped).toEqual([true]);
     const stale = await recoverWith("stale");
     expect(stale.result).toEqual({ ok: false, error: "unexpected" });

@@ -1,7 +1,7 @@
 /**
  * The passphrase is forgotten (P-12): the Recovery Key from the kit opens the account, the user
  * chooses a new passphrase and gets a new kit; the old Recovery Key no longer signs in. The new kit is
- * on screen from the moment it is sent, and stays if the server's answer is missing (issue #322).
+ * on screen from the moment it is sent, and stays unless it is sure never to count (issue #322).
  */
 import { parseRecoveryKey } from "@kennwort/crypto";
 import { Button, Input, m, verbatim } from "@kennwort/ui";
@@ -14,17 +14,13 @@ import { KitContent, MadeKit } from "./kit.tsx";
 import { PassphraseFields } from "./setup-page.tsx";
 
 const fail = (errors: FormErrors, error: RecoverError) =>
-  error === "not-taken"
-    ? errors.say(m.recover_not_taken())
-    : error === "unconfirmed"
-      ? errors.say(m.recover_unconfirmed())
-      : errors.fail(error);
+  error === "unconfirmed" ? errors.say(m.recover_unconfirmed()) : errors.fail(error);
 
-/** The new kit, and whether it counts: sent, answered by nobody, or taken and the account open */
+/** The new kit, and whether it counts: sent, not confirmed, or taken and the account open */
 type Made = { keys: NewKeys; stand: "sent" | "unconfirmed" | "open" };
 
 /** The kit before the server confirmed it; nothing is open, so no lock takes it away */
-const UnconfirmedKit = (props: { made: Made; onDone: () => void }) => (
+const UnconfirmedKit = (props: { made: Made; onDone: () => void; onRetry: () => void }) => (
   <>
     <Show when={props.made.stand === "sent"}>
       <p role="status" class="text-[13px]">
@@ -36,6 +32,7 @@ const UnconfirmedKit = (props: { made: Made; onDone: () => void }) => (
       company={undefined}
       remembered
       onDone={props.made.stand === "sent" ? undefined : props.onDone}
+      onRetry={props.onRetry}
     />
   </>
 );
@@ -93,6 +90,8 @@ export const RecoverPage = (props: { nav: Navigation; session: Session }) => {
   const errors = createFormError();
   const [busy, setBusy] = createSignal(false);
   const [made, setMade] = createSignal<Made>();
+  /** An earlier try was not confirmed: from then on more than one kit may count */
+  const [again, setAgain] = createSignal(false);
   const send = async (recoveryKey: Uint8Array, accountId: string, passphrase: string) => {
     setBusy(true);
     const show = (keys: NewKeys) => {
@@ -107,25 +106,36 @@ export const RecoverPage = (props: { nav: Navigation; session: Session }) => {
     );
     fail(errors, result.error);
   };
+  const retry = () => {
+    errors.clear();
+    setAgain(true);
+    setMade(undefined);
+  };
   return (
     <Show
       when={made()?.stand === "open" ? made() : undefined}
       fallback={
         <Card title={made() ? m.kit_title() : m.recover_title()} error={errors.card()}>
-          {/* Hidden while the kit waits: what was typed is still there if the server refuses */}
-          <Show when={made()?.stand !== "unconfirmed"}>
-            <div class="grid gap-5" hidden={made() !== undefined}>
-              <p class="text-[13px] text-muted-foreground">{m.recover_text()}</p>
-              <RecoverForm
-                known={props.session.device()?.accountId ?? ""}
-                busy={busy()}
-                errors={errors}
-                onSend={send}
-              />
-            </div>
-          </Show>
+          {/* Hidden behind the kit: what was typed is still there for another try */}
+          <div class="grid gap-5" hidden={made() !== undefined}>
+            <p class="text-[13px] text-muted-foreground">
+              {again() ? m.recover_again() : m.recover_text()}
+            </p>
+            <RecoverForm
+              known={props.session.device()?.accountId ?? ""}
+              busy={busy()}
+              errors={errors}
+              onSend={send}
+            />
+          </div>
           <Show when={made()}>
-            {(kit) => <UnconfirmedKit made={kit()} onDone={() => props.nav.go("/entries")} />}
+            {(kit) => (
+              <UnconfirmedKit
+                made={kit()}
+                onDone={() => props.nav.go("/entries")}
+                onRetry={retry}
+              />
+            )}
           </Show>
         </Card>
       }

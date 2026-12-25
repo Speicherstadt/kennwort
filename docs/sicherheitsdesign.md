@@ -2390,12 +2390,21 @@ state. The server takes all of it in one transaction or nothing:
 - only with ciphertexts in the size of a wrapped AK.
 
 **Lost answer (#322).** The device shows the new kit before it sends anything: if the app is closed or
-the answer is lost, the new keys are nowhere else, and the old ones may no longer count. Without an answer
-it asks for the account's keys again (`sentWithoutAnswer` in `packages/client/src/account/passphrase.ts`): its own
-wrapped AK there means the new kit counts, another one that the old kit still does. If that stays open too,
-the account stays locked, AK is overwritten, and the page keeps the new kit with the advice to keep both.
-This unconfirmed kit stays until the person leaves the page, also past the lock time, because nothing is open that could
-lock, and without it there may be no way in. The device stores nothing of it.
+the answer is lost, the new keys are nowhere else, and the old ones may no longer count. After every answer
+but a success it asks for the account's keys again (`sentWithoutAnswer` in
+`packages/client/src/account/passphrase.ts`). A refusal proves nothing either: browsers send the `PUT` again by
+themselves when the connection breaks, and if the first one counted, the second gets `403`.
+
+- Its own wrapped AK there means the new kit counts, and the account opens.
+- Another one after `409` means this change never counts, because the server's counter only rises: the
+  device starts over with another new kit.
+- In every other case it stays open, also when the server still serves the old one, because the change may
+  arrive later. The account stays locked, AK is overwritten, and the page keeps the new kit with the advice to
+  keep all of them. Trying again is possible only after the person confirms having kept it. Of several changes on
+  their way the server takes one, since the first uses up the Recovery Key that proves them all.
+
+An unconfirmed kit stays until the person leaves the page or tries again, also past the lock time,
+because nothing is open that could lock, and without it there may be no way in. The device stores nothing of it.
 
 After that the old passphrase and the old Recovery Key no longer sign in. But AK stays the same,
 so that nothing else has to be rewrapped; whoever has kept the old recovery ciphertext –

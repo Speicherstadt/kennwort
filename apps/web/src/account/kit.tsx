@@ -83,6 +83,8 @@ type KitProps = {
   company: string | undefined;
   /** On from the kit; without it the page still waits for the server and offers only to keep it */
   onDone: (() => void) | undefined;
+  /** Back to try once more, for a kit the server did not confirm (#322); only once it is kept */
+  onRetry?: (() => void) | undefined;
   /** Whether this device keeps the Secret Key: without it only the kit opens the account again */
   remembered: boolean;
   /** The browser's print dialog; tests pass their own */
@@ -152,6 +154,11 @@ export const KitContent = (props: KitProps) => {
         <Button variant="primary" disabled={!saved()} onClick={() => props.onDone?.()}>
           {m.kit_continue()}
         </Button>
+        <Show when={props.onRetry}>
+          <Button disabled={!saved()} onClick={() => props.onRetry?.()}>
+            {m.recover_retry()}
+          </Button>
+        </Show>
       </Show>
     </>
   );
