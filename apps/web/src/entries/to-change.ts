@@ -27,12 +27,15 @@ export const checkedPasswords = (entry: WithFields): string[] =>
 /** Whether one of the entry's checked passwords is weak (K-501 marks them in an import's preview) */
 export const hasWeakPassword = (entry: WithFields) => checkedPasswords(entry).some(isWeak);
 
-/** For every password, the entries it is used in */
+/**
+ * For every password, the entries it is used in, by ID: an entry shared with this account whose
+ * vault it is in as well is there twice and still one
+ */
 const usersOf = (entries: readonly ShownEntry[]) => {
-  const users = new Map<string, Set<ShownEntry>>();
+  const users = new Map<string, Map<string, ShownEntry>>();
   for (const entry of entries)
     for (const value of checkedPasswords(entry))
-      users.set(value, (users.get(value) ?? new Set()).add(entry));
+      users.set(value, (users.get(value) ?? new Map()).set(entry.id, entry));
   return users;
 };
 
@@ -84,8 +87,8 @@ export const toChange = (entry: ShownEntry) =>
 export const passwordSharers = (entries: readonly ShownEntry[]) => {
   const users = usersOf(entries);
   return (entry: ShownEntry): ShownEntry[] => {
-    const same = new Set(checkedPasswords(entry).flatMap((v) => [...(users.get(v) ?? [])]));
-    return [...same]
+    const same = new Map(checkedPasswords(entry).flatMap((v) => [...(users.get(v) ?? [])]));
+    return [...same.values()]
       .filter((other) => other.id !== entry.id)
       .sort((a, b) => a.title.localeCompare(b.title));
   };

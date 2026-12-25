@@ -80,11 +80,11 @@ const noteOf = (reason: Reason, entry: ShownEntry, notes: Notes) =>
         : labels[reason]();
 
 const Row = (props: { nav: Navigation; item: ToChange; notes: Notes }) => (
-  <li class="flex items-center gap-2 px-3 py-2">
+  <li class="flex flex-wrap items-center gap-2 px-3 py-2">
     <Link
       nav={props.nav}
       href={`/entries/${encodeURIComponent(props.item.entry.id)}`}
-      class="grid min-h-11 min-w-0 flex-1 content-center gap-0.5 hover:underline md:min-h-0"
+      class="grid min-h-11 min-w-0 shrink grow basis-40 content-center gap-0.5 hover:underline md:min-h-0"
     >
       <span class="line-clamp-2 font-medium wrap-anywhere">{props.item.entry.title}</span>
       <Show when={props.item.entry.subtitle}>
@@ -123,10 +123,10 @@ const NumberToggle = (props: {
   <button
     type="button"
     aria-pressed={props.on ? "true" : "false"}
-    class="flex min-h-11 cursor-pointer items-center rounded-md md:min-h-0"
+    class="flex min-h-11 max-w-full cursor-pointer items-center rounded-md py-1.5 md:min-h-0 md:py-0"
     onClick={() => props.onToggle()}
   >
-    <span class={toggleVariants()} data-state={props.on ? "on" : "off"}>
+    <span class={toggleVariants({ fit: "wrap" })} data-state={props.on ? "on" : "off"}>
       {props.label} · {props.value}
     </span>
   </button>
@@ -168,38 +168,74 @@ const Numbers = (props: {
   );
 };
 
-/** What the list holds, or in one sentence why it is empty; unchecked never reads like no finding */
-const resultText = (count: number, chosen: Reason | undefined, checked: boolean) => {
-  if (count > 0)
-    return chosen
-      ? `${labels[chosen]()}: ${m.security_count({ count })}`
-      : m.security_count({ count });
-  if (chosen === "leaked" && !checked) return m.security_leaked_unchecked();
+/** What the list shows, as `resultText` says it */
+type Result = {
+  loaded: boolean;
+  notice: string | undefined;
+  count: number;
+  chosen: Reason | undefined;
+  leaks: LeakState["kind"];
+};
+
+/** One sentence for an empty list; what is unchecked or missing never reads like no finding */
+const emptyText = ({ notice, chosen, leaks }: Result) => {
+  if ((chosen === undefined && !notice) || chosen === "leaked") {
+    if (leaks === "checking") return m.security_leaked_checking();
+    if (leaks !== "done")
+      return chosen ? m.security_leaked_unchecked() : m.security_none_unchecked();
+  }
   if (chosen) return m.security_none_of({ reason: labels[chosen]() });
-  return checked ? m.security_none() : m.security_none_unchecked();
+  return notice ? "" : m.security_none();
+};
+
+/** What the list holds, or why it is empty, and what could not be loaded */
+const resultText = (result: Result) => {
+  const { loaded, notice, count, chosen } = result;
+  if (!loaded) return notice ?? m.popup_loading();
+  const entries = m.security_count({ count });
+  const text =
+    count === 0 ? emptyText(result) : chosen ? `${labels[chosen]()}: ${entries}` : entries;
+  return [text, notice].filter(Boolean).join(" · ");
+};
+
+const ResultLine = (props: Result) => (
+  <p
+    role="status"
+    data-empty={props.count === 0 ? "" : undefined}
+    class="text-xs text-muted-foreground data-empty:rounded-xl data-empty:border data-empty:border-dashed data-empty:px-4 data-empty:py-6 data-empty:text-center data-empty:text-[13px]"
+  >
+    {resultText(props)}
+  </p>
+);
+
+/** What the reasons of a row need to know beyond the entry itself */
+const createNotes = (entries: () => readonly ShownEntry[], leaked: () => LeakedEntries): Notes => {
+  const sharers = createMemo(() => passwordSharers(entries()));
+  return {
+    leaked: (id) => leaked().get(id) ?? 0,
+    sharers: (entry) => sharers()(entry),
+  };
 };
 
 export const ToChangeList = (props: {
   nav: Navigation;
-  entries: readonly ShownEntry[];
+  /** Undefined while they load */
+  entries: readonly ShownEntry[] | undefined;
+  /** Why entries are missing */
+  notice: string | undefined;
   leaks: LeakState;
 }) => {
   const [chosen, setChosen] = createSignal<Reason>();
   const [limit, setLimit] = createSignal(PAGE);
   const refs: { list?: HTMLUListElement; title?: HTMLHeadingElement } = {};
   const leaked = createMemo(() => foundBy(props.leaks) ?? NONE);
-  const items = createMemo(() => itemsToChange(props.entries, leaked()));
+  const items = createMemo(() => itemsToChange(props.entries ?? [], leaked()));
   const matching = createMemo(() => {
     const reason = chosen();
     return reason ? withReason(items(), reason) : items();
   });
   const shown = createMemo(() => matching().slice(0, limit()));
-  const sharers = createMemo(() => passwordSharers(props.entries));
-  const notes: Notes = {
-    leaked: (id) => leaked().get(id) ?? 0,
-    sharers: (entry) => sharers()(entry),
-  };
-  const checked = () => props.leaks.kind === "done";
+  const notes = createNotes(() => props.entries ?? [], leaked);
   const choose = (reason: Reason | undefined) => {
     setChosen(reason);
     setLimit(PAGE);
@@ -228,14 +264,16 @@ export const ToChangeList = (props: {
       >
         {m.security_to_change()}
       </h2>
-      <Numbers items={items()} leaks={props.leaks} chosen={chosen()} onChoose={choose} />
-      <p
-        role="status"
-        data-empty={shown().length === 0 ? "" : undefined}
-        class="text-xs text-muted-foreground data-empty:rounded-xl data-empty:border data-empty:border-dashed data-empty:px-4 data-empty:py-6 data-empty:text-center data-empty:text-[13px]"
-      >
-        {resultText(matching().length, chosen(), checked())}
-      </p>
+      <Show when={props.entries}>
+        <Numbers items={items()} leaks={props.leaks} chosen={chosen()} onChoose={choose} />
+      </Show>
+      <ResultLine
+        loaded={props.entries !== undefined}
+        notice={props.notice}
+        count={matching().length}
+        chosen={chosen()}
+        leaks={props.leaks.kind}
+      />
       <Show when={shown().length > 0}>
         <ul
           aria-label={m.security_to_change()}

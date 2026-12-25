@@ -60,6 +60,9 @@ type Options = {
   report?: string;
   entries?: ShownEntry[];
   range?: FetchRange;
+  /** Not loaded yet, or not at all with `notice` */
+  unloaded?: boolean;
+  notice?: string;
 };
 const setup = (options: Options = {}) => {
   const asked: string[] = [];
@@ -71,11 +74,14 @@ const setup = (options: Options = {}) => {
   };
   const [on, setOn] = createSignal(options.on ?? false);
   const [report, setReport] = createSignal(options.report);
-  const [shownEntries, setEntries] = createSignal(options.entries ?? entries);
+  const [shownEntries, setEntries] = createSignal<ShownEntry[] | undefined>(
+    options.unloaded ? undefined : (options.entries ?? entries),
+  );
   const choices: boolean[] = [];
   const deps: SecurityDeps = {
     nav: createNavigation(window),
     entries: shownEntries,
+    loadNotice: () => options.notice,
     vaultName: () => "Büro",
     leakCheckOn: on,
     setLeakCheck: async (next) => {
@@ -307,6 +313,79 @@ describe("SecurityPage, filtering", () => {
     const { root } = setup({ entries: many });
     expect(rows(root)[0]?.reasons).toEqual(["Gleiches Passwort wie Büro, Chef und 2 weitere"]);
     expect(rows(root)[1]?.reasons).toEqual(["Gleiches Passwort wie Anlage, Chef und 2 weitere"]);
+  });
+});
+
+// Review of #273: before the entries are there, and where they never came, nothing looks settled
+describe("SecurityPage, loading", () => {
+  const alone = markToChange([login("Tresor", "Ventil-Flansch-Muffe-3", "https://a.test/")]);
+
+  it("says that it loads: no numbers, no check, no report, until the entries are there", async () => {
+    const { root, asked, change } = setup({ unloaded: true, on: true, report: "2026-11" });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    flush();
+    expect(result(root)).toBe("Einträge werden geladen …");
+    expect(chips(root)).toEqual([]);
+    expect(root.textContent).not.toMatch(/Nichts zu tun|Geprüft\.|Monatsbericht/);
+    expect(asked).toEqual([]);
+    change(entries);
+    await until(() => root.textContent?.includes("Geprüft.") === true);
+    expect(titles(root)).toEqual(["Sparkasse", "NAS", "Router", "Mail"]);
+    expect(root.textContent).toContain("Monatsbericht");
+  });
+
+  it("says why nothing loaded instead of nothing to do", () => {
+    const { root } = setup({ unloaded: true, notice: "Nicht geladen." });
+    expect(result(root)).toBe("Nicht geladen.");
+    expect(chips(root)).toEqual([]);
+  });
+
+  it("says beside the result, and instead of nothing to do, that a vault is missing", async () => {
+    const { root } = setup({ notice: "Ein Tresor fehlt." });
+    expect(result(root)).toBe("3 Einträge · Ein Tresor fehlt.");
+    dispose();
+    const empty = setup({ entries: alone, notice: "Ein Tresor fehlt.", on: true }).root;
+    await until(() => empty.textContent?.includes("Geprüft.") === true);
+    expect(result(empty)).toBe("Ein Tresor fehlt.");
+    press(empty, "Schwach");
+    expect(result(empty)).toBe("Schwach: kein Eintrag · Ein Tresor fehlt.");
+  });
+});
+
+// Review of #273: an answer about a password counts for that password only
+describe("SecurityPage, a password changed while the check runs", () => {
+  it("drops the old password's finding, keeps the others' and says that it is checking", async () => {
+    const held = { on: false };
+    const range: FetchRange = async (prefix) =>
+      held.on
+        ? new Promise(() => {})
+        : {
+            ok: true,
+            value: sha1(LEAKED).startsWith(prefix)
+              ? `${sha1(LEAKED).slice(5)}:42`
+              : `${"0".repeat(35)}:0`,
+          };
+    const bank = (password: string) => login("Bank", password, "https://a.test/");
+    const shop = login("Shop", LEAKED, "https://b.test/");
+    const { root, change } = setup({
+      entries: markToChange([bank(LEAKED), shop]),
+      on: true,
+      range,
+    });
+    await until(() => rows(root).every((row) => row.reasons[0] === "In Datenlecks gesehen: 42"));
+    held.on = true;
+    change(markToChange([bank("Ventil-Flansch-Muffe-3-xyz"), shop]));
+    await until(() => titles(root).length === 1);
+    expect(rows(root).map((row) => [row.title, row.reasons])).toEqual([
+      ["Shop", ["In Datenlecks gesehen: 42"]],
+    ]);
+    expect(chip(root, "In Datenlecks").textContent).toBe("In Datenlecks · Wird geprüft …");
+    // Nothing left but the open question: still not „nothing to do“ or „not checked“
+    change(markToChange([bank("Ventil-Flansch-Muffe-3-xyz")]));
+    await until(() => titles(root).length === 0);
+    expect(result(root)).toBe("Datenlecks werden noch geprüft …");
+    press(root, "In Datenlecks");
+    expect(result(root)).toBe("Datenlecks werden noch geprüft …");
   });
 });
 

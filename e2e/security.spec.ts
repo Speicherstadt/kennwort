@@ -157,6 +157,21 @@ test.describe("security overview", { tag: "@phone" }, () => {
           ),
       ).toBe(true);
     }
+    // With a font twice as large the labels break instead of leaving the screen (WCAG 1.4.4)
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "200%";
+    });
+    const width = page.viewportSize()?.width ?? 0;
+    for (const button of await page
+      .getByRole("region", { name: "Zu ändern" })
+      .locator("button, button > span, li > a")
+      .all()) {
+      const box = await button.boundingBox();
+      expect((box?.x ?? 0) + (box?.width ?? 9999)).toBeLessThanOrEqual(width);
+    }
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "";
+    });
     await number(page, /^Alle/).focus();
     await page.keyboard.press("Enter");
     await expect(rows(page)).toHaveCount(3);
@@ -187,6 +202,33 @@ test.describe("security overview", { tag: "@phone" }, () => {
     await expect(rows(page)).toHaveText([/Mail info@/]);
     await expect(rows(page).first().getByRole("link").first()).toBeFocused();
     await other.context().close();
+  });
+
+  test("says that it loads, and never „nothing to do“, before the entries are there or without them", async ({
+    page,
+  }) => {
+    await setUpCompany(page);
+    await add(page, { title: "Mail info@", password: "sommer2019" });
+    await toSecurity(page);
+    await page.getByRole("switch").check();
+    await expect(page.getByText("Geprüft.", { exact: true })).toBeVisible();
+    const result = page.getByRole("region", { name: "Zu ändern" }).getByRole("status");
+    // The vaults' answers held back, then refused
+    const held = Promise.withResolvers<void>();
+    await page.route(/\/api\/vaults/, async (route) => {
+      await held.promise;
+      await route.abort();
+    });
+    const asked = rangeRequests(page);
+    await page.goto("/security");
+    await unlock(page);
+    await expect(result).toHaveText("Einträge werden geladen …");
+    await expect(page.getByRole("group", { name: "Nach Grund filtern" })).toHaveCount(0);
+    await expect(page.getByText("Geprüft.", { exact: true })).toHaveCount(0);
+    expect(asked).toEqual([]);
+    held.resolve();
+    await expect(result).not.toHaveText("Einträge werden geladen …");
+    await expect(page.locator("main")).not.toContainText("Nichts zu tun");
   });
 
   test("the owner sees the monthly report without titles until it is read, on every load", async ({

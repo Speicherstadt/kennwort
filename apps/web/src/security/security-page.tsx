@@ -27,7 +27,10 @@ import { ReportCard } from "./security-report.tsx";
 
 export type SecurityDeps = {
   nav: Navigation;
+  /** Undefined until the first load ended: nothing is counted or checked before */
   entries: () => ShownEntry[] | undefined;
+  /** Why entries are missing, once a load failed as a whole or for a vault */
+  loadNotice: () => string | undefined;
   vaultName: (id: string) => string;
   /** Whether this person switched the leak check on (sealed account state) */
   leakCheckOn: () => boolean;
@@ -108,8 +111,8 @@ const LeakSwitch = (props: { deps: SecurityDeps }) => {
 export const SecurityPage = (props: { deps: SecurityDeps }) => {
   // The check runs whenever it is switched on or the entries change; off, it asks nothing
   createEffect(
-    () => ({ entries: props.deps.entries() ?? [], on: props.deps.leakCheckOn() }),
-    ({ entries, on }) => void props.deps.leaks.refresh(entries, on),
+    () => ({ entries: props.deps.entries(), on: props.deps.leakCheckOn() }),
+    ({ entries, on }) => void props.deps.leaks.refresh(entries ?? [], on && entries !== undefined),
   );
   return (
     <section aria-labelledby="page-title" class={pageClass("reading")}>
@@ -128,10 +131,11 @@ export const SecurityPage = (props: { deps: SecurityDeps }) => {
       <div class="grid gap-6">
         <ToChangeList
           nav={props.deps.nav}
-          entries={props.deps.entries() ?? []}
+          entries={props.deps.entries()}
+          notice={props.deps.loadNotice()}
           leaks={props.deps.leaks.state()}
         />
-        <Show when={props.deps.reportMonth()}>
+        <Show when={props.deps.entries() && props.deps.reportMonth()}>
           {(month) => (
             <ReportCard
               month={month()}

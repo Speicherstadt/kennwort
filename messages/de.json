@@ -1059,6 +1059,8 @@
   "security_none": "Nichts zu tun.",
   "security_none_unchecked": "Nichts zu tun, aber Datenlecks sind nicht geprüft.",
   "security_none_of": "{reason}: kein Eintrag",
+  "security_leaked_checking": "Datenlecks werden noch geprüft …",
+  "security_incomplete": "Nicht alle Tresore ließen sich laden. Was dort zu ändern ist, fehlt hier.",
   "security_leaked_unchecked": "Datenlecks sind nicht geprüft. Mehr dazu unten bei „Prüfung gegen Datenlecks“.",
   "security_not_checked": "nicht geprüft",
   "security_change_now": "Jetzt ändern",

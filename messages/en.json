@@ -1059,6 +1059,8 @@
   "security_none": "Nothing to do.",
   "security_none_unchecked": "Nothing to do, but data breaches are not checked.",
   "security_none_of": "{reason}: no entry",
+  "security_leaked_checking": "Still checking for data breaches …",
+  "security_incomplete": "Not all vaults could be loaded. What there is to change in them is missing here.",
   "security_leaked_unchecked": "Data breaches are not checked. More on this below under “Check against data breaches”.",
   "security_not_checked": "not checked",
   "security_change_now": "Change now",

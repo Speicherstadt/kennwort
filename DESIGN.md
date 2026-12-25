@@ -151,7 +151,8 @@ Rahmen statt als loser Satz.
 **Sicherheit** (`reading`): oben „Zu ändern“, darunter der Monatsbericht und die Prüfung gegen Datenlecks. Die
 Zahlen sind Filter-Chips als Umschalter („Alle · 7“, dann je Grund), genau einer ist an; „Alle“ oder ein zweiter
 Klick führt zurück. Solange Datenlecks nicht geprüft sind, steht dort „nicht geprüft“, nie „0“, auch im Satz der
-leeren Liste. Je Eintrag eine Zeile: Titel (höchstens zwei Zeilen), Benutzername, darunter jeder Grund mit einem
+leeren Liste. Bis die Einträge geladen sind,
+steht dort nur der Ladetext, ohne Zahlen; fehlt ein Tresor, sagt es der Satz statt „Nichts zu tun“. Je Eintrag eine Zeile: Titel (höchstens zwei Zeilen), Benutzername, darunter jeder Grund mit einem
 Punkt in `--warning`, das Dringendste zuerst; Datenleck und ein Ablauf in höchstens 7 Tagen in `--danger`. Rechts
 „Jetzt ändern“, wenn ein neues Passwort hilft. 50 Zeilen, dann „Weitere anzeigen“. Ergebniszahl und leere Liste
 sind ein `role="status"`; verschwindet oder wandert eine Zeile, bleibt der Fokus auf ihr oder geht auf die nächste.

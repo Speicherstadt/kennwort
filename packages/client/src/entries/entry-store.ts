@@ -53,7 +53,13 @@ export const httpServerFor =
     return httpServer(connection, vaultId);
   };
 
-export type VaultState = { vault: Vault; device: Device; refused: Refused[] };
+export type VaultState = {
+  vault: Vault;
+  device: Device;
+  refused: Refused[];
+  /** The last pull got no answer: with nothing known, the vault is not empty but not loaded (#273) */
+  unanswered?: boolean;
+};
 /**
  * rotation-due: someone left and the vault key is not rotated yet, so nothing is written (P-11).
  * too-large, versions, storage: the server's limits (#181); the change stays queued
@@ -189,6 +195,7 @@ const vaultSync = (deps: {
       ...s,
       device: withPulled(s.device, pulled.device),
       refused: pulled.refused,
+      unanswered: false,
     }));
     return pulled;
   };
@@ -317,11 +324,13 @@ export const createEntryStore = (serverFor: ServerFor, session: Session, copy?: 
     const start = current(vault.idText)?.device;
     if (!ctx || !server || !start) return;
     const pulled = await pull(start, server, ctx).catch(() => undefined);
-    if (!pulled || mine !== generation) return;
+    if (mine !== generation) return;
+    if (!pulled) return update(vault.idText, (s) => ({ ...s, unanswered: true }));
     update(vault.idText, (s) => ({
       ...s,
       device: withPulled(s.device, pulled.device),
       refused: pulled.refused,
+      unanswered: false,
     }));
   };
 
@@ -354,6 +363,8 @@ export const createEntryStore = (serverFor: ServerFor, session: Session, copy?: 
     const now = Math.floor(Date.now() / 1000);
     return storedIn(states(), (content) => isTrashed(content) && !isExpired(content, now));
   };
+  /** Whether a vault this device knows no entry of gave no answer: it may hold some */
+  const unanswered = () => states().some((s) => s.unanswered && s.device.known.size === 0);
   const refused = () => states().flatMap((s) => s.refused);
   return {
     load,
@@ -367,6 +378,7 @@ export const createEntryStore = (serverFor: ServerFor, session: Session, copy?: 
     ...entryLive({ states: () => all, current, pullNow }),
     ...entryMove(syncEntries, current, update),
     entries,
+    unanswered,
     refused,
   };
 };

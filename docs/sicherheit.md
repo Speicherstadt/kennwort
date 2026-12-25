@@ -37,6 +37,8 @@ those; **All**, or another tap on the same number, brings back the whole list. T
 **Show more** the next ones. As long as the [breach check](#prufung-gegen-datenlecks) is off or has not
 worked, the number for data breaches says “not checked” – not zero.
 
+If a vault could not be loaded, the page says so: what there is to change in it is missing from the list.
+
 A tap on a row opens the entry. The page never shows a password.
 
 ## Change now { #jetzt-andern }
@@ -57,7 +59,8 @@ you land on its home page or an error page and go on from there.
 - The new tab gets no access to Kennwort (`noopener`) and does not learn where you come from
   (`noreferrer`).
 
-After changing it, enter the new password in the entry; then the entry disappears from the list.
+After changing it, enter the new password in the entry; then the entry leaves the list, unless it also
+[expires soon](eintraege.md#ablaufdatum).
 
 ## Check against data breaches { #prufung-gegen-datenlecks }
 

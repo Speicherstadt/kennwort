@@ -96,6 +96,27 @@ describe("Zum Ändern", () => {
   });
 });
 
+// Review of #273: whoever has an entry shared and later joins its vault sees it twice
+describe("Zum Ändern: an entry both in a vault and shared", () => {
+  const login = (id: string) => entry(id, "login", [secret("password", "Ventil-Flansch-Muffe-3")]);
+  const shared = (id: string) => ({ ...login(id), sharedBy: "Anna" });
+
+  it("is not its own duplicate", () => {
+    const marked = markToChange([login("bank"), shared("bank")]);
+    expect(marked.map((e) => [e.reused, toChange(e)])).toEqual([
+      [0, false],
+      [0, false],
+    ]);
+  });
+
+  it("counts and names once among the others", () => {
+    const all = markToChange([login("router"), shared("bank"), login("bank")]);
+    expect(all.map((e) => e.reused)).toEqual([2, 2, 2]);
+    expect(sharingPassword(all[0] as ShownEntry, all).map((e) => e.id)).toEqual(["bank"]);
+    expect(sharingPassword(all[2] as ShownEntry, all).map((e) => e.id)).toEqual(["router"]);
+  });
+});
+
 // #193: an entry with „Läuft ab am“ comes under „Zum Ändern“ 30 days before; the device counts
 // from the day it is given (the clock is set, not read)
 describe("Zum Ändern: expiring entries", () => {
