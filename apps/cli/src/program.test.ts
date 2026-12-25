@@ -1,4 +1,11 @@
-import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -30,6 +37,21 @@ describe("finding the program", () => {
     expect(findProgram("./a/psql", "", root)).toEqual({ ok: true, value: first });
     expect(findProgram(second, "", root)).toEqual({ ok: true, value: second });
     expect(findProgram("a/none", path, root)).toEqual({ ok: false, error: "program-not-found" });
+  });
+
+  it("leaves .. to the system, which goes up from where a link leads", () => {
+    const tool = place("real", "tool", 0o755);
+    place("here", "tool", 0o755);
+    mkdirSync(join(root, "real", "sub"));
+    symlinkSync(join(root, "real", "sub"), join(root, "here", "link"));
+    const here = join(root, "here");
+    for (const found of [
+      findProgram("link/../tool", "", here),
+      findProgram("tool", "link/..", here),
+    ]) {
+      expect(found).toEqual({ ok: true, value: `${here}/link/../tool` });
+      expect(found.ok && realpathSync.native(found.value)).toBe(tool);
+    }
   });
 
   it("tells what is missing from what cannot be run", () => {

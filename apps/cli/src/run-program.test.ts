@@ -1,136 +1,22 @@
-import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { ShownEntry, ShownField } from "@kennwort/client/entries/entries.ts";
 import { beforeEach, describe, expect, it } from "vitest";
-import type { Loaded, withAccount } from "./account.ts";
-import { parseArgs } from "./args.ts";
-import { type CliDeps, run } from "./commands.ts";
-import { writeDevice } from "./device-file.ts";
 import { useLocale } from "./locale.ts";
-import type { Answer } from "./terminal.ts";
-
-const PASSPHRASE = "Heizung-Wasser-Licht-Kupfer";
-const PASSWORD = "Kupfer-Rohr-42";
-const PIN = "4711-geheim";
-const TOTP = "otpauth://totp/x?secret=JBSWY3DPEHPK3PXP";
-const folder = mkdtempSync(join(tmpdir(), "kennwort-run-"));
-const program = join(folder, "psql");
-writeFileSync(program, "#!/bin/sh\n");
-chmodSync(program, 0o755);
-
-const field = (id: string, kind: ShownField["kind"], value: string, label = id): ShownField => ({
-  id,
-  label,
-  kind,
-  value,
-});
-const entry = (id: string, title: string, vault: string, fields: ShownField[]): ShownEntry => ({
-  id,
-  type: "login",
-  title,
-  subtitle: "",
-  fields,
-  username: "",
-  password: "",
-  website: "",
-  vault,
-  favorite: false,
-  tags: [],
-  history: [],
-  weak: false,
-  reused: 0,
-  changedAt: 0,
-  changedBy: "",
-  access: [],
-});
-const datev = entry("e-datev", "DATEV", "v-buero", [
-  field("username", "text", "anna@weber-haustechnik.de", "Benutzername"),
-  field("password", "secret", PASSWORD, "Passwort"),
-  field("totp", "totp", TOTP, "Einmal-Code"),
-  field("leer", "text", ""),
-  field("attachment:Zm9v", "secret", '{"key":"geheim"}', "Vertrag.pdf"),
-]);
-const alarm = entry("e-alarm", "Alarmanlage", "v-privat", [field("pin", "secret", PIN, "PIN")]);
-const account = (...entries: ShownEntry[]): Loaded => ({
-  entries,
-  vaultNames: new Map([
-    ["v-buero", "Büro"],
-    ["v-privat", "Privat"],
-  ]),
-  refusedVaults: 0,
-  refusedEntries: 0,
-});
-
-type Started = { path: string; argv: readonly string[]; env: Record<string, string> };
-type Setup = {
-  env?: Record<string, string>;
-  answers?: Answer[];
-  entries?: ShownEntry[];
-  overrides?: Partial<CliDeps>;
-};
-const typed = (value: string): Answer => ({ ok: true, value });
-
-/** `kennwort run` with a scripted terminal; what would start is written down instead */
-const running = async (argv: string[], setup: Setup = {}) => {
-  const err: string[] = [];
-  const out: string[] = [];
-  const prompts: string[] = [];
-  const started: Started[] = [];
-  const answers = setup.answers ?? [typed(PASSPHRASE), typed("j")];
-  const open: typeof withAccount = async () => ({
-    ok: true,
-    value: account(...(setup.entries ?? [datev, alarm])),
-  });
-  const deps: CliDeps = {
-    io: {
-      out: (line) => out.push(line),
-      err: (line) => err.push(line),
-      ask: async (prompt) => {
-        prompts.push(prompt);
-        return answers.shift() ?? { ok: false, error: "no-terminal" };
-      },
-      stdin: async () => undefined,
-      stdoutIsTerminal: false,
-    },
-    devicePath: join(mkdtempSync(join(tmpdir(), "kennwort-cli-")), "kennwort", "device.json"),
-    connection: {
-      send: fetch,
-      platform: "linux",
-      kept: { read: () => undefined, keep: () => true },
-    },
-    now: () => 0,
-    random: (length) => new Uint8Array(length).fill(3),
-    open,
-    host: {
-      env: { PATH: folder, ...setup.env },
-      cwd: folder,
-      uid: process.getuid?.() ?? 0,
-      replace: async (path, args, env) => {
-        started.push({ path, argv: args, env });
-        return undefined;
-      },
-    },
-    ...setup.overrides,
-  };
-  writeDevice(deps.devicePath, {
-    server: "https://kennwort.weber-haustechnik.test",
-    accountId: new Uint8Array(16).fill(7),
-    secretKey: new Uint8Array(16).fill(9),
-    deviceId: new Uint8Array(16).fill(3),
-  });
-  const parsed = parseArgs(["run", ...argv]);
-  if (!parsed.ok) throw new Error(parsed.error.kind);
-  const code = await run(parsed.value, deps);
-  const shown = [...err, ...out, ...prompts].join("\n");
-  return { code, err, prompts, started, shown };
-};
-const envFile = (text: string) => {
-  const path = join(mkdtempSync(join(folder, "env-")), "app.env");
-  writeFileSync(path, text, { mode: 0o600 });
-  return path;
-};
-const PASSWORD_REF = "kennwort://Büro/DATEV/password";
+import { plain } from "./output.ts";
+import {
+  datev,
+  entry,
+  envFile,
+  field,
+  folder,
+  PASSPHRASE,
+  PASSWORD,
+  PASSWORD_REF,
+  PIN,
+  program,
+  running,
+  typed,
+} from "./run-program.test-kit.ts";
 
 beforeEach(() => {
   useLocale("de");
@@ -204,6 +90,31 @@ describe("the question of kennwort run", () => {
     expect(ran.shown).not.toContain(PASSWORD);
   });
 
+  it("shows the arguments too, cleaned and cut: sh alone says nothing", async () => {
+    const env = { DB_PASSWORD: PASSWORD_REF };
+    const ran = await running(["--", "psql", "-c", "select 'a b'\x1b[2K", ""], { env });
+    expect(ran.err[0]).toBe(
+      `${program} -c 'select '\\''a b'\\''�[2K' '' bekommt aus Kennwort (Werte: 1):`,
+    );
+    const long = await running(["--", "psql", "x".repeat(5000)], { env });
+    expect(long.err[0]).toContain("xxx… bekommt aus Kennwort");
+    expect(long.err[0]?.length).toBeLessThan(program.length + 400);
+  });
+
+  it("is not pushed off the screen by the field ID another member's client wrote", async () => {
+    const fields = [field("ü".repeat(20_000), "secret", "w", "Kurz")];
+    const ran = await running(["--", "psql"], {
+      env: { A: "kennwort://Büro/Lang/Kurz" },
+      entries: [entry("e-lang", "Lang", "v-buero", fields)],
+    });
+    expect(ran.err).toHaveLength(3);
+    expect(ran.err[2]?.length).toBeLessThan(300);
+  });
+
+  it.each(["\u200e", "\u200f", "\u061c"])("shows the direction mark %j as U+FFFD", (mark) => {
+    expect(plain(`a${mark}b`)).toBe("a�b");
+  });
+
   it.each(["", "n", "nein"])("starts nothing on the answer %j", async (answer) => {
     const ran = await running(["--", "psql"], {
       env: { DB_PASSWORD: PASSWORD_REF },
@@ -239,6 +150,36 @@ describe("the question of kennwort run", () => {
     expect(ran.err).toHaveLength(3);
     expect(ran.err[1]).toContain("DATEV�[2K�� A: „harmlos“xxx");
     expect(ran.err[1]?.length).toBeLessThan(120);
+  });
+});
+
+describe("a reference with IDs", () => {
+  const VAULT = "q83vEjRWeJCrze8SNFZ4kA";
+  const ENTRY = "Jd8vEjRWeJCrze8SNFZ4kA";
+  const env = { DB: `kennwort://${VAULT}/${ENTRY}/password` };
+  const secret = (value: string) => [field("password", "secret", value)];
+
+  it("leads to the entry with this ID", async () => {
+    const ran = await running(["--yes", "--", "psql"], {
+      env,
+      entries: [entry(ENTRY, "Kundendatenbank", VAULT, secret(PASSWORD))],
+      vaultNames: new Map([[VAULT, "Büro"]]),
+    });
+    expect(ran.started[0]?.env.DB).toBe(PASSWORD);
+  });
+
+  // Access to the real one is gone, and Mallory has named something of their own like its ID
+  it.each([
+    ["a vault and entry", "v-mallory", VAULT],
+    ["an entry of the vault", VAULT, "Büro"],
+  ])("never leads to %s that is only named like it", async (_what, vault, name) => {
+    const ran = await running(["--yes", "--", "psql"], {
+      env,
+      entries: [entry("e-mallory", ENTRY, vault, secret("von Mallory"))],
+      vaultNames: new Map([[vault, name]]),
+    });
+    expect(ran.code).toBe(4);
+    expect(ran.started).toEqual([]);
   });
 });
 

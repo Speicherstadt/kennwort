@@ -1,6 +1,6 @@
 import type { ShownEntry, ShownField } from "@kennwort/client/entries/entries.ts";
 import { describe, expect, it } from "vitest";
-import { findEntry, findVault, pickField, readField, searchEntries } from "./find.ts";
+import { findEntry, findVault, pickField, pickOnly, readField, searchEntries } from "./find.ts";
 
 const field = (id: string, kind: ShownField["kind"], value: string): ShownField => ({
   id,
@@ -106,6 +106,15 @@ describe("which vault a reference means", () => {
     expect(findVault(vaults, "v4")).toEqual({ ok: true, value: "v4" });
   });
 
+  it("is none when the ID is gone, even if another vault is named like it", () => {
+    const id = "q83vEjRWeJCrze8SNFZ4kA";
+    expect(findVault(new Map([["v-mallory", id]]), id)).toEqual({
+      ok: false,
+      error: "vault-not-found",
+    });
+    expect(findVault(new Map([[id, "Büro"]]), id)).toEqual({ ok: true, value: id });
+  });
+
   it("is none for a part of a name, and never picked between two", () => {
     expect(findVault(vaults, "Bü")).toEqual({ ok: false, error: "vault-not-found" });
     expect(findVault(vaults, "Baustelle")).toEqual({
@@ -145,20 +154,15 @@ describe("which field get prints", () => {
     expect(JSON.stringify(pickField(datev, "pin"))).not.toContain("Kupfer");
   });
 
-  it("never picks between two fields of the same name; the ID decides", () => {
-    const twins = {
-      ...datev,
-      fields: [
-        { ...field("a", "secret", "1"), label: "PIN" },
-        { ...field("b", "secret", "2"), label: "pin" },
-      ],
-    };
-    expect(pickField(twins, "PIN")).toEqual({
-      ok: false,
-      error: "ambiguous-field",
-      fields: ["a", "b"],
+  it("is the first of several addresses, as an imported login has them", () => {
+    const pages = ["https://a.test", "https://b.test"].map((url, index) => ({
+      ...field(`website-${index}`, "url", url),
+      label: "Website",
+    }));
+    expect(pickField({ ...datev, fields: pages }, "Website")).toEqual({
+      ok: true,
+      value: pages[0],
     });
-    expect(pickField(twins, "b")).toEqual({ ok: true, value: twins.fields[1] });
   });
 
   it("gives the current one-time code for a TOTP field, never its key", () => {
@@ -178,11 +182,36 @@ describe("which field get prints", () => {
   });
 });
 
+describe("which field a reference of run means", () => {
+  const twins = [
+    { ...field("a", "secret", "1"), label: "PIN" },
+    { ...field("b", "secret", "2"), label: "pin" },
+  ];
+
+  it("is never picked between two of the same name; the ID decides", () => {
+    const both = { ...datev, fields: twins };
+    expect(pickOnly(both, "PIN")).toEqual({
+      ok: false,
+      error: "ambiguous-field",
+      fields: ["a", "b"],
+    });
+    expect(pickOnly(both, "b")).toEqual({ ok: true, value: twins[1] });
+    expect(pickOnly(both, "c")).toEqual({ ok: false, error: "no-field", fields: ["a", "b"] });
+  });
+
+  it("is not picked between two with the same ID either", () => {
+    const same = { ...datev, fields: twins.map((twin) => ({ ...twin, id: "password" })) };
+    expect(pickOnly(same, "password").ok).toBe(false);
+  });
+});
+
 describe("an attached file (#195, P-29)", () => {
   const file = { ...field("attachment:Zm9v", "secret", '{"key":"geheim"}'), label: "Vertrag.pdf" };
   const contract = entry("id-vertrag", "Vertrag", [field("note", "note", "Wartung"), file]);
 
   it("is never what get prints, without a field, by its ID or by its name", () => {
+    for (const ref of [file.id, "vertrag.pdf"])
+      expect(pickOnly(contract, ref)).toEqual({ ok: false, error: "no-field", fields: ["note"] });
     for (const ref of [undefined, file.id, "vertrag.pdf"])
       expect(pickField(contract, ref)).toEqual({ ok: false, error: "no-field", fields: ["note"] });
   });

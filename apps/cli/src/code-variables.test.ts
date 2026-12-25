@@ -20,6 +20,23 @@ describe("variables whose value is run as code", () => {
     "GIT_CONFIG_KEY_0",
     "EDITOR",
     "npm_config_script_shell",
+    "NPM_CONFIG_USERCONFIG",
+    "GNUMAKEFLAGS",
+    "MAKEFILES",
+    "PSQL_PAGER",
+    "PSQL_EDITOR",
+    "PSQLRC",
+    "SUDO_ASKPASS",
+    "RSYNC_RSH",
+    "TAR_OPTIONS",
+    "MAVEN_OPTS",
+    "GRADLE_OPTS",
+    "KUBECONFIG",
+    "AWS_CONFIG_FILE",
+    "PYTHONUSERBASE",
+    "VIMINIT",
+    "XDG_CONFIG_DIRS",
+    "TF_CLI_ARGS_plan",
   ])("include %s", (name) => {
     expect(runsCode(name)).toBe(true);
   });
@@ -32,6 +49,9 @@ describe("variables whose value is run as code", () => {
     "LDAP_PASSWORD",
     "ENVIRONMENT",
     "npm_config__auth",
+    "AWS_SECRET_ACCESS_KEY",
+    "KUBE_TOKEN",
+    "PIP_INDEX_URL",
   ])("do not include %s", (name) => {
     expect(runsCode(name)).toBe(false);
   });
