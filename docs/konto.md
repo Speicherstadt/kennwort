@@ -442,7 +442,8 @@ in the company's [audit log](verwaltung.md#protokoll).
     - The server counts the waiting time. A lying server could shorten it, but only for the
       person you chose yourself.
     - View applies to the keys the vaults have at the moment. After a key change,
-      your device renews the emergency access by itself the next time it opens.
+      your device renews the emergency access by itself the next time it opens. If a vault was deleted
+      or you have left it, the renewed access covers the ones that remain.
     - Full access gives the person the key of your account. If you take it back after they have
       already opened it, only a new account key helps.
     - If you or the person leave the company, the emergency access ends.

@@ -35,7 +35,7 @@ import type { EmergencyStatement } from "@kennwort/crypto";
 import type { EmergencyApi, Saved } from "../session/emergency-api.ts";
 import type { Opened, UpdateState } from "../session/open-account.ts";
 import type { StateDeps } from "../session/state-sync.ts";
-import { trustOf, type Vault, type VaultDeps } from "../vaults/vaults.ts";
+import { type Loaded, trustOf, type Vault, type VaultDeps } from "../vaults/vaults.ts";
 
 export type EmergencyDeps = EmergencyApi & VaultDeps & StateDeps;
 
@@ -227,7 +227,9 @@ export const revoke = (api: EmergencyApi, opened: Opened, grant: EmergencyGrant)
 /**
  * After a key rotation (P-11) the grantor's view grants carry an old vault key, which opens only
  * what was written before it. Each such grant is made anew with the current keys of the vaults it
- * names that this account still holds, under the same terms. The new grant ends a running request
+ * names that this account still holds, under the same terms: one deleted or left since falls out,
+ * or the others would keep their old keys (issue #323). While this device only could not open a
+ * vault the server lists (`refused`), the grant waits, so that vault does not fall out of it. The new grant ends a running request
  * (requests name their grant): the grantor renewing is evidently there to approve a new one.
  */
 export const renewGrants = async (
@@ -235,8 +237,9 @@ export const renewGrants = async (
   opened: Opened,
   trust: Trust,
   given: readonly ListedGrant[],
-  vaults: readonly Vault[],
+  { vaults, refused }: Pick<Loaded, "vaults" | "refused">,
 ) => {
+  const closed = new Set(refused.map((vault) => vault.idText));
   const rings = vaults.map((v) => v.ring);
   const due = given.filter((g) => g.grant.scope === "view" && isBehind(g.grant, rings));
   for (const { grant } of due) {
@@ -245,7 +248,7 @@ export const renewGrants = async (
     const named = grant.items.flatMap((item) =>
       rings.filter((r) => encodeBytes(r.vaultId) === encodeBytes(item.vaultId)),
     );
-    if (!grantee || named.length !== grant.items.length) continue;
+    if (!grantee || grant.items.some((item) => closed.has(encodeBytes(item.vaultId)))) continue;
     const made = makeGrant(
       author(opened),
       grantee,

@@ -153,6 +153,8 @@ describe("emergency access on the client (P-14)", () => {
 });
 
 describe("renewing after a key rotation (P-11)", () => {
+  const held = (...vaults: Pick<Vault, "ring">[]) => ({ vaults: vaults as Vault[], refused: [] });
+
   it("makes a view grant anew with the current key, under the same terms", async () => {
     const s = server();
     const made = await jonasGrants(s);
@@ -162,13 +164,36 @@ describe("renewing after a key rotation (P-11)", () => {
     const rotated = { ring: { ...ring, epoch: 1, vaultKey: new Uint8Array(32).fill(0x66) } };
     const given = [listedOf(made)];
     const opened = jonasSession.opened();
-    expect(await renewGrants(s.api, opened, loaded.value.trust, given, [{ ring } as Vault])).toBe(
-      0,
-    );
-    expect(await renewGrants(s.api, opened, loaded.value.trust, given, [rotated as Vault])).toBe(1);
+    expect(await renewGrants(s.api, opened, loaded.value.trust, given, held({ ring }))).toBe(0);
+    expect(await renewGrants(s.api, opened, loaded.value.trust, given, held(rotated))).toBe(1);
     const renewed = s.served.grants.at(-1)?.grant;
     expect(renewed?.items.map((i) => i.epoch)).toEqual([1]);
     expect(renewed?.time).toBe(NOW + 1);
     expect(renewed?.waitSeconds).toBe(made.grant.waitSeconds);
+  });
+
+  it("renews with the vaults still held once one it names is gone, not while one is closed", async () => {
+    const s = server();
+    const opened = openedAs(jonas);
+    const loaded = await load(s.api, sessionOf(opened));
+    if (!loaded.ok) throw new Error(loaded.error);
+    const { trust } = loaded.value;
+    const site = { ...ring, vaultId: new Uint8Array(16).fill(0xb7) };
+    const both = { scope: "view", vaults: held({ ring }, { ring: site }).vaults } as const;
+    await grantAccess(s.api, opened, trust, sandra.id, { ...both, waitSeconds: DAY });
+    const made = s.served.grants.at(-1);
+    if (!made) throw new Error("no grant");
+    const given = [listedOf(made)];
+    const rotated = held({ ring: { ...ring, epoch: 1, vaultKey: new Uint8Array(32).fill(0x66) } });
+    const closed = [{ idText: encodeBytes(site.vaultId), error: "key-withheld" }];
+    await renewGrants(s.api, opened, trust, given, { ...rotated, refused: closed });
+    expect(s.served.grants).toHaveLength(1);
+    await renewGrants(s.api, opened, trust, given, rotated);
+    expect(s.served.grants).toHaveLength(2);
+    const renewed = s.served.grants.at(-1)?.grant;
+    expect(renewed?.items.map((i) => [encodeBytes(i.vaultId), i.epoch])).toEqual([
+      [encodeBytes(ring.vaultId), 1],
+    ]);
+    expect(renewed?.waitSeconds).toBe(DAY);
   });
 });
