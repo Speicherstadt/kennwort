@@ -1,5 +1,6 @@
 import { openEntryKey } from "@kennwort/crypto";
 import { describe, expect, it } from "vitest";
+import { idKey } from "../membership/verify-log.ts";
 import { edit, emptyDevice, inVersionOrder, pull, rekey, sync } from "./device.ts";
 import { memoryServer, type SyncServer } from "./memory-server.ts";
 import { type EntryRecord, sealRecord } from "./record.ts";
@@ -21,6 +22,18 @@ describe("edit", () => {
     const server = memoryServer();
     const device = (await sync(edit(emptyDevice(), e1, bank), server, contextFor(jonas))).device;
     expect(edit(device, e1, bank).queue[0]?.base).toEqual({ version: 1, content: bank });
+  });
+
+  it("starts from the version the person saw, also in place of a change that waited (#321)", () => {
+    const mark = { account: "anna", at: 5, fields: ["password"] };
+    const seen = { version: 1, content: { ...bank, toChange: [mark] } };
+    const content = withField(bank, "user", "eins");
+    const newer = { entryId: e1, version: 2, content: withField(bank, "password", "neu") };
+    const device = { known: new Map([[idKey(e1), newer]]), queue: [] };
+    const change = { entryId: e1, base: seen, content: { ...content, toChange: [mark] } };
+    expect(edit(device, e1, content, seen).queue).toEqual([change]);
+    const waiting = edit(device, e1, withField(newer.content, "url", "https://x.test"));
+    expect(edit(waiting, e1, content, seen).queue).toEqual([change]);
   });
 });
 

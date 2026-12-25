@@ -72,7 +72,8 @@ export type VaultState = {
 /**
  * rotation-due: someone left and the vault key is not rotated yet, so nothing is written (P-11).
  * too-large, versions, storage: the server's limits (#181); missing-file: a file the change adds is
- * not on the server (P-29); the change stays queued
+ * not on the server (P-29); the change stays queued. gone: someone deleted the entry for good or
+ * moved it meanwhile, so there is nothing to change
  */
 export type SaveError =
   | "locked"
@@ -80,6 +81,7 @@ export type SaveError =
   | "unreachable"
   | "not-saved"
   | "rotation-due"
+  | "gone"
   | PushRefusal;
 /** Queues a change to one entry and syncs it at once; gives the device as the sync left it */
 export type SyncChange = (

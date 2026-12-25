@@ -3626,7 +3626,8 @@ key change only with the new key for exactly the members, and versions only in t
 current epoch (P-11); the shared contract (`sync/test/contract.ts`) keeps both
 the same.
 
-Merging means three-way against the state from which the change started: What only one side
+Merging means three-way against the state from which the change started; for a form, that is the state it opened
+with, not one the device fetched since. What only one side
 changed applies; if both changed the same field differently, the value that is already
 on the server stays, and one's own goes into the entry's earlier values. If one's own side also
 changed the field's name or type, one's own field stays next to it as a separate field;

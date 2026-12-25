@@ -4,6 +4,7 @@
  */
 import {
   bytes,
+  type EditBase,
   type EntryContent,
   type EntryKey,
   edit,
@@ -16,6 +17,8 @@ import { queuedAsBefore } from "./entry-import.ts";
 import type { SaveError, SyncChange, VaultState } from "./entry-store.ts";
 
 export type Rekeyed = { key: EntryKey; version: number };
+/** An entry as saved: its ID, and its content with what others changed merged in */
+export type Written = { ok: true; value: string; content: EntryContent };
 type Saved<T> = { ok: true; value: T } | { ok: false; error: SaveError };
 
 /** The change keeps waiting, but no longer for a new entry key: that revoke was not done */
@@ -36,36 +39,58 @@ export const entryWrites = (
   current: (vaultIdText: string) => VaultState | undefined,
   update: (vaultIdText: string, change: (state: VaultState) => VaultState) => void,
 ) => {
-  /** A new entry (no ID) or a change; `unsaved` runs when the server did not take it */
+  /**
+   * A new entry (no ID) or a change; `from` is the version it started from, if not the newest here,
+   * and `unsaved` runs when the server did not take it
+   */
   const write = async (
     vaultIdText: string,
     content: EntryContent,
     entryIdText: string | undefined,
     unsaved: (entryId: Uint8Array) => void,
-  ): Promise<Saved<string>> => {
+    from?: EditBase,
+  ): Promise<Written | { ok: false; error: SaveError }> => {
     const given = entryIdText === undefined ? undefined : bytes(16).safeParse(entryIdText);
     if (given && !given.success) return { ok: false, error: "unreachable" };
     const entryId = given?.data ?? randomBytes(16);
-    const saved = await syncChange(vaultIdText, entryId, (d) => edit(d, entryId, content));
-    if (!saved.ok) unsaved(entryId);
-    return saved.ok ? { ok: true, value: encodeBytes(entryId) } : saved;
+    const saved = await syncChange(vaultIdText, entryId, (d) => edit(d, entryId, content, from));
+    if (!saved.ok) {
+      unsaved(entryId);
+      return saved;
+    }
+    const known = saved.value.known.get(idKey(entryId));
+    // A change to an entry deleted for good meanwhile leaves the queue without being written
+    if (!known || known.gone) return { ok: false, error: "gone" };
+    return { ok: true, value: encodeBytes(entryId), content: known.content };
   };
   return {
     /** A new entry (no ID) or a change; it stays queued if the server failed */
-    save: (vaultIdText: string, content: EntryContent, entryIdText?: string) =>
-      write(vaultIdText, content, entryIdText, () => {}),
+    save: async (
+      vaultIdText: string,
+      content: EntryContent,
+      entryIdText?: string,
+    ): Promise<Saved<string>> => {
+      const saved = await write(vaultIdText, content, entryIdText, () => {});
+      return saved.ok ? { ok: true, value: saved.value } : saved;
+    },
 
     /**
      * The same from the entry's form, saved now or not at all: whatever the server did not take
      * (no answer, or a refusal) leaves the queue, and a change that waited before stays as it was.
      * The form keeps what was typed and says it is not saved, so it must not go out later with
      * another save (docs/plan.md, “Readable offline”: no queue offline; as the import does).
+     * `from` is the version the form opened with (issue #321).
      */
-    saveNow: (vaultIdText: string, content: EntryContent, entryIdText?: string) => {
+    saveNow: (
+      vaultIdText: string,
+      content: EntryContent,
+      entryIdText?: string,
+      from?: EditBase,
+    ) => {
       const before = current(vaultIdText)?.device.queue ?? [];
-      return write(vaultIdText, content, entryIdText, (entryId) =>
-        update(vaultIdText, (s) => queuedAsBefore(s, before, [entryId])),
-      );
+      const unsaved = (entryId: Uint8Array) =>
+        update(vaultIdText, (s) => queuedAsBefore(s, before, [entryId]));
+      return write(vaultIdText, content, entryIdText, unsaved, from);
     },
 
     /** The entry key the device holds for an entry, to share it (P-10) */
