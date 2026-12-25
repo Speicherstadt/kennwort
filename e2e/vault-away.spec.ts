@@ -172,4 +172,27 @@ test.describe("a vault that goes away", { tag: "@phone" }, () => {
     await goInApp(anna, second);
     await expect(anna.getByRole("main").getByText("Getippt").first()).toBeVisible();
   });
+
+  test("without any vault left to write to, a new entry says so and keeps what was typed", async ({
+    page,
+    browser,
+  }) => {
+    test.slow();
+    await setUpCompany(page);
+    const anna = await annaJoins(page, browser);
+    const [only = ""] = await sharedVaults(page, ["Eins"]);
+    const form = anna.getByRole("form", { name: "Neuer Eintrag" });
+    const vault = form.getByLabel("Tresor", { exact: true });
+    await goInApp(anna, only);
+    await anna.getByRole("button", { name: "Neu", exact: true }).first().click();
+    await form.getByLabel("Titel").fill("Getippt");
+    await deleteVault(page, "Eins");
+    await expect(vault).not.toContainText("Eins", { timeout: 15_000 });
+    await expect(form.getByRole("alert")).toHaveText(
+      "Es gibt gerade keinen Tresor, in den du schreiben kannst. Kopiere, was du noch brauchst.",
+    );
+    await form.getByRole("button", { name: "Speichern" }).click();
+    await expect(form.getByLabel("Titel")).toHaveValue("Getippt");
+    await axe(anna);
+  });
 });

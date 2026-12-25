@@ -74,7 +74,7 @@ export const PreviewStep = (props: {
       </ul>
       <Show when={props.vaults.length > 0} fallback={<Alert text={m.import_no_vault()} />}>
         <div class="grid max-w-md gap-3">
-          <TargetChoice label={m.import_vault()} target={target} />
+          <TargetChoice label={m.import_vault()} target={target} none={m.import_no_vault()} />
           <label for={`${id}-tags`} class="flex min-h-11 items-center gap-2 md:min-h-0">
             <Checkbox
               id={`${id}-tags`}

@@ -225,6 +225,8 @@ export const EntryEditor = (props: {
   vaults?: TargetVault[] | undefined;
   /** The vault on screen: a new entry goes there, or where the user says if it cannot */
   opened?: string | undefined;
+  /** The vaults still load: having none to choose from says nothing yet */
+  loading?: boolean | undefined;
   onSave: (input: EntryInput, vaultIdText: string | undefined) => Promise<Saved>;
   onClose: (savedId?: string) => void;
   /** Holds a link back while there are unsaved changes */
@@ -248,6 +250,7 @@ export const EntryEditor = (props: {
   const target = createTarget(
     () => props.vaults ?? [],
     () => props.opened,
+    () => props.loading === true,
   );
   const { asking, setAsking, leave, close } = createLeaving({
     changed: () => target.chosen() || JSON.stringify(latest) !== started,
@@ -292,7 +295,11 @@ export const EntryEditor = (props: {
               <div class={sectionBodyClass}>
                 <Show when={props.vaults}>
                   <div class="grid gap-3 sm:grid-cols-2">
-                    <TargetChoice label={m.entry_editor_vault()} target={target} />
+                    <TargetChoice
+                      label={m.entry_editor_vault()}
+                      target={target}
+                      none={m.entry_editor_no_vault()}
+                    />
                     <Choice
                       label={m.entry_editor_type()}
                       value={input().type}

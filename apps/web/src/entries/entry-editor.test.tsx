@@ -48,7 +48,7 @@ describe("EntryEditor", () => {
 describe("the vault of a new entry (#274)", () => {
   const office = { idText: "v-office", name: "Büro" };
   const books = { idText: "v-books", name: "Buchhaltung" };
-  const mount = (first: TargetVault[], opened?: string) => {
+  const mount = (first: TargetVault[], opened?: string, loading = false) => {
     setLocale("de", { reload: false });
     const [vaults, setVaults] = createSignal(first);
     const onSave = vi.fn(async () => ({ ok: true as const, value: "e-1" }));
@@ -61,6 +61,7 @@ describe("the vault of a new entry (#274)", () => {
           initial={{ ...newInput("login"), title: "DATEV" }}
           vaults={vaults()}
           opened={opened}
+          loading={loading}
           onSave={onSave}
           onClose={() => {}}
         />
@@ -103,6 +104,21 @@ describe("the vault of a new entry (#274)", () => {
     choose("v-office");
     expect(note()).toBe("");
     expect(save()).toEqual(["v-office"]);
+  });
+
+  it("says that there is none left to write to, once the vaults are loaded", () => {
+    const { select, save, change, note } = mount([office]);
+    change([]);
+    expect(select.value).toBe("");
+    expect(note()).toContain("keinen Tresor, in den du schreiben kannst");
+    expect(save()).toEqual([]);
+    change([office]);
+    expect(note()).toBe("");
+    expect(save()).toEqual(["v-office"]);
+  });
+
+  it("says nothing about vaults that still load", () => {
+    expect(mount([], "v-office", true).note()).toBe("");
   });
 
   it.each(["preselected", "chosen"])("never changes by itself when the %s one goes away", (how) => {

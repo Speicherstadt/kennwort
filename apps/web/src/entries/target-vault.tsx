@@ -9,8 +9,15 @@ import { Choice } from "./choice.tsx";
 
 export type TargetVault = { idText: string; name: string };
 
-/** `opened`: the vault on screen, preselected before the first of `vaults` (those to write in) */
-export const createTarget = (vaults: () => TargetVault[], opened?: () => string | undefined) => {
+/**
+ * `opened`: the vault on screen, preselected before the first of `vaults` (those to write in);
+ * `loading`: whether they still load, so that having none says nothing yet
+ */
+export const createTarget = (
+  vaults: () => TargetVault[],
+  opened?: () => string | undefined,
+  loading = () => false,
+) => {
   const [chosen, setChosen] = createSignal<string>();
   // Empty until the first vaults arrive, also when that is after the form opened
   const preselected = createMemo<string | undefined>(
@@ -25,12 +32,18 @@ export const createTarget = (vaults: () => TargetVault[], opened?: () => string 
     choose: setChosen,
     /** Whether the user chose, the preselected one or another */
     chosen: () => chosen() !== undefined,
-    /** Whether the vault meant is not among those to write in */
-    lost: () => vaults().length > 0 && wanted() !== undefined && id() === "",
+    /** Why there is no vault to write to: not the one meant, or none at all */
+    missing: (): "lost" | "none" | undefined =>
+      id() !== "" || loading() ? undefined : vaults().length > 0 ? "lost" : "none",
   };
 };
 
-export const TargetChoice = (props: { label: string; target: ReturnType<typeof createTarget> }) => (
+export const TargetChoice = (props: {
+  label: string;
+  target: ReturnType<typeof createTarget>;
+  /** What to say when there is no vault to choose either */
+  none: string;
+}) => (
   <div class="grid content-start gap-1">
     <Choice
       label={props.label}
@@ -39,9 +52,9 @@ export const TargetChoice = (props: { label: string; target: ReturnType<typeof c
       onChange={props.target.choose}
       unset={m.target_vault_unset()}
     />
-    <Show when={props.target.lost()}>
+    <Show when={props.target.missing()}>
       <p role="alert" class="text-[13px] text-danger">
-        {m.target_vault_lost()}
+        {props.target.missing() === "none" ? props.none : m.target_vault_lost()}
       </p>
     </Show>
   </div>

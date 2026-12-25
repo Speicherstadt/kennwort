@@ -99,7 +99,7 @@ const MoveForm = (props: {
         if (to) props.onSubmit(to);
       }}
     >
-      <TargetChoice label={m.move_target()} target={target} />
+      <TargetChoice label={m.move_target()} target={target} none={m.move_no_vault()} />
       {/* Nothing was sent to the old vault when the target did not answer: it may have the entry */}
       <ErrorNote
         error={props.error}

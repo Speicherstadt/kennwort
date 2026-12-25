@@ -105,7 +105,8 @@ encrypts the entry on your device and then shows it.
 
 The vault you have open is preselected. If you may not edit there, Kennwort asks you to choose one.
 The chosen vault never changes by itself: if it is deleted while you type, or you lose access,
-nothing is saved until you choose another one. The same goes for importing and moving entries.
+nothing is saved until you choose another one. If there is no other, Kennwort says so and keeps
+what you typed, so that you can copy it. The same goes for importing and moving entries.
 
 ## Changing an entry { #einen-eintrag-andern }
 

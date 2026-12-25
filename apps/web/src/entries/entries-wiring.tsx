@@ -114,6 +114,7 @@ export const createEntries = (serverFor: ServerFor, session: Session, copy?: Ent
               initial={what.initial}
               vaults={what.kind === "new" ? writableVaults(props.vaults) : undefined}
               opened={openedVault(props.nav)}
+              loading={props.vaults.shown().state === "loading"}
               onSave={(input, vaultIdText) => saveInput(store, what, stored(), input, vaultIdText)}
               onClose={close}
             />
