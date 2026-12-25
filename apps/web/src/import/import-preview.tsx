@@ -20,7 +20,7 @@ import {
   panelClass,
   panelTitleClass,
 } from "@kennwort/ui";
-import { createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
+import { createMemo, createSignal, createUniqueId, For, flush, Show } from "solid-js";
 import { createTarget, TargetChoice, type TargetVault } from "../entries/target-vault.tsx";
 import { resealError, sizeText, uploadError } from "../files/file-texts.ts";
 import { MissingFiles } from "../files/missing-files.tsx";
@@ -66,6 +66,7 @@ export const PreviewStep = (props: {
   lockMinutes?: number | undefined;
   vaults: TargetVault[];
   existing: (vaultIdText: string) => Comparable[];
+  settled: (vaultIdText: string) => true | Promise<boolean>;
   /** Missing while nothing may be written (offline) */
   canWrite: boolean;
   onImport: (vaultIdText: string, writes: ImportWrite[], weak: number) => void;
@@ -100,6 +101,18 @@ export const PreviewStep = (props: {
   };
   const putCode = (index: number, target: string) =>
     setTargets(new Map(targets()).set(index, target));
+  const [asking, setAsking] = createSignal<"now" | "failed">();
+  /** What an import whose answer got lost has stored is marked first, or it would come in twice */
+  const start = async () => {
+    const vault = target.id();
+    const answer = props.settled(vault);
+    if (answer === true) return props.onImport(vault, chosen(), weak());
+    setAsking("now");
+    const settled = await answer;
+    setAsking(settled ? undefined : "failed");
+    flush();
+    if (settled && chosen().length > 0) props.onImport(vault, chosen(), weak());
+  };
   return (
     <div class={`${panelClass} gap-4`}>
       <h2 class={panelTitleClass}>{m.import_preview_title()}</h2>
@@ -153,15 +166,17 @@ export const PreviewStep = (props: {
       <Show when={weak() > 0}>
         <p class="text-[13px] text-warning">{m.import_weak_found({ count: weak() })}</p>
       </Show>
-      <Show when={!props.canWrite}>
+      <Show when={!props.canWrite || asking() === "failed"}>
         <Alert text={m.import_offline()} />
       </Show>
       <div class="flex flex-wrap gap-2">
         <Button onClick={() => props.onBack()}>{m.import_back()}</Button>
         <Button
           variant="primary"
-          disabled={!props.canWrite || target.id() === "" || chosen().length === 0}
-          onClick={() => props.onImport(target.id(), chosen(), weak())}
+          disabled={
+            !props.canWrite || asking() === "now" || target.id() === "" || chosen().length === 0
+          }
+          onClick={() => void start()}
         >
           {m.import_start({ count: chosen().length })}
         </Button>

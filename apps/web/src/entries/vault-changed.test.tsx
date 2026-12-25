@@ -1,5 +1,5 @@
 import type { ImportWrite } from "@kennwort/client/entries/entry-import.ts";
-import { gatherChanges, namingLost } from "@kennwort/client/entries/entry-live.ts";
+import { gatherChanges } from "@kennwort/client/entries/entry-live.ts";
 import { createEntryStore } from "@kennwort/client/entries/entry-store.ts";
 import type { Opened } from "@kennwort/client/session/open-account.ts";
 import { loadVaults, newVault } from "@kennwort/client/vaults/vaults.ts";
@@ -7,6 +7,7 @@ import { memoryServer, type SyncServer } from "@kennwort/core";
 import { flush } from "solid-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { jonasWithVaults } from "../vaults/vaults.test-kit.ts";
+import { pullingStore } from "./entries-wiring.tsx";
 import { closeForm, formOpen, valueIn } from "./open-form.test-kit.tsx";
 
 // Issue #339: the app pulls a vault when it hears of a change, a burst of them later and at once,
@@ -57,12 +58,9 @@ describe("an import whose answer got lost", () => {
         return memory.push(record);
       },
     };
-    const pulled = vi.fn((idText: string) => void store.pullVault(idText));
-    const store = createEntryStore(
-      namingLost(() => server, pulled),
-      w.c.session,
-    );
+    const store = pullingStore(() => server, w.c.session);
     await store.load(loaded.value.vaults, loaded.value.trust);
+    const pull = vi.spyOn(server, "pull");
     const saved = await store.saveImport(made.value, ["A", "B", "C", "D", "E", "F"].map(titled));
     expect(saved).toEqual({ ok: false, error: "unreachable" });
     // Nothing goes on behind the message, and the next import finds all that is there
@@ -72,7 +70,8 @@ describe("an import whose answer got lost", () => {
       expect(store.entries()).toHaveLength(sent.count);
     });
     expect(sent.count).toBeGreaterThan(1);
-    expect(pulled).toHaveBeenCalledTimes(1);
+    // One for the import itself, one after it
+    expect(pull).toHaveBeenCalledTimes(2);
   });
 });
 

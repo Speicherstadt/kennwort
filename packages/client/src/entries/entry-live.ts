@@ -4,8 +4,8 @@
  * burst (an import or a rotation writes every entry) are a few pulls, not one for each: every pull
  * brings and checks the whole vault (issue #339).
  */
-import { encodeBytes, type Pulled } from "@kennwort/core";
-import type { ServerFor, VaultState } from "./entry-store.ts";
+import type { Pulled } from "@kennwort/core";
+import type { VaultState } from "./entry-store.ts";
 
 type Deps = {
   states: () => readonly VaultState[];
@@ -79,34 +79,3 @@ export const gatherChanges = (pullVault: (vaultIdText?: string) => Promise<void>
     waiting.set(vaultIdText, { since, timer });
   };
 };
-
-/**
- * The server, naming a vault as changed after a write to it that got no answer: the server may have
- * stored it all the same, and its live channel tells every session but the one that wrote. Several
- * entries go out at once: it names the vault when the last of them has ended, so the pull that
- * follows brings those too.
- */
-export const namingLost =
-  (serverFor: ServerFor, changed: (vaultIdText: string) => void): ServerFor =>
-  (token, vaultId, signal) => {
-    const server = serverFor(token, vaultId, signal);
-    const pushes = { underway: 0, lost: false };
-    return {
-      ...server,
-      push: async (record, attachments) => {
-        pushes.underway++;
-        try {
-          return await server.push(record, attachments);
-        } catch (error) {
-          pushes.lost = true;
-          throw error;
-        } finally {
-          pushes.underway--;
-          if (pushes.lost && pushes.underway === 0) {
-            pushes.lost = false;
-            changed(encodeBytes(vaultId));
-          }
-        }
-      },
-    };
-  };

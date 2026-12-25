@@ -119,8 +119,16 @@ const vaultSync = (deps: {
   session: Session;
   serverOf: ReturnType<typeof serversOf>;
   update: (vaultIdText: string, change: (state: VaultState) => VaultState) => void;
+  current: (vaultIdText: string) => VaultState | undefined;
+  onLost: ((vaultIdText: string) => void) | undefined;
 }) => {
-  const { session, serverOf, update } = deps;
+  const { session, serverOf, update, current } = deps;
+  /**
+   * The vaults of a sync that sent something and ended without all its answers, until a pull that
+   * began after it: the server may have stored what this
+   * device does not know of, and its live channel tells every session but the one that wrote
+   */
+  const lost = new Map<string, symbol>();
   /** The vault's sync context and server as things are now; nothing while locked */
   const openOf = (state: VaultState, write?: Writing) => {
     const trust = deps.trust();
@@ -132,13 +140,16 @@ const vaultSync = (deps: {
   /** Pulls a vault anew into its device as it is now; nothing while locked or without an answer */
   const pullNow = async (state: VaultState) => {
     const open = openOf(state);
+    const { idText } = state.vault;
+    const before = lost.get(idText);
     const pulled =
       open &&
       (await pull(state.device, open.server, open.ctx, lockedSince(session)).catch(
         () => undefined,
       ));
     if (!pulled) return undefined;
-    update(state.vault.idText, (s) => ({
+    if (lost.get(idText) === before) lost.delete(idText);
+    update(idText, (s) => ({
       ...s,
       device: withPulled(s.device, pulled.device),
       refused: pulled.refused,
@@ -146,11 +157,11 @@ const vaultSync = (deps: {
     }));
     return pulled;
   };
-
   /**
    * Syncs what a change makes of the vault's device and keeps what the device then knows. The change
    * itself is never in the vault's state: stored or not, nothing of it waits. A lock meanwhile leaves
-   * it two seconds (closing.ts)
+   * it two seconds (closing.ts). A sync that failed has ended as a whole, whatever failed in it: what
+   * it sent before may be stored
    */
   const syncDevice: SyncDevice = async (state, change, sending, most) => {
     const opened = session.opened();
@@ -158,10 +169,18 @@ const vaultSync = (deps: {
     return writing(opened, async (write) => {
       const open = openOf(state, write);
       if (!open) return "locked";
-      const server = telling(open.server, sending);
+      const sent = { any: false };
+      const server = telling(open.server, (record) => {
+        sent.any = true;
+        sending?.(record);
+      });
       const synced = await sync(change(state.device), server, open.ctx, write.ended, most).catch(
         () => undefined,
       );
+      if (!synced && sent.any) {
+        lost.set(state.vault.idText, Symbol());
+        deps.onLost?.(state.vault.idText);
+      }
       if (!synced) return write.ended() ? "locked" : "unreachable";
       update(state.vault.idText, (s) => ({
         ...s,
@@ -171,7 +190,15 @@ const vaultSync = (deps: {
       return synced;
     });
   };
-  return { pullNow, syncDevice, serverNow: openOf };
+  /**
+   * Whether the vault shows all that an earlier sync stored, though its answer got lost; if that is
+   * not certain it asks the server first (issue #339)
+   */
+  const settled = (vaultIdText: string): true | Promise<boolean> => {
+    const state = lost.has(vaultIdText) && current(vaultIdText);
+    return state ? pullNow(state).then(() => !lost.has(vaultIdText)) : true;
+  };
+  return { pullNow, syncDevice, settled, serverNow: openOf };
 };
 
 /** A vault's state as its load begins: what the device knew of it stays until the answer */
@@ -183,32 +210,48 @@ const loadingState = (vault: Vault, before: VaultState | undefined): VaultState 
   loading: before?.loading ?? true,
 });
 
-export const createEntryStore = (serverFor: ServerFor, onScreen: Session, copy?: EntryCopy) => {
-  const session = ownAccount(onScreen);
+/** The state of every vault; `states` for the screen, `all` as it is right now */
+const vaultStates = () => {
   const [states, setStates] = createSignal<VaultState[]>([]);
+  // A plain mirror of the signal: Solid 2 hands back the old value until the next flush, and a
+  // save or a pull must build on the state as it is right now
+  let mirror: VaultState[] = [];
+  const all = () => mirror;
+  const write = (next: VaultState[]) => {
+    mirror = next;
+    setStates(next);
+  };
+  /** Changes one vault's state as it is now, never a copy read before an await */
+  const update = (vaultIdText: string, change: (state: VaultState) => VaultState) =>
+    write(mirror.map((s) => (s.vault.idText === vaultIdText ? change(s) : s)));
+  const current = (vaultIdText: string) => mirror.find((s) => s.vault.idText === vaultIdText);
+  return { states, all, write, update, current };
+};
+
+/**
+ * `onLost` hears of a vault after a write to it that sent something and got no answer, once all of
+ * the write has ended: the web app then pulls the vault (issue #339)
+ */
+export const createEntryStore = (
+  serverFor: ServerFor,
+  onScreen: Session,
+  copy?: EntryCopy,
+  onLost?: (vaultIdText: string) => void,
+) => {
+  const session = ownAccount(onScreen);
   let trust: Trust | undefined;
   /** Only the newest load writes: an older one that ends later would bring back old vaults */
   let generation = 0;
   const checks = createChecks();
   const serverOf = serversOf(serverFor, session, copy, checks);
-  /** Changes one vault's state as it is now, never a copy read before an await */
-  // A plain mirror of the signal: Solid 2 hands back the old value until the next flush, and a
-  // save or a pull must build on the state as it is right now
-  let all: VaultState[] = [];
-  const write = (next: VaultState[]) => {
-    all = next;
-    setStates(next);
-  };
-  const update = (vaultIdText: string, change: (state: VaultState) => VaultState) =>
-    write(all.map((s) => (s.vault.idText === vaultIdText ? change(s) : s)));
-  const current = (vaultIdText: string) => all.find((s) => s.vault.idText === vaultIdText);
+  const { states, all, write, update, current } = vaultStates();
 
   /** Pulls every vault anew; a vault that does not answer keeps what it had */
   const load = async (vaults: Vault[], checkedBy: Trust) => {
     const mine = ++generation;
     session.hold();
     trust = checkedBy;
-    const before = new Map(all.map((s) => [s.vault.idText, s]));
+    const before = new Map(all().map((s) => [s.vault.idText, s]));
     // Known at once, so a change made while the vaults still pull has a vault to go to
     write(vaults.map((vault) => loadingState(vault, before.get(vault.idText))));
     await Promise.all(
@@ -244,16 +287,18 @@ export const createEntryStore = (serverFor: ServerFor, onScreen: Session, copy?:
     }));
   };
 
-  const { pullNow, syncDevice, serverNow } = vaultSync({
+  const { pullNow, syncDevice, settled, serverNow } = vaultSync({
     trust: () => trust,
     session,
     serverOf,
     update,
+    current,
+    onLost,
   });
 
   const writes = writesNow({ current, ready: () => trust !== undefined, syncDevice });
   const { writeNow, writeEntry } = writes;
-  const trash = entryTrash({ ...writes, serverNow, states: () => all });
+  const trash = entryTrash({ ...writes, serverNow, states: all });
 
   /**
    * Pulls one vault anew and gives what the device then knows of the entry: a revoke starts from
@@ -283,7 +328,8 @@ export const createEntryStore = (serverFor: ServerFor, onScreen: Session, copy?:
     ...entryImport(writeNow),
     ...entryRotation({ current, states, pullNow, syncDevice }),
     ...entryResave({ current, pullNow, syncDevice, serverNow }),
-    ...entryLive({ states: () => all, current, pullNow }),
+    ...entryLive({ states: all, current, pullNow }),
+    settled,
     ...entryMove({ writeNow, current, pullNow }),
     entries,
     incomplete,

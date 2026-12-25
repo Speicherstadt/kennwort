@@ -92,6 +92,32 @@ describe("a sync with many changes", () => {
     expect(w.sent).toHaveLength(AT_ONCE);
   });
 
+  it("does not try a conflict again once another answer got lost", async () => {
+    const w = waiting();
+    const [mine, next] = [id(0xb0), id(0xb1)];
+    await sync(queued([mine]), w.real, ctx());
+    // This device does not know the entry yet: its first version meets a conflict
+    const held: (() => void)[] = [];
+    const server: SyncServer = {
+      ...w.server,
+      pull: async () => {
+        if (w.sent.length > 0) await new Promise<void>((resolve) => held.push(resolve));
+        return w.sent.length > 0 ? w.real.pull() : [];
+      },
+    };
+    const ended = expect(syncAtOnce(queued([mine, next]), server, ctx())).rejects.toThrow(
+      "no connection",
+    );
+    await vi.waitFor(() => expect(w.open).toHaveLength(2));
+    w.takeNext().answer();
+    await vi.waitFor(() => expect(held).toHaveLength(1));
+    w.takeNext().lose();
+    await turn();
+    held[0]?.();
+    await ended;
+    expect(w.sent).toEqual([mine, next].map(idKey));
+  });
+
   it("sends nothing more once the account is locked", async () => {
     const w = waiting();
     const account = { locked: false };

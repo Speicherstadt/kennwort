@@ -7,13 +7,14 @@ export const AT_ONCE = 4;
 
 /**
  * Runs `each` for every item, at most `most` of them at a time and begun in their order; gives the
- * results in the items' order. Once one throws, no other begins, and it rejects when those under way
- * have ended: whoever hears of the failure knows that nothing goes on behind it.
+ * results in the items' order. Once one throws, no other begins, `failed` tells those under way to
+ * send nothing more, and it rejects when they have ended: whoever hears of the failure knows that
+ * nothing goes on behind it.
  */
 export const atOnce = async <T, R>(
   items: readonly T[],
   most: number,
-  each: (item: T) => Promise<R>,
+  each: (item: T, failed: () => boolean) => Promise<R>,
 ): Promise<R[]> => {
   const results: R[] = [];
   const failed: unknown[] = [];
@@ -22,7 +23,7 @@ export const atOnce = async <T, R>(
   const lane = async () => {
     for (const [index, item] of rest) {
       try {
-        results[index] = await each(item);
+        results[index] = await each(item, () => failed.length > 0);
       } catch (error) {
         failed.push(error);
       }

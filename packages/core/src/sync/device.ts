@@ -322,15 +322,19 @@ const knowing = (run: Run, known: Map<string, Known>, refused = run.state.refuse
   run.state = { ...run.state, device: { ...run.state.device, known }, refused };
 };
 
-/** Pushes one change as the next version, pulling and merging again when someone was faster */
+/**
+ * Pushes one change as the next version, pulling and merging again when someone was faster; not once
+ * a change next to it has `failed`, which ends the sync as a whole
+ */
 const pushChange = async (
   run: Run,
   op: Pending,
   server: SyncServer,
   ctx: SyncContext,
   locked: (() => boolean) | undefined,
+  failed: () => boolean,
 ): Promise<{ op: Pending; done: boolean; settled?: true; limit?: PushRefusal }> => {
-  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+  for (let attempt = 0; attempt < MAX_ATTEMPTS && !failed(); attempt++) {
     const { device, refused } = run.state;
     const current = device.known.get(idKey(op.entryId));
     if (isSettled(op, current)) return { op, done: true, settled: true };
@@ -370,7 +374,9 @@ export const sync = async (
   // Nor under the current key while a rotation is due: whoever left holds that one too (P-11)
   if (ctx.log.rotationDue) return { ...state, blocked: "rotation-due" };
   const run: Run = { state, seen: [state.refused] };
-  const ended = await atOnce(device.queue, most, (op) => pushChange(run, op, server, ctx, locked));
+  const ended = await atOnce(device.queue, most, (op, failed) =>
+    pushChange(run, op, server, ctx, locked, failed),
+  );
   const limit = ended.find((e) => e.limit)?.limit;
   const settled = ended.filter((e) => e.settled).map((e) => e.op.entryId);
   return {
