@@ -9,9 +9,9 @@ import type { MemberView } from "@kennwort/core";
 import { encodeBytes } from "@kennwort/core";
 import { Badge, cn, Icon, introClass, m, pageClass } from "@kennwort/ui";
 import { Users } from "@kennwort/ui/icons";
-import { type QueryClient, useQuery, useQueryClient } from "@tanstack/solid-query";
+import { useQuery, useQueryClient } from "@tanstack/solid-query";
 import { createSignal, For, Loading, onSettled, resolve, Show } from "solid-js";
-import { queryKeys } from "../queries.ts";
+import { queryKeys, refreshPeople } from "../queries.ts";
 import type { Opened, Session } from "../session/session.ts";
 import { type InvitationLinks, linksOr } from "./invitation-links.ts";
 import { InviteForm } from "./invite-form.tsx";
@@ -84,14 +84,6 @@ const adoptAfter = async (
   );
 };
 
-/** Someone who accepted is a member now and no open invitation any more: both lists load anew */
-const refreshLists = (client: QueryClient) => () =>
-  Promise.all(
-    [queryKeys.members, queryKeys.invitations].map((queryKey) =>
-      client.invalidateQueries({ queryKey }),
-    ),
-  );
-
 /** Whether the row is the open account's own */
 const isAccount = (view: MemberView, opened: Opened | undefined) =>
   encodeBytes(view.accountId) === encodeBytes(opened?.accountId ?? new Uint8Array());
@@ -132,6 +124,9 @@ type Right = (opened: Opened, me: MemberView | undefined) => boolean;
 /** A right that needs the open account, such as confirming or giving roles */
 const allowed = (opened: Opened | undefined, right: Right, me: MemberView | undefined) =>
   opened !== undefined && right(opened, me);
+
+/** How soon the list is asked for again while an account in it has no keys yet */
+export const KEYS_MS = 3_000;
 
 /** The checked list, once it loaded without a problem */
 const listOf = (loaded: Load | undefined) => (loaded?.ok ? loaded.value : undefined);
@@ -187,7 +182,7 @@ export const MembersPage = (props: {
 }) => {
   const client = useQueryClient();
   const links = linksOr(() => props.links);
-  const refresh = refreshLists(client);
+  const refresh = refreshPeople(client);
   const { busy, setBusy, problem, setProblem, act } = createActing(refresh);
   const opened = () => props.session.opened();
   const may = (right: Right, me?: MemberView) => allowed(opened(), right, me);
@@ -198,6 +193,9 @@ export const MembersPage = (props: {
     return {
       queryKey: queryKeys.members,
       queryFn: async () => (current ? loadMembers(props.api, current) : null),
+      // Someone just accepted and the keys are still on their way: „Bestätigen“ comes with them
+      refetchInterval: (query: { state: { data?: Load } }) =>
+        listOf(query.state.data)?.keysMissing ? KEYS_MS : false,
     };
   });
   const leaving = createLeaving({
@@ -252,23 +250,24 @@ export const MembersPage = (props: {
                     class="divide-y divide-border rounded-xl border border-border"
                     aria-label={m.members_title()}
                   >
-                    <For each={list().views}>
+                    {/* By account: a row stays, with its focus and an open choice, when the list loads anew */}
+                    <For each={list().views} keyed={(view) => encodeBytes(view.accountId)}>
                       {(view) => (
                         <MemberRow
-                          view={view}
-                          isMe={isAccount(view, opened())}
+                          view={view()}
+                          isMe={isAccount(view(), opened())}
                           canConfirm={may(mayConfirm, list().me)}
                           canChangeRole={may(mayChangeRoles, list().me)}
-                          canRemove={mayRemove(list().me, view)}
-                          canName={may((o, me) => mayName(o, me, view), list().me)}
+                          canRemove={mayRemove(list().me, view())}
+                          canName={may((o, me) => mayName(o, me, view()), list().me)}
                           reportable={props.exits !== undefined}
                           busy={busy()}
-                          onConfirm={() => doConfirm(view, list().me)}
-                          onCheck={() => renewal.ask(view)}
-                          onRole={(role) => promotion.choose(view, role)}
-                          onRemove={() => leaving.ask(view)}
-                          onReport={() => leaving.show(view)}
-                          onName={() => naming.ask(view)}
+                          onConfirm={() => doConfirm(view(), list().me)}
+                          onCheck={() => renewal.ask(view())}
+                          onRole={(role) => promotion.choose(view(), role)}
+                          onRemove={() => leaving.ask(view())}
+                          onReport={() => leaving.show(view())}
+                          onName={() => naming.ask(view())}
                           onOwnCode={() => naming.showOwnCode(true)}
                         />
                       )}

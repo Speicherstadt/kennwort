@@ -59,7 +59,7 @@ import {
 } from "./parts/parts.ts";
 import { ApplyPolicy } from "./policy/policy-section.tsx";
 import { privacyPage } from "./privacy/privacy-wiring.tsx";
-import { createAccountQueries } from "./queries.ts";
+import { createAccountQueries, refreshPeople } from "./queries.ts";
 import { createSecurity } from "./security/security-wiring.tsx";
 import type { Session } from "./session/session.ts";
 import { RotationNotice } from "./vaults/rotation-notice.tsx";
@@ -116,7 +116,7 @@ const OpenedFrame = (props: {
   };
   const Editor = entries.editor;
   const ShareDialog = sharing.dialog;
-  const notifications = createNotifications(props, store);
+  const notifications = createNotifications(props, store, refreshPeople(queries));
   const handover = createHandover(props, {
     store,
     stored: entries.stored,
