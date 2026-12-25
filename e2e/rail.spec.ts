@@ -166,3 +166,23 @@ test("the unread count covers neither the bell nor its name", async ({ page, bro
   expect(count.bottom).toBeLessThanOrEqual(name.top);
   expect(count.right).toBeLessThanOrEqual((await boxOf(bell)).right);
 });
+
+test("text at 200 % does not push the list out of the window", async ({ page, open }) => {
+  await open("/entries");
+  const title = unique("Sparkasse");
+  await addEntry(page, { title });
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "32px";
+  });
+  const list = page.getByRole("region", { name: "Alle Einträge" });
+  for (const width of [768, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    const over = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    expect(await over(), `${width}px`).toBe(0);
+    expect((await boxOf(list)).right, `${width}px`).toBeLessThanOrEqual(width);
+    // It narrows to the room there is: nothing in it reaches over its edge, and the title stays
+    expect(await list.evaluate((el) => el.scrollWidth - el.clientWidth), `${width}px`).toBe(0);
+    const name = await boxOf(page.getByRole("option", { name: title }).getByText(title).first());
+    expect(name.right - name.left, `${width}px`).toBeGreaterThan(100);
+  }
+});
