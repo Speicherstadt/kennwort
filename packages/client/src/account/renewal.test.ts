@@ -59,6 +59,7 @@ const server = (answers: RekeyAnswer[] = ["ok"]) => {
 const input = {
   ...{ passphrase: PASSPHRASE, secretKey: anna.secretKey, rings: [ring], derive: quick },
   me: { status: "certified" as const },
+  keep: () => true,
 };
 
 describe("renewKeys", () => {
@@ -83,7 +84,7 @@ describe("renewKeys", () => {
       [403, { error: "not-confirmed" }, "unconfirmed"],
       [403, { error: "not-proven" }, "refused"],
       [403, undefined, "refused"],
-      [0, undefined, "unreachable"],
+      [0, undefined, "unclear"],
       // Not "stale": trying again on a newer state would not help
       [409, { error: "other-address" }, "refused"],
     ];
@@ -154,7 +155,7 @@ describe("renewKeys", () => {
     });
     expect(await renewKeys(server(["unreachable"]).api, opened, input)).toEqual({
       ok: false,
-      error: "unreachable",
+      error: "unclear",
     });
     const lost = server();
     lost.lose();
