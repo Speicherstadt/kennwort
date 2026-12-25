@@ -7,10 +7,10 @@ import { encodeBytes } from "@kennwort/core";
 import { formatSecretKey, parseSecretKey } from "@kennwort/crypto";
 
 export type DeviceAccount = { accountId: string; secretKey: Uint8Array };
-type Storage = Pick<globalThis.Storage, "getItem" | "setItem" | "removeItem">;
+export type DeviceStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 const KEY = "kennwort-device";
 
-export const readDevice = (storage: Storage | undefined): DeviceAccount | undefined => {
+export const readDevice = (storage: DeviceStorage | undefined): DeviceAccount | undefined => {
   try {
     const raw = JSON.parse(storage?.getItem(KEY) ?? "null") as {
       accountId?: unknown;
@@ -30,7 +30,7 @@ export const sameDevice = (a: DeviceAccount | undefined, b: DeviceAccount | unde
   (a && encodeBytes(a.secretKey)) === (b && encodeBytes(b.secretKey));
 
 export const rememberDevice = (
-  storage: Storage | undefined,
+  storage: DeviceStorage | undefined,
   accountId: Uint8Array,
   secretKey: Uint8Array,
 ) => {
@@ -44,7 +44,7 @@ export const rememberDevice = (
   }
 };
 
-export const forgetDevice = (storage: Storage | undefined) => {
+export const forgetDevice = (storage: DeviceStorage | undefined) => {
   try {
     storage?.removeItem(KEY);
   } catch {

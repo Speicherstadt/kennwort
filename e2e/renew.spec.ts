@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
-import { newDevice, setUpCompany, test, unlock } from "./account.ts";
+import { newDevice, PASSPHRASE, setUpCompany, test, unlock } from "./account.ts";
 import {
   addVaultMembers,
   annaJoins,
@@ -159,5 +159,43 @@ test.describe("renewing the account's keys", { tag: "@phone" }, () => {
         timeout: 20_000,
       },
     );
+  });
+
+  test("the server took the new keys but its answer never came: the passphrase still unlocks and a new kit follows", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await setUpCompany(page);
+    await openSettings(page);
+    await page.getByRole("tab", { name: "Konto" }).click();
+    await page.getByRole("button", { name: "Schlüssel erneuern" }).click();
+    // Its own passphrase field follows the lock screen's
+    const backToRenewal = async () => {
+      await page.getByLabel("Passphrase").fill(PASSPHRASE);
+      await page.getByRole("button", { name: "Entsperren", exact: true }).click();
+      await expect(heading(page, "Schlüssel erneuern")).toBeVisible({ timeout: 20_000 });
+    };
+    // The connection breaks once the request got there
+    await page.route("**/api/account/rekey", async (route) => {
+      expect((await route.fetch()).status()).toBe(200);
+      await page.route("**/api/account/keys", (keys) => keys.abort());
+      await route.abort();
+    });
+    await page.getByLabel("Passphrase").fill(PASSPHRASE);
+    await page.getByRole("button", { name: "Schlüssel jetzt erneuern" }).click();
+    await expect(page.getByRole("alert")).toContainText("Es ist unklar, ob der Server", {
+      timeout: 20_000,
+    });
+    await page.unrouteAll();
+
+    await page.reload();
+    await backToRenewal();
+    await expect(page.getByRole("alert")).toContainText("Das Erneuern deiner Schlüssel wurde");
+    await page.getByLabel("Passphrase").fill(PASSPHRASE);
+    await page.getByRole("button", { name: "Schlüssel jetzt erneuern" }).click();
+    await expect(page.getByTestId("recovery-key")).toHaveText(/^R1-/, { timeout: 20_000 });
+    await expect(page.getByText("Deine neuen Schlüssel sind bestätigt.")).toBeVisible();
+    await page.reload();
+    await backToRenewal();
   });
 });

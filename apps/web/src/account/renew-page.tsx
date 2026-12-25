@@ -23,6 +23,8 @@ const renewErrorText = (error: RenewError) =>
     unreachable: m.renew_unreachable(),
     damaged: m.renew_damaged(),
     refused: m.renew_refused(),
+    unclear: m.renew_unclear(),
+    "not-kept": m.renew_not_kept(),
     conflict: m.renew_conflict(),
     unconfirmed: m.renew_unconfirmed(),
     locked: m.error_unexpected(),

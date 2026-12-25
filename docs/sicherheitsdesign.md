@@ -907,7 +907,8 @@ log and audit entry) and `packages/core/src/auth/sign-in.ts` (the device's side)
   new vault) check whether it has been overwritten, and then abort without uploading anything. In addition,
   every function that seals or opens with AK or passes it on (also for invitation, pairing package and
   emergency access) rejects a key of all zeros.
-- **On the device** stay account ID and Secret Key (web app: `localStorage`; extension: below), never the
+- **On the device** stay account ID and Secret Key (web app: `localStorage`, during a renewal of the keys also
+  the new one, [P-12](#p-12-recovery-kit); extension: below), never the
   passphrase and never AK in plaintext. The Android app keeps AK sealed under a Keystore key only if the
   person turns that on ([P-30](#p-30-entsperren-mit-biometrie)); otherwise the mobile app unlocks like the web
   app.
@@ -2379,12 +2380,24 @@ other devices out; unlike there, here the old key does not vouch for the new bun
    replaces the offline copy ([P-22](#p-22-offline-kopie)) completely, deposits AK′ anew for
    company recovery (P-13), signs `account-rekey` with the new key into the audit log (P-20)
    and shows the new recovery kit with the comparison code of the new bundle (F-04).
+   **If the answer never comes:** before the request, the new Secret Key goes to the device with its account
+   salt, next to the old one (`kennwort-device-waiting` in `localStorage`,
+   `apps/web/src/session/waiting-key.ts`). If the device cannot store it, nothing is sent. After any answer
+   other than a yes, the client asks the server what it holds. If that stays unclear, the app says so. The next
+   unlock with the passphrase decides: the salt the server names says which Secret Key belongs to it, so a wrong
+   passphrase still counts as one attempt, and only an unlock that opened AK with the server settles it. The key
+   that does not count is deleted, a new one not before two minutes, because its request may still be on the
+   way. The offline copy settles nothing. The renewal page then asks to renew once more, because
+   the new kit was never shown. A server that denies having taken the new keys can lock the account out
+   that way; it gets no key by it, and it could delete the account just as well.
    If Kennwort locks or another account is opened before the server's answer
    (`apps/web/src/session/renewed.ts`), no account opens by itself: the client overwrites AK′ and the new
-   signing key. An account unlocked again with the old keys meanwhile is locked. The server already has the new
+   signing key. An account unlocked again with the old keys meanwhile is locked, and an unlock with passphrase,
+   passkey or fingerprint that began before does not open the old keys. The server already has the new
    keys, so the device still remembers the new Secret Key, even if it was signed out meanwhile, and writes the
-   offline copy anew unless the copy is another account's by then. The passphrase unlocks as before, and
-   the page then says that the new kit was not shown.
+   offline copy anew. If another account is open by then, the copy is that one's and the new Secret Key waits:
+   once the other account is locked or signed out, the lock screen is the renewed one's again, for up to 30
+   days. The passphrase unlocks as before, and the page then says that the new kit was not shown.
 4. **New certificate** (`certifyRenewed` in `packages/core/src/membership/members.ts`): the
    member list shows the account as “New keys” (status `renewed`: no certificate, but an
    earlier one of the pinned root key). An owner or admin compares the code with the

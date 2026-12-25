@@ -18,7 +18,7 @@ type Parts = {
   copy: AccountCopy | undefined;
   renew: (from: Opened, next: Opened) => RenewedPlace;
   remember: (accountId: Uint8Array, secretKey: Uint8Array) => void;
-  rememberAfterLock: (accountId: Uint8Array, secretKey: Uint8Array) => void;
+  rememberAfterLock: (accountId: Uint8Array, secretKey: Uint8Array, salt: Uint8Array) => void;
   /** The server removed every passkey of the account, this device's too (K-707) */
   passkey: Pick<PasskeyUnlock, "forget">;
   biometric: Pick<BiometricUnlock, "end"> | undefined;
@@ -31,7 +31,7 @@ export const openRenewed =
     const place = renew(from, next);
     try {
       // The copy is the other account's now
-      if (place === "other-open") rememberAfterLock(next.accountId, secretKey);
+      if (place === "other-open") rememberAfterLock(next.accountId, secretKey, stored.accountSalt);
       else {
         passkey.forget();
         void biometric?.end("renewed");
