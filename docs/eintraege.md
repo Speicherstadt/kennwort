@@ -122,7 +122,8 @@ grayed out.
 If someone else saves the same entry while your form is open, Kennwort merges both: what only one of you changed
 is taken. If you both changed the same field, the version saved first stays, and after **Save** a notice says what became of
 yours: a secret value is under [Earlier passwords](#fruhere-passworter), other values are in the notice itself, for you to copy. You enter the
-key of a one-time code again if yours is the right one.
+key of a one-time code again if yours is the right one. If you both renamed the same field, yours stays in the entry as
+a field of its own next to the other one.
 
 You type secret fields hidden; the eye next to the field shows what is in it and hides it
 again.

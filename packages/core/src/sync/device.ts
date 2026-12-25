@@ -22,6 +22,7 @@ import {
 } from "./record.ts";
 import { taking } from "./take.ts";
 import { inTurns } from "./turns.ts";
+import { joined } from "./waiting.ts";
 
 /**
  * An entry as the device knows it; key is the entry key it was opened or sealed with, kept only in
@@ -101,21 +102,26 @@ const carryMarks = (previous: EntryContent | undefined, content: EntryContent) =
  * Queues a change; a second change to the same entry before a sync keeps the first one's base. An
  * entry that is gone, or about to be, takes no change. `from` is the version the person saw when
  * they began, for a form that was open while the device pulled a newer one: the sync then merges
- * against it, and what they left alone does not count as theirs (issue #321). It takes the place
- * of a change that waited, as a form's save always did.
+ * against it, and what they left alone does not count as theirs (issue #321). A change that waited
+ * goes along with it (waiting.ts).
  */
 export const edit = (
   device: Device,
   entryId: Uint8Array,
   content: EntryContent,
   from?: EditBase,
+  now = Math.floor(Date.now() / 1000),
 ): Device => {
   const queued = device.queue.find((op) => idKey(op.entryId) === idKey(entryId));
   const known = device.known.get(idKey(entryId));
   if (queued?.gone || known?.gone) return device;
   if (queued) {
     const next = from
-      ? { base: from, content: carryMarks(from.content, content) }
+      ? joined(
+          { base: queued.base ?? from, content: queued.content },
+          { base: from, content: carryMarks(from.content, content) },
+          now,
+        )
       : { content: carryMarks(queued.content, content) };
     return {
       ...device,

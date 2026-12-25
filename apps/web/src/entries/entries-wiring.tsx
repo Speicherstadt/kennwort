@@ -13,6 +13,7 @@ import {
 } from "@kennwort/client/entries/entries.ts";
 import type { EntryCopy } from "@kennwort/client/entries/entry-servers.ts";
 import { createEntryStore, type ServerFor } from "@kennwort/client/entries/entry-store.ts";
+import type { Unanswered } from "@kennwort/client/entries/lost-answers.ts";
 import { m } from "@kennwort/ui";
 import { createEffect, createSignal, Show } from "solid-js";
 import type { Navigation } from "../navigation.ts";
@@ -23,10 +24,20 @@ import { createConflictNotice, lostIn } from "./edit-conflict.tsx";
 import { EntryEditor } from "./entry-editor.tsx";
 import { contentOf, type EntryInput, inputOf, loginInput, newInput } from "./entry-input.ts";
 
-/** What the editor opened with: the form starts from it, a sync while editing leaves it be */
+/**
+ * What the editor opened with: the form starts from it, a sync while editing leaves it be. A change
+ * also keeps its saves that got no answer
+ */
 type Editing =
   | { kind: "new"; initial: EntryInput }
-  | { kind: "change"; opened: StoredEntry; initial: EntryInput };
+  | { kind: "change"; opened: StoredEntry; initial: EntryInput; unanswered: Unanswered[] };
+
+const changeOf = (opened: StoredEntry): Editing => ({
+  kind: "change",
+  opened,
+  initial: inputOf(opened.content),
+  unanswered: [],
+});
 
 /** The vaults a new entry may go to: this account may write there, and no rotation is due (P-11) */
 export const writableVaults = (vaults: VaultStore) => {
@@ -65,7 +76,8 @@ const openedVault = (nav: Navigation) => {
 /**
  * Saves what the editor holds, now or not at all: the form keeps it, nothing waits on the device. A
  * change starts from the entry as the form opened with it, so what someone else saved meanwhile is
- * merged in, whether this device heard of it before the save or not (issue #321).
+ * merged in, whether this device heard of it before the save or not (issue #321). After a save
+ * without an answer it starts from that one if the server has it.
  */
 const saveInput = async (
   store: ReturnType<typeof createEntryStore>,
@@ -76,14 +88,18 @@ const saveInput = async (
 ) => {
   // Deleted or taken away while it was being changed: nothing to write to
   if (what.kind === "change" && !isThere) return { ok: false, error: "gone" } as const;
-  const opened = what.kind === "change" ? what.opened : undefined;
-  const content = contentOf(input, opened?.content, Math.floor(Date.now() / 1000));
+  const { opened, unanswered = [] } = what.kind === "change" ? what : {};
   const vault = vaultIdText ?? opened?.vaultIdText ?? "";
-  const saved = await store.saveNow(vault, content, opened?.idText, opened);
-  if (!saved.ok || !opened) return saved;
+  const start = opened && (await store.startOf(vault, opened, unanswered));
+  if (start && !start.ok) return start;
+  const from = start?.value;
+  const content = contentOf(input, from?.content, Math.floor(Date.now() / 1000));
+  const saved = await store.saveNow(vault, content, opened?.idText, from);
+  if (!saved.ok && saved.sent) unanswered.push(saved.sent);
+  if (!saved.ok || !opened || !from) return saved;
   // Put into the trash at that very moment: the entry is not on screen any more, the form still is
   if (saved.content.trashedAt !== undefined) return { ok: false, error: "gone" } as const;
-  return { ...saved, lost: lostIn(opened.content, content, saved.content) };
+  return { ...saved, lost: lostIn([opened.content, from.content], content, saved.content) };
 };
 
 /** Every stored entry as list and detail show it, worked out once and kept no longer than it (#293) */
@@ -196,7 +212,7 @@ export const createEntries = (serverFor: ServerFor, session: Session, copy?: Ent
     /** The entry as stored when "Ändern" was pressed is what the form starts from */
     startChange: (entry: ShownEntry) => {
       const opened = storedOf(entry.id);
-      if (opened) setEditing({ kind: "change", opened, initial: inputOf(opened.content) });
+      if (opened) setEditing(changeOf(opened));
     },
     /** Marks an entry as a favorite or no longer, saved and synced like any change */
     toggleFavorite: (entry: ShownEntry) => {

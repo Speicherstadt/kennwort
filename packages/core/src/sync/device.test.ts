@@ -24,7 +24,7 @@ describe("edit", () => {
     expect(edit(device, e1, bank).queue[0]?.base).toEqual({ version: 1, content: bank });
   });
 
-  it("starts from the version the person saw, also in place of a change that waited (#321)", () => {
+  it("starts from the version the person saw, and takes a change that waited along (#321)", () => {
     const mark = { account: "anna", at: 5, fields: ["password"] };
     const seen = { version: 1, content: { ...bank, toChange: [mark] } };
     const content = withField(bank, "user", "eins");
@@ -33,7 +33,15 @@ describe("edit", () => {
     const change = { entryId: e1, base: seen, content: { ...content, toChange: [mark] } };
     expect(edit(device, e1, content, seen).queue).toEqual([change]);
     const waiting = edit(device, e1, withField(newer.content, "url", "https://x.test"));
-    expect(edit(waiting, e1, content, seen).queue).toEqual([change]);
+    const [both, ...more] = edit(waiting, e1, content, seen).queue;
+    expect(more).toEqual([]);
+    expect(both?.base).toEqual({ version: 2, content: newer.content });
+    const value = (name: string) => both?.content.fields.find((f) => f.id === name)?.value;
+    expect(["user", "password", "url"].map(value)).toEqual(["eins", "neu", "https://x.test"]);
+    // Both changed by the same person: what the form says was typed last
+    const typed = edit(waiting, e1, withField(bank, "url", "https://y.test"), seen).queue[0];
+    expect(typed?.content.fields.find((f) => f.id === "url")?.value).toBe("https://y.test");
+    expect(typed?.content.history).toMatchObject([{ fieldId: "url", value: "https://x.test" }]);
   });
 });
 

@@ -3627,7 +3627,9 @@ current epoch (P-11); the shared contract (`sync/test/contract.ts`) keeps both
 the same.
 
 Merging means three-way against the state from which the change started; for a form, that is the state it opened
-with, not one the device fetched since. What only one side
+with, not one the device fetched since. If a form's save got no answer, the next one starts from that
+save, provided the server has the very record this device sent (told by its signature), also
+below a later version. A change still waiting for the same entry goes out together with the form's. What only one side
 changed applies; if both changed the same field differently, the value that is already
 on the server stays, and one's own goes into the entry's earlier values. If one's own side also
 changed the field's name or type, one's own field stays next to it as a separate field;

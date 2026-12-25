@@ -1,154 +1,20 @@
-import { createEntryStore } from "@kennwort/client/entries/entry-store.ts";
-import { loadVaults, newVault } from "@kennwort/client/vaults/vaults.ts";
-import { attachFile, type EntryContent, memoryServer } from "@kennwort/core";
-import { setLocale } from "@kennwort/ui";
-import { render } from "@solidjs/web";
+import { attachFile } from "@kennwort/core";
 import { flush } from "solid-js";
 import { afterEach, describe, expect, it } from "vitest";
-import type { Navigation } from "../navigation.ts";
-import type { VaultStore } from "../vaults/vault-store.ts";
-import { jonasWithVaults } from "../vaults/vaults.test-kit.ts";
 import { lostIn } from "./edit-conflict.tsx";
-import { createEntries } from "./entries-wiring.tsx";
+import {
+  added,
+  closeForm,
+  type Field,
+  formOpen,
+  type Open,
+  router,
+  TOTP,
+  valueIn,
+  withValues,
+} from "./open-form.test-kit.tsx";
 
-// Issue #321: the form is open on one device while another one saves the same entry
-const end = { dispose: () => {} };
-afterEach(() => {
-  end.dispose();
-  document.body.innerHTML = "";
-});
-const turns = async () => {
-  for (const _ of [1, 2]) {
-    await new Promise((resolve) => setTimeout(resolve, 30));
-    flush();
-  }
-};
-
-type Field = EntryContent["fields"][number];
-const TOTP = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
-const router: EntryContent = {
-  type: "login",
-  title: "Router",
-  tags: ["Büro"],
-  favorite: false,
-  history: [],
-  // Written on a device in English: opening the form in German changes no name
-  fields: [
-    { id: "username", name: "Username", value: "admin", kind: "text" },
-    { id: "password", name: "Password", value: "alt-1", kind: "secret" },
-    { id: "website", name: "Website", value: "https://r.example ", kind: "url" },
-    { id: "c-note", name: "Hinweis", value: "Keller", kind: "note" },
-  ],
-};
-const withValues = (values: Record<string, string>, more: Partial<EntryContent> = {}) => ({
-  ...router,
-  fields: router.fields.map((f) => ({ ...f, value: values[f.id] ?? f.value })),
-  ...more,
-});
-const added = (content: EntryContent, ...fields: Field[]) => ({
-  ...content,
-  fields: [...content.fields, ...fields],
-});
-
-/** Jonas has the router's form open; `other` is the colleague's device on the same server */
-const formOpen = async () => {
-  setLocale("de", { reload: false });
-  const w = await jonasWithVaults();
-  const { session } = w.c;
-  const vault = await newVault(w.api, session, "Büro");
-  const loaded = await loadVaults(w.api, session);
-  if (!vault.ok || !loaded.ok) throw new Error("no vault");
-  const { vaults, trust } = loaded.value;
-  const server = memoryServer();
-  const net = { lost: false };
-  const mine = {
-    ...server,
-    push: async (...args: Parameters<typeof server.push>) => {
-      const answer = await server.push(...args);
-      if (net.lost) throw new Error("connection lost");
-      return answer;
-    },
-  };
-  const other = createEntryStore(() => server, session);
-  await other.load(vaults, trust);
-  const saved = await other.save(vault.value, router);
-  if (!saved.ok) throw new Error(saved.error);
-  const id = saved.value;
-  const gone: string[] = [];
-  const nav = {
-    route: () => ({ page: "entries", filter: { kind: "all" }, entry: id }),
-    go: (to: string) => void gone.push(to),
-    setGuard: () => () => {},
-  } as unknown as Navigation;
-  const shown = { shown: () => ({ state: "ready", vaults }) } as unknown as VaultStore;
-  const last = {} as { entries: ReturnType<typeof createEntries> };
-  const root = document.createElement("div");
-  document.body.append(root);
-  end.dispose = render(() => {
-    const entries = createEntries(() => mine, session);
-    last.entries = entries;
-    const Editor = entries.editor;
-    return (
-      <>
-        <Editor nav={nav} vaults={shown} />
-        {entries.conflictNotice()}
-      </>
-    );
-  }, root);
-  flush();
-  await last.entries.load(vaults, trust);
-  flush();
-  const [entry] = last.entries.entries();
-  if (!entry) throw new Error("no entry");
-  last.entries.startChange(entry);
-  flush();
-  /** Types into the input or text area that shows this value now */
-  const type = (now: string, value: string) => {
-    const inputs = [...root.querySelectorAll<HTMLInputElement>("input, textarea")];
-    const input = inputs.find((i) => i.value === now);
-    if (!input) throw new Error(`no field with ${now}`);
-    input.value = value;
-    input.dispatchEvent(new InputEvent("input", { bubbles: true }));
-    flush();
-  };
-  const save = async () => {
-    (root.querySelector("form") as HTMLFormElement).requestSubmit();
-    await turns();
-  };
-  /** What everyone sees now */
-  const stored = async () => {
-    await other.pullVault(vault.value);
-    flush();
-    return other.entries().find((e) => e.idText === id)?.content;
-  };
-  const colleague = async (content: EntryContent) =>
-    expect((await other.save(vault.value, content, id)).ok).toBe(true);
-  const pullHere = async () => {
-    await last.entries.pullVault(vault.value);
-    flush();
-  };
-  const notice = () => root.querySelector("[role=status]")?.textContent ?? "";
-  const isOpen = () => root.querySelector("form") !== null;
-  const error = () => root.querySelector("[role=alert]")?.textContent ?? "";
-  const at = { id, vault: vault.value };
-  return {
-    ...at,
-    root,
-    net,
-    other,
-    type,
-    save,
-    stored,
-    colleague,
-    pullHere,
-    notice,
-    isOpen,
-    error,
-  };
-};
-type Open = Awaited<ReturnType<typeof formOpen>>;
-const valueIn = (content: EntryContent | undefined, id: string) =>
-  content?.fields.find((f) => f.id === id)?.value;
+afterEach(closeForm);
 
 describe.each([
   ["before the save, over the live channel", (f: Open) => f.pullHere()],
@@ -243,30 +109,11 @@ describe.each([
   });
 });
 
-describe("saving again after the answer was lost", () => {
-  it("adds nothing twice and reports no conflict with oneself", async () => {
-    const f = await formOpen();
-    f.type("alt-1", "neu-2");
-    f.net.lost = true;
-    await f.save();
-    expect(f.isOpen()).toBe(true);
-    f.net.lost = false;
-    await new Promise((resolve) => setTimeout(resolve, 1100));
-    await f.pullHere();
-    await f.save();
-    const now = await f.stored();
-    expect(valueIn(now, "password")).toBe("neu-2");
-    expect(now?.history.map((h) => h.value)).toEqual(["alt-1"]);
-    expect(f.notice()).toBe("");
-    expect(f.isOpen()).toBe(false);
-  });
-});
-
 describe("lostIn", () => {
   const withCode = (value: string) =>
     added(router, { id: "totp", name: "Einmalcode", value, kind: "totp" });
   it("never shows the key of a one-time code, and says it was not taken over", () => {
-    expect(lostIn(withCode("A"), withCode("B"), withCode("C"))).toEqual([
+    expect(lostIn([withCode("A")], withCode("B"), withCode("C"))).toEqual([
       { name: "Einmalcode", at: "code" },
     ]);
   });
@@ -275,16 +122,16 @@ describe("lostIn", () => {
     const own = (id: string, name: string): Field => ({ id, name, value: "1", kind: "text" });
     const saved = added(router, own("c-1", "Anna"), own("c-1~5", "Jonas"));
     expect(
-      lostIn(added(router, own("c-1", "x")), added(router, own("c-1", "Jonas")), saved),
+      lostIn([added(router, own("c-1", "x"))], added(router, own("c-1", "Jonas")), saved),
     ).toEqual([{ name: "Jonas", at: "beside" }]);
   });
 
   it("says nothing of what was left alone, cleared or taken as it is", () => {
-    expect(lostIn(router, router, withValues({ username: "root" }))).toEqual([]);
-    expect(lostIn(router, withValues({ username: "" }), withValues({ username: "root" }))).toEqual(
-      [],
-    );
+    expect(lostIn([router], router, withValues({ username: "root" }))).toEqual([]);
+    expect(
+      lostIn([router], withValues({ username: "" }), withValues({ username: "root" })),
+    ).toEqual([]);
     const mine = withValues({ username: "jonas" });
-    expect(lostIn(router, mine, mine)).toEqual([]);
+    expect(lostIn([router], mine, mine)).toEqual([]);
   });
 });

@@ -25,16 +25,26 @@ const placeOf = (mine: Field, kept: Field, saved: EntryContent): Lost => {
   return kept.kind === "totp" ? { name, at: "code" } : { name, at: "notice", value };
 };
 
-/** What the person changed since `opened` and the entry does not say now that it is saved */
-export const lostIn = (opened: EntryContent, mine: EntryContent, saved: EntryContent): Lost[] => {
+/**
+ * What the person changed since the form opened and the entry does not say now that it is saved.
+ * `before` is the entry as the form opened with it, and the form's own save it corrects if that
+ * one's answer was lost: a value taken back is a change too
+ */
+export const lostIn = (
+  before: readonly EntryContent[],
+  mine: EntryContent,
+  saved: EntryContent,
+): Lost[] => {
   const title: Lost[] =
-    mine.title !== opened.title && mine.title !== saved.title
+    before.some((b) => b.title !== mine.title) && mine.title !== saved.title
       ? [{ name: m.entry_editor_title(), at: "notice", value: mine.title }]
       : [];
   const fields = mine.fields.flatMap((field) => {
-    const before = opened.fields.find((f) => f.id === field.id);
     const kept = saved.fields.find((f) => f.id === field.id);
-    const changed = before?.value !== field.value || before.name !== field.name;
+    const changed = before.some((content) => {
+      const was = content.fields.find((f) => f.id === field.id);
+      return was?.value !== field.value || was.name !== field.name;
+    });
     const stays = kept?.value === field.value && kept.name === field.name;
     return changed && kept && !stays && field.value !== "" ? [placeOf(field, kept, saved)] : [];
   });
