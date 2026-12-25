@@ -39,8 +39,9 @@ export const unexpected = (what: string, status: number) => new Error(`${what}: 
  * parse is left out. The offline copy reads what it kept the same way
  */
 export const parsedRecords = async (body: unknown): Promise<EntryRecord[]> => {
+  if (!Array.isArray(body)) return [];
   const records: EntryRecord[] = [];
-  await inTurns(Array.isArray(body) ? body : [], (item) => {
+  await inTurns(body, (item) => {
     const record = EntryRecord.safeParse(item);
     if (record.success) records.push(record.data);
   });
