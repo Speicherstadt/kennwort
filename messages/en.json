@@ -840,7 +840,7 @@
   "export_scope": "What to export",
   "export_scope_all": "All vaults",
   "export_format": "Format",
-  "export_format_json": "Encrypted JSON (recommended)",
+  "export_format_json": "Kennwort export (encrypted, recommended)",
   "export_format_json_hint": "For Kennwort, with everything: fields, history, tags, favorites, one-time codes, passkeys and, if you like, files. Protected by a passphrase.",
   "export_format_kdbx": "KeePass (KDBX 4)",
   "export_format_kdbx_hint": "For KeePass, KeePassXC and anything that reads KDBX. Protected by a password; favorites and passkeys stay out.",
@@ -1922,5 +1922,29 @@
   "import_file_not_saved": "Uploaded, but not saved in the entry.",
   "import_stopped": "You canceled the import. If you import the file again, entries already saved are marked as duplicates.",
   "import_file_stopped": "Canceled before it was this file's turn.",
-  "import_file_unreadable": "The export file could no longer be read at this point."
+  "import_file_unreadable": "The export file could no longer be read at this point.",
+  "import_vendor_kennwort": "Kennwort export",
+  "export_lock_hint": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "Kennwort locks after one minute without input; the export then stops.",
+        "n=*": "Kennwort locks after {count} minutes without input; the export then stops."
+      }
+    }
+  ],
+  "import_lock_hint": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "Kennwort locks after one minute without input; the import then stops.",
+        "n=*": "Kennwort locks after {count} minutes without input; the import then stops."
+      }
+    }
+  ],
+  "export_cut_by_lock": "Kennwort locked and stopped the export. No file was made.",
+  "import_cut_by_lock": "Kennwort locked during the import and stopped it. Done: {finished} of {total}. Further entries may lack files. If you import the file again, entries that are there are marked as duplicates; if one lacks files, delete it first.",
+  "import_files_part": "This entry is saved, but not with all its files. Importing again skips it as a duplicate. If you want all the files, delete it and import the file again."
 }

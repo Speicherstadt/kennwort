@@ -840,7 +840,7 @@
   "export_scope": "Was exportieren",
   "export_scope_all": "Alle Tresore",
   "export_format": "Format",
-  "export_format_json": "Verschlüsseltes JSON (empfohlen)",
+  "export_format_json": "Kennwort-Export (verschlüsselt, empfohlen)",
   "export_format_json_hint": "Für Kennwort, mit allem: Felder, Verlauf, Tags, Favoriten, Einmalcodes, Passkeys und auf Wunsch Dateien. Geschützt mit einer Passphrase.",
   "export_format_kdbx": "KeePass (KDBX 4)",
   "export_format_kdbx_hint": "Für KeePass, KeePassXC und alle, die KDBX lesen. Geschützt mit einem Passwort; Favoriten und Passkeys bleiben draußen.",
@@ -1922,5 +1922,29 @@
   "import_file_not_saved": "Hochgeladen, aber nicht im Eintrag gespeichert.",
   "import_stopped": "Du hast den Import abgebrochen. Wenn du die Datei noch einmal importierst, sind schon gespeicherte Einträge als doppelt markiert.",
   "import_file_stopped": "Abgebrochen, bevor diese Datei an der Reihe war.",
-  "import_file_unreadable": "Die Exportdatei ließ sich an dieser Stelle nicht mehr lesen."
+  "import_file_unreadable": "Die Exportdatei ließ sich an dieser Stelle nicht mehr lesen.",
+  "import_vendor_kennwort": "Kennwort-Export",
+  "export_lock_hint": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "Nach einer Minute ohne Eingabe sperrt sich Kennwort; der Export bricht dann ab.",
+        "n=*": "Nach {count} Minuten ohne Eingabe sperrt sich Kennwort; der Export bricht dann ab."
+      }
+    }
+  ],
+  "import_lock_hint": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "Nach einer Minute ohne Eingabe sperrt sich Kennwort; der Import bricht dann ab.",
+        "n=*": "Nach {count} Minuten ohne Eingabe sperrt sich Kennwort; der Import bricht dann ab."
+      }
+    }
+  ],
+  "export_cut_by_lock": "Kennwort hat sich gesperrt und den Export abgebrochen. Es ist keine Datei entstanden.",
+  "import_cut_by_lock": "Kennwort hat sich während des Imports gesperrt und ihn abgebrochen. Fertig: {finished} von {total}. Bei weiteren Einträgen können Dateien fehlen. Importierst du die Datei noch einmal, sind vorhandene Einträge als doppelt markiert; fehlen einem Dateien, lösche ihn vorher.",
+  "import_files_part": "Dieser Eintrag ist gespeichert, aber nicht mit allen Dateien. Ein neuer Import überspringt ihn als doppelt. Willst du alle Dateien, lösche ihn und importiere die Datei noch einmal."
 }

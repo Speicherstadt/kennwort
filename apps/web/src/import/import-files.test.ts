@@ -6,6 +6,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { exportOffice, importInto, inBooks, KEY } from "../export/export-files.test-kit.ts";
 import { attach, expectWhole, filesIn, manyFiles } from "../files/attached-move.test-kit.ts";
 import { type Office, office, router } from "../files/files.test-kit.ts";
+import { endedInEntry } from "./import-files.ts";
 import type { SaveBatch } from "./run.ts";
 
 // #195 (F-18, P-29): files come back into a vault sealed anew, and an import that breaks off leaves
@@ -167,6 +168,7 @@ describe("an import that breaks off", () => {
     });
     const [entry] = await inBooks(o);
     expect(entry && (await filesIn(o, entry))).toHaveLength(11);
+    expect(endedInEntry(outcome)).toBe(true);
   }, 60_000);
 });
 

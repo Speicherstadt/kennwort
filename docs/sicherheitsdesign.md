@@ -664,7 +664,8 @@ here is a new primitive, and only one file at a time is in memory; F-13 in one J
 
 - **Swapped, changed or from another export:** the digest in the reference and the salt in the AAD do not match.
 - **Cut or appended:** the length of the whole must be exactly the head, the index and what the sizes in it add up to.
-- **A lying index** (an ID named twice, without a field, or a field without a file) is refused as a whole.
+- **A lying index** (an ID named twice or without a field, or a field with a reference whose file is not in the order) is
+  refused as a whole. A file the export could not load has no such reference: its field says `{}`, and the import names it.
 
 What does not open is never saved; the import names the file and brings its entry without it. The sizes and the
 number of files are visible from the length alone only as a sum. Limits, for writing and reading: 1 GiB of files after
@@ -3457,7 +3458,8 @@ opens. The sequence:
 
 With files, the client loads and checks them one after the other between steps 2 and 3. One that is missing or
 does not open is named on the page and left out; if the server cannot be reached, the person cancels, leaves the page or
-the app locks, there is no export at all. The event does not say whether files came along. The import seals each
+the app locks, there is no export at all. The automatic lock ([P-03](#p-03-entsperren)) is not put off for it; the page
+says when it comes, and after unlocking what it ended, for which only two numbers and the account ID stay in memory. The event does not say whether files came along. The import seals each
 file anew for its new entry and uploads it as in [P-29](#p-29-anhange), with that path's checks of name, type and size; the
 entry is written only after its files are up (the first ten, the rest right after), and when it is not written they are taken back.
 

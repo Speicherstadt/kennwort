@@ -43,6 +43,16 @@ const press = (root: ParentNode, name: string) => {
   flush();
 };
 
+const LOCKS = "Nach 5 Minuten ohne Eingabe sperrt sich Kennwort; der Import bricht dann ab.";
+/** The lock cut an import short before */
+const lock = {
+  minutes: () => 5,
+  cut: (kind: string) =>
+    kind === "import" ? ({ kind, finished: 4, total: 9 } as const) : undefined,
+  clear: () => {},
+  locked: () => false,
+  keep: () => {},
+};
 /** The page with the export chosen and its passphrase sent */
 const opened = async (o: Office, bytes: Uint8Array) => {
   setLocale("de", { reload: false });
@@ -55,6 +65,7 @@ const opened = async (o: Office, bytes: Uint8Array) => {
       addFile: o.store.addFile,
       work: inThread,
       wait: async () => {},
+      lock,
     },
   };
   const nav = { go: vi.fn(), route: () => ({ page: "import" }) } as unknown as Navigation;
@@ -62,7 +73,10 @@ const opened = async (o: Office, bytes: Uint8Array) => {
   document.body.append(root);
   page.dispose = render(() => <ImportPage nav={nav} deps={deps} />, root);
   flush();
-  press(root, "Kennwort (JSON)");
+  expect(root.querySelector('[role="alert"]')?.textContent).toContain(
+    "Kennwort hat sich während des Imports gesperrt und ihn abgebrochen. Fertig: 4 von 9.",
+  );
+  press(root, "Kennwort-Export");
   const picker = root.querySelector<HTMLInputElement>('input[name="database"]');
   const field = root.querySelector<HTMLInputElement>('input[name="password"]');
   if (!picker || !field) throw new Error("no form");
@@ -81,7 +95,10 @@ describe("ImportPage with files", () => {
     bytes[bytes.length - 50] = (bytes.at(-50) as number) ^ 1;
     const root = await opened(o, bytes);
     await shows(root, "2 angehängte Dateien kommen mit (1 KiB).");
+    expect(root.textContent).toContain(LOCKS);
     press(root, "1 Eintrag importieren");
+    expect(root.textContent).toContain(LOCKS);
+    expect(root.textContent).toContain("Abbrechen");
     await shows(root, "Import fertig");
     const alert = root.querySelector('[role="alert"]');
     expect(alert?.textContent).toContain("Eine Datei fehlt jetzt in ihrem Eintrag:");

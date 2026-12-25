@@ -102,7 +102,8 @@ const sizesIn = (entries: readonly ImportedEntry[]) => {
 
 /**
  * Where each file lies behind the index, or why they cannot lie there: twice in the order, named by
- * no entry, more or larger than an export takes, or not exactly as long together as the source is
+ * no entry, named by one but not in the order, more or larger than an export takes, or not exactly
+ * as long together as the source is
  */
 const placed = (
   entries: readonly ImportedEntry[],
@@ -121,7 +122,8 @@ const placed = (
     files.set(encodeBytes(id), { start, length });
     return start + sealedLength(length);
   }, from);
-  return files.size === order.length && end === size ? ok(files) : err("damaged");
+  const each = files.size === order.length && files.size === named.size;
+  return each && end === size ? ok(files) : err("damaged");
 };
 
 /** The numbers of a file's chunks, and how long each is */

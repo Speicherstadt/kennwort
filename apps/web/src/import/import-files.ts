@@ -21,9 +21,10 @@ import {
 import type { Archive } from "@kennwort/core/export-archive";
 import { type AttachmentPlace, randomBytes } from "@kennwort/crypto";
 import { type FileWork, inWorker } from "../files/in-worker.ts";
+import type { LockTold } from "../files/lock-told.ts";
 import { type ResealError, type Resealed, reseal, uploadSealed } from "../files/reseal.ts";
 import { retried } from "../files/retried.ts";
-import { type ImportOutcome, runImport, type SaveBatch } from "./run.ts";
+import { BATCH_SIZE, type ImportOutcome, runImport, type SaveBatch } from "./run.ts";
 
 /** Where the files of the export are */
 export type FileSource = Pick<Archive, "place" | "has" | "chunks">;
@@ -32,6 +33,8 @@ export type ImportFilesDeps = {
   /** Names an uploaded file in an entry that is there already */
   addFile: (vaultIdText: string, entryIdText: string, file: Field) => Promise<{ ok: boolean }>;
   work?: FileWork | undefined;
+  /** What the page tells about the automatic lock */
+  lock?: LockTold | undefined;
   /** Before the server is asked again; tests do not wait */
   wait?: (ms: number) => Promise<void>;
 };
@@ -48,10 +51,11 @@ type Why =
   | "unreachable"
   | "stopped";
 export type MissingFile = { entry: string; name: string; why: Why };
-export type FilesOutcome = Omit<ImportOutcome, "error"> & {
-  error?: ImportOutcome["error"] | "stopped";
-  missing: MissingFile[];
-};
+export type FilesOutcome = ImportOutcome & { missing: MissingFile[] };
+/** The last entry is there with its first files only: importing again would skip it as a duplicate */
+export const endedInEntry = ({ error, missing }: FilesOutcome) =>
+  error !== undefined && missing.some(({ why }) => why === "stopped" || why === "unreachable");
+
 export type ImportRun = {
   signal: AbortSignal;
   /** How many entries are through, and the file on its way */
@@ -97,8 +101,10 @@ type Whole = {
   full: { why?: UploadRefusal };
 };
 type Ended = "unreachable" | "stopped";
+/** What is kept of an uploaded file: not its chunks, or an entry with many files would hold them all */
+type Uploaded = Pick<Resealed, "field" | "id">;
 type Brought =
-  | { ok: true; value: Resealed }
+  | { ok: true; value: Uploaded }
   | { ok: false; why: Exclude<Why, Ended> }
   | { ok: false; ended: Ended };
 
@@ -106,8 +112,8 @@ type Brought =
 const bring = async (whole: Whole, field: Field, to: AttachmentPlace): Promise<Brought> => {
   const { deps, source, signal, full } = whole;
   if (!source.has(field)) return { ok: false, why: "not-in-export" };
-  if (full.why) return { ok: false, why: full.why };
   if (signal.aborted) return { ok: false, ended: "stopped" };
+  if (full.why) return { ok: false, why: full.why };
   whole.onFile(fileLabel(field));
   const load = async () => source.chunks(field);
   const sealed = await reseal(whole.work, field, source.place, to, load, signal).catch(
@@ -123,13 +129,13 @@ const bring = async (whole: Whole, field: Field, to: AttachmentPlace): Promise<B
   const again = <T>(upload: () => Promise<T>) => retried(signal, upload, deps.wait);
   const done = await uploadSealed(server, to, sealed.value, signal, again).catch(() => undefined);
   if (!done) return { ok: false, ended: signal.aborted ? "stopped" : "unreachable" };
-  if (done.ok) return { ok: true, value: sealed.value };
+  if (done.ok) return { ok: true, value: { field: sealed.value.field, id: sealed.value.id } };
   if (done.error !== "attachment-size") full.why = done.error;
   return { ok: false, why: done.error };
 };
 
 /** Takes back uploads no entry names; what the server does not hear of it drops after a day */
-const takeBack = async (deps: ImportFilesDeps, to: AttachmentPlace, files: readonly Resealed[]) => {
+const takeBack = async (deps: ImportFilesDeps, to: AttachmentPlace, files: readonly Uploaded[]) => {
   const server = deps.connection();
   if (server) await Promise.allSettled(files.map(({ id }) => cancelAttachment(server, to, id)));
 };
@@ -163,7 +169,7 @@ const importEntry = async (
 ): Promise<FilesOutcome> => {
   const to = { vaultId: bytes(16).parse(whole.vaultIdText), entryId: randomBytes(16) };
   const files = attachedTo(write);
-  const uploaded: Resealed[] = [];
+  const uploaded: Uploaded[] = [];
   const lost: [Field, Why][] = [];
   const rest = [...files];
   while (rest.length > 0 && uploaded.length < FILES_AT_ONCE) {
@@ -195,9 +201,9 @@ const importEntry = async (
 const importPlain = async (
   save: SaveBatch,
   writes: readonly ImportWrite[],
-  onProgress: ImportRun["onProgress"],
+  { onProgress, signal }: ImportRun,
 ): Promise<FilesOutcome> => {
-  const outcome = await runImport(save, writes, onProgress);
+  const outcome = await runImport(save, writes, onProgress, BATCH_SIZE, signal);
   const written = outcome.error ? writes.slice(0, outcome.imported) : writes;
   const missing = written.flatMap((write) =>
     attachedTo(write).map((field) => ({
@@ -223,7 +229,7 @@ export const importWithFiles = async (
   const total = await importPlain(
     save,
     writes.filter((write) => !comes(write)),
-    onProgress,
+    { signal, onProgress },
   );
   if (!source || total.error) return { ...total, unsaved: total.unsaved + withFiles.length };
   const whole = { ...from, source, signal, work: from.deps.work ?? inWorker(), full: {} };
@@ -238,6 +244,7 @@ export const importWithFiles = async (
       const left = withFiles.length - index - 1;
       return { ...total, unsaved: total.unsaved + left, error: one.error };
     }
+    onProgress(plain + index + 1);
   }
   return total;
 };

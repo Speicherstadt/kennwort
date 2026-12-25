@@ -76,6 +76,8 @@ export type ImportMore = {
   fetch?: typeof fetch;
   stop?: AbortController;
   onFile?: (name: string) => void;
+  onWritten?: (written: number) => void;
+  work?: FileWork;
 };
 /** Imports the file into Buchhaltung as the page does, every entry of it */
 export const importInto = async (o: Office, file: Blob, more: ImportMore = {}) => {
@@ -90,7 +92,7 @@ export const importInto = async (o: Office, file: Blob, more: ImportMore = {}) =
       deps: {
         connection: () => ({ ...connectionOf(o), fetch: more.fetch ?? o.fetch }),
         addFile: o.store.addFile,
-        work: inThread,
+        work: more.work ?? inThread,
         wait: async () => {},
       },
       vaultIdText: o.books,
@@ -98,7 +100,10 @@ export const importInto = async (o: Office, file: Blob, more: ImportMore = {}) =
     },
     {
       signal: (more.stop ?? new AbortController()).signal,
-      onProgress: (_written, name) => name !== undefined && more.onFile?.(name),
+      onProgress: (written, name) => {
+        more.onWritten?.(written);
+        if (name !== undefined) more.onFile?.(name);
+      },
     },
   );
 };

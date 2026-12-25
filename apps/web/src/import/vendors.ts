@@ -66,6 +66,11 @@ const ACCEPT: Record<string, string> = {
   KDBX: ".kdbx",
 };
 
+/** Kennwort's own export has one name, whether it is JSON or brings files */
+const OWN_NAME: Record<string, () => string> = {
+  "kennwort-json": () => m.import_vendor_kennwort(),
+};
+
 /** Files the app names with more than core does; a QR code is no file at all */
 const FILE_NAMED: Record<string, () => string> = {
   QR: () => m.import_file_qr(),
@@ -89,6 +94,7 @@ export const opensWhenEncrypted = (choice: VendorChoice) =>
 const choiceOf = (format: ImportFormat): VendorChoice => ({
   id: format.id,
   label: () =>
+    OWN_NAME[format.id]?.() ??
     m.import_vendor({
       vendor: NAMED[format.id]?.() ?? format.vendor,
       file: FILE_NAMED[format.file]?.() ?? format.file,

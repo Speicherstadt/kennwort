@@ -5,7 +5,7 @@
  */
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
-import { setUpCompany, test } from "./account.ts";
+import { setUpCompany, test, unlock } from "./account.ts";
 import { heading } from "./company.ts";
 import { addEntry } from "./entries.ts";
 import { attach, filesCard, png, textFile } from "./files.ts";
@@ -67,7 +67,7 @@ test.describe("export with files", { tag: "@phone" }, () => {
     await expect(page.getByRole("alert")).toHaveCount(0);
 
     await openData(page, "Importieren");
-    await page.getByRole("button", { name: "Kennwort (JSON)", exact: true }).click();
+    await page.getByRole("button", { name: "Kennwort-Export", exact: true }).click();
     await page.getByLabel("Exportdatei (.json oder .kennwort) wählen").setInputFiles(file);
     await page.getByLabel("Passphrase des Exports").fill(PASSPHRASE);
     await page.getByRole("button", { name: "Export öffnen" }).click();
@@ -139,6 +139,54 @@ test.describe("export with files", { tag: "@phone" }, () => {
     await expect(missing).toContainText("Eine Datei fehlt im Export:", { timeout: 20_000 });
     await expect(missing.getByRole("listitem")).toHaveText(["Portliste.txt (Router Lager)"]);
     await expect.poll(() => downloads.length).toBe(1);
+    await axe(page);
+  });
+
+  // Review of #195: the page says „Lass diese Seite offen“; who does, and touches nothing, is locked
+  test("the automatic lock ends an export and an import, and the page says so after unlocking", async ({
+    page,
+  }) => {
+    test.slow();
+    await page.clock.install();
+    await setUpCompany(page);
+    await addEntry(page, { title: "Router Lager", username: "admin", password: "Kupfer-17!" });
+    await attach(page, [textFile("a.txt", "a"), textFile("b.txt", "b")]);
+    await expect(page.getByRole("button", { name: "b.txt ansehen" })).toBeVisible();
+    await openData(page, "Exportieren");
+    await expect(page.getByText(/Nach \d+ Minuten ohne Eingabe sperrt sich/)).toBeVisible();
+    const downloading = page.waitForEvent("download");
+    await startExport(page);
+    const file = test.info().outputPath("export.kennwort");
+    await (await downloading).saveAs(file);
+    await page.getByRole("button", { name: "Noch einen Export" }).click();
+
+    // From here on no chunk gets through, down or up
+    await page.route(chunks, () => {});
+    const idleAndUnlock = async () => {
+      await page.clock.fastForward("15:01");
+      await expect(page.getByText("Kennwort ist gesperrt")).toBeVisible();
+      await unlock(page);
+    };
+    await startExport(page);
+    await expect(page.getByText("Datei 1 von 2: a.txt")).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText(/Nach \d+ Minuten ohne Eingabe sperrt sich/)).toBeVisible();
+    await idleAndUnlock();
+    await expect(page.getByRole("alert")).toHaveText(
+      "Kennwort hat sich gesperrt und den Export abgebrochen. Es ist keine Datei entstanden.",
+      { timeout: 20_000 },
+    );
+    await axe(page);
+
+    await openData(page, "Importieren");
+    await page.getByRole("button", { name: "Kennwort-Export", exact: true }).click();
+    await page.getByLabel("Exportdatei (.json oder .kennwort) wählen").setInputFiles(file);
+    await page.getByLabel("Passphrase des Exports").fill(PASSPHRASE);
+    await page.getByRole("button", { name: "Export öffnen" }).click();
+    await page.getByLabel("Router Lager trotzdem importieren").check({ timeout: 20_000 });
+    await page.getByRole("button", { name: "1 Eintrag importieren" }).click();
+    await expect(page.getByText(/wird verschlüsselt und hochgeladen/)).toBeVisible();
+    await idleAndUnlock();
+    await expect(page.getByRole("alert")).toContainText("Fertig: 0 von 1.", { timeout: 20_000 });
     await axe(page);
   });
 });

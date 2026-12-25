@@ -273,6 +273,13 @@ describe("an index written by someone who means harm", () => {
     expect(await open([router([small.field])], [], small.chunks)).toEqual(damaged);
   });
 
+  it("may not name a file it does not hold: the export writes such a field without a reference", async () => {
+    expect(await open([router([small.field])], [])).toEqual(damaged);
+    expect(await open([router([small.field, large.field])], [small.id], small.chunks)).toEqual(
+      damaged,
+    );
+  });
+
   it("may not name a file larger than the app attaches, nor more than an export takes", async () => {
     const tooLarge = { ok: false, error: "too-large" };
     expect(await open([router([sized(small.field, 25 * MIB + 1)])], [small.id])).toEqual(tooLarge);

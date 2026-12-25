@@ -9,7 +9,15 @@
 import type { ImportWrite } from "@kennwort/client/entries/entry-import.ts";
 import { typeLabel } from "@kennwort/client/entries/entry-types.ts";
 import type { ImportedEntry } from "@kennwort/core";
-import { Button, Checkbox, limitText, m, panelClass, panelTitleClass } from "@kennwort/ui";
+import {
+  Button,
+  Checkbox,
+  limitText,
+  m,
+  Progress,
+  panelClass,
+  panelTitleClass,
+} from "@kennwort/ui";
 import { createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
 import { createTarget, TargetChoice, type TargetVault } from "../entries/target-vault.tsx";
 import { resealError, sizeText, uploadError } from "../files/file-texts.ts";
@@ -17,6 +25,7 @@ import { MissingFiles } from "../files/missing-files.tsx";
 import { Link } from "../frame/link.tsx";
 import type { Navigation } from "../navigation.ts";
 import {
+  endedInEntry,
   type FileSource,
   type FilesOutcome,
   filesToImport,
@@ -40,6 +49,7 @@ export const PreviewStep = (props: {
   passkeysLeftOut: number;
   /** The files of Kennwort's own export (#195) */
   source?: FileSource | undefined;
+  lockMinutes?: number | undefined;
   vaults: TargetVault[];
   existing: (vaultIdText: string) => Comparable[];
   /** Missing while nothing may be written (offline) */
@@ -110,7 +120,8 @@ export const PreviewStep = (props: {
       </Show>
       <Show when={files().count > 0}>
         <p class="text-[13px]">
-          {m.import_files_found({ count: files().count, size: sizeText(files().size) })}
+          {m.import_files_found({ count: files().count, size: sizeText(files().size) })}{" "}
+          {props.lockMinutes ? m.import_lock_hint({ count: props.lockMinutes }) : ""}
         </p>
       </Show>
       <Show when={files().absent > 0}>
@@ -163,24 +174,24 @@ export const PreviewStep = (props: {
 export const ProgressStep = (props: {
   done: number;
   total: number;
-  /** The attached file on its way (#195): that may take long, so the person can end it */
+  /** With attached files (#195) it may take long, so the person can end it */
+  withFiles: boolean;
+  /** The file on its way */
   file?: string | undefined;
+  lockMinutes: number | undefined;
   onStop: () => void;
 }) => (
   <div class={panelClass}>
-    <progress class="w-full" max={props.total} value={props.done} aria-label={m.import_title()} />
+    <Progress max={props.total} value={props.done} label={m.import_title()} />
     <p role="status">{m.import_progress({ done: props.done, total: props.total })}</p>
-    <Show when={props.file}>
-      {(file) => (
-        <>
-          <p class="text-[13px] text-muted-foreground wrap-anywhere">
-            {m.import_files_progress({ name: file() })}
-          </p>
-          <Button class="w-fit" onClick={() => props.onStop()}>
-            {m.file_cancel_short()}
-          </Button>
-        </>
-      )}
+    <Show when={props.withFiles}>
+      <p class="text-[13px] text-muted-foreground wrap-anywhere">
+        {props.file ? m.import_files_progress({ name: props.file }) : ""}{" "}
+        {props.lockMinutes ? m.import_lock_hint({ count: props.lockMinutes }) : ""}
+      </p>
+      <Button class="w-fit" onClick={() => props.onStop()}>
+        {m.file_cancel_short()}
+      </Button>
     </Show>
   </div>
 );
@@ -217,6 +228,9 @@ export const DoneStep = (props: {
       <p class="text-[13px] text-danger">{m.import_unsaved({ count: props.outcome.unsaved })}</p>
     </Show>
     <Alert text={stoppedText(props.outcome)} />
+    <Show when={endedInEntry(props.outcome)}>
+      <p class="text-[13px] text-warning">{m.import_files_part()}</p>
+    </Show>
     <MissingFiles
       title={m.import_files_missing({ count: props.outcome.missing.length })}
       files={props.outcome.missing.map(({ entry, name, why }) => ({

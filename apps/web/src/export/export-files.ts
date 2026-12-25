@@ -19,6 +19,7 @@ import { fitsArchive, missingFile, writeArchiveIndex } from "@kennwort/core/expo
 import type { AttachmentPlace } from "@kennwort/crypto";
 import { archiveKey, archivePlace } from "@kennwort/crypto/export-archive";
 import { type FileWork, inWorker } from "../files/in-worker.ts";
+import type { LockTold } from "../files/lock-told.ts";
 import { type ResealError, type Resealed, reseal } from "../files/reseal.ts";
 import { retried } from "../files/retried.ts";
 import type { SourceVault } from "./export.ts";
@@ -27,6 +28,8 @@ export type ExportFilesDeps = {
   /** Undefined once the app is locked */
   connection: () => Connection | undefined;
   work?: FileWork | undefined;
+  /** What the page tells about the automatic lock */
+  lock?: LockTold | undefined;
   /** Before the server is asked again; tests do not wait */
   wait?: (ms: number) => Promise<void>;
 };

@@ -28,6 +28,7 @@ import {
   Switch,
 } from "solid-js";
 import { guardLeaving } from "../files/guard-leaving.ts";
+import { watchLock } from "../files/lock-told.ts";
 import { Alert } from "../import/import-steps.tsx";
 import {
   type ExportDeps,
@@ -203,7 +204,12 @@ const ExportForm = (props: {
       </div>
       <FormatChoice value={format()} onChange={setFormat} />
       <Show when={takes()}>
-        <FilesChoice files={files()} checked={withFiles()} onChange={setWithFiles} />
+        <FilesChoice
+          files={files()}
+          checked={withFiles()}
+          lockMinutes={props.deps.files?.lock?.minutes()}
+          onChange={setWithFiles}
+        />
       </Show>
       <Show
         when={csv()}
@@ -255,12 +261,19 @@ export const ExportPage = (props: { deps: ExportPageDeps }) => {
   const [withFiles, setWithFiles] = createSignal(true);
   const choice = { format, setFormat, scope, setScope, withFiles, setWithFiles };
   const stop = { last: undefined as AbortController | undefined };
+  watchLock(
+    () => props.deps.files?.lock,
+    "export",
+    () => (state().state === "busy" ? { finished: 0, total: 1 } : undefined),
+  );
   // Left or locked: files on their way end, and no export is saved
   onCleanup(() => stop.last?.abort());
   guardLeaving(() => state().state === "busy");
+  const cutText = () => props.deps.files?.lock?.cut("export") && m.export_cut_by_lock();
   const run = async ({ takeFiles, ...request }: ExportRequest) => {
     const controller = new AbortController();
     stop.last = controller;
+    props.deps.files?.lock?.clear();
     const end = () => controller.abort();
     setState({ state: "busy" });
     const outcome = await runExport(props.deps, {
@@ -291,7 +304,13 @@ export const ExportPage = (props: { deps: ExportPageDeps }) => {
               return s.state === "busy" ? s : undefined;
             })()}
           >
-            {(busy) => <BusyStep progress={busy().progress} onStop={busy().stop} />}
+            {(busy) => (
+              <BusyStep
+                progress={busy().progress}
+                lockMinutes={props.deps.files?.lock?.minutes()}
+                onStop={busy().stop}
+              />
+            )}
           </Match>
           <Match
             when={(() => {
@@ -318,7 +337,7 @@ export const ExportPage = (props: { deps: ExportPageDeps }) => {
                 deps={props.deps}
                 choice={choice}
                 onExport={(request) => void run(request)}
-                error={form().error}
+                error={form().error ?? cutText()}
               />
             )}
           </Match>

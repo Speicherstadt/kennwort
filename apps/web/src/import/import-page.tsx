@@ -15,8 +15,10 @@ import { introClass, m, pageClass } from "@kennwort/ui";
 import { createSignal, Match, onCleanup, Switch } from "solid-js";
 import type { TargetVault } from "../entries/target-vault.tsx";
 import { guardLeaving } from "../files/guard-leaving.ts";
+import { type LockTold, watchLock } from "../files/lock-told.ts";
 import type { Navigation } from "../navigation.ts";
 import {
+  endedInEntry,
   type FileSource,
   type FilesOutcome,
   type ImportFilesDeps,
@@ -24,7 +26,7 @@ import {
 } from "./import-files.ts";
 import { DoneStep, PreviewStep, ProgressStep } from "./import-preview.tsx";
 import { QrStep } from "./import-qr.tsx";
-import { FileStep, MapStep, VendorStep } from "./import-steps.tsx";
+import { Alert, FileStep, MapStep, VendorStep } from "./import-steps.tsx";
 import { type UnlockRequest, UnlockStep } from "./import-unlock.tsx";
 import { openWithFiles } from "./open-export.ts";
 import type { Comparable } from "./preview.ts";
@@ -69,7 +71,15 @@ type Step =
       /** The files of Kennwort's own export */
       source?: FileSource;
     }
-  | { step: "importing"; done: number; total: number; file?: string | undefined; stop: () => void }
+  | {
+      step: "importing";
+      done: number;
+      total: number;
+      /** Whether files come along, and which is on its way */
+      withFiles: boolean;
+      file?: string | undefined;
+      stop: () => void;
+    }
   | { step: "done"; outcome: FilesOutcome; weak: number };
 
 /** The step if it is this one, for a Match */
@@ -105,7 +115,15 @@ const createImportRun = (
   setStep: (step: Step) => void,
 ) => {
   const running = { last: undefined as AbortController | undefined };
-  // Left or locked: the file on its way ends, and the entry it belongs to is not written
+  const lock = watchLock(
+    () => deps().files.lock,
+    "import",
+    () => {
+      const now = step();
+      return now.step === "importing" ? { finished: now.done, total: now.total } : undefined;
+    },
+  );
+  // Left or locked: the file on its way ends
   onCleanup(() => running.last?.abort());
   guardLeaving(() => step().step === "importing");
 
@@ -122,17 +140,23 @@ const createImportRun = (
     const controller = new AbortController();
     running.last = controller;
     const stop = () => controller.abort();
+    const withFiles = source !== undefined;
+    files.lock?.clear();
     // From here on only the contents being written hold plaintext, and only until they are
-    setStep({ step: "importing", done: 0, total, stop });
+    setStep({ step: "importing", done: 0, total, withFiles, stop });
     const outcome = await importWithFiles(
       (batch) => write(vaultIdText, batch),
       contents,
       { deps: files, vaultIdText, source },
       {
         signal: controller.signal,
-        onProgress: (done, file) => setStep({ step: "importing", done, total, file, stop }),
+        onProgress: (done, file) =>
+          setStep({ step: "importing", done, total, withFiles, file, stop }),
       },
     );
+    // An entry that is there without all its files is not finished
+    const part = endedInEntry(outcome) ? 1 : 0;
+    lock.later(outcome.imported - part, total);
     setStep({ step: "done", outcome, weak });
   };
 };
@@ -240,6 +264,12 @@ const createImportFlow = (deps: () => Pick<ImportDeps, "save" | "files">) => {
   return { step, setStep, onFile, onLinks, onUnlock, onMapped, backToVendor, onImport };
 };
 
+/** After unlocking: what became of an import the lock ended */
+const cutText = (lock: LockTold | undefined) => {
+  const cut = lock?.cut("import");
+  return cut && m.import_cut_by_lock({ finished: cut.finished, total: cut.total });
+};
+
 export const ImportPage = (props: { nav: Navigation; deps: ImportDeps }) => {
   const { step, setStep, onFile, onLinks, onUnlock, onMapped, backToVendor, onImport } =
     createImportFlow(() => props.deps);
@@ -251,6 +281,7 @@ export const ImportPage = (props: { nav: Navigation; deps: ImportDeps }) => {
       <p class={introClass}>{m.import_intro()}</p>
       <Switch>
         <Match when={at(step(), "vendor")}>
+          <Alert text={cutText(props.deps.files.lock)} />
           <VendorStep
             choices={vendorChoices()}
             onChoose={(choice) => setStep({ step: "file", choice })}
@@ -313,6 +344,7 @@ export const ImportPage = (props: { nav: Navigation; deps: ImportDeps }) => {
               existing={props.deps.existing}
               canWrite={props.deps.save() !== undefined}
               source={preview().source}
+              lockMinutes={props.deps.files.lock?.minutes()}
               onImport={(vault, contents, weak) =>
                 void onImport(vault, contents, weak, preview().source)
               }
@@ -325,6 +357,8 @@ export const ImportPage = (props: { nav: Navigation; deps: ImportDeps }) => {
             <ProgressStep
               done={running().done}
               total={running().total}
+              withFiles={running().withFiles}
+              lockMinutes={props.deps.files.lock?.minutes()}
               file={running().file}
               onStop={running().stop}
             />

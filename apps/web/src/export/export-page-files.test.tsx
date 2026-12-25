@@ -3,6 +3,8 @@ import { setLocale } from "@kennwort/ui";
 import { render } from "@solidjs/web";
 import { flush } from "solid-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { LockTold } from "../files/lock-told.ts";
+import type { Cut } from "../session/cut-short.ts";
 import type { ExportFile } from "./export.ts";
 import { inThread } from "./export-files.test-kit.ts";
 import { ExportPage } from "./export-page.tsx";
@@ -33,7 +35,15 @@ const entry = (fields: EntryContent["fields"]): EntryContent => ({
   history: [],
 });
 
-const show = (files: EntryContent["fields"], answer: typeof fetch) => {
+/** A lock after 5 minutes; `cut` is what it cut short before */
+const lockWith = (cut?: Cut): LockTold => ({
+  minutes: () => 5,
+  cut: (kind) => (cut?.kind === kind ? cut : undefined),
+  clear: () => {},
+  locked: () => false,
+  keep: () => {},
+});
+const show = (files: EntryContent["fields"], answer: typeof fetch, lock = lockWith()) => {
   setLocale("de", { reload: false });
   const saved: ExportFile[] = [];
   const deps = {
@@ -46,6 +56,7 @@ const show = (files: EntryContent["fields"], answer: typeof fetch) => {
       connection: () => ({ fetch: answer, baseUrl: "", token: "t" }),
       work: inThread,
       wait: async () => {},
+      lock,
     },
     now: () => Date.UTC(2026, 10, 22, 12),
     newId: () => ID,
@@ -81,7 +92,28 @@ const silent = ((_input, init) =>
     init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
   })) as typeof fetch;
 
+const LOCKS = "Nach 5 Minuten ohne Eingabe sperrt sich Kennwort; der Export bricht dann ab.";
+
 describe("ExportPage with attached files", () => {
+  it("says before the start that the automatic lock ends it, with files only", () => {
+    const { root } = show([file("Plan.pdf", 3)], gone);
+    expect(root.textContent).toContain(LOCKS);
+    input(root, "with-files").click();
+    flush();
+    expect(root.textContent).not.toContain(LOCKS);
+    page.dispose();
+    expect(show([], gone).root.textContent).not.toContain(LOCKS);
+  });
+
+  it("says after unlocking that the lock ended the export and there is no file", () => {
+    const text =
+      "Kennwort hat sich gesperrt und den Export abgebrochen. Es ist keine Datei entstanden.";
+    expect(show([], gone).root.textContent).not.toContain(text);
+    page.dispose();
+    const { root } = show([], gone, lockWith({ kind: "export", finished: 0, total: 1 }));
+    expect(root.querySelector('[role="alert"]')?.textContent).toBe(text);
+  });
+
   it("takes them along unless told otherwise, and says how large they are together", () => {
     const { root } = show([file("Plan.pdf", 3 * MIB), file("Vertrag.pdf", MIB / 2)], gone);
     expect(input(root, "with-files").checked).toBe(true);
@@ -118,6 +150,7 @@ describe("ExportPage with attached files", () => {
     start(root);
     await shows(root, "Datei 1 von 1: Plan.pdf");
     expect(root.textContent).toContain("Lass diese Seite offen");
+    expect(root.textContent).toContain(LOCKS);
     const leaving = new Event("beforeunload", { cancelable: true });
     dispatchEvent(leaving);
     expect(leaving.defaultPrevented).toBe(true);

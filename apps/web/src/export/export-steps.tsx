@@ -1,5 +1,5 @@
 /** What the export page (K-504, #195) shows around its form: hints, the way through the files, the end */
-import { Button, Checkbox, m, panelClass, panelTitleClass } from "@kennwort/ui";
+import { Button, Checkbox, m, Progress, panelClass, panelTitleClass } from "@kennwort/ui";
 import { createUniqueId, Show } from "solid-js";
 import { resealError, sizeText } from "../files/file-texts.ts";
 import { MissingFiles } from "../files/missing-files.tsx";
@@ -28,6 +28,8 @@ export const FilesLeft = (props: { count: number }) => (
 export const FilesChoice = (props: {
   files: ReturnType<typeof filesIn>;
   checked: boolean;
+  /** The automatic lock would end it: said before and during the export */
+  lockMinutes: number | undefined;
   onChange: (on: boolean) => void;
 }) => {
   const id = createUniqueId();
@@ -43,7 +45,8 @@ export const FilesChoice = (props: {
         {m.export_with_files({ count: props.files.count, size: sizeText(props.files.size) })}
       </label>
       <p id={`${id}-hint`} class="text-xs text-muted-foreground">
-        {m.export_with_files_hint()}
+        {m.export_with_files_hint()}{" "}
+        {props.checked && props.lockMinutes ? m.export_lock_hint({ count: props.lockMinutes }) : ""}
       </p>
       <Show when={props.checked && !props.files.fits}>
         <p role="note" class={warningClass}>
@@ -57,6 +60,7 @@ export const FilesChoice = (props: {
 /** The log and the file; with files, which one is on its way, and the way out */
 export const BusyStep = (props: {
   progress: FileProgress | undefined;
+  lockMinutes: number | undefined;
   onStop: (() => void) | undefined;
 }) => (
   <div class={panelClass}>
@@ -70,12 +74,7 @@ export const BusyStep = (props: {
     >
       {(progress) => (
         <>
-          <progress
-            class="w-full"
-            max={100}
-            value={progress().percent}
-            aria-label={m.export_title()}
-          />
+          <Progress max={100} value={progress().percent} label={m.export_title()} />
           <p role="status" class="text-[13px] wrap-anywhere">
             {m.export_files_progress({
               number: progress().number,
@@ -83,7 +82,10 @@ export const BusyStep = (props: {
               name: progress().name,
             })}
           </p>
-          <p class="text-xs text-muted-foreground">{m.export_files_stay()}</p>
+          <p class="text-xs text-muted-foreground">
+            {m.export_files_stay()}{" "}
+            {props.lockMinutes ? m.export_lock_hint({ count: props.lockMinutes }) : ""}
+          </p>
           <Button class="w-fit" onClick={() => props.onStop?.()}>
             {m.export_cancel()}
           </Button>
