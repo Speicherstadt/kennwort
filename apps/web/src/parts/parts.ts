@@ -35,6 +35,46 @@ export const RenewPage = lazyPart(() =>
   import("../account/renew-page.tsx").then((file) => file.RenewPage),
 );
 
+/**
+ * The ways into an account besides unlocking: each once per person or device. All that show the
+ * recovery kit are parts as a whole, with the kit in them: once the keys are made, nothing may be
+ * left to load that shows them.
+ */
+export const SetupPage = lazyPart(() =>
+  import("../account/setup-page.tsx").then((file) => file.SetupPage),
+);
+export const InvitePage = lazyPart(() =>
+  import("../account/invite-page.tsx").then((file) => file.InvitePage),
+);
+export const RecoverPage = lazyPart(() =>
+  import("../account/recover-page.tsx").then((file) => file.RecoverPage),
+);
+export const RecoverCompanyPage = lazyPart(() =>
+  import("../account/recover-company-page.tsx").then((file) => file.RecoverCompanyPage),
+);
+export const OidcPage = lazyPart(() =>
+  import("../oidc/oidc-page.tsx").then((file) => file.OidcPage),
+);
+export const PairPage = lazyPart(() =>
+  import("../account/pair-page.tsx").then((file) => file.PairPage),
+);
+
+export const AddDevicePage = lazyPart(() =>
+  import("../account/add-device-page.tsx").then((file) => file.AddDevicePage),
+);
+export const PassphrasePage = lazyPart(() =>
+  import("../account/passphrase-page.tsx").then((file) => file.PassphrasePage),
+);
+export const CompaniesPage = lazyPart(() =>
+  import("../companies/companies-page.tsx").then((file) => file.CompaniesPage),
+);
+export const LinksPage = lazyPart(() =>
+  import("../links/links-page.tsx").then((file) => file.LinksPage),
+);
+export const NotificationsPage = lazyPart(() =>
+  import("../notifications/notifications-page.tsx").then((file) => file.NotificationsPage),
+);
+
 /** The files of an entry (#195), with all that seals, uploads, opens and shows one */
 export const FilesCard = lazyPart(() =>
   import("../files/files-card.tsx").then((file) => file.FilesCard),
@@ -66,6 +106,17 @@ const parts = [
   MembersPage,
   VaultsPage,
   RenewPage,
+  SetupPage,
+  InvitePage,
+  RecoverPage,
+  RecoverCompanyPage,
+  OidcPage,
+  PairPage,
+  AddDevicePage,
+  PassphrasePage,
+  CompaniesPage,
+  LinksPage,
+  NotificationsPage,
 ];
 
 /**
