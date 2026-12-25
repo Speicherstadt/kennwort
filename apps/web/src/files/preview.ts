@@ -23,8 +23,11 @@ export const mayPreview = (name: string) => TEXT.test(name) || IMAGE.test(name);
 
 /** Controls but tab and line ends: no text a person wrote */
 const CONTROLS = /[\p{Cc}--[\t\n\r]]/v;
-/** What turns text around or hides in it, so what one reads is not what one would copy */
-const UNSEEN = /[\p{Cf}\p{Zl}\p{Zp}]/gu;
+/**
+ * What turns text around or hides in it, so what one reads is not what one would copy; only the two
+ * that choose between an emoji and its plain sign stay
+ */
+const UNSEEN = /[\p{Cf}\p{Zl}\p{Zp}[\p{Default_Ignorable_Code_Point}--[\ufe0e\ufe0f]]]/gv;
 const named = (letter: string) =>
   `⟨U+${(letter.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, "0")}⟩`;
 

@@ -4362,6 +4362,8 @@ subtitle. Tests hold this for the sync, the web app's editor and the extension's
   (`packages/client/src/entries/file-name.ts`); a double ending such as `.pdf.exe` stays visible. A download always has the type
   `application/octet-stream`, whatever the entry says.
 - **Showing a file**: only data, never a document. An image (PNG, JPEG, WebP, GIF, recognized by its bytes, at most 50 megapixels) the
+  app reads through to every place that names a size: a file whose places disagree, or that decoders may read in two ways, gets no
+  preview (`apps/web/src/files/image-head.ts`). What passes, the
   browser decodes to pixels, which go onto a canvas; text (UTF-8 without control characters, at most 256 KiB, not
   beginning with `<`) goes into a text node, with invisible characters spelled out. That needs no frame, no `blob:` address and
   no change to the policy ([P-16](#csp-und-sicherheits-kopfzeilen)), so there is no sandbox that could be left: nothing in the file

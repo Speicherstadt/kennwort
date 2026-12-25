@@ -7,6 +7,7 @@ import type { FileDeps } from "./file-deps.ts";
 import { createFileStore } from "./file-store.ts";
 import { work } from "./file-work.ts";
 import { type Office, office } from "./files.test-kit.ts";
+import { png } from "./images.test-kit.ts";
 import type { FileWork } from "./in-worker.ts";
 
 // #195 (P-29): attaching and opening files in the open app, against a server that keeps the order,
@@ -209,10 +210,7 @@ describe("opening a file", () => {
     await f.store.view(f.entry(), f.first());
     flush();
     expect(f.store.shown()).toMatchObject({ kind: "text", text: "Wartung bis 2027" });
-    const png = new Uint8Array(33);
-    png.set([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
-    png.set([0, 0, 0, 4, 0, 0, 0, 4], 16);
-    f.store.addFiles(f.entry(), [new File([png], "Plan.png")]);
+    f.store.addFiles(f.entry(), [new File([png(4, 4)], "Plan.png")]);
     await f.settled();
     const plan = f.entry().files?.[1] as ShownFile;
     await f.store.view(f.entry(), plan);
