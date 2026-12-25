@@ -4330,8 +4330,9 @@ size, key and digest. So it is encrypted, signed, versioned and merged like ever
    cancel the upload, which deletes it and frees its room at once.
 3. **Claim**: The client pushes the version of the entry with the IDs of all files it names beside it (`attachments`). In
    the same transaction in which the server stores the version it checks that each of them belongs to this entry and is
-   whole; otherwise it stores nothing (409 `attachments` with the missing IDs). So no version of a client that
-   follows this names a file the server does not have. From then on nothing of the file changes.
+   whole; otherwise it stores nothing (409 `attachments` with the missing IDs). So no version names a new
+   file the server does not have. If a file the version before already named is lost, the client pushes again without
+   claiming it: the entry stays editable and keeps the reference, and opening the file says it is gone. From then on nothing of the file changes.
 4. **Release**: A file the next version no longer names stays readable for the members for 30 days, because earlier versions
    name it, and is then deleted; a version that names it again within that time takes it back. An upload no
    entry names is deleted 24 hours after its announcement.
@@ -4381,9 +4382,12 @@ subtitle. Tests hold this for the sync, the web app's editor and the extension's
   The client writes each version only onto its own last one: if someone else restores, changes or deletes the placeholder, the
   move ends. If anything fails, the client cancels its uploads and deletes what it wrote to the target, but nothing someone else
   had a hand in. What may be left there, for example without a connection, the dialog names with vault and entry; if the app is
-  closed or locked meanwhile, the placeholder goes with the trash after 30 days. The same goes for a handover ([P-27](#p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten))
-  and for an export (P-19): the handover leaves the files out and says so, the encrypted export carries only the reference. Keeping the old place in the reference would be cheaper, but the
-  readers of the target would then need access to the old vault, and the old vault's former members would know the key.
+  closed or locked meanwhile, the placeholder goes with the trash after 30 days. Keeping the old place in the
+  reference would be cheaper, but the readers of the target would then need access to the old vault, and the old
+  vault's former members would know the key.
+- **Handover and export** take no files along: a handover ([P-27](#p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten))
+  leaves them out and says so, Kennwort's own encrypted export (P-19) carries only the reference, and the export page says how
+  many files stay behind.
 - **Old clients that move an entry** take the reference along, not the file; the file still opens only under its old
   vault and entry. So that it is not lost, the server refuses a tombstone for an entry with files from a client that does not
   say it has dealt with them (an empty list beside the tombstone). The old client then reports that the entry is in both
@@ -4401,8 +4405,8 @@ subtitle. Tests hold this for the sync, the web app's editor and the extension's
 - **Leaving Kennwort as text**: The field's value holds the file's key, so nothing that hands out fields as text may
   take it along. One-time links, the CSV and KDBX export, `kennwort get` (with and without `--field`), `kennwort run`, the search and the line under
   an entry's title leave out every field that `isAttachment` recognizes by its ID. Copying in the list, filling in and
-  the checks for weak, reused and leaked passwords read only fields with fixed IDs. The search finds the file's name only. The entry's page, its editor, the trash and the
-  emergency access view show a file with its name and size, never the field's value. Kennwort's own
+  the checks for weak, reused and leaked passwords read only fields with fixed IDs. The search finds the file's name only. The entry's page shows a file with its
+  name and size, the emergency access view with its name; the editor and the trash do not show files. None shows the field's value. Kennwort's own
   encrypted export ([F-13](#f-13-verschlusselter-export-v1)) still carries the reference, without the file (to be
   decided with the export).
 - **Sealing and opening** run in a web worker of the app's own origin, one per file, which ends with its job, and at once when

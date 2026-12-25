@@ -154,7 +154,8 @@ camera too; on the computer you can also drop files onto the entry. Each may hav
 the company together 1 GiB unless your [operator](verwaltung.md#grenzen) set another limit.
 
 Your device encrypts the file, uploads it whole and only then writes it into the entry. So an entry never
-names a file that is not there. While it uploads, the entry shows how far it is; you can cancel at any time. If the
+names a file that is not there. While it uploads, the entry shows how far it is; you can cancel until it is
+being saved in the entry. If the
 connection breaks, the file stays in the list with the reason, and trying again goes on
 where it stopped. Locking Kennwort or closing the window ends an upload.
 
