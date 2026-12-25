@@ -135,9 +135,11 @@ const createRecord = ({ native }: BiometricPlatform, { storage, device }: Biomet
     await native.drop(accountId);
   };
   /** Applies the rules: a box that is over goes now, not only when someone wants to open it */
-  const refresh = async () => {
+  const refresh = async (): Promise<BiometricState> => {
     const record = own();
     const status = record && (await native.status(record.accountId));
+    // Signed out, turned off or sealed anew while the plugin was asked: judge what is there now
+    if (JSON.stringify(record) !== JSON.stringify(own())) return refresh();
     const next = judge(record, status);
     if (record && next.state === "off" && next.reason) await end(next.reason);
     // The key stays until the passphrase, as the witness of a finger enrolled in between

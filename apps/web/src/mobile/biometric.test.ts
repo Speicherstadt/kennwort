@@ -250,6 +250,18 @@ describe("what turns it off", () => {
     expect(storage.getItem(RECORD)).toBeNull();
   });
 
+  it("signing this device out while the plugin is asked for the status", async () => {
+    const { session, biometric, phone, turnedOn, storage, idle } = await jonasPhone();
+    await turnedOn();
+    phone.restart();
+    const asked = biometric.refresh();
+    session.forget();
+    await asked;
+    await idle();
+    expect(storage.getItem(RECORD)).toBeNull();
+    expect(biometric.state()).toEqual({ state: "off" });
+  });
+
   it("signing this device out while the dialog is up", async () => {
     const { session, biometric, phone, storage, idle } = await jonasPhone();
     phone.during = () => {
