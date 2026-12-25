@@ -31,7 +31,7 @@ const exportDeps = (o: Office, more: Partial<ExportDeps> = {}) => {
     vaults: () => [
       {
         idText: o.buero,
-        name: "Büro",
+        name: "Büro", // i18n-ignore: sample data
         entries: own.map((entry) => entry.content),
         ids: own.map((entry) => entry.idText),
       },
