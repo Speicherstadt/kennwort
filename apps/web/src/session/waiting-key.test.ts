@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { device, OTHER, unlocksAgain } from "./renewed.test-kit.ts";
 import { derive, PASSPHRASE } from "./session.test-kit.ts";
 import { breaks, cut, keyOf, type Lost, unlock, WAITING } from "./waiting-key.test-kit.ts";
-import { GIVE_BACK_MS, UNDER_WAY_MS, waitingFor } from "./waiting-key.ts";
+import { UNDER_WAY_MS, waitingFor } from "./waiting-key.ts";
 
 describe("a renewal without an answer", () => {
   it.each([
@@ -97,6 +97,22 @@ describe("a renewal without an answer", () => {
     d.clock.now += UNDER_WAY_MS;
     expect(await unlock(d)).toBe(true);
     expect(d.storage.getItem(WAITING)).toBeNull();
+  });
+
+  it("trying again and again keeps only the keys that may still arrive", async () => {
+    const d = await device();
+    for (let i = 0; i < 4; i++) {
+      await breaks(d, "request");
+      expect(waitingFor(d.storage, d.id)).toHaveLength(1);
+      d.clock.now += UNDER_WAY_MS;
+      // Without a word from the server an unlock clears nothing away
+      d.net.down = true;
+      expect(await unlock(d)).toBe(true);
+      d.net.down = false;
+      expect(waitingFor(d.storage, d.id)).toHaveLength(1);
+      expect(await d.session.reconnect()).toBe(true);
+      flush();
+    }
   });
 
   it("again without unlocking: the server has the first new keys, nothing more is sent", async () => {
@@ -257,15 +273,16 @@ describe("another account on the device while a new Secret Key waits", () => {
     expect(await unlock(d)).toBe(true);
   });
 
-  it("does not wait for ever: after 30 days it goes", async () => {
+  it("waits however long it takes: after 400 days the old kit still leads in", async () => {
     const { d, other } = await otherOpen();
-    d.clock.now += GIVE_BACK_MS;
+    d.clock.now += 400 * 24 * 60 * 60_000;
     d.session.lock();
     flush();
     expect(d.session.device()?.accountId).toBe(other.id);
+    const session = d.tab();
+    expect((await session.unlock(PASSPHRASE, d.made.secretKey, d.id)).ok).toBe(true);
+    await d.settled();
     expect(d.storage.getItem(WAITING)).toBeNull();
-    d.session.forget();
-    flush();
-    expect(d.session.device()).toBeUndefined();
+    expect(session.kitMissing()).toBe(true);
   });
 });

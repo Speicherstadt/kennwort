@@ -2397,7 +2397,10 @@ other devices out; unlike there, here the old key does not vouch for the new bun
    keys, so the device still remembers the new Secret Key and writes the offline copy anew. The passphrase
    unlocks as before, and the page then says that the new kit was not shown.
    **Another account on the device:** it stays the remembered one, and the copy is its own; the new Secret Key
-   waits for up to 30 days. The same holds if the other account is opened only after the renewal: until someone
+   waits. It has no time limit, because nobody else has it and it opens nothing alone: it goes when an unlock with the
+   server shows that it does not count, when the new kit is saved, or when this account is signed out or deleted here.
+   The list stays short: a renewal drops the account's earlier keys that the server did not take, except those under
+   way for less than two minutes, and an unlock with the server clears it. The same holds if the other account is opened only after the renewal: until someone
    confirms saving the new kit, the device keeps the salt with the remembered Secret Key and puts both with the
    waiting ones before it remembers another account (`setAside`). If the storage does not take that, the other
    account opens without being remembered, and the app says so. The account ID, the passphrase and the Secret Key

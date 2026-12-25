@@ -370,7 +370,7 @@ What else happens:
   passphrase as usual: it finds out which keys count. **Renew keys** then says that you do not have the new sheet
   yet: renew the keys once more.
 - Until you confirm that you saved the new sheet, this device also keeps your new Secret Key when someone opens
-  another account on it, for 30 days. To get back in, choose **Another account** on this device and enter your account
+  another account on it. To get back in, choose **Another account** on this device and enter your account
   ID, the Secret Key from the **old** sheet and your passphrase; keep the old sheet until then. On any other device
   the old sheet opens nothing any more.
 - If company recovery is on, your device deposits your new access again right away.

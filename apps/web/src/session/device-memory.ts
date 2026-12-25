@@ -21,7 +21,7 @@ import {
   giveBack,
   newKeysOf,
   setAside,
-  UNDER_WAY_MS,
+  underWay,
   waitingFor,
   waitingWith,
   withWaiting,
@@ -37,14 +37,22 @@ const forRenewal = (
   renewal: (accountId: Uint8Array, known: Uint8Array, derive?: Derive) => {
     const id = encodeBytes(accountId);
     return {
-      keep: (made: NewSecretKey) =>
-        addWaiting(storage, {
+      keep: (made: NewSecretKey) => {
+        // The server has just shown that it still has the keys this renewal replaces, so earlier
+        // ones it did not take go, and trying again and again does not fill the storage
+        dropWaiting(
+          storage,
+          id,
+          (w) => underWay(w, now()) || sameDevice(w, { ...w, secretKey: known }),
+        );
+        return addWaiting(storage, {
           accountId: id,
           secretKey: made.secretKey,
           salt: made.accountSalt,
           known,
           at: now(),
-        }),
+        });
+      },
       derive: withWaiting(waitingFor(storage, id), derive),
     };
   },
@@ -57,10 +65,13 @@ const forRenewal = (
     );
   },
   kitSaved: () => {
+    const own = device()?.accountId;
+    // One the server took, waiting as another tab opened another account: it is on the kit now
+    if (own) dropWaiting(storage, own, (w) => !sameDevice(w, { ...w, secretKey: w.known }));
     const saved = readDevice(storage);
     const id = bytes(16).safeParse(saved?.accountId);
     // Another tab may have opened another account, whose kit this is not
-    if (saved && id.success && saved.accountId === device()?.accountId)
+    if (saved && id.success && saved.accountId === own)
       rememberDevice(storage, id.data, saved.secretKey);
   },
 });
@@ -72,7 +83,7 @@ export const deviceMemory = (
   /** A renewal of this account ended without its new recovery kit on screen */
   const onCut = (accountId: string) =>
     cutShort.keep(accountId, { kind: "kit", finished: 0, total: 1 });
-  giveBack(storage, now());
+  giveBack(storage);
   const [device, setDevice] = createSignal<DeviceAccount | undefined>(readDevice(storage));
   const read = () => void setDevice(readDevice(storage));
   const remembersOther = (accountId: string) => {
@@ -105,7 +116,7 @@ export const deviceMemory = (
   /** The server still has the old keys. One just sent may yet reach it: it waits on */
   const notTaken = (accountId: string) => {
     if (!waits(accountId)) return;
-    dropWaiting(storage, accountId, (w) => now() - w.at < UNDER_WAY_MS);
+    dropWaiting(storage, accountId, (w) => underWay(w, now()));
     onCut(accountId);
   };
   /** The server gave out these ciphertexts: true if a waiting Secret Key belongs to them */
@@ -156,7 +167,7 @@ export const deviceMemory = (
     },
     /** Locked or signed out: a device that knows no account gets a waiting one back */
     locked: () => {
-      giveBack(storage, now());
+      giveBack(storage);
       read();
     },
     /**

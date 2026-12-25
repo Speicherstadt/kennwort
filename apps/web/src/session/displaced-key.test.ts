@@ -159,6 +159,16 @@ describe("a tab that still shows the account another tab replaced", () => {
     expect(await oldKitLeadsIn(d)).toBe(true);
   });
 
+  it("lets its waiting key go once its new kit is saved", async () => {
+    const d = await device();
+    await d.renew(() => setUpB(d, d.tab()));
+    expect(waitingFor(d.storage, d.id)).toHaveLength(1);
+    const other = readDevice(d.storage);
+    d.session.kitSaved();
+    expect(d.storage.getItem(WAITING)).toBeNull();
+    expect(readDevice(d.storage)).toEqual(other);
+  });
+
   it("does not sign the other one out", async () => {
     const d = await device();
     const tab = d.tab();

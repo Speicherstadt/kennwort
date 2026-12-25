@@ -12,7 +12,13 @@ import {
   parseSecretKey,
   passphraseKeys,
 } from "@kennwort/crypto";
-import { type DeviceStorage, readDevice, rememberDevice, renewedSalt } from "./device.ts";
+import {
+  type DeviceStorage,
+  readDevice,
+  rememberDevice,
+  renewedSalt,
+  sameDevice,
+} from "./device.ts";
 
 export type WaitingKey = {
   accountId: string;
@@ -31,8 +37,7 @@ type NewKey = Pick<WaitingKey, "secretKey" | "salt">;
 const KEY = "kennwort-device-waiting";
 /** So long a request may still reach the server after the device gave up on it */
 export const UNDER_WAY_MS = 2 * 60_000;
-/** So long a new Secret Key waits while the device remembers another account */
-export const GIVE_BACK_MS = 30 * 24 * 60 * 60_000;
+export const underWay = ({ at }: WaitingKey, now: number) => now - at < UNDER_WAY_MS;
 
 const parsed = (value: unknown): WaitingKey[] => {
   const raw = (value ?? {}) as Record<keyof WaitingKey, unknown>;
@@ -81,9 +86,9 @@ const writeAll = (storage: DeviceStorage | undefined, all: readonly WaitingKey[]
 export const waitingFor = (storage: DeviceStorage | undefined, accountId: string) =>
   readAll(storage).filter((w) => w.accountId === accountId);
 
-/** Before the request: false if the device cannot keep it, then nothing may be sent */
+/** Before the request, and once per key: false if the device cannot keep it, then nothing may be sent */
 export const addWaiting = (storage: DeviceStorage | undefined, waiting: WaitingKey) =>
-  writeAll(storage, [...readAll(storage), waiting]);
+  writeAll(storage, [...readAll(storage).filter((w) => !sameDevice(w, waiting)), waiting]);
 
 /** The account's waiting keys go, except those `keep` names */
 export const dropWaiting = (
@@ -145,15 +150,11 @@ export const setAside = (storage: DeviceStorage | undefined, next: string, now: 
  * Another account was opened on this device while a new Secret Key waited. The remembered account is
  * never replaced: its person was not told to keep the kit at hand. Only a device that knows none any
  * more gets the waiting one back. Until then its account ID and earlier Secret Key lead in
- * (withWaiting); after 30 days the waiting key goes
+ * (withWaiting), however long that takes: nobody else has that key
  */
-export const giveBack = (storage: DeviceStorage | undefined, now: number) => {
-  const all = readAll(storage);
-  if (all.length === 0) return;
-  const device = readDevice(storage);
-  const left = all.filter((w) => w.accountId === device?.accountId || now - w.at < GIVE_BACK_MS);
-  if (left.length < all.length) writeAll(storage, left);
-  const back = left.at(-1);
+export const giveBack = (storage: DeviceStorage | undefined) => {
+  if (readDevice(storage)) return;
+  const back = readAll(storage).at(-1);
   const id = bytes(16).safeParse(back?.accountId);
-  if (!device && back && id.success) rememberDevice(storage, id.data, back.known);
+  if (back && id.success) rememberDevice(storage, id.data, back.known);
 };
