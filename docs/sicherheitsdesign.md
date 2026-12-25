@@ -1888,12 +1888,12 @@ signature = F-03(author, "entry", vault ID, entry ID, version, epoch, SHA-512/25
   later; if the second fails, the client names the entries that are now in both vaults
   and does not write the tombstone later on its own. An entry that another device
   changes in the old vault while this one moves it ends with the tombstone, together with that
-  change. A tombstone the client finds there instead of writing it (`settled` of a sync,
-  `packages/core/src/sync/device.ts`) belongs to someone else or to another device: the entry was deleted for
-  good or moved elsewhere. The client then deletes its copy in the target, at the version it wrote and
-  no other (`purgeVersion`), so that nothing deleted lives on there and no entry is in two places. If the
-  answer to the client's own tombstone was lost, or was a conflict, the tombstone may be its own, and the copy
-  the only one left: it stays, and the client names it. Whoever could read the entry in the old vault still knows its content; moving
+  change. If the client finds a tombstone there
+  instead of writing it (`settled` of a sync, `packages/core/src/sync/device.ts`), the entry was deleted for good
+  or moved elsewhere, or an earlier answer to the client's own tombstone was lost. It cannot tell these
+  apart for sure: the devices of an account sign alike, a rotation signs tombstones anew, and a restart or another tab
+  knows of no lost answer. The copy in the target may be the only one left, so the client never deletes it but
+  names it to the person. Whoever could read the entry in the old vault still knows its content; moving
   into a smaller circle changes no password.
 - **Period in the trash**: 30 days after `trashedAt` no client shows the entry any more; the web app
   (also as the phone app) of a member who may edit writes the tombstone as soon as it loads the
@@ -4335,7 +4335,9 @@ subtitle. Tests hold this for the sync, the web app's editor and the extension's
   there, then the tombstone here (`packages/client/src/entries/move-files.ts`, `apps/web/src/files/carry.ts`). Before the entry
   arrives, the client pulls the old vault once more and stops if the entry has changed. Before the tombstone it pulls the target
   and goes on only if the entry is there, out of the trash, with every field and file. The tombstone counts for the very version that
-  was moved: if someone writes the entry in between, their version stays, and the client takes the new entry back. With more than ten
+  was moved: if someone writes the entry in between, their version stays, and the client takes the new entry back.
+  If the old entry already ended under a tombstone, the new one stays, with the files the client had by then: it may be the only one left
+  (P-09), and the dialog names it. With more than ten
   files the uploads need an entry that names them on the way, since an account may have only 20 open. That is a **placeholder** in the
   target's trash, with the entry's type and title and the files' IDs, without any other field and without a file's name or key.
   The client writes each version only onto its own last one: if someone else restores, changes or deletes the placeholder, the

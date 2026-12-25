@@ -7,6 +7,7 @@ import {
   carrier,
   expectWhole,
   type Found,
+  filesIn,
   found,
   manyFiles,
   move,
@@ -176,14 +177,14 @@ describe("a move of many files, disturbed at every request", () => {
 
 /** Whether the person hears that something of the entry may be in the target, or in both vaults */
 const told = (moved: Moved) =>
-  moved.filesLeft?.[0]?.copy !== undefined || moved.notDeleted.length + moved.goneKept.length > 0;
+  moved.filesLeft?.[0]?.copy !== undefined || moved.notDeleted.length + moved.gone.length > 0;
 
 describe("a move whose old entry another device ends meanwhile", () => {
   it.each([
     ["few", FEW],
     ["no", NONE],
   ])(
-    "leaves one entry when it moves it too, or names both, with %s files",
+    "names both when it moves it too, with %s files",
     {
       timeout: 60_000,
     },
@@ -200,9 +201,12 @@ describe("a move whose old entry another device ends meanwhile", () => {
           expect(all.length, at).toBeGreaterThan(0);
           if (all.length > 1) expect(told(moved), at).toBe(true);
           both.gone += moved.gone.length;
-          if (moved.gone.length > 0) expect(all.length, at).toBe(1);
           const whole = entries.filter((e) => password(e.content) !== undefined);
-          for (const entry of whole) await expectWhole(o, entry, names, at);
+          // One of them has every file; the other says so if its own went with the old entry
+          const kept = await Promise.all(whole.map((entry) => filesIn(o, entry)));
+          const complete = kept.filter((all) => all.length === names.length);
+          expect(complete.length, at).toBeGreaterThan(0);
+          if (complete.length < kept.length) expect(moved.withoutFiles, at).toEqual([o.entryId]);
         },
         phases,
       );
@@ -232,7 +236,6 @@ describe("a move whose old entry another device ends meanwhile", () => {
           const { entries, trashed } = await found(o);
           const left = entries.length + trashed.length;
           if (left > 0 && deleted.has(o)) expect(told(moved), at).toBe(true);
-          if (moved.gone.length > 0) expect(left, at).toBe(0);
           all.gone += moved.gone.length;
         },
         phases,
@@ -260,7 +263,38 @@ describe("a tombstone that may be this device's own", () => {
         const { entries } = await found(o);
         expect(entries.map((e) => e.vault)).toEqual([o.books]);
         for (const entry of entries) await expectWhole(o, entry, names);
-        expect([moved.moved.length, moved.gone.length, told(moved)]).toEqual([1, 0, true]);
+        expect([moved.moved.length, told(moved)]).toEqual([1, true]);
+      }
+    },
+  );
+});
+
+describe("a move tried again after a lost answer", () => {
+  it.each([2, 0])(
+    "attack: keeps the only copy when the first was deleted, with %i files",
+    async (count) => {
+      const { o } = await manyFiles(count);
+      const second = await o.open();
+      o.state.deleted = async () => {
+        throw new TypeError("Failed to fetch");
+      };
+      expect((await move(o, carrier(o))).notDeleted).toEqual([o.entryId]);
+      o.state.deleted = undefined;
+      const copy = copyIn(o, o.store)?.idText ?? "";
+      expect((await o.store.purgeEntry(o.books, copy)).ok).toBe(true);
+      // Once in the tab that lost the answer, once in one that knows nothing of it
+      for (const store of [o.store, second]) {
+        const again = await store.moveEntries(o.buero, [o.entryId], o.books, carrier(o));
+        flush();
+        if (!again.ok) throw new Error(again.error);
+        expect(again.value.gone).toEqual([o.entryId]);
+        // The files went with the old entry: that is said, and the password is there
+        if (count > 0) expect(again.value.withoutFiles).toEqual([o.entryId]);
+        const { entries } = await found(o);
+        expect(entries.map((e) => [e.vault, password(e.content)])).toEqual([
+          [o.books, "Kupfer-17!"],
+        ]);
+        await o.store.purgeEntry(o.books, entries[0]?.id ?? "");
       }
     },
   );

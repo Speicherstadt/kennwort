@@ -395,9 +395,9 @@ describe("deleting one version for good", () => {
   });
 });
 
-describe("whose tombstone it is", () => {
+describe("a change that ended without a write", () => {
   const settledOf = (done: Awaited<ReturnType<typeof sync>>) =>
-    done.settled?.map((one) => [one.entryId[0], one.tried]);
+    done.settled?.map((entryId) => entryId[0]);
 
   it("names no change this device wrote", async () => {
     const { server, laptop } = await saved();
@@ -412,12 +412,12 @@ describe("whose tombstone it is", () => {
     const both = (await sync(edit(laptop, e2, bank), server, contextFor(anna))).device;
     await sync(purge(phone, e1), server, contextFor(jonas));
     const done = await sync(purge(purge(both, e1), e2), server, contextFor(anna));
-    expect(settledOf(done)).toEqual([[0xe1, false]]);
+    expect(settledOf(done)).toEqual([0xe1]);
     expect(done.device.queue).toEqual([]);
     expect(knownOf(done.device, e2)?.gone).toBe(true);
   });
 
-  it("says that it had sent its own when the server stored it and answered with a conflict", async () => {
+  it("names its own deletion too when the server stored it and answered with a conflict", async () => {
     const { server, laptop } = await saved();
     const answersConflict = {
       pull: server.pull,
@@ -427,7 +427,7 @@ describe("whose tombstone it is", () => {
       },
     };
     const done = await sync(purge(laptop, e1), answersConflict, contextFor(anna));
-    expect(settledOf(done)).toEqual([[0xe1, true]]);
+    expect(settledOf(done)).toEqual([0xe1]);
     expect(knownOf(done.device)).toMatchObject({ version: 2, gone: true });
   });
 });

@@ -1,10 +1,11 @@
 import { encodeBytes, isTombstone } from "@kennwort/core";
+import { flush } from "solid-js";
 import { describe, expect, it } from "vitest";
 import { login, twoVaults } from "./entry-store-move.test-kit.ts";
 
 // An entry that another device, or someone else, moves away or deletes for good while this device
-// moves it: it must not end up in two places, or live on in the target, without a word. A tombstone
-// that may be this device's own never counts as someone else's: the copy may be the only one left.
+// moves it: it must not end up in two places, or live on in the target, without a word. The copy in
+// the target always stays: nothing tells for sure whose tombstone it is, and the copy may be the last.
 
 type Two = Awaited<ReturnType<typeof twoVaults>>;
 const serverOf = (w: Two, vault: string) => {
@@ -35,79 +36,78 @@ const ready = async () => {
   const found = async (vault: string) => w.inVault(await w.open(), vault);
   return { ...w, other, moved, found };
 };
-const none = { moved: [], notMoved: [], notDeleted: [], gone: [], goneKept: [] };
+/** The server stores this device's tombstone, and the answer gets lost */
+const loseAnswer = async (w: Awaited<ReturnType<typeof ready>>) => {
+  const source = serverOf(w, w.buero);
+  const push = source.push;
+  source.push = (record) => {
+    push(record);
+    throw new TypeError("Failed to fetch");
+  };
+  expect(await w.moved([w.bank])).toMatchObject({ notDeleted: [w.bank], gone: [] });
+  source.push = push;
+  flush();
+};
 
 describe("an entry another device moved or deleted before", () => {
-  it("is in the target once when both moved it, and the second hears it", async () => {
+  it("is named when both moved it: each has its copy", async () => {
     const w = await ready();
     await w.other.moveEntries(w.buero, [w.bank], w.books);
-    expect(await w.moved([w.bank])).toEqual({ ...none, gone: [w.bank] });
-    expect(await w.found(w.books)).toEqual(["Sparkasse"]);
-    expect(w.inVault(w.store, w.books)).toEqual(["Sparkasse"]);
+    expect(await w.moved([w.bank])).toMatchObject({
+      moved: [{ from: w.bank }],
+      notDeleted: [],
+      gone: [w.bank],
+    });
+    expect(await w.found(w.books)).toEqual(["Sparkasse", "Sparkasse"]);
     expect(await w.found(w.buero)).toEqual(["Großhandel Portal", "Telekom"]);
   });
 
-  it("does not live on in the target after someone deleted it for good", async () => {
+  it("is named by the second and the third of three devices", async () => {
     const w = await ready();
-    await w.other.purgeEntry(w.buero, w.bank);
-    expect(await w.moved([w.bank])).toEqual({ ...none, gone: [w.bank] });
-    expect(await w.found(w.books)).toEqual([]);
+    const third = await w.open();
+    await w.other.moveEntries(w.buero, [w.bank], w.books);
+    expect(await w.moved([w.bank])).toMatchObject({ gone: [w.bank] });
+    expect(await third.moveEntries(w.buero, [w.bank], w.books)).toMatchObject({
+      value: { gone: [w.bank] },
+    });
+    expect(await w.found(w.books)).toHaveLength(3);
   });
 
-  it("ends the same when this device hears of the deletion before it deletes", async () => {
+  it("does not live on unnamed after someone deleted it for good", async () => {
+    const w = await ready();
+    await w.other.purgeEntry(w.buero, w.bank);
+    expect(await w.moved([w.bank])).toMatchObject({ notDeleted: [], gone: [w.bank] });
+  });
+
+  it("is named when this device hears of the deletion before it deletes, or right as it does", async () => {
     const w = await ready();
     beforePush(w, w.books, async () => {
       await w.other.purgeEntry(w.buero, w.bank);
       await w.store.pullVault(w.buero);
     });
-    expect(await w.moved([w.bank])).toEqual({ ...none, gone: [w.bank] });
-    expect(await w.found(w.books)).toEqual([]);
+    expect(await w.moved([w.bank])).toMatchObject({ notDeleted: [], gone: [w.bank] });
+    beforePush(w, w.buero, () => w.other.purgeEntry(w.buero, w.telekom));
+    expect(await w.moved([w.telekom])).toMatchObject({ notDeleted: [], gone: [w.telekom] });
   });
 
-  it("takes back only that one of several", async () => {
+  it("is the only one named of several", async () => {
     const w = await ready();
     await w.other.purgeEntry(w.buero, w.telekom);
     const done = await w.moved([w.bank, w.telekom, w.key]);
-    expect(done.moved.map((one) => one.from)).toEqual([w.bank, w.key]);
-    expect(done).toMatchObject({ notMoved: [], notDeleted: [], gone: [w.telekom], goneKept: [] });
-    expect(await w.found(w.books)).toEqual(["Großhandel Portal", "Sparkasse"]);
+    expect(done.moved.map((one) => one.from)).toEqual([w.bank, w.telekom, w.key]);
+    expect(done).toMatchObject({ notMoved: [], notDeleted: [], gone: [w.telekom] });
     expect(await w.found(w.buero)).toEqual([]);
   });
-});
 
-describe("a copy that cannot be taken back", () => {
-  it("is named when the target does not answer, and nothing deletes it later", async () => {
+  it("attack: keeps a change that waited on this device alone", async () => {
     const w = await ready();
-    await w.other.purgeEntry(w.buero, w.bank);
-    const source = serverOf(w, w.buero);
-    const pull = source.pull;
-    source.pull = () => {
-      source.pull = pull;
-      w.down.add(w.books);
-      return pull();
-    };
-    const done = await w.moved([w.bank]);
-    expect(done).toMatchObject({ moved: [{ from: w.bank }], gone: [], goneKept: [w.bank] });
+    w.down.add(w.buero);
+    const changed = login("Sparkasse neu");
+    expect((await w.store.save(w.buero, changed, w.bank)).ok).toBe(false);
     w.down.clear();
-    expect((await w.store.save(w.books, login("Lexware"))).ok).toBe(true);
-    expect(await w.found(w.books)).toEqual(["Lexware", "Sparkasse"]);
-  });
-
-  it("stays when someone wrote to it meanwhile", async () => {
-    const w = await ready();
-    await w.other.purgeEntry(w.buero, w.bank);
-    const source = serverOf(w, w.buero);
-    const pull = source.pull;
-    source.pull = (async () => {
-      source.pull = pull;
-      const colleague = await w.open();
-      const copy = colleague.entries().find((e) => e.vaultIdText === w.books);
-      if (!copy) throw new Error("no copy");
-      await colleague.save(w.books, { ...copy.content, title: "Sparkasse neu" }, copy.idText);
-      return pull();
-    }) as unknown as typeof pull;
-    expect(await w.moved([w.bank])).toMatchObject({ gone: [], goneKept: [w.bank] });
-    expect(await w.found(w.books)).toEqual(["Sparkasse neu"]);
+    await w.other.moveEntries(w.buero, [w.bank], w.books);
+    expect(await w.moved([w.bank])).toMatchObject({ gone: [w.bank] });
+    expect(await w.found(w.books)).toEqual(["Sparkasse", "Sparkasse neu"]);
   });
 });
 
@@ -120,13 +120,13 @@ describe("a tombstone that may be this device's own", () => {
       push(record);
       throw new TypeError("Failed to fetch");
     };
-    expect(await w.moved([w.bank])).toMatchObject({ notDeleted: [w.bank], gone: [], goneKept: [] });
+    expect(await w.moved([w.bank])).toMatchObject({ notDeleted: [w.bank], gone: [] });
     source.push = push;
     expect(source.pull().filter(isTombstone).length).toBe(1);
     expect(await w.found(w.books)).toEqual(["Sparkasse"]);
-    // Nor when the person tries again: the first copy is there, whatever becomes of the second
-    await w.moved([w.bank]);
-    expect(await w.found(w.books)).toEqual(["Sparkasse"]);
+    // Tried again it is there twice, and named: nothing tells this tombstone from someone else's
+    expect(await w.moved([w.bank])).toMatchObject({ gone: [w.bank] });
+    expect(await w.found(w.books)).toEqual(["Sparkasse", "Sparkasse"]);
   });
 
   it("attack: a conflict in answer to it, though it was stored, does not delete the only copy", async () => {
@@ -138,14 +138,32 @@ describe("a tombstone that may be this device's own", () => {
       return { ok: false, current: undefined };
     };
     const done = await w.moved([w.bank]);
-    expect(done).toMatchObject({ moved: [{ from: w.bank }], gone: [], goneKept: [w.bank] });
+    expect(done).toMatchObject({ moved: [{ from: w.bank }], notDeleted: [], gone: [w.bank] });
     expect(await w.found(w.books)).toEqual(["Sparkasse"]);
   });
 
-  it("names the copy when someone else's came right before it: which one it is stays open", async () => {
+  it("attack: tried again after the first copy was deleted, the second stays", async () => {
     const w = await ready();
-    beforePush(w, w.buero, () => w.other.purgeEntry(w.buero, w.bank));
-    expect(await w.moved([w.bank])).toMatchObject({ gone: [], goneKept: [w.bank] });
+    await loseAnswer(w);
+    const copy = w.store.entries().find((e) => e.vaultIdText === w.books)?.idText ?? "";
+    expect((await w.store.trashEntry(w.books, copy)).ok).toBe(true);
+    expect((await w.store.purgeEntry(w.books, copy)).ok).toBe(true);
+    // The old vault still shows it on this device
+    expect(w.inVault(w.store, w.buero)).toContain("Sparkasse");
+    expect(await w.moved([w.bank])).toMatchObject({ gone: [w.bank] });
+    expect(await w.found(w.books)).toEqual(["Sparkasse"]);
+  });
+
+  it("attack: tried again in another tab, which knows nothing of the lost answer, it stays", async () => {
+    const w = await ready();
+    await loseAnswer(w);
+    await w.other.pullVault(w.books);
+    flush();
+    const copy = w.other.entries().find((e) => e.vaultIdText === w.books)?.idText ?? "";
+    expect((await w.other.purgeEntry(w.books, copy)).ok).toBe(true);
+    expect(await w.other.moveEntries(w.buero, [w.bank], w.books)).toMatchObject({
+      value: { gone: [w.bank] },
+    });
     expect(await w.found(w.books)).toEqual(["Sparkasse"]);
   });
 });
@@ -156,7 +174,7 @@ describe("an entry someone took out of the trash while it moved from there", () 
     await w.store.trashEntry(w.buero, w.bank);
     await w.other.pullVault(w.buero);
     await w.other.restoreEntry(w.buero, w.bank);
-    expect(await w.moved([w.bank])).toMatchObject({ notDeleted: [w.bank], gone: [], goneKept: [] });
+    expect(await w.moved([w.bank])).toMatchObject({ notDeleted: [w.bank], gone: [] });
     expect(await w.found(w.buero)).toContain("Sparkasse");
     expect(await w.found(w.books)).toEqual(["Sparkasse"]);
     expect(encodeBytes(serverOf(w, w.books).pull()[0]?.entryId as Uint8Array)).not.toBe(w.bank);

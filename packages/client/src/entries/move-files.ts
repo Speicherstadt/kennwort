@@ -27,8 +27,7 @@ import type { SaveError, SyncEntries, VaultState } from "./entry-store.ts";
 /**
  * unreachable: no answer, also when the app locked. no-room: the company's storage for files, or
  * the uploads at one time. unreadable: a file that is gone, damaged or changed. changed: someone
- * else wrote the entry meanwhile. gone: someone else, or another device, moved it or deleted it for
- * good meanwhile. target-changed: someone changed, restored or deleted what had
+ * else wrote the entry meanwhile. gone: the old entry ended, and the target did not take it whole. target-changed: someone changed, restored or deleted what had
  * arrived in the target. stopped: the person ended it
  */
 export type FileMoveError =
@@ -77,13 +76,19 @@ type Deps = {
   update: (vaultIdText: string, change: (state: VaultState) => VaultState) => void;
   pullNow: (state: VaultState) => Promise<Pulled | undefined>;
   /** Ends the old entry if it is still the one that was moved; changed: it certainly is not */
-  end: (entry: MovingEntry) => Promise<"ended" | "changed" | "gone" | "open" | "unsure">;
+  end: (entry: MovingEntry) => Promise<"ended" | "changed" | "gone" | "open">;
 };
 /**
- * open: whole in the target, and the old vault did not say that it deleted the entry. unsure: it is
- * deleted there, by this device or by someone else
+ * open: whole in the target, and the old vault did not say that it deleted the entry. gone: in
+ * the target, and the old entry had ended already; gone-files: without all of its files, which went
+ * with it
  */
-export type Arrival = "ended" | "open" | "unsure" | { error: FileMoveError; copy?: LeftCopy };
+export type Arrival =
+  | "ended"
+  | "open"
+  | "gone"
+  | "gone-files"
+  | { error: FileMoveError; copy?: LeftCopy };
 
 const knownOf = (state: VaultState | undefined, entryId: Uint8Array) =>
   state?.device.known.get(idKey(entryId));
@@ -182,14 +187,17 @@ const targetEntry = (deps: Deps, vault: string, to: Uint8Array) => {
     if (answer.refused.some((one) => idKey(one.entryId) === idKey(to))) return "not-saved";
     return holds(content) ? undefined : "target-changed";
   };
-  /** Deletes what arrived, unless someone else had a hand in it; gives what may be left */
-  const clear = async (): Promise<LeftCopy | undefined> => {
+  /**
+   * Deletes what arrived, unless someone else had a hand in it, or `keep` says that it may be all
+   * that is left of the entry; gives what may be there
+   */
+  const clear = async (keep: boolean): Promise<LeftCopy | undefined> => {
     const last = sent.at(-1);
     if (!last) return undefined;
     const answer = await pulled();
     const found = known();
     if (answer && (!found || found.gone)) return undefined;
-    if (answer && found && sent.some((one) => same(one, found.content))) {
+    if (!keep && answer && found && sent.some((one) => same(one, found.content))) {
       await sync((device) => purgeVersion(device, to, found.version));
       if (known()?.gone) return undefined;
     }
@@ -235,17 +243,27 @@ export const moveWithFiles = async (
     }
     return undefined;
   };
+  const isGone = () => knownOf(deps.current(fromIdText), entryId)?.gone === true;
   const arrive = async (): Promise<FileMoveError | undefined> => {
-    const failed = (await carryAll()) ?? (await checkSource(deps, fromIdText, entry));
-    if (failed) return failed;
+    const broke = await carryAll();
+    if (broke === "stopped") return broke;
+    const source = await checkSource(deps, fromIdText, entry);
+    // Whoever ended the old entry, its files went with it, and what this device knows of it may be
+    // all that is left: it arrives with the files it has
+    if (source !== "gone" && (broke ?? source)) return broke ?? source;
     if (files.signal.aborted) return "stopped";
     const whole = arrivingWith(content, carried);
     return (await write(whole)) ?? (await arriving.check(whole));
   };
   const failed = await arrive();
   const ended = failed ? undefined : await deps.end(entry);
-  if (ended && ended !== "changed" && ended !== "gone") return ended;
+  const all = carried.size === content.fields.filter(isAttachment).length;
+  const gone = all ? "gone" : "gone-files";
+  if (ended === "gone") return gone;
+  if (ended && ended !== "changed") return ended;
   await files.drop(target, open).catch(() => {});
-  const copy = await arriving.clear();
-  return { error: failed ?? ended ?? "changed", ...(copy && { copy }) };
+  const last = isGone();
+  const copy = await arriving.clear(last);
+  if (last && copy?.in === "vault") return gone;
+  return { error: last ? "gone" : (failed ?? "changed"), ...(copy && { copy }) };
 };

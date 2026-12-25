@@ -43,7 +43,7 @@ export const moveAll = async (
   watch?: MoveWatch,
 ): Promise<MoveOutcome> => {
   const elsewhere = entries.filter((entry) => entry.vault !== to);
-  const all: MoveOutcome = { moved: [], notMoved: [], notDeleted: [], gone: [], goneKept: [] };
+  const all: MoveOutcome = { moved: [], notMoved: [], notDeleted: [], gone: [] };
   for (const [from, inVault] of Map.groupBy(elsewhere, (entry) => entry.vault)) {
     const ids = inVault.map((entry) => entry.id);
     if (watch?.signal.aborted) {
@@ -61,7 +61,8 @@ export const moveAll = async (
     all.notDeleted.push(...done.value.notDeleted);
     if (done.value.filesLeft) all.filesLeft = [...(all.filesLeft ?? []), ...done.value.filesLeft];
     all.gone.push(...done.value.gone);
-    all.goneKept.push(...done.value.goneKept);
+    const { withoutFiles } = done.value;
+    if (withoutFiles) all.withoutFiles = [...(all.withoutFiles ?? []), ...withoutFiles];
   }
   return all;
 };
@@ -79,8 +80,8 @@ const FILES_LEFT: Partial<Record<FileMoveError, (titles: { titles: string }) => 
   "no-room": m.move_files_no_room,
   unreadable: m.move_files_unreadable,
   changed: m.move_files_changed,
+  gone: m.move_files_ended,
   "target-changed": m.move_files_target_changed,
-  gone: m.move_gone,
 };
 /** A sentence for each such reason with the entries it kept, and the entries it explains */
 const filesReport = (entries: readonly ShownEntry[], { filesLeft = [] }: MoveOutcome) => {
@@ -131,8 +132,8 @@ const MoveReport = (props: {
         <Show when={props.outcome.gone.length > 0}>
           <p>{m.move_gone({ titles: titlesOf(props.entries, props.outcome.gone) })}</p>
         </Show>
-        <Show when={props.outcome.goneKept.length > 0}>
-          <p>{m.move_gone_kept({ titles: titlesOf(props.entries, props.outcome.goneKept) })}</p>
+        <Show when={props.outcome.withoutFiles}>
+          {(ids) => <p>{m.move_files_gone({ titles: titlesOf(props.entries, ids()) })}</p>}
         </Show>
         <For each={[...files().texts, ...copiesReport(props.entries, props.outcome, props.vault)]}>
           {(text) => <p>{text}</p>}
@@ -244,13 +245,13 @@ export const MoveDialog = (props: {
     setBusy(false);
     setFile(undefined);
     // Ended by the person before anything moved: there is nothing to tell
-    const { moved, notMoved, notDeleted, gone, goneKept } = done;
+    const { moved, notMoved, notDeleted, gone } = done;
     const copies = done.filesLeft?.some((one) => one.copy);
-    if (moved.length + gone.length === 0 && stop.signal.aborted && !copies)
+    if (moved.length === 0 && stop.signal.aborted && !copies)
       return screen.open ? props.onClose() : undefined;
-    const told = copies || gone.length + filesReport(props.entries, done).ids.length > 0;
+    const told = copies || filesReport(props.entries, done).ids.length > 0;
     if (moved.length === 0 && !told) return setError(done.error ?? "not-saved");
-    const whole = notMoved.length + notDeleted.length + gone.length + goneKept.length === 0;
+    const whole = notMoved.length + notDeleted.length + gone.length === 0;
     if (!whole) return setPartly({ to, value: done, vault });
     props.onClose({ to, value: done });
   };

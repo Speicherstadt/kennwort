@@ -168,11 +168,6 @@ export const rekey = (device: Device, entryId: Uint8Array): Device => {
 };
 
 /**
- * A change that ended without a version of this device: the entry was gone or had moved on. tried:
- * only after a push the server did not confirm, so a tombstone found then may be this device's own
- */
-export type Settled = { entryId: Uint8Array; tried: boolean };
-/**
  * Takes every record newer than what the device knows, if it passes the checks of P-09. blocked
  * says why nothing was pushed: the key in hand is not the current epoch's, or someone left and
  * the rotation is still due, so whoever left holds the current key (P-11, E-26)
@@ -183,7 +178,11 @@ export type Pulled = {
   blocked?: "stale-key" | "rotation-due";
   /** A limit of the server kept a change queued (#181): the first one it named */
   limit?: PushRefusal;
-  settled?: readonly Settled[];
+  /**
+   * Entries whose change ended without a version the server confirmed to this device: a tombstone
+   * found there may be anyone's, this device's own too if an earlier answer was lost
+   */
+  settled?: readonly Uint8Array[];
 };
 
 /** The key a record of this epoch was sealed under, if the device holds it; else the current one */
@@ -349,8 +348,7 @@ const pushChange = async (
   let state = start;
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     const current = state.device.known.get(idKey(op.entryId));
-    if (isSettled(op, current))
-      return { state, done: true, settled: { entryId: op.entryId, tried: attempt > 0 } };
+    if (isSettled(op, current)) return { state, done: true, settled: true };
     const version = Math.max(current?.version ?? 0, refusedAbove(state.refused, op.entryId)) + 1;
     const next = nextVersion(op, ctx, current, version);
     const pushed = await pushNaming(server, next.record, next.known.content, current?.content);
@@ -380,13 +378,13 @@ export const sync = async (
   const seen = [state.refused];
   const left: Pending[] = [];
   const limits: PushRefusal[] = [];
-  const settled: Settled[] = [];
+  const settled: Uint8Array[] = [];
   for (const op of state.device.queue) {
     const result = await pushChange(state, op, server, ctx, seen);
     state = result.state;
     if (!result.done) left.push(op);
     if (result.limit) limits.push(result.limit);
-    if (result.settled) settled.push(result.settled);
+    if (result.settled) settled.push(op.entryId);
   }
   const [limit] = limits;
   return {

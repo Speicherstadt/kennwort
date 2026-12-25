@@ -28,19 +28,18 @@ type FilesLeft = { id: string; error: FileMoveError; copy?: LeftCopy };
 /**
  * moved: in the target now, from the old ID to the new. notMoved: not taken by the target, still
  * only where it was. notDeleted: moved, but the old vault did not take the tombstone, so the entry
- * is in both; nothing waits on the device to delete it later, the person was told. gone: someone else,
- * or another device, moved it or deleted it for good meanwhile, so it was not moved and the copy is
- * taken back from the target. goneKept: moved, and the old entry is gone, but the copy could not be
- * taken back, or the tombstone may be this device's own, and then the copy is the only one left.
- * filesLeft: why an entry of notMoved could not take its files along, and what of it may still lie in
- * the target
+ * is in both; nothing waits on the device to delete it later, the person was told. gone: moved,
+ * and the old entry was gone already: moved or deleted for good by someone else, on another device,
+ * or by this one when an earlier answer was lost. The copy stays, it may be the only one left.
+ * withoutFiles: those of gone whose files could not all be taken along any more. filesLeft: why an entry
+ * of notMoved could not take its files along, and what of it may still lie in the target
  */
 export type Moved = {
   moved: { from: string; to: string }[];
   notMoved: string[];
   notDeleted: string[];
   gone: string[];
-  goneKept: string[];
+  withoutFiles?: string[];
   filesLeft?: FilesLeft[];
 };
 type Synced = Extract<Awaited<ReturnType<SyncEntries>>, { ok: true }>["value"];
@@ -95,18 +94,17 @@ const leavingNow = (state: VaultState, entryId: Uint8Array): MovingEntry | undef
 const queuedFor = (state: VaultState | undefined, entryId: Uint8Array) =>
   state?.device.queue.find((op) => idKey(op.entryId) === idKey(entryId));
 
-/** How the entry in the old vault ended; foreign and unsure: under a tombstone found, not written */
-type Ending = "ended" | "kept" | "foreign" | "unsure";
-type Arrived = { entryId: Uint8Array; to: Uint8Array };
+/** How the entry in the old vault ended; gone: under a tombstone found there, not written now */
+type Ending = "ended" | "kept" | "gone";
 
 const isGone = (device: Device | undefined, entryId: Uint8Array) =>
   device?.known.get(idKey(entryId))?.gone === true;
 
 /**
  * Tombstones in the old vault, each for the very version that moved: what someone wrote to an entry
- * since stays there, and so does a change that waits here. Says how each ended. A tombstone found
- * there before this device sent its own is someone else's, or another device's. One found after a
- * push the server did not confirm may be its own: the copy in the target may then be all that is left.
+ * since stays there, and so does a change that waits here. Says how each ended. Whose tombstone one
+ * is that was there already cannot be told for sure: this account's devices sign alike, a rotation
+ * signs anew, and an answer lost before a restart is forgotten. So the copy is never taken back.
  */
 const endOld = async (deps: StoreAccess, fromIdText: string, moved: readonly MovingEntry[]) => {
   const already = deps.current(fromIdText);
@@ -121,60 +119,14 @@ const endOld = async (deps: StoreAccess, fromIdText: string, moved: readonly Mov
   );
   const unsaved = new Set((removed.ok ? removed.value.unsaved : ids).map(idKey));
   const sent = new Set(ids.map(idKey));
-  const settled = new Map(
-    (removed.ok ? removed.value.settled : []).map((one) => [idKey(one.entryId), one]),
-  );
+  const settled = new Set((removed.ok ? removed.value.settled : []).map(idKey));
   return (entryId: Uint8Array): Ending => {
     const key = idKey(entryId);
-    if (isGone(already?.device, entryId)) return "foreign";
+    if (isGone(already?.device, entryId)) return "gone";
     if (!removed.ok || unsaved.has(key) || !sent.has(key)) return "kept";
-    const found = settled.get(key);
-    if (!found) return "ended";
+    if (!settled.has(key)) return "ended";
     // Settled and not gone: someone wrote to it meanwhile, so it stays
-    if (!isGone(removed.value.device, entryId)) return "kept";
-    return found.tried ? "unsure" : "foreign";
-  };
-};
-
-/**
- * Deletes the copies this device just wrote to the target, each only while nobody else wrote to it.
- * Gives those that may still be there.
- */
-const takeBack = async (
-  deps: StoreAccess,
-  toIdText: string,
-  copies: readonly Arrived[],
-  versionOf: (to: Uint8Array) => number,
-) => {
-  if (copies.length === 0) return [];
-  const ids = copies.map((copy) => copy.to);
-  const synced = await writeNow(deps, toIdText, ids, (device) =>
-    ids.reduce((d, id) => purgeVersion(d, id, versionOf(id)), device),
-  );
-  return copies.filter((copy) => !synced.ok || !isGone(synced.value.device, copy.to));
-};
-
-/** Ends the entries that arrived in their old vault; what was gone there leaves the target again */
-const endArrived = async (
-  deps: StoreAccess,
-  fromIdText: string,
-  toIdText: string,
-  arrived: readonly MovingEntry[],
-  versionOf: (to: Uint8Array) => number,
-): Promise<Omit<Moved, "notMoved">> => {
-  const ending = await endOld(deps, fromIdText, arrived);
-  const by = Object.groupBy(arrived, (one) => ending(one.entryId));
-  const { kept = [], foreign = [], unsure = [] } = by;
-  const left = await takeBack(deps, toIdText, foreign, versionOf);
-  const gone = foreign.filter((one) => !left.includes(one));
-  const olds = (all: readonly Arrived[]) => all.map((one) => encodeBytes(one.entryId));
-  return {
-    moved: arrived
-      .filter((one) => !gone.includes(one))
-      .map((one) => ({ from: encodeBytes(one.entryId), to: encodeBytes(one.to) })),
-    notDeleted: olds(kept),
-    gone: olds(gone),
-    goneKept: olds([...unsure, ...left]),
+    return isGone(removed.value.device, entryId) ? "gone" : "kept";
   };
 };
 
@@ -184,21 +136,17 @@ const moveHolding = async (
   files: FileCarrier | undefined,
   fromIdText: string,
   toIdText: string,
-  entryIds: readonly Uint8Array[],
+  holding: readonly MovingEntry[],
 ) => {
-  const now = (entryId: Uint8Array) => deps.current(fromIdText)?.device.known.get(idKey(entryId));
   const end = async (entry: MovingEntry) => {
     const ending = (await endOld(deps, fromIdText, [entry]))(entry.entryId);
-    if (ending === "foreign") return "gone";
     if (ending !== "kept") return ending;
-    const known = now(entry.entryId);
+    const known = deps.current(fromIdText)?.device.known.get(idKey(entry.entryId));
     if (!known || known.version === entry.version) return "open";
-    // A tombstone heard of after ours was sent may be ours. Any other checked version above the
-    // moved one: ours came too late and never will count
-    return known.gone ? "unsure" : "changed";
+    // Any checked version above the moved one but a tombstone: ours came too late, never to count
+    return known.gone ? "gone" : "changed";
   };
-  const arrive = async (entry: MovingEntry | undefined): Promise<Arrival> => {
-    if (!entry) return { error: "changed" };
+  const arrive = async (entry: MovingEntry): Promise<Arrival> => {
     // Without a way to take the files along the entry stays: its tombstone would delete them
     if (!files) return { error: "not-saved" };
     const loaded = await import("./move-files.ts").catch(() => undefined);
@@ -206,22 +154,25 @@ const moveHolding = async (
     return loaded.moveWithFiles({ ...deps, end }, files, fromIdText, toIdText, entry);
   };
   const moved: Moved["moved"] = [];
-  const [notDeleted, gone, goneKept]: [string[], string[], string[]] = [[], [], []];
+  const [notDeleted, gone, withoutFiles]: [string[], string[], string[]] = [[], [], []];
   const filesLeft: FilesLeft[] = [];
-  for (const entryId of entryIds) {
-    // As it is by now: the files of the entries before it may have taken minutes
+  for (const held of holding) {
+    // As it is by now: the files of the entries before it may have taken minutes. Gone by now: as it
+    // was, since this may be the only device that still knows it
     const from = deps.current(fromIdText);
-    const entry = from && leavingNow(from, entryId);
-    const arrival: Arrival = !entry && now(entryId)?.gone ? { error: "gone" } : await arrive(entry);
-    const id = encodeBytes(entryId);
-    if (typeof arrival !== "object") {
-      if (entry) moved.push({ from: id, to: encodeBytes(entry.to) });
-      if (arrival === "open") notDeleted.push(id);
-      if (arrival === "unsure") goneKept.push(id);
-    } else if (arrival.error === "gone" && !arrival.copy) gone.push(id);
-    else filesLeft.push({ id, ...arrival });
+    const entry = (from && leavingNow(from, held.entryId)) ?? held;
+    const arrival = await arrive(entry);
+    const id = encodeBytes(entry.entryId);
+    if (typeof arrival === "object") {
+      filesLeft.push({ id, ...arrival });
+      continue;
+    }
+    moved.push({ from: id, to: encodeBytes(entry.to) });
+    if (arrival === "open") notDeleted.push(id);
+    if (arrival === "gone" || arrival === "gone-files") gone.push(id);
+    if (arrival === "gone-files") withoutFiles.push(id);
   }
-  return { moved, notDeleted, gone, goneKept, filesLeft };
+  return { moved, notDeleted, gone, withoutFiles, filesLeft };
 };
 
 export const entryMove = (deps: StoreAccess) => ({
@@ -256,20 +207,23 @@ export const entryMove = (deps: StoreAccess) => ({
     if (!added.ok) return added;
     const left = new Set(notTaken.map(idKey));
     const arrived = moving.filter((m) => !left.has(idKey(m.to)));
-    // The version the target took: above it someone else wrote, and the copy is no longer only ours
-    const versionOf = (to: Uint8Array) => added.value.device.known.get(idKey(to))?.version ?? 0;
-    const ended = await endArrived(deps, fromIdText, toIdText, arrived, versionOf);
-    const held = holding.map((m) => m.entryId);
-    const { filesLeft, ...withFiles } = await moveHolding(deps, files, fromIdText, toIdText, held);
+    const ending = await endOld(deps, fromIdText, arrived);
+    const endedAs = (as: Ending) =>
+      arrived.filter((m) => ending(m.entryId) === as).map((m) => encodeBytes(m.entryId));
+    const held = await moveHolding(deps, files, fromIdText, toIdText, holding);
+    const { filesLeft, withoutFiles } = held;
     const notMoved = moving.filter((m) => left.has(idKey(m.to))).map((m) => encodeBytes(m.entryId));
     return {
       ok: true,
       value: {
-        moved: [...ended.moved, ...withFiles.moved],
+        moved: [
+          ...arrived.map((m) => ({ from: encodeBytes(m.entryId), to: encodeBytes(m.to) })),
+          ...held.moved,
+        ],
         notMoved: [...notMoved, ...filesLeft.map((one) => one.id)],
-        notDeleted: [...ended.notDeleted, ...withFiles.notDeleted],
-        gone: [...ended.gone, ...withFiles.gone],
-        goneKept: [...ended.goneKept, ...withFiles.goneKept],
+        notDeleted: [...endedAs("kept"), ...held.notDeleted],
+        gone: [...endedAs("gone"), ...held.gone],
+        ...(withoutFiles.length > 0 && { withoutFiles }),
         ...(filesLeft.length > 0 && { filesLeft }),
       },
     };
