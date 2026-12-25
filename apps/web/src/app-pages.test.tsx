@@ -73,7 +73,9 @@ describe("noAccessFor", () => {
     setLocale("de", { reload: false });
     window.history.replaceState(null, "", `/vaults/${KNOWN}`);
     nav = createNavigation(window);
-    const args = [{ nav }, { shown: () => ready }] as unknown as Parameters<typeof noAccessFor>;
+    const args = [{ nav }, { shown: () => ready }, () => false] as unknown as Parameters<
+      typeof noAccessFor
+    >;
     const root = document.createElement("div");
     document.body.append(root);
     dispose = render(() => <>{noAccessFor(...args)(KNOWN)}</>, root);
@@ -82,11 +84,20 @@ describe("noAccessFor", () => {
     expect(root.querySelector("a")?.getAttribute("href")).toBe("/vaults");
   });
 
+  it.each([KNOWN, UNKNOWN])("leaves an open editor alone, with what was typed: %s", (id) => {
+    const args = [{}, { shown: () => ready }, () => true] as unknown as Parameters<
+      typeof noAccessFor
+    >;
+    expect(noAccessFor(...args)(id)).toBeUndefined();
+  });
+
   it("offers no request for an address that names no vault: nobody could get it", () => {
     setLocale("de", { reload: false });
     const requestAccess = vi.fn();
     const props = { api: { requestAccess }, session: { opened: () => ({ token: "t" }) } };
-    const args = [props, { shown: () => ready }] as unknown as Parameters<typeof noAccessFor>;
+    const args = [props, { shown: () => ready }, () => false] as unknown as Parameters<
+      typeof noAccessFor
+    >;
     const root = document.createElement("div");
     document.body.append(root);
     dispose = render(() => <>{noAccessFor(...args)("kaputt")}</>, root);

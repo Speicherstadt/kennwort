@@ -1,12 +1,14 @@
-/** In place of a vault that was deleted or that this device cannot open (#274): never another vault */
+/** In place of a vault that was deleted, taken away or cannot be opened (#274): never another vault */
 import { cn, m } from "@kennwort/ui";
 import { Show } from "solid-js";
 import { Link } from "../frame/link.tsx";
 import type { Navigation } from "../navigation.ts";
 
+const WHY = { gone: m.vault_gone, revoked: m.vault_revoked, closed: m.vault_closed };
+
 export const VaultClosed = (props: {
   nav: Navigation;
-  why: "gone" | "closed";
+  why: keyof typeof WHY;
   /** The way to all vaults; not where they are listed already and the address is theirs */
   link: boolean;
   class?: string;
@@ -17,7 +19,7 @@ export const VaultClosed = (props: {
       props.class,
     )}
   >
-    <p>{props.why === "gone" ? m.vault_gone() : m.vault_closed()}</p>
+    <p>{WHY[props.why]()}</p>
     <Show when={props.link}>
       <Link
         nav={props.nav}

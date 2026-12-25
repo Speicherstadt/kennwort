@@ -9,7 +9,10 @@ import { createVaultPick } from "./vault-pane.tsx";
 const loaded = (vaults: string[], rest: Partial<Record<"refused" | "deleted", string[]>> = {}) =>
   ({
     vaults: vaults.map((idText) => ({ idText })),
-    refused: (rest.refused ?? []).map((idText) => ({ idText, error: "unreachable" })),
+    refused: (rest.refused ?? []).map((idText) => ({
+      idText,
+      error: idText === "late" ? "expired" : "unreachable",
+    })),
     deleted: (rest.deleted ?? []).map((idText) => ({ idText })),
   }) as unknown as Loaded;
 
@@ -50,6 +53,14 @@ describe("which vault the page shows", () => {
       undefined,
       "closed",
     ]);
+  });
+
+  it("says that access is gone when the vault is neither there nor deleted nor refused", () => {
+    const { at, setReady } = pickOf(loaded(["own", "a", "b"]));
+    setReady(loaded(["own", "b"]));
+    flush();
+    expect(at()).toEqual(["a", undefined, "revoked"]);
+    expect(pickOf(loaded(["own"], { refused: ["late"] }), "late").at()[2]).toBe("revoked");
   });
 
   it("stays with the vault it showed without an ID, also once that is gone", () => {

@@ -38,10 +38,13 @@ export const createVaultPick = (props: {
   const activeId = createMemo(() => shown().id);
   const active = () => vaultOf(activeId());
   /** Why the vault on screen is not there; undefined while it is, or while there is none at all */
-  const closed = (): "gone" | "closed" | undefined => {
+  const closed = (): "gone" | "revoked" | "closed" | undefined => {
     const id = activeId();
     if (id === undefined || active() || id === props.personalId) return undefined;
-    return props.ready.deleted.some((d) => d.idText === id) ? "gone" : "closed";
+    if (props.ready.deleted.some((d) => d.idText === id)) return "gone";
+    // Neither listed nor refused, or for a time that ran out: this account is no member any more
+    const refused = props.ready.refused.some((r) => r.idText === id && r.error !== "expired");
+    return refused ? "closed" : "revoked";
   };
   return { shared, personal, askedId, activeId, active, closed };
 };

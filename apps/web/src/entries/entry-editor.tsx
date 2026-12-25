@@ -22,18 +22,22 @@ import { type EntryInput, type InputField, withType } from "./entry-input.ts";
 import { TagsInput } from "./entry-tags.tsx";
 
 export type EditorVault = { idText: string; name: string };
-type Saved = { ok: true; value: string } | { ok: false; error: SaveError };
+/** `gone`: the entry changed here, or its vault, is not there any more */
+type EditorError = SaveError | "gone";
+type Saved = { ok: true; value: string } | { ok: false; error: EditorError };
 /** Set before a link leaves the page; returns its removal (Navigation.setGuard) */
 export type EditorGuard = (check: (proceed: () => void) => boolean) => () => void;
 
-const errorText = (error: SaveError) =>
-  error === "read-only"
-    ? m.entry_editor_read_only()
-    : error === "rotation-due"
-      ? m.entry_editor_rotation_due()
-      : error === "unreachable"
-        ? m.entry_editor_unreachable()
-        : (limitText(error) ?? m.entry_editor_failed());
+const errorText = (error: EditorError) =>
+  error === "gone"
+    ? m.entry_editor_gone()
+    : error === "read-only"
+      ? m.entry_editor_read_only()
+      : error === "rotation-due"
+        ? m.entry_editor_rotation_due()
+        : error === "unreachable"
+          ? m.entry_editor_unreachable()
+          : (limitText(error) ?? m.entry_editor_failed());
 
 const newOwnField = (): InputField => ({
   id: `c-${encodeBytes(randomBytes(9))}`,
@@ -110,7 +114,7 @@ const createSaving = (opts: {
   save: () => Promise<Saved>;
   onSaved: (id: string) => void;
 }) => {
-  const [failed, setFailed] = createSignal<SaveError>();
+  const [failed, setFailed] = createSignal<EditorError>();
   const [busy, setBusy] = createSignal(false);
   // Back online that try is history: its message must not come up now that the server answers
   createEffect(opts.offline, (offline) => {

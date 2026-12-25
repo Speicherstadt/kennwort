@@ -89,6 +89,9 @@ export const createEntries = (serverFor: ServerFor, session: Session, copy?: Ent
               vaults={what.kind === "new" ? writableVaults(props.vaults) : undefined}
               onSave={(input, vaultIdText) => {
                 const before = stored();
+                // Deleted or taken away while it was being changed: nothing to write to
+                if (what.kind === "change" && !before)
+                  return Promise.resolve({ ok: false, error: "gone" } as const);
                 const content = contentOf(input, before?.content, Math.floor(Date.now() / 1000));
                 const vault = vaultIdText ?? before?.vaultIdText ?? "";
                 // Now or not at all: the form keeps what was typed, nothing waits on the device

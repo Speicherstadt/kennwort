@@ -6,7 +6,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
 import { setUpCompany, test, unlock } from "./account.ts";
 import { addVaultMembers, annaJoins, createVault, openVaults, selectVault } from "./company.ts";
-import { goInApp, unique } from "./entries.ts";
+import { addEntry, goInApp, unique } from "./entries.ts";
 
 test.use({ locale: "de-DE" });
 
@@ -21,6 +21,45 @@ const toEntries = (page: Page) => page.getByRole("link", { name: /^\d+ Einträge
 const vaultHeading = (page: Page, name: string) => page.getByRole("heading", { level: 2, name });
 const listHeading = (page: Page, name: string) => page.getByRole("heading", { level: 1, name });
 const pathOf = (url: string) => new URL(url).pathname;
+
+/** Deletes a vault with „Weitere Aktionen“; `page` is a manager's */
+const deleteVault = async (page: Page, name: string) => {
+  await openVaults(page);
+  await selectVault(page, name);
+  await page.getByRole("button", { name: `Weitere Aktionen für ${name}` }).click();
+  await page.getByRole("menuitem", { name: "Tresor löschen …" }).click();
+  const dialog = page.getByRole("alertdialog");
+  await dialog.getByLabel(/Zur Bestätigung/).fill(name);
+  await dialog.getByRole("button", { name: "Endgültig löschen" }).click();
+  await expect(dialog).toBeHidden();
+};
+
+/** Renames a vault: whoever is in it loads their vaults anew */
+const renameVault = async (page: Page, from: string, to: string) => {
+  await openVaults(page);
+  await selectVault(page, from);
+  await page.getByRole("button", { name: `Weitere Aktionen für ${from}` }).click();
+  await page.getByRole("menuitem", { name: "Umbenennen" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Name", { exact: true }).fill(to);
+  await dialog.getByRole("button", { name: "Umbenennen" }).click();
+  await expect(dialog).toBeHidden();
+};
+
+/** Vaults of Jonas' that Anna manages too, and their paths */
+const sharedVaults = async (page: Page, names: string[]) => {
+  await openVaults(page);
+  const paths: string[] = [];
+  for (const name of names) {
+    paths.push(pathOf(await createVault(page, name)));
+    await selectVault(page, name);
+    await addVaultMembers(page, ["Anna"], "Verwalten");
+    await expect(page.getByRole("region", { name: "Verwalten", exact: true })).toContainText(
+      "Anna",
+    );
+  }
+  return paths;
+};
 
 const axe = async (page: Page) => {
   const { violations } = await new AxeBuilder({ page }).analyze();
@@ -275,5 +314,68 @@ test.describe("a vault's entries and its people", { tag: "@phone" }, () => {
     await selectVault(page, "Archiv");
     await expect(page).toHaveURL(/\/access$/);
     await expect(add).toBeEnabled();
+  });
+
+  test("an open editor stays with what was typed when its vault goes away", async ({
+    page,
+    browser,
+  }) => {
+    test.slow();
+    await setUpCompany(page);
+    const anna = await annaJoins(page, browser);
+    const [first = "", second = ""] = await sharedVaults(page, ["Archiv", "Büro"]);
+    const title = anna.getByLabel("Titel", { exact: true });
+    const save = anna.getByRole("button", { name: "Speichern", exact: true });
+    // A change: there is nothing left to write to, and saving says so
+    await goInApp(anna, second);
+    await addEntry(anna, { title: "DATEV", vault: "Büro" });
+    await anna.getByRole("button", { name: "Bearbeiten" }).click();
+    await title.fill("Getippt");
+    await deleteVault(page, "Büro");
+    await expect(async () => {
+      await save.click();
+      await expect(anna.getByText(/^Nicht gespeichert: Der Eintrag oder/)).toBeVisible({
+        timeout: 500,
+      });
+    }).toPass({ timeout: 15_000 });
+    await expect(title).toHaveValue("Getippt");
+    await anna.getByRole("button", { name: "Abbrechen", exact: true }).click();
+    await anna.getByRole("button", { name: "Verwerfen" }).click();
+    // A new entry at the vault's address; without the editor the page says what happened
+    await goInApp(anna, first);
+    await anna.getByRole("button", { name: "Neu", exact: true }).first().click();
+    await title.fill("Neu getippt");
+    await deleteVault(page, "Archiv");
+    await expect(anna.getByLabel("Tresor", { exact: true }).last()).not.toContainText("Archiv", {
+      timeout: 15_000,
+    });
+    await expect(title).toHaveValue("Neu getippt");
+    await anna.getByRole("button", { name: "Abbrechen", exact: true }).click();
+    await anna.getByRole("button", { name: "Verwerfen" }).click();
+    await expect(anna.getByRole("heading", { name: "Tresor gelöscht" })).toBeVisible();
+  });
+
+  test("a dialog of a vault that goes away does not come up again when it returns", async ({
+    page,
+    browser,
+  }) => {
+    test.slow();
+    await setUpCompany(page);
+    const anna = await annaJoins(page, browser);
+    const [first = ""] = await sharedVaults(page, ["Archiv", "Büro"]);
+    await goInApp(anna, `${first}/access`);
+    await anna.getByRole("button", { name: "Weitere Aktionen für Archiv" }).click();
+    await anna.getByRole("menuitem", { name: "Umbenennen" }).click();
+    await expect(anna.getByRole("dialog")).toBeVisible();
+    const log = `**/api/vaults/${first.split("/").pop()}/log`;
+    await anna.route(log, (route) => route.fulfill({ status: 500, body: "" }));
+    await renameVault(page, "Büro", "Büro 2");
+    await expect(anna.getByText("Dein Gerät kann diesen Tresor nicht öffnen")).toBeVisible({
+      timeout: 15_000,
+    });
+    await anna.unroute(log);
+    await renameVault(page, "Büro 2", "Büro 3");
+    await expect(vaultHeading(anna, "Archiv")).toBeVisible({ timeout: 15_000 });
+    await expect(anna.getByRole("dialog")).toHaveCount(0);
   });
 });

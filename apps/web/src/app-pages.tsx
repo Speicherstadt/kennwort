@@ -161,11 +161,17 @@ const foreignVault = (props: { api: VaultDeps; session: Session }, vaultId: stri
 
 /**
  * What shows instead of the entries for a vault link this account cannot open: a way to ask for
- * access (K-305), or that the vault was deleted (#274)
+ * access (K-305), or that the vault was deleted (#274). Not while the editor is open: what was typed
+ * there stays until the user saves it elsewhere or throws it away
  */
 export const noAccessFor =
-  (props: { nav: Navigation; api: VaultDeps; session: Session }, store: VaultStore) =>
+  (
+    props: { nav: Navigation; api: VaultDeps; session: Session },
+    store: VaultStore,
+    editing: () => boolean,
+  ) =>
   (vaultId: string) => {
+    if (editing()) return undefined;
     if (isForeign(store, vaultId)) return foreignVault(props, vaultId);
     const shown = store.shown();
     if (shown.state !== "ready" || !shown.deleted.some((d) => d.idText === vaultId))

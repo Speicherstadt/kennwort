@@ -198,10 +198,10 @@ const VaultsReady = (
   },
 ) => {
   const pick = createVaultPick(props);
-  // The back button leaves a vault too, also with a dialog open: what belongs to it must not go on
-  // to act on the next one
+  // The back button leaves a vault too, also with a dialog open, and a vault may go away under it:
+  // what belongs to it must not act on the next one, nor come up again when it returns
   createEffect(
-    () => `${pick.askedId() ?? ""} ${pick.activeId() ?? ""}`,
+    () => `${pick.askedId() ?? ""} ${pick.activeId() ?? ""} ${pick.active() !== undefined}`,
     () => {
       props.onClearJustAdded();
       props.onCloseDialogs();
