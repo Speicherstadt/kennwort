@@ -8,7 +8,7 @@
 import type { ShownEntry, ShownField } from "@kennwort/client/entries/entries.ts";
 import { folded } from "@kennwort/client/search.ts";
 import { isAttachment, totpCode } from "@kennwort/core";
-import { isId } from "./reference.ts";
+import { isId } from "./id.ts";
 
 /** What the search compares the query with: title, username and every address */
 const searched = (entry: ShownEntry) => [
@@ -46,19 +46,19 @@ export const findEntry = (entries: readonly ShownEntry[], ref: string): Found =>
 
 export type FoundVault =
   | { ok: true; value: string }
-  | { ok: false; error: "vault-not-found" }
+  | { ok: false; error: "vault-not-found" | "no-such-vault-id" }
   | { ok: false; error: "vault-ambiguous"; candidates: string[] };
 
 /**
  * The vault a reference of `run` means, by its ID or, unless the text is written like an ID
- * (reference.ts), by its whole name; two of the name are not picked from
+ * (id.ts), by its whole name; two of the name are not picked from
  */
 export const findVault = (
   names: ReadonlyMap<string, string | undefined>,
   ref: string,
 ): FoundVault => {
   if (names.has(ref)) return { ok: true, value: ref };
-  if (isId(ref)) return { ok: false, error: "vault-not-found" };
+  if (isId(ref)) return { ok: false, error: "no-such-vault-id" };
   const wanted = folded(ref.trim());
   const named = [...names].filter(([, name]) => name !== undefined && folded(name) === wanted);
   const [only, ...others] = named.map(([id]) => id);

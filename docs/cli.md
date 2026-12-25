@@ -125,7 +125,8 @@ nowhere or fits two vaults, entries or fields, nothing starts. If there is no re
 **Prefer IDs.** Whoever may edit an entry or manage a vault can rename it and give its name to another
 one; a reference by name then leads there. The overview before the question shows every
 reference with IDs, ready to copy. With `--yes`, use only IDs. A vault or entry part written like an ID
-(22 characters) counts only as an ID, never as a name: if you lose access or the entry is deleted, nothing starts.
+(22 characters) counts only as an ID, never as a name: if you lose access or the entry is deleted, nothing starts. The ID of an entry is in the output of `search`,
+that of a vault in its address in the web app (`/vaults/<ID>`).
 
 The names of the usual fields depend on the [language](#sprache): `Password` in English is `Passwort` in
 German. Their IDs (`password`, `username`, `totp`, …) are the same everywhere.

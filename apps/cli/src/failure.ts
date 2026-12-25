@@ -36,13 +36,14 @@ export type Failure =
     }
   | { code: PathCode; path: string }
   | { code: "not-found"; value: string }
+  | { code: "no-such-entry-id"; value: string }
   | {
       code: "ambiguous";
       value: string;
       candidates: ShownEntry[];
       vaultNames: ReadonlyMap<string, string | undefined>;
     }
-  | { code: "vault-not-found"; value: string }
+  | { code: "vault-not-found" | "no-such-vault-id"; value: string }
   | {
       code: "vault-ambiguous";
       value: string;
@@ -83,6 +84,8 @@ const EXIT_OF: Partial<Record<Failure["code"], number>> = {
   cancelled: EXIT.notConfirmed,
   "no-matches": EXIT.notFound,
   "not-found": EXIT.notFound,
+  "no-such-entry-id": EXIT.notFound,
+  "no-such-vault-id": EXIT.notFound,
   ambiguous: EXIT.notFound,
   "vault-not-found": EXIT.notFound,
   "vault-ambiguous": EXIT.notFound,
@@ -161,8 +164,12 @@ export const describeFailure = (failure: Failure): string[] => {
       return [USAGE[failure.usage.kind]({ value: plain(failure.usage.value) })];
     case "not-found":
       return [m.cli_error_not_found({ value: plain(failure.value) })];
+    case "no-such-entry-id":
+      return [m.cli_error_no_such_entry_id({ value: plain(failure.value) })];
     case "vault-not-found":
       return [m.cli_error_vault_not_found({ value: plain(failure.value) })];
+    case "no-such-vault-id":
+      return [m.cli_error_no_such_vault_id({ value: plain(failure.value) })];
     case "ambiguous":
       return [
         m.cli_error_ambiguous({ value: plain(failure.value) }),

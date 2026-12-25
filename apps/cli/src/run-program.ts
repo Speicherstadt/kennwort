@@ -13,9 +13,10 @@ import { runsCode } from "./code-variables.ts";
 import { readEnvFile, type Variables } from "./env-file.ts";
 import type { Failure } from "./failure.ts";
 import { findVault, pickOnly, readField } from "./find.ts";
+import { isId } from "./id.ts";
 import { runLines } from "./output.ts";
 import { type Environment, findProgram } from "./program.ts";
-import { isId, isReference, parseReference, type Reference } from "./reference.ts";
+import { isReference, parseReference, type Reference } from "./reference.ts";
 import {
   type CliDeps,
   confirmed,
@@ -90,10 +91,9 @@ const resolved = (reference: Reference, loaded: Loaded): Result<Omit<Granted, "v
         ? { code: vault.error, value: reference.vault, candidates: vault.candidates, vaultNames }
         : { code: vault.error, value: reference.vault },
     );
-  const byId = isId(reference.entry);
-  const inVault = entries.filter(
-    (entry) => entry.vault === vault.value && (!byId || entry.id === reference.entry),
-  );
+  const inVault = entries.filter((entry) => entry.vault === vault.value);
+  if (isId(reference.entry) && !inVault.some((entry) => entry.id === reference.entry))
+    return failed({ code: "no-such-entry-id", value: reference.entry });
   const entry = entryNamed(inVault, reference.entry, vaultNames);
   if (!entry.ok) return entry;
   const field = fieldOf(pickOnly(entry.value, reference.field), reference.field);

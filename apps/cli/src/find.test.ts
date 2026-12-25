@@ -110,7 +110,7 @@ describe("which vault a reference means", () => {
     const id = "q83vEjRWeJCrze8SNFZ4kA";
     expect(findVault(new Map([["v-mallory", id]]), id)).toEqual({
       ok: false,
-      error: "vault-not-found",
+      error: "no-such-vault-id",
     });
     expect(findVault(new Map([[id, "Büro"]]), id)).toEqual({ ok: true, value: id });
   });

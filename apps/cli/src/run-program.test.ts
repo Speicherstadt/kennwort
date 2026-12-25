@@ -188,8 +188,14 @@ describe("a name that is written like an ID", () => {
   const NAME = "Heizungsanlagenwartung";
 
   it.each([
-    [`kennwort://Büro/${NAME}/password`, "Einträge: mit kennwort search"],
-    [`kennwort://${NAME}/DATEV/password`, "Tresore: in der Adresse des Tresors in der Web-App"],
+    [
+      `kennwort://Büro/${NAME}/password`,
+      "kein Eintrag hat sie. Ist es ein Titel, nimm die ID des Eintrags: kennwort search",
+    ],
+    [
+      `kennwort://${NAME}/DATEV/password`,
+      "kein Tresor hat sie. Ist es ein Name, nimm die ID des Tresors",
+    ],
   ])("is explained when nothing has this ID: %s", async (reference, help) => {
     const ran = await running(["--yes", "--", "psql"], {
       env: { A: reference },
@@ -201,7 +207,7 @@ describe("a name that is written like an ID", () => {
     });
     expect(ran.code).toBe(4);
     expect(ran.started).toEqual([]);
-    expect(ran.err.slice(1)).toEqual([expect.stringContaining(`als ID gelesen: ${NAME}`)]);
+    expect(ran.err.slice(1)).toEqual([expect.stringContaining(`${NAME} wurde als ID gelesen`)]);
     expect(ran.err[1]).toContain(help);
   });
 });
