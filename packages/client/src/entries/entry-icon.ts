@@ -30,7 +30,7 @@ const entryIcon: Record<EntryType, IconNode> = {
 
 // One for all rows: making a segmenter costs far more than using it. The rules for characters
 // (UAX #29) do not depend on the language
-const segmenter = new Intl.Segmenter("und", { granularity: "grapheme" });
+const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
 const firstCharacter = (text: string) => segmenter.segment(text).containing(0)?.segment ?? "";
 
