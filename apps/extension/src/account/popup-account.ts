@@ -9,6 +9,7 @@
  * in (unlocked-store.ts), a ciphertext on the disk (disk-state.ts).
  */
 import type { Api } from "@kennwort/client/session/api.ts";
+import { closeAccount } from "@kennwort/client/session/closing.ts";
 import { type Opened, stateUpdater } from "@kennwort/client/session/open-account.ts";
 import { type ServerError, serverOrigin } from "@kennwort/client/session/server-url.ts";
 import { type SessionError, signInAndUnlock } from "@kennwort/client/session/unlock.ts";
@@ -109,22 +110,20 @@ export const createPopupAccount = (deps: PopupAccountDeps) => {
   const store = createUnlockedStore(deps, deps.alarms);
   const shown = createShown(deps.apiFor);
 
+  const schedule = deps.schedule ?? ((run, ms) => setTimeout(run, ms));
+  const cancel = deps.cancel ?? ((handle) => clearTimeout(handle as number));
+  /** The keys leave this page's memory; a save under way has a moment left (closing.ts) */
+  const close = () => {
+    closeAccount(shown.now.opened, { schedule, cancel, now });
+    shown.setOpened(undefined);
+  };
   /** Locks: the keys leave the session area and the memory; the device stays */
   const lock = async () => {
-    shown.now.opened?.accountKey.fill(0);
-    shown.setOpened(undefined);
+    close();
     shown.setPhase(shown.now.device ? "locked" : "connect");
     await Promise.all([store.clearKeys(), timer.stop()]);
   };
-  const timer = createLockTimer(
-    {
-      alarms: deps.alarms,
-      now,
-      schedule: deps.schedule ?? ((run, ms) => setTimeout(run, ms)),
-      cancel: deps.cancel ?? ((handle) => clearTimeout(handle as number)),
-    },
-    () => void lock(),
-  );
+  const timer = createLockTimer({ alarms: deps.alarms, now, schedule, cancel }, () => void lock());
   const open = (value: Opened) => {
     shown.setOpened(value);
     shown.setPhase("open");
@@ -177,6 +176,8 @@ export const createPopupAccount = (deps: PopupAccountDeps) => {
     /** The server's API of the connected device */
     api: () => shown.now.api,
     lock,
+    /** Locked, or another account opened, in another window: this page lets go of what it had */
+    close,
     /** Any use pushes the automatic lock back */
     touch: () => movesLock && shown.now.opened && timer.touch(),
     /** When the popup opens */

@@ -896,6 +896,11 @@ With the passphrase, the sign-in key and the unlock key come from one run of Arg
 both in memory until AK is open or the attempt has failed and then overwrites them. If the server names another salt
 or account with the ciphertexts than at the sign-in, the client derives them anew.
 
+Locking also overwrites the Ed25519 key that signs entries (`packages/client/src/session/closing.ts`). Only a save
+already under way keeps it, for two seconds at most: then, or as soon as the page is left, the client ends the save and
+its request and overwrites the key. No new save begins after locking, and one that began before never goes on
+under the keys of a later unlock. Signing rejects a key of all zeros.
+
 After locking, nothing more is sealed with AK. The steps that seal with AK or derive from it after waiting for the
 server or the authenticator (writing the account state,
 key block after a change of the root, setting up a passkey, deposit for
@@ -3867,6 +3872,9 @@ vault keys of all epochs come from `read:<path>` as they do online. This check w
 fetched vault is being checked for the screen any more, but not for a vault that has not answered,
 and runs in portions like the fetch itself; before writing, the client looks whether another tab
 has kept something meanwhile, and if so starts from that.
+
+**One account only**: Everything written into the copy, and every read served from it, belongs to the account
+for which it began. If another one has been opened since, in this tab or another, it is dropped.
 
 **Keys renewed** ([P-12](#p-12-recovery-kit)): The device that renews deletes the copy and
 creates `keys` and `state` anew under the new keys; what the old keys opened is

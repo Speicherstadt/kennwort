@@ -445,8 +445,9 @@ desktop at the bottom of the left bar (or Ctrl+L), on the phone with the lock at
 page. An owner sets the time for the whole company under
 **Team → Members → Company policies**, between one and sixty minutes; it applies
 on all devices of all members. The policy is signed with the company key, so the
-server cannot change it. When locking, Kennwort deletes the keys from memory;
-after unlocking you are back on the same page. Reloading the page locks too, because the
+server cannot change it. When locking, Kennwort deletes the keys from memory. A change you saved just
+before has two seconds left to reach the server; what takes longer is not saved.
+After unlocking you are back on the same page. Reloading the page locks too, because the
 keys are only in memory.
 
 ## Install as an app { #als-app-installieren }
