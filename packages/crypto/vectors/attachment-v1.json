@@ -1,0 +1,95 @@
+[
+  {
+    "name": "empty file, one empty chunk",
+    "vaultId": "000102030405060708090a0b0c0d0e0f",
+    "entryId": "202122232425262728292a2b2c2d2e2f",
+    "id": "404142434445464748494a4b4c4d4e4f",
+    "key": "606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f",
+    "size": 0,
+    "chunks": [
+      {
+        "nonce": "909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7",
+        "length": 41,
+        "hash": "23a03e39def3c96b377cdbb386ae1b4e69d53d8428f13b4f42f5933d1b064822",
+        "chunk": "01909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7bd13d3607d808b297bb1e99e575539ab"
+      }
+    ],
+    "digest": "978daf3c775676fe8f7b1e8697541a829ff6a72a2459394c9eaa967c81f66b53"
+  },
+  {
+    "name": "a short file",
+    "vaultId": "0102030405060708090a0b0c0d0e0f10",
+    "entryId": "2122232425262728292a2b2c2d2e2f30",
+    "id": "4142434445464748494a4b4c4d4e4f50",
+    "key": "6162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f80",
+    "size": 20,
+    "chunks": [
+      {
+        "nonce": "9192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8",
+        "length": 61,
+        "hash": "a07ca99a4b7e7ad2e2bb4890d072da3703acff585b08cf28854d177d4b783255",
+        "chunk": "019192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a83c2572eedd12e3446c1d86654abe755fe4f0db643b03226a958443445f75bdcabdc5ca35"
+      }
+    ],
+    "digest": "7028957056577653edf47605774ca7bb19ffcd0012fec3a4d919060244c90562"
+  },
+  {
+    "name": "exactly one full chunk, the last",
+    "vaultId": "02030405060708090a0b0c0d0e0f1011",
+    "entryId": "22232425262728292a2b2c2d2e2f3031",
+    "id": "42434445464748494a4b4c4d4e4f5051",
+    "key": "62636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f8081",
+    "size": 1048576,
+    "chunks": [
+      {
+        "nonce": "92939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9",
+        "length": 1048617,
+        "hash": "fafc45095fbcbdb121e1cd9a51d0072eb5360b622f12e21577e380e0e478b84b"
+      }
+    ],
+    "digest": "263b3a1200e7f494f1c76637a541da1d4507b2aacd3ce88d9ae6a4a674b3e8f8"
+  },
+  {
+    "name": "one byte more than a chunk",
+    "vaultId": "030405060708090a0b0c0d0e0f101112",
+    "entryId": "232425262728292a2b2c2d2e2f303132",
+    "id": "434445464748494a4b4c4d4e4f505152",
+    "key": "636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182",
+    "size": 1048577,
+    "chunks": [
+      {
+        "nonce": "939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aa",
+        "length": 1048617,
+        "hash": "6e621dcf445b8e65df8c834eff0a8c36440419cf7ed0528b2d116d36bd09b43d"
+      },
+      {
+        "nonce": "abacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2",
+        "length": 42,
+        "hash": "b717dc1eeb747bf25c05f5e60c436452e1fb0deae53f7530c2c84aa0b2f7804b",
+        "chunk": "01abacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2702b7f9d6df64777f29ff1cb3011896f2b"
+      }
+    ],
+    "digest": "295d6e2d50372246812e710ce07d4a2e65b746c3dc2f62e500fe9bd8b9021c53"
+  },
+  {
+    "name": "exactly two full chunks, no empty one after them",
+    "vaultId": "0405060708090a0b0c0d0e0f10111213",
+    "entryId": "2425262728292a2b2c2d2e2f30313233",
+    "id": "4445464748494a4b4c4d4e4f50515253",
+    "key": "6465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f80818283",
+    "size": 2097152,
+    "chunks": [
+      {
+        "nonce": "9495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaab",
+        "length": 1048617,
+        "hash": "1af6717453fd8b61433ef21f7d988de5fb3aaa6ba108a4a54e2fe385652a2468"
+      },
+      {
+        "nonce": "acadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3",
+        "length": 1048617,
+        "hash": "db29bc9178e53476448b90c55e90663a97a8d6862ad3b72f2ce981d697e04bc9"
+      }
+    ],
+    "digest": "3d30fd39d17df3dd235e64188d755dc27b9a42b998f1cd89a30aea056c94c401"
+  }
+]
