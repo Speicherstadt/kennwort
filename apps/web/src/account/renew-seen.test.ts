@@ -103,7 +103,13 @@ describe("what the renewal's own load of the members saw", () => {
     };
     const done = await renewAccount(api, r.c.session, undefined, PASSPHRASE, derive);
     expect(done.ok).toBe(true);
-    expect(r.c.session.opened()?.state.certificates[r.id]).toBe(NOW - 50);
+    const now = r.c.session.opened();
+    expect(now?.state.certificates[r.id]).toBe(NOW - 50);
+    // Sent with the new keys already: the account's other devices learn it even if this one is lost
+    const sent = r.uploads[0];
+    if (!now || !sent) throw new Error("nothing sent");
+    const state = openState(now.accountKey, now.accountId, sent.stateCounter, sent.state);
+    expect(state.ok && state.value.certificates[r.id]).toBe(NOW - 50);
     expect(await statusOf(r)).toBe("invalid");
   });
 
@@ -153,5 +159,33 @@ describe("what the renewal's own load of the members saw", () => {
     expect(done.ok).toBe(true);
     expect(r.c.session.opened()?.state.certificates[r.id]).toBe(NOW - 50);
     expect(await statusOf(r)).toBe("invalid");
+  });
+
+  // Switching leaves the home account open behind the other company's (lock.ts)
+  it("ATTACK: the same, with another company on screen when the new keys arrive", async () => {
+    const r = await setting();
+    const { session } = r.c;
+    const screen = { other: false };
+    const other = { ...r.c.opened, accountId: new Uint8Array(16), accountKey: new Uint8Array(32) };
+    const opened = () => (screen.other ? other : session.opened());
+    const switched = { ...session, opened } as typeof session;
+    const refusing = {
+      ...r.api,
+      members: async () => [r.rows[0] as Row, r.demoted],
+      writeState: async () => ({ ok: false as const, stale: false }),
+    };
+    const api = {
+      ...r.api,
+      rekey: async (...a: Parameters<typeof r.api.rekey>) => {
+        await loadMembers(refusing, session.opened() as never, session.updateState);
+        screen.other = true;
+        return r.api.rekey(...a);
+      },
+    };
+    const done = await renewAccount(api, switched, undefined, PASSPHRASE, derive);
+    expect(done.ok).toBe(true);
+    const home = session.companies.home();
+    expect(home?.accountKey).not.toEqual(r.c.opened.accountKey);
+    expect(home?.state.certificates[r.id]).toBe(NOW - 50);
   });
 });

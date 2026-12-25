@@ -92,10 +92,13 @@ const certifyOwn = async (api: MembersDeps, session: Session) => {
  * The renewed account with what another load of the members saw while the keys were on their way: if
  * the server refused that state, it is nowhere but in the open account the renewal began with (#247)
  */
-const withSeen = (next: Opened, from: Opened, now: Opened | undefined): Opened =>
-  now?.accountKey === from.accountKey
-    ? { ...next, state: mergedState(now.state, next.state) }
-    : next;
+const withSeen = (next: Opened, from: Opened, session: Session): Opened => {
+  // On screen, or behind another company switched to meanwhile
+  const now = [session.opened(), session.companies.home()].find(
+    (open) => open?.accountKey === from.accountKey,
+  );
+  return now ? { ...next, state: mergedState(now.state, next.state) } : next;
+};
 
 export const renewAccount = async (
   api: RenewDeps,
@@ -124,7 +127,7 @@ export const renewAccount = async (
     me: members.ok ? members.value.me : me,
   });
   if (!renewed.ok) return renewed;
-  const next = withSeen(renewed.value.opened, opened, session.opened());
+  const next = withSeen(renewed.value.opened, opened, session);
   const { secretKey, recoveryKey } = renewed.value;
   /** Locked or not on screen any more (P-03): the kit is shown to nobody */
   const locked = () => {
