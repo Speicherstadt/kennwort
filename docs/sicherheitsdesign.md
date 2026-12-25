@@ -2377,6 +2377,12 @@ other devices out; unlike there, here the old key does not vouch for the new bun
    replaces the offline copy ([P-22](#p-22-offline-kopie)) completely, deposits AK′ anew for
    company recovery (P-13), signs `account-rekey` with the new key into the audit log (P-20)
    and shows the new recovery kit with the comparison code of the new bundle (F-04).
+   If Kennwort locks or another account is opened before the server's answer
+   (`apps/web/src/session/renewed.ts`), no account opens by itself: the client overwrites AK′ and the new
+   signing key. An account unlocked again with the old keys meanwhile is locked. The server already has the new
+   keys, so the device still remembers the new Secret Key, even if it was signed out meanwhile, and writes the
+   offline copy anew unless the copy is another account's by then. The passphrase unlocks as before, and
+   the page then says that the new kit was not shown.
 4. **New certificate** (`certifyRenewed` in `packages/core/src/membership/members.ts`): the
    member list shows the account as “New keys” (status `renewed`: no certificate, but an
    earlier one of the pinned root key). An owner or admin compares the code with the
