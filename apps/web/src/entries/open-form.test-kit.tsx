@@ -27,7 +27,7 @@ export type Field = EntryContent["fields"][number];
 export const TOTP = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
 export const router: EntryContent = {
   type: "login",
-  title: "Router",
+  title: "Router", // i18n-ignore: test data
   tags: ["Büro"], // i18n-ignore: test data
   favorite: false,
   history: [],
