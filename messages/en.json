@@ -1080,6 +1080,7 @@
   "security_leak_save_failed": "The setting could not be saved. Are you online?",
   "security_leak_again": "Check again",
   "security_report_title": "Monthly report {month}",
+  "security_report_incomplete": "Not all vaults could be loaded. Their numbers are missing from this report.",
   "security_report_intro": "For owners and admins: how the passwords in the vaults you can open are doing. Counts only, no titles.",
   "security_report_vault": "Vault",
   "security_report_entries": "Entries",

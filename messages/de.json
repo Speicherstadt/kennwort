@@ -1080,6 +1080,7 @@
   "security_leak_save_failed": "Die Einstellung ließ sich nicht speichern. Bist du online?",
   "security_leak_again": "Erneut prüfen",
   "security_report_title": "Monatsbericht {month}",
+  "security_report_incomplete": "Nicht alle Tresore ließen sich laden. Ihre Zahlen fehlen in diesem Bericht.",
   "security_report_intro": "Für Inhaber und Admins: wie es um die Passwörter in den Tresoren steht, die du öffnen kannst. Nur Zahlen, keine Titel.",
   "security_report_vault": "Tresor",
   "security_report_entries": "Einträge",

@@ -334,6 +334,14 @@ describe("SecurityPage, loading", () => {
     expect(root.textContent).toContain("Monatsbericht");
   });
 
+  it("names no missing vault in the report when all answered", () => {
+    const report = setup({ report: "2026-11" }).root.querySelector(
+      '[aria-labelledby="security-report"]',
+    );
+    expect(report?.textContent).toContain("Monatsbericht");
+    expect(report?.textContent).not.toContain("fehlen in diesem Bericht");
+  });
+
   it("says why nothing loaded instead of nothing to do", () => {
     const { root } = setup({ unloaded: true, notice: "Nicht geladen." });
     expect(result(root)).toBe("Nicht geladen.");
@@ -341,8 +349,11 @@ describe("SecurityPage, loading", () => {
   });
 
   it("says beside the result, and instead of nothing to do, that a vault is missing", async () => {
-    const { root } = setup({ notice: "Ein Tresor fehlt." });
+    const { root } = setup({ notice: "Ein Tresor fehlt.", report: "2026-11" });
     expect(result(root)).toBe("3 Einträge · Ein Tresor fehlt.");
+    // The report is printed and passed on without the line above it
+    const report = root.querySelector('[aria-labelledby="security-report"]');
+    expect(report?.textContent).toContain("Ihre Zahlen fehlen in diesem Bericht.");
     dispose();
     const empty = setup({ entries: alone, notice: "Ein Tresor fehlt.", on: true }).root;
     await until(() => empty.textContent?.includes("Geprüft.") === true);

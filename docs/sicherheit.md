@@ -38,6 +38,7 @@ those; **All**, or another tap on the same number, brings back the whole list. T
 worked, the number for data breaches says “not checked” – not zero.
 
 If a vault could not be loaded, the page says so: what there is to change in it is missing from the list.
+Without a connection, a vault counts as loaded if this device has loaded it before.
 
 A tap on a row opens the entry. The page never shows a password.
 
@@ -99,7 +100,7 @@ Once a month, owners and admins see the **Monthly report** below the list: for e
 their device can open, how many entries it has and how many of them are weak, reused,
 in data breaches or to be changed after someone left. It contains only numbers and the names of the vaults, no
 titles: a title like “Termination Müller” sometimes says more than should be on a screen that
-someone else is looking at. **Mark as read** hides it until the next month, on all your devices.
+someone else is looking at. If a vault could not be loaded, the report itself says that its numbers are missing. **Mark as read** hides it until the next month, on all your devices.
 
 Your device works out the report when you open the page. As a message in the app, by push
 or by email, it will come with the notifications in a later version.

@@ -145,6 +145,7 @@ export const SecurityPage = (props: { deps: SecurityDeps }) => {
                 leakedOf(props.deps.leaks.state()),
                 props.deps.vaultName,
               )}
+              incomplete={props.deps.loadNotice() !== undefined}
               onSeen={props.deps.onReportSeen}
             />
           )}

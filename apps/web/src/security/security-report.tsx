@@ -57,6 +57,8 @@ export const ReportCard = (props: {
   month: string;
   locale: string;
   rows: ReportRow[];
+  /** A vault could not be loaded: said in the report itself, which is printed and passed on */
+  incomplete: boolean;
   onSeen: () => Promise<boolean>;
 }) => {
   const [busy, setBusy] = createSignal(false);
@@ -77,6 +79,9 @@ export const ReportCard = (props: {
         {title()}
       </h2>
       <p class="text-[13px] text-muted-foreground">{m.security_report_intro()}</p>
+      <Show when={props.incomplete}>
+        <p class="text-[13px] font-medium">{m.security_report_incomplete()}</p>
+      </Show>
       <VaultCards label={title()} rows={props.rows} />
       <div class="hidden overflow-x-auto md:block" tabindex={0}>
         <table class="w-full min-w-[34rem] text-[13px]">

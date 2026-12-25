@@ -3599,7 +3599,7 @@ server has in any case:
 | `keys` | account salt, AK wrapped under passphrase and Recovery Key, key block, account state (all F-01 under AK or the unlock keys) | after every unlock with the server, after a new passphrase on this device and as soon as an open device learns of one on another ([P-03](#p-03-entsperren)); only if the account state opens with this AK |
 | `state` | the account state as this device last knew it (F-01 under AK, purpose `account-state`, with counter) | after unlocking and after every write of the account state |
 | `read:<path>` | the server's answers for the vault list, log and wrapped vault keys per vault, company with its signed name, members (the name only in the signed certificate) and shares | on every 200 answer to these fetches |
-| `records:<vault>` | for each entry the record with the highest version that passed the check according to P-09, encrypted as the server sends it | after every fetch and write |
+| `records:<vault>` | for each entry the record with the highest version that passed the check according to P-09, encrypted as the server sends it; an empty list if the server answered without entries, so that offline an empty vault differs from one that never answered (the server knows both, and the vault's ID is in `read:<path>` anyway) | after every fetch and write |
 | `synced` | when the vault list last came from the server | with the vault list |
 
 Never in the copy: passphrase, Secret Key (it is in `localStorage` as before, project plan,

@@ -57,8 +57,8 @@ export type VaultState = {
   vault: Vault;
   device: Device;
   refused: Refused[];
-  /** The last pull got no answer: with nothing known, the vault is not empty but not loaded (#273) */
-  unanswered?: boolean;
+  /** The vault answered this device once, now or in the copy: only then can it be empty (#273) */
+  answered: boolean;
 };
 /**
  * rotation-due: someone left and the vault key is not rotated yet, so nothing is written (P-11).
@@ -96,6 +96,8 @@ export type SyncEntries = (
  */
 export type EntryCopy = {
   records: (vaultIdText: string) => Promise<EntryRecord[]>;
+  /** Whether the vault's server ever answered this copy, be it with no record at all */
+  answered: (vaultIdText: string) => Promise<boolean>;
   keepRecords: (
     vaultIdText: string,
     records: EntryRecord[],
@@ -106,9 +108,15 @@ export type EntryCopy = {
 /** What the store needs of the open account */
 type Session = Pick<OpenAccount, "opened">;
 
-/** The copy as a server to pull from: the same checks as for the real one, and no writes */
+/**
+ * The copy as a server to pull from: the same checks as for the real one, and no writes. It does
+ * not answer for a vault it never heard of
+ */
 const copyServer = (copy: EntryCopy, vaultIdText: string): SyncServer => ({
-  pull: () => copy.records(vaultIdText),
+  pull: async () => {
+    if (await copy.answered(vaultIdText)) return copy.records(vaultIdText);
+    throw new Error("the offline copy does not know the vault"); // i18n-ignore: never shown
+  },
   push: async () => {
     throw new Error("the offline copy takes no writes"); // i18n-ignore: never shown
   },
@@ -195,7 +203,7 @@ const vaultSync = (deps: {
       ...s,
       device: withPulled(s.device, pulled.device),
       refused: pulled.refused,
-      unanswered: false,
+      answered: true,
     }));
     return pulled;
   };
@@ -213,6 +221,7 @@ const vaultSync = (deps: {
     update(state.vault.idText, (s) => ({
       ...s,
       device: withSynced(s.device, queued, synced.device, ctx.now),
+      answered: true,
     }));
     return { queued, synced };
   };
@@ -301,6 +310,7 @@ export const createEntryStore = (serverFor: ServerFor, session: Session, copy?: 
         vault,
         device: before.get(vault.idText)?.device ?? emptyDevice(),
         refused: before.get(vault.idText)?.refused ?? [],
+        answered: before.get(vault.idText)?.answered ?? false,
       })),
     );
     await Promise.all(
@@ -324,13 +334,12 @@ export const createEntryStore = (serverFor: ServerFor, session: Session, copy?: 
     const start = current(vault.idText)?.device;
     if (!ctx || !server || !start) return;
     const pulled = await pull(start, server, ctx).catch(() => undefined);
-    if (mine !== generation) return;
-    if (!pulled) return update(vault.idText, (s) => ({ ...s, unanswered: true }));
+    if (!pulled || mine !== generation) return;
     update(vault.idText, (s) => ({
       ...s,
       device: withPulled(s.device, pulled.device),
       refused: pulled.refused,
-      unanswered: false,
+      answered: true,
     }));
   };
 
@@ -363,8 +372,8 @@ export const createEntryStore = (serverFor: ServerFor, session: Session, copy?: 
     const now = Math.floor(Date.now() / 1000);
     return storedIn(states(), (content) => isTrashed(content) && !isExpired(content, now));
   };
-  /** Whether a vault this device knows no entry of gave no answer: it may hold some */
-  const unanswered = () => states().some((s) => s.unanswered && s.device.known.size === 0);
+  /** Whether a vault never answered this device: it may hold entries nobody here knows of */
+  const unanswered = () => states().some((s) => !s.answered);
   const refused = () => states().flatMap((s) => s.refused);
   return {
     load,
