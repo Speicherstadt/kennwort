@@ -119,6 +119,50 @@ test("choosing several entries reaches from the first to the last", async ({ pag
   await expect(row(page, 101)).toHaveAttribute("aria-posinset", "99");
 });
 
+test("a new entry above moves nothing away, also after a key", async ({ page, browser }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const owner = await longList(page);
+  const other = await newDevice(browser);
+  await other.addInitScript(
+    (device) => localStorage.setItem("kennwort-device", device),
+    owner.device,
+  );
+  await other.goto("/entries");
+  await unlock(other);
+  const placeOf = async (n: number) => (await row(page, n).boundingBox())?.y ?? Number.NaN;
+  const moved = async (n: number, change: () => Promise<void>) => {
+    const before = await placeOf(n);
+    await change();
+    return Math.abs((await placeOf(n)) - before);
+  };
+  const add = (count: number) => async () => {
+    await other.getByRole("button", { name: "Neu", exact: true }).first().click();
+    await other.getByRole("form").getByLabel("Titel").fill("Aral");
+    await other.getByRole("form").getByRole("button", { name: "Speichern" }).click();
+    await expect(rows(page)).toHaveCount(count);
+  };
+
+  await test.step("after End the last row stays in view", async () => {
+    await listbox(page).focus();
+    await page.keyboard.press("End");
+    await expect(page.getByRole("heading", { level: 1, name: titleOf(COUNT) })).toBeVisible();
+    await inView(row(page, COUNT));
+    // The list holds its rows again a moment after the key
+    await expect
+      .poll(() => listbox(page).evaluate((el) => getComputedStyle(el).overflowAnchor))
+      .toBe("auto");
+    expect(await moved(COUNT, add(COUNT + 1))).toBeLessThan(2);
+    await inView(row(page, COUNT));
+  });
+
+  await test.step("under a mouse that does not move", async () => {
+    await scrollTo(page, 5000);
+    await inView(row(page, 98));
+    expect(await moved(98, add(COUNT + 2))).toBeLessThan(2);
+  });
+  await other.context().close();
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 412, height: 839 }, hasTouch: true, isMobile: true });
 

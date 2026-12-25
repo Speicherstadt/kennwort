@@ -94,13 +94,26 @@ const Option = (props: OptionProps) => (
   </div>
 );
 
+/** How long after a key the browser holds no row: until it has drawn where the key led */
+const DRAWN_MS = 300;
+
 /**
- * While the keys move through the list, the browser must not hold a row in its place: after a change
- * of width, Firefox does so with places from before and takes the row back out of view that a key has
- * just brought in (#292). With a finger or a mouse it helps: a new entry above moves nothing away.
+ * For the moment a key scrolls the list, the browser must not hold a row in its place: after a
+ * change of width, Firefox does so with places from before and takes the row back out of view that
+ * the key has just brought in (#292). Else it has to: a new entry above then moves nothing away.
  */
-const holdRows = (list: HTMLElement, hold: boolean) => {
-  list.style.setProperty("overflow-anchor", hold ? "auto" : "none");
+const createRelease = () => {
+  const keys = { pressed: 0 };
+  return (list: HTMLElement) => {
+    keys.pressed += 1;
+    const key = keys.pressed;
+    list.style.setProperty("overflow-anchor", "none");
+    const holdAgain = () => {
+      if (key === keys.pressed) list.style.removeProperty("overflow-anchor");
+    };
+    // From the next frame on: on a slow device the page may take longer than that to get there
+    requestAnimationFrame(() => setTimeout(holdAgain, DRAWN_MS));
+  };
 };
 
 export const List = (props: ListProps) => {
@@ -115,12 +128,13 @@ export const List = (props: ListProps) => {
     for (const id of Object.keys(draft)) if (id !== selected) delete draft[id];
     if (selected !== undefined) draft[selected] = true;
   }, {});
+  const release = createRelease();
   const onKeyDown = (event: KeyboardEvent) => {
     const next = nextIndex(event.key, selectedIndex(), props.items.length);
     if (next === undefined) return;
     event.preventDefault();
     const item = props.items[next];
-    holdRows(event.currentTarget as HTMLElement, false);
+    release(event.currentTarget as HTMLElement);
     if (item) props.onSelect(item.id);
     document.getElementById(optionId(base, item?.id ?? ""))?.scrollIntoView?.({ block: "nearest" });
   };
@@ -136,7 +150,6 @@ export const List = (props: ListProps) => {
       }
       class="grid grid-cols-[minmax(0,1fr)] gap-0.5 rounded-lg p-1 focus-visible:outline-2"
       onKeyDown={onKeyDown}
-      onPointerMove={(event) => holdRows(event.currentTarget, true)}
       onClick={(event) => {
         // The click focused the option, and its element goes when it moves to another block
         event.currentTarget.focus({ preventScroll: true });
