@@ -32,6 +32,8 @@ backup, also across a restart. The files are called `kennwort-<YYYYMMDD>T<hhmmss
 (time in UTC) and are built and checked like those of [`backup`](#backup-von-hand). The server
 deletes only files with exactly this name, and its own unfinished ones, directly in the directory;
 everything else there is left alone.
+If the server's clock was ahead for a while, the next backup comes as soon as it is right again. The
+backup just written always stays; those dated in the future are older than they say and go first.
 The server makes them in a process of its own and keeps answering meanwhile; only one runs at a
 time. If the server stops during a backup, the unfinished file goes before the next one.
 
