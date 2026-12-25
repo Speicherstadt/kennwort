@@ -7,8 +7,10 @@
 
 import { loadPolicy } from "@kennwort/client/policy/policy.ts";
 import { makeRecoveryKey, ownRecoveryKey } from "@kennwort/client/policy/recovery.ts";
+import { rememberCertificates } from "@kennwort/client/root/certificates.ts";
 import { replaceRoot } from "@kennwort/client/root/root-change.ts";
 import type { MembersApi } from "@kennwort/client/session/members-api.ts";
+import type { UpdateState } from "@kennwort/client/session/open-account.ts";
 import type { PolicyApi } from "@kennwort/client/session/policy-api.ts";
 import type { RecoveryApi } from "@kennwort/client/session/recovery-api.ts";
 import type { StateDeps } from "@kennwort/client/session/state-sync.ts";
@@ -23,20 +25,15 @@ import {
   cleanMemberName,
   encodeBytes,
   grantRecoveryKey,
+  isFirstBundle,
   isNameTaken,
   type MemberView,
-  newerCertificates,
   newInvitation,
   openRootGrant,
   type PendingMember,
   rootOf,
 } from "@kennwort/core";
-import {
-  bundleFingerprint,
-  comparisonCode,
-  constantTimeEqual,
-  type RootChange,
-} from "@kennwort/crypto";
+import { bundleFingerprint, comparisonCode, type RootChange } from "@kennwort/crypto";
 import type { Opened, Session } from "../session/session.ts";
 
 export type MembersDeps = MembersApi & PolicyApi & StateDeps & RecoveryApi;
@@ -62,11 +59,13 @@ const seconds = () => Math.floor(Date.now() / 1000);
 
 /**
  * The list under the pinned root and the roots this account replaced; a new root the server serves
- * comes back as waiting for the person, never as trusted (P-07, K-307 part f)
+ * comes back as waiting for the person, never as trusted (P-07, K-307 part f). The newest
+ * certificates are remembered, so an earlier one the server plays back later does not count (#247)
  */
 export const loadMembers = async (
   api: MembersDeps,
   opened: Opened,
+  updateState: UpdateState,
 ): Promise<{ ok: true; value: Loaded } | LoadFailure> => {
   const [company, members] = await Promise.all([
     api.company(opened.token),
@@ -84,6 +83,7 @@ export const loadMembers = async (
   if (root.kind === "refused") return { ok: false, error: root.error };
   const { certificates, retiredRoots } = opened.state;
   const views = checkMembers(root.root, members, certificates, retiredRoots);
+  await rememberCertificates(api, opened, updateState, root.root, views);
   const me = views.find((v) => same(v.accountId, opened.accountId));
   // Accepting makes the account first and hands in its keys right after (#325)
   const keyless = members
@@ -142,13 +142,6 @@ export const adoptRoot = async (
   }));
   return saved.ok ? { ok: true } : { ok: false, error: "failed" };
 };
-
-/** Remembers the newest certificate seen per account, so an older one played back does not count */
-export const rememberCertificates = (api: MembersDeps, session: Session, views: MemberView[]) =>
-  session.updateState(api, (state) => {
-    const newer = newerCertificates(views, state.certificates);
-    return newer ? { ...state, certificates: newer } : undefined;
-  });
 
 /**
  * An owner left or is an owner no more (K-307 part c): it held the recovery key and with it every
@@ -230,24 +223,40 @@ export const setRole = async (
   return afterOwnerLeft(api, session);
 };
 
-/** The link's fragment never reaches the server: the secret and the pinned root fingerprint */
+/** Who invites and to which company, as the link says it (#326): each only when it is signed */
+export type LinkNames = { by?: string | undefined; company?: string | undefined };
+
+/**
+ * The link's fragment never reaches the server: the secret, the pinned root fingerprint and the
+ * names of who invites and the company. These stand before the last part: programs that make a link
+ * of a text leave out a dot at its end, and "e. K." ends with one
+ */
 export const invitationLink = (
   origin: string,
   id: Uint8Array,
   token: string,
   secret: Uint8Array,
   rootFingerprint: Uint8Array,
+  names: LinkNames = {},
 ) =>
   `${origin}/invite/${encodeBytes(id)}#token=${encodeURIComponent(token)}` +
+  (names.by ? `&by=${encodeURIComponent(names.by)}` : "") +
+  (names.company ? `&company=${encodeURIComponent(names.company)}` : "") +
   `&s=${encodeBytes(secret)}&root=${encodeBytes(rootFingerprint)}`;
 
 /**
  * The name typed for the person is remembered in the account state before the invitation exists
  * on the server (#190): the certificate of whoever accepts signs this name, not the server's label.
  * Returns the invitation's ID with its link, so the page can offer the link again beside the open
- * invitation
+ * invitation. `by`: the signed name of who invites, for the link alone
  */
-export const invite = async (api: MembersDeps, session: Session, label: string, origin: string) => {
+export const invite = async (
+  api: MembersDeps,
+  session: Session,
+  label: string,
+  origin: string,
+  by?: string,
+) => {
   const opened = session.opened();
   const name = cleanMemberName(label);
   if (!opened || name === undefined) return undefined;
@@ -266,6 +275,7 @@ export const invite = async (api: MembersDeps, session: Session, label: string, 
           made.token,
           invitation.secret,
           opened.state.rootFingerprint,
+          { by, company: opened.state.companyName },
         ),
       }
     : undefined;
@@ -298,9 +308,9 @@ const certifyAgainst = (
   const invitation = encodeBytes(pending.invitation.id);
   const typed = state.invitationNames[invitation];
   const free = typed !== undefined && !isNameTaken(views, pending.accountId, typed);
-  const known = state.bundles[encodeBytes(pending.accountId)];
+  const account = encodeBytes(pending.accountId);
   const fingerprint = bundleFingerprint(pending.xwingPublicKey, pending.edPublicKey);
-  if (known && !constantTimeEqual(known, fingerprint)) return { ok: false, error: "other-keys" };
+  if (!isFirstBundle(state, account, fingerprint)) return { ok: false, error: "other-keys" };
   return certifyInvited(
     {
       accountKey: opened.accountKey,

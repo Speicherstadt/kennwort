@@ -19,7 +19,11 @@ describe("loadMembers", () => {
   it("checks the list under the pinned root and finds this account in it", async () => {
     const c = await jonasCompany();
     const { row } = annaRow(c);
-    const loaded = await loadMembers(server(c, [ownerRow(c), row]).api, c.opened);
+    const loaded = await loadMembers(
+      server(c, [ownerRow(c), row]).api,
+      c.opened,
+      c.session.updateState,
+    );
     if (!loaded.ok) throw new Error(loaded.error);
     expect(loaded.value.views.map((v) => v.status)).toEqual(["certified", "pending"]);
     expect(loaded.value.me?.role).toBe("owner");
@@ -39,17 +43,32 @@ describe("loadMembers", () => {
         recoveryPublicKey: null,
       }),
     };
-    expect(await loadMembers(lying, c.opened)).toEqual({ ok: false, error: "root-mismatch" });
+    expect(await loadMembers(lying, c.opened, c.session.updateState)).toEqual({
+      ok: false,
+      error: "root-mismatch",
+    });
   });
 
   it("says when the server does not answer", async () => {
     const c = await jonasCompany();
     const { api } = server(c, []);
-    expect(await loadMembers({ ...api, members: async () => undefined }, c.opened)).toEqual({
+    expect(
+      await loadMembers(
+        { ...api, members: async () => undefined },
+        c.opened,
+        c.session.updateState,
+      ),
+    ).toEqual({
       ok: false,
       error: "unreachable",
     });
-    expect(await loadMembers({ ...api, company: async () => undefined }, c.opened)).toEqual({
+    expect(
+      await loadMembers(
+        { ...api, company: async () => undefined },
+        c.opened,
+        c.session.updateState,
+      ),
+    ).toEqual({
       ok: false,
       error: "unreachable",
     });
@@ -129,6 +148,30 @@ describe("invite", () => {
     ).toBeUndefined();
   });
 
+  // #326: the names stand behind the # only; the server gets what it got before
+  it("names who invites and the company in the link's fragment, never to the server", async () => {
+    const c = await jonasCompany();
+    const named = await c.session.updateState(server(c, []).api, (state) => ({
+      ...state,
+      companyName: "Weber & Söhne",
+    }));
+    expect(named.ok).toBe(true);
+    const told: unknown[] = [];
+    const api = {
+      ...server(c, [ownerRow(c)]).api,
+      invite: async (...args: unknown[]) => {
+        told.push(args);
+        return { token: "einmal", expiresAt: 1 };
+      },
+    };
+    const invited = await invite(api, c.session, "Anna", "https://k.test", "Jonas Weber");
+    const url = new URL(invited?.link ?? "");
+    expect(readInvitation(url.hash)).toMatchObject({ by: "Jonas Weber", company: "Weber & Söhne" });
+    expect(decodeURIComponent(url.pathname + url.search)).not.toMatch(/Jonas|Weber/);
+    expect(told).toHaveLength(1);
+    expect(JSON.stringify(told)).not.toMatch(/Jonas|Weber/);
+  });
+
   it("writes the link in the documented form", () => {
     expect(
       invitationLink(
@@ -141,6 +184,29 @@ describe("invite", () => {
     ).toBe(
       "https://k.test/invite/AQEBAQEBAQEBAQEBAQEBAQ#token=t%26k&s=AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI&root=AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM",
     );
+    expect(
+      invitationLink(
+        "https://k.test",
+        new Uint8Array(16).fill(1),
+        "t",
+        new Uint8Array(32).fill(2),
+        new Uint8Array(32).fill(3),
+        { by: "Jonas Weber", company: "Weber & Söhne" },
+      ),
+    ).toMatch(
+      /#token=t&by=Jonas%20Weber&company=Weber%20%26%20S%C3%B6hne&s=[\w-]{43}&root=[\w-]{43}$/,
+    );
+  });
+
+  // Mail and chat programs leave punctuation at the end out of a link: it belongs to the sentence
+  it("ends with letters and digits, also for a company with a dot at the end", () => {
+    const fingerprint = new Uint8Array(32).fill(255);
+    const company = "Sanitär Weber e. K.";
+    const id = new Uint8Array(16);
+    const secret = new Uint8Array(32);
+    expect(invitationLink("https://k.test", id, "t", secret, fingerprint, { company })).toMatch(
+      /[A-Za-z0-9]$/,
+    );
   });
 });
 
@@ -149,10 +215,11 @@ describe("confirm", () => {
     const c = await jonasCompany();
     const { row, invitation } = annaRow(c);
     const s = server(c, [ownerRow(c), row]);
-    const loaded = await loadMembers(s.api, c.opened);
+    const loaded = await loadMembers(s.api, c.opened, c.session.updateState);
     if (!loaded.ok) throw new Error(loaded.error);
     const anna = loaded.value.views[1];
     if (!anna) throw new Error("no anna");
+    s.calls.length = 0; // the load before remembered the certificates (#247)
     expect(await confirm(s.api, c.session, anna, loaded.value.me)).toEqual({ ok: true });
     expect(s.calls).toEqual(["state", "certify"]);
     expect(isCertified(c.rootPublicKey, s.certified[0] as Certificate)).toBe(true);
@@ -167,7 +234,10 @@ describe("confirm", () => {
     expect(state.ok && state.value.invitations).toEqual({
       [encodeBytes(invitation.id)]: encodeBytes(row.id),
     });
-    expect(state.ok && Object.keys(state.value.bundles)).toEqual([encodeBytes(row.id)]);
+    // Jonas's own came with the load before (#247)
+    expect(state.ok && Object.keys(state.value.bundles).sort()).toEqual(
+      [encodeBytes(row.id), encodeBytes(c.opened.accountId)].sort(),
+    );
     expect(c.session.opened()?.state.invitations).toEqual({
       [encodeBytes(invitation.id)]: encodeBytes(row.id),
     });
@@ -181,10 +251,11 @@ describe("confirm", () => {
       ...c.opened.state,
       bundles: { [encodeBytes(row.id)]: new Uint8Array(32).fill(9) },
     });
-    const loaded = await loadMembers(s.api, c.opened);
+    const loaded = await loadMembers(s.api, c.opened, c.session.updateState);
     if (!loaded.ok) throw new Error(loaded.error);
     const anna = loaded.value.views[1];
     if (!anna) throw new Error("no anna");
+    s.calls.length = 0; // the load before remembered the certificates (#247)
     expect(await confirm(s.api, c.session, anna, loaded.value.me)).toEqual({
       ok: false,
       error: "other-keys",
@@ -196,10 +267,11 @@ describe("confirm", () => {
     const c = await jonasCompany();
     const { row } = annaRow(c, new Uint8Array(32));
     const s = server(c, [ownerRow(c), row]);
-    const loaded = await loadMembers(s.api, c.opened);
+    const loaded = await loadMembers(s.api, c.opened, c.session.updateState);
     if (!loaded.ok) throw new Error(loaded.error);
     const anna = loaded.value.views[1];
     if (!anna) throw new Error("no anna");
+    s.calls.length = 0; // the load before remembered the certificates (#247)
     expect(await confirm(s.api, c.session, anna, loaded.value.me)).toEqual({
       ok: false,
       error: "mac-mismatch",
@@ -211,7 +283,7 @@ describe("confirm", () => {
     const c = await jonasCompany();
     const { row } = annaRow(c);
     const s = server(c, [ownerRow(c), row]);
-    const loaded = await loadMembers(s.api, c.opened);
+    const loaded = await loadMembers(s.api, c.opened, c.session.updateState);
     if (!loaded.ok) throw new Error(loaded.error);
     const anna = loaded.value.views[1];
     if (!anna) throw new Error("no anna");
@@ -231,12 +303,16 @@ describe("confirm", () => {
   it("needs a pending member and a certificate of one's own", async () => {
     const c = await jonasCompany();
     const s = server(c, [ownerRow(c)]);
-    const loaded = await loadMembers(s.api, c.opened);
+    const loaded = await loadMembers(s.api, c.opened, c.session.updateState);
     if (!loaded.ok) throw new Error(loaded.error);
     const me = loaded.value.me;
     if (!me) throw new Error("no me");
     expect(await confirm(s.api, c.session, me, me)).toEqual({ ok: false, error: "failed" });
-    const other = await loadMembers(server(c, [ownerRow(c), annaRow(c).row]).api, c.opened);
+    const other = await loadMembers(
+      server(c, [ownerRow(c), annaRow(c).row]).api,
+      c.opened,
+      c.session.updateState,
+    );
     const pending = other.ok ? other.value.views[1] : undefined;
     if (!pending) throw new Error("no pending member");
     expect(await confirm(s.api, c.session, pending, undefined)).toEqual({
