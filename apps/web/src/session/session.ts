@@ -262,7 +262,6 @@ export const createSession = (deps: SessionDeps) => {
     /** After a new passphrase (issue #185): fingerprint or face are turned on again on purpose */
     passphraseChanged: (done: Parameters<typeof changes.passphraseChanged>[0]) => {
       void biometric?.end("passphrase-changed");
-      memory.newSalt(done.opened.accountId, done.stored.accountSalt);
       return changes.passphraseChanged(done);
     },
     /** Several companies in one account (K-605): the home's, the further ones and the switch */

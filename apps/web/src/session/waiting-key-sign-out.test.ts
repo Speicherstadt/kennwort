@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { type Device, device, OTHER, unlocksAgain } from "./renewed.test-kit.ts";
 import { derive, PASSPHRASE } from "./session.test-kit.ts";
 import { breaks, keyOf, unlock, WAITING } from "./waiting-key.test-kit.ts";
-import { UNDER_WAY_MS } from "./waiting-key.ts";
+import { UNDER_WAY_MS, waitingFor } from "./waiting-key.ts";
 
 /** Nothing of the account is left on the device, now or after a new start */
 const leftNothing = async (d: Device) => {
@@ -135,6 +135,19 @@ describe("other ways in after a renewal", () => {
     expect(session.opened()).toBeUndefined();
     expect(opened.accountKey.every((byte) => byte === 0)).toBe(true);
     await unlocksAgain(own, key);
+  });
+
+  it("attack: a server that names the waiting salt at a passkey unlock deletes no key", async () => {
+    const { d, session, opened, gate } = await slowPasskey();
+    const old = await d.base.keys("signed-in-0");
+    await breaks(d, "request", session);
+    const accountSalt = waitingFor(d.storage, d.id)[0]?.salt;
+    d.pass.unlock = async () => ({ ok: true, value: { opened, stored: { ...old, accountSalt } } });
+    gate.open();
+    expect((await session.passkey.unlock()).ok).toBe(true);
+    session.lock();
+    flush();
+    expect(await unlock(d, PASSPHRASE, session)).toBe(true);
   });
 
   it("a passkey made with the new keys keeps the only Secret Key there is", async () => {

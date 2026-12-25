@@ -2385,9 +2385,13 @@ other devices out; unlike there, here the old key does not vouch for the new bun
    `apps/web/src/session/waiting-key.ts`). If the device cannot store it, nothing is sent. After any answer
    other than a yes, the client asks the server what it holds. If that stays unclear, the app says so. The next
    unlock with the passphrase decides: the salt the server names says which Secret Key belongs to it, so a wrong
-   passphrase still counts as one attempt, and only an unlock that opened AK with the server settles it. The key
-   that does not count is deleted, a new one not before two minutes, because its request may still be on the
-   way. The offline copy settles nothing. The renewal page then asks to renew once more, because
+   passphrase counts as one attempt. **If the salt names none** of them, as after a new passphrase, the device tries
+   the given Secret Key and then up to two others it has for this account. A wrong passphrase then costs up to three
+   of the five attempts before the server's lock, and as many Argon2id derivations; this only happens while a new
+   Secret Key waits here or its kit is missing. A server that names salts of its own learns by it at most how many
+   keys there are: it gets signatures, and guessing the passphrase from them still needs the 128 bits of the Secret Key.
+   A key is deleted only when another one opened AK with the server, never because of a salt; one just sent not before
+   two minutes, because its request may still be on the way. The offline copy and a passkey settle nothing. The renewal page then asks to renew once more, because
    the new kit was never shown. A server that denies having taken the new keys can lock the account out
    that way; it gets no key by it, and it could delete the account just as well.
    If Kennwort locks or another account is opened before the server's answer
@@ -2404,7 +2408,7 @@ other devices out; unlike there, here the old key does not vouch for the new bun
    confirms saving the new kit, the device keeps the salt with the remembered Secret Key and puts both with the
    waiting ones before it remembers another account (`setAside`). If the storage does not take that, the other
    account opens without being remembered, and the app says so. The account ID, the passphrase and the Secret Key
-   from the old kit lead in, because the salt picks the new key. Only a device that remembers no account any more
+   from the old kit lead in, because the device finds the new key itself. Only a device that remembers no account any more
    gets the waiting one back. A tab that still shows the earlier account neither replaces nor signs out the one
    another tab opened since.
    **Signing out this device** deletes everything of the account, the waiting key too, and an answer that comes

@@ -35,10 +35,12 @@ export const openRenewed =
     const place = renew(from, next);
     const id = encodeBytes(next.accountId);
     try {
+      // Signed out meanwhile: the device keeps nothing of the account any more
+      const known = knows(id);
       // The copy is the other account's now
-      if (place === "other-open" || (knows(id) && remembersOther(id)))
+      if (known && (place === "other-open" || remembersOther(id)))
         keepWaiting(next.accountId, secretKey, stored.accountSalt);
-      else if (knows(id)) {
+      else if (known) {
         passkey.forget();
         void biometric?.end("renewed");
         remember(next.accountId, secretKey, stored.accountSalt);

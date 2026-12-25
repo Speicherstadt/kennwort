@@ -74,6 +74,29 @@ export const unlockWith = (
     } else void biometric?.passphraseTyped(opened, stored);
     if (stored) void keepAccount(copy, stored, opened);
   };
+  /**
+   * With the Secret Key the server's salt names. If it names none, the given one may be the old
+   * kit's and the passphrase newer than the renewal: then also the new ones this device has. Which
+   * one counts shows only when AK opens
+   */
+  const tryKeys = async (passphrase: string, given: Uint8Array, accountId: Uint8Array) => {
+    const id = encodeBytes(accountId);
+    const used = { key: given, named: false };
+    const derive = withWaiting(memory.newKeysOf(id), deps.derive, (key, named) => {
+      used.key = key;
+      used.named ||= named;
+    });
+    const attempt = (key: Uint8Array) =>
+      signInAndUnlock({ ...deps, derive }, accountId, passphrase, key);
+    const first = await attempt(given);
+    const wrong = (result: typeof first) => !result.ok && result.error === "wrong-passphrase";
+    const tries = { result: first };
+    for (const key of memory.moreKeys(given, id)) {
+      if (!wrong(tries.result) || used.named) break;
+      tries.result = await attempt(key);
+    }
+    return { result: tries.result, used: used.key };
+  };
   const unlock = async (
     passphrase: string,
     secretKey?: Uint8Array,
@@ -85,12 +108,7 @@ export const unlockWith = (
     const id = bytes(16).safeParse(accountIdText ?? known?.accountId);
     if (!key || !id.success) return { ok: false, error: "wrong-passphrase" };
     const idText = encodeBytes(id.data);
-    // The person may type the Secret Key of the old kit: the one that opened is remembered
-    const used = { key };
-    const derive = withWaiting(memory.newKeysOf(idText), deps.derive, (took) => {
-      used.key = took;
-    });
-    const result = await signInAndUnlock({ ...deps, derive }, id.data, passphrase, key);
+    const { result, used } = await tryKeys(passphrase, key, id.data);
     // Renewed meanwhile (renewed.ts): the key used here is the old one and must not come back
     const after = readDevice(storage);
     if (after?.accountId === idText && !sameDevice(before, after)) {
@@ -98,7 +116,7 @@ export const unlockWith = (
       return unlock(passphrase, after.secretKey, after.accountId);
     }
     if (!result.ok) return result;
-    finish(result.value, used.key);
+    finish(result.value, used);
     return { ok: true, value: true };
   };
   return unlock;

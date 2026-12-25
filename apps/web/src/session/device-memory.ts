@@ -4,6 +4,7 @@
  */
 import type { NewSecretKey } from "@kennwort/client/account/renewal.ts";
 import { bytes, type Derive, encodeBytes, type Stored } from "@kennwort/core";
+import { constantTimeEqual } from "@kennwort/crypto";
 import { createSignal } from "solid-js";
 import type { CutShort } from "./cut-short.ts";
 import {
@@ -19,11 +20,12 @@ import {
   addWaiting,
   dropWaiting,
   giveBack,
+  isTaken,
+  moreKeys,
   newKeysOf,
   setAside,
   underWay,
   waitingFor,
-  waitingWith,
   withWaiting,
 } from "./waiting-key.ts";
 
@@ -43,7 +45,7 @@ const forRenewal = (
         dropWaiting(
           storage,
           id,
-          (w) => underWay(w, now()) || sameDevice(w, { ...w, secretKey: known }),
+          (w) => underWay(w, now()) || constantTimeEqual(w.secretKey, known),
         );
         return addWaiting(storage, {
           accountId: id,
@@ -67,7 +69,7 @@ const forRenewal = (
   kitSaved: () => {
     const own = device()?.accountId;
     // One the server took, waiting as another tab opened another account: it is on the kit now
-    if (own) dropWaiting(storage, own, (w) => !sameDevice(w, { ...w, secretKey: w.known }));
+    if (own) dropWaiting(storage, own, (w) => !isTaken(w));
     const saved = readDevice(storage);
     const id = bytes(16).safeParse(saved?.accountId);
     // Another tab may have opened another account, whose kit this is not
@@ -90,16 +92,20 @@ export const deviceMemory = (
     const stored = readDevice(storage);
     return stored !== undefined && stored.accountId !== accountId;
   };
+  /** This account is open now; the copy of another account goes first */
+  const show = (id: string) => {
+    setDevice(remembersOther(id) ? undefined : readDevice(storage));
+    void copy?.useAccount(id);
+  };
   /**
-   * The copy of another account goes first. If the storage cannot take this account, or not the
+   * If the storage cannot take this account, or not the
    * Secret Key of the one it would replace (setAside), it is open but not remembered: `device` is
    * then undefined until the lock
    */
   const keep = (accountId: Uint8Array, secretKey: Uint8Array, kitMissing?: Uint8Array) => {
     const id = encodeBytes(accountId);
     if (setAside(storage, id, now())) rememberDevice(storage, accountId, secretKey, kitMissing);
-    setDevice(remembersOther(id) ? undefined : readDevice(storage));
-    void copy?.useAccount(id);
+    show(id);
   };
   /**
    * The Secret Key that counts: none waits any more, once the storage has this one. `kitMissing`:
@@ -113,30 +119,11 @@ export const deviceMemory = (
   const waits = (accountId: string) => waitingFor(storage, accountId).length > 0;
   const knows = (accountId: string) =>
     readDevice(storage)?.accountId === accountId || waits(accountId);
-  /** The server still has the old keys. One just sent may yet reach it: it waits on */
-  const notTaken = (accountId: string) => {
-    if (!waits(accountId)) return;
-    dropWaiting(storage, accountId, (w) => underWay(w, now()));
-    onCut(accountId);
-  };
-  /** The server gave out these ciphertexts: true if a waiting Secret Key belongs to them */
-  const settle = (accountId: Uint8Array, stored: Stored) => {
-    const id = encodeBytes(accountId);
-    const taken = waitingWith(waitingFor(storage, id), stored.accountSalt);
-    if (!taken) {
-      notTaken(id);
-      return false;
-    }
-    remember(accountId, taken.secretKey, stored.accountSalt);
-    onCut(id);
-    return true;
-  };
   return {
     device,
     forRenewal: forRenewal(storage, now, device),
     read,
     remember,
-    settle,
     remembersOther,
     /** False once this device was signed out: then it keeps nothing of the account any more */
     knows,
@@ -152,13 +139,6 @@ export const deviceMemory = (
       const own = stored === undefined || stored.accountId === id;
       if (own) forgetDevice(storage);
       return own;
-    },
-    /** A new passphrase comes with a new salt, for the same Secret Key */
-    newSalt: (accountId: Uint8Array, salt: Uint8Array) => {
-      const id = encodeBytes(accountId);
-      const stored = readDevice(storage);
-      if (stored && renewedSalt(storage, id))
-        rememberDevice(storage, accountId, stored.secretKey, salt);
     },
     /** What the storage holds now: another tab may have renewed the keys since this one opened */
     current: () => {
@@ -177,19 +157,33 @@ export const deviceMemory = (
     keepWaiting: (accountId: Uint8Array, secretKey: Uint8Array, salt: Uint8Array) => {
       const id = encodeBytes(accountId);
       const waiting = { accountId: id, secretKey, salt, known: secretKey, at: now() };
-      if (addWaiting(storage, waiting))
-        dropWaiting(storage, id, (w) => sameDevice({ ...w, secretKey: w.known }, waiting));
+      if (addWaiting(storage, waiting)) dropWaiting(storage, id, (w) => isTaken(w));
     },
     /**
-     * Unlocked with the passphrase; true if a waiting Secret Key turned out to be the one that
-     * counts. The offline copy shows nothing about the server: then every key stays
+     * Unlocked with the passphrase and this Secret Key; true if it is one that waited. A Secret Key
+     * goes from the device only here, once another one opened AK with the server, or where the
+     * person says so (kitSaved, signOut), never because of a salt alone. The offline copy shows
+     * nothing about the server: then every key stays
      */
     unlocked: (accountId: Uint8Array, secretKey: Uint8Array, stored: Stored | undefined) => {
-      const salt = renewedSalt(storage, encodeBytes(accountId));
-      const waited = stored !== undefined && settle(accountId, stored);
-      if (!waited) keep(accountId, secretKey, salt && (stored?.accountSalt ?? salt));
-      return waited;
+      const id = encodeBytes(accountId);
+      const isThis = (key: { secretKey: Uint8Array }) =>
+        constantTimeEqual(key.secretKey, secretKey);
+      if (!stored && readDevice(storage)?.accountId === id) {
+        show(id);
+        return false;
+      }
+      const waiting = waitingFor(storage, id);
+      const own = newKeysOf(storage, id).find(isThis);
+      keep(accountId, secretKey, own && (stored?.accountSalt ?? own.salt));
+      if (!stored || waiting.length === 0) return false;
+      const kept = sameDevice(readDevice(storage), { accountId: id, secretKey });
+      // A request just sent may yet reach the server: its key waits on
+      dropWaiting(storage, id, (w) => (isThis(w) ? !kept : underWay(w, now())));
+      onCut(id);
+      return waiting.some(isThis);
     },
+    moreKeys: (given: Uint8Array, id: string) => moreKeys(given, storage, id),
     /** The account's Secret Keys that its old recovery kit does not have (waiting-key.ts) */
     newKeysOf: (accountId: string) => newKeysOf(storage, accountId),
   };

@@ -10,6 +10,7 @@ import { derive, PASSPHRASE } from "./session.test-kit.ts";
 import { breaks, keyOf, unlock, WAITING } from "./waiting-key.test-kit.ts";
 import { UNDER_WAY_MS, waitingFor } from "./waiting-key.ts";
 
+const NEXT = "Kelle Mörtel Fuge Lot";
 type B = { secretKey: Uint8Array; id: string };
 /** B's account set up in this session or another tab */
 const setUpB = async (d: Device, session = d.session): Promise<B> => {
@@ -78,18 +79,6 @@ describe("another account opens here while the new recovery kit is missing", () 
     }
   });
 
-  it("also after a new passphrase, which comes with a new salt", async () => {
-    const d = await device();
-    await d.renew(() => {});
-    const api = { ...d.base, auditAction: async () => true } as never;
-    const words = { current: PASSPHRASE, next: "Kelle Mörtel Fuge Lot" };
-    expect(await changeOwnPassphrase(api, d.session, words, derive)).toEqual({ ok: true });
-    locked(d);
-    await setUpB(d);
-    locked(d);
-    expect(await oldKitLeadsIn(d, words.next)).toBe(true);
-  });
-
   it("the old kit also leads in while the account is still the remembered one, on- and offline", async () => {
     const d = await device();
     const { newSecretKey } = await d.renew(() => d.session.lock());
@@ -123,6 +112,67 @@ describe("another account opens here while the new recovery kit is missing", () 
     locked(d);
     expect(await oldKitLeadsIn(d)).toBe(false);
     expect((await d.session.unlock(PASSPHRASE, newSecretKey, d.id)).ok).toBe(true);
+  });
+
+  /** The server takes the new passphrase and with it a new salt; its answer comes, or never does */
+  const newPassphrase = async (d: Device, answer: boolean) => {
+    const net = { down: false };
+    const api = {
+      ...d.base,
+      auditAction: async () => true,
+      keys: async (token: string) => (net.down ? undefined : d.base.keys(token)),
+      changePassphrase: async (...a: Parameters<typeof d.base.changePassphrase>) => {
+        const said = await d.base.changePassphrase(...a);
+        net.down = !answer;
+        return answer ? said : ("unreachable" as const);
+      },
+    } as never;
+    const words = { current: PASSPHRASE, next: NEXT };
+    return (await changeOwnPassphrase(api, d.session, words, derive)).ok;
+  };
+
+  it("a new passphrase after the key was put aside in another tab", async () => {
+    const d = await device();
+    const tab = d.tab();
+    await d.renew(() => {});
+    await setUpB(d, tab);
+    expect(await newPassphrase(d, true)).toBe(true);
+    locked(d);
+    expect(await oldKitLeadsIn(d, NEXT)).toBe(true);
+    expect(d.session.kitMissing()).toBe(true);
+    locked(d);
+    expect(await unlock(d, NEXT)).toBe(true);
+  });
+
+  it("a new passphrase whose answer was lost", async () => {
+    const d = await device();
+    await d.renew(() => {});
+    expect(await newPassphrase(d, false)).toBe(false);
+    locked(d);
+    await setUpB(d);
+    locked(d);
+    expect(await oldKitLeadsIn(d, NEXT)).toBe(true);
+  });
+
+  it.each([
+    ["the salt names the key: once", false, 1],
+    ["the salt names none: once more per key that waits", true, 2],
+  ])("a wrong passphrase, %s, and no key goes", async (_, renamed, times) => {
+    const d = await device();
+    await d.renew(() => {});
+    await setUpB(d, d.tab());
+    if (renamed) await newPassphrase(d, true);
+    locked(d);
+    const tried: string[] = [];
+    const { signIn } = d.net;
+    d.net.signIn = (...a) => {
+      tried.push(encodeBytes(a[2]));
+      return signIn(...a);
+    };
+    const before = waitingFor(d.storage, d.id);
+    expect(await oldKitLeadsIn(d, "Vertippt")).toBe(false);
+    expect(tried).toHaveLength(times);
+    expect(waitingFor(d.storage, d.id)).toEqual(before);
   });
 
   it("no room to put it aside: the other one opens, but the account here stays", async () => {
@@ -190,6 +240,43 @@ describe("a tab that still shows the account another tab replaced", () => {
     flush();
     expect(d.storage.getItem(WAITING)).toBeNull();
     expect(d.tab().device()).toBeUndefined();
+  });
+});
+
+describe("the new kit is no longer missing", () => {
+  it("when the Secret Key of a later renewal elsewhere is typed here", async () => {
+    const d = await device();
+    await d.renew(() => d.session.lock());
+    const here = d.storage.getItem("kennwort-device") as string;
+    expect(await unlock(d)).toBe(true);
+    const { newSecretKey: later } = await d.renew(() => {});
+    locked(d);
+    d.storage.setItem("kennwort-device", here);
+    const session = d.tab();
+    expect(session.kitMissing()).toBe(true);
+    expect((await session.unlock(PASSPHRASE, later, d.id)).ok).toBe(true);
+    await d.settled();
+    expect(session.kitMissing()).toBe(false);
+  });
+});
+
+describe("signed out during the request", () => {
+  it("nothing of the account stays, also with another one set up since", async () => {
+    const d = await device();
+    await d.renew(async () => {
+      d.session.forget();
+      flush();
+      await setUpB(d);
+    });
+    expect(d.storage.getItem(WAITING)).toBeNull();
+  });
+
+  it("in another tab: this one still shows the account and its new kit", async () => {
+    const d = await device();
+    const tab = d.tab();
+    const { onScreen } = await d.renew(() => tab.forget());
+    expect(onScreen).toBe(true);
+    expect(readDevice(d.storage)).toBeUndefined();
   });
 });
 

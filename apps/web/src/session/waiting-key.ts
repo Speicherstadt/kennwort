@@ -37,7 +37,10 @@ type NewKey = Pick<WaitingKey, "secretKey" | "salt">;
 const KEY = "kennwort-device-waiting";
 /** So long a request may still reach the server after the device gave up on it */
 export const UNDER_WAY_MS = 2 * 60_000;
-export const underWay = ({ at }: WaitingKey, now: number) => now - at < UNDER_WAY_MS;
+/** The server's yes came: what waits is the account's only Secret Key, not a request */
+export const isTaken = ({ secretKey, known }: WaitingKey) => constantTimeEqual(secretKey, known);
+export const underWay = (waiting: WaitingKey, now: number) =>
+  !isTaken(waiting) && now - waiting.at < UNDER_WAY_MS;
 
 const parsed = (value: unknown): WaitingKey[] => {
   const raw = (value ?? {}) as Record<keyof WaitingKey, unknown>;
@@ -120,19 +123,39 @@ export const newKeysOf = (storage: DeviceStorage | undefined, accountId: string)
 
 /**
  * Derives with the new Secret Key where the server names its salt, else with the given one, and
- * says which one it took
+ * says which one it took and whether the salt named it
  */
 export const withWaiting =
   (
     waiting: readonly NewKey[],
     derive: Derive = passphraseKeys,
-    took: (secretKey: Uint8Array) => void = () => {},
+    took: (secretKey: Uint8Array, named: boolean) => void = () => {},
   ): Derive =>
   (passphrase, salt, secretKey, accountId) => {
-    const key = waitingWith(waiting, salt)?.secretKey ?? secretKey;
-    took(key);
+    const named = waitingWith(waiting, salt)?.secretKey;
+    const key = named ?? secretKey;
+    took(key, named !== undefined);
     return derive(passphrase, salt, key, accountId);
   };
+
+/** So many other Secret Keys an unlock tries: each one costs an Argon2id and one try at the server */
+const MORE_TRIES = 2;
+
+/**
+ * The Secret Keys to try after the given one when the salt names none, as after a new passphrase: the
+ * new ones this device has, those the server took first, then the newest
+ */
+export const moreKeys = (given: Uint8Array, storage: DeviceStorage | undefined, id: string) => {
+  const waiting = waitingFor(storage, id).toReversed();
+  const device = readDevice(storage);
+  const others = [
+    ...(device && renewedSalt(storage, id) ? [device] : []),
+    ...waiting.filter(isTaken),
+    ...waiting.filter((w) => !isTaken(w)),
+  ].map((k) => k.secretKey);
+  const rest = others.filter((key) => !constantTimeEqual(key, given));
+  return rest.slice(0, MORE_TRIES);
+};
 
 /**
  * Another account is about to be remembered instead of this device's. While the new recovery kit of
