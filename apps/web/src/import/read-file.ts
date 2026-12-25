@@ -5,6 +5,7 @@
  */
 import { type Columns, type ImportError, type ImportResult, parseTableCsv } from "@kennwort/core";
 import { m } from "@kennwort/ui";
+import { onDisk } from "./open-export.ts";
 import type { VendorChoice } from "./vendors.ts";
 
 /** The parts of an entry a table's column can fill, in the order the mapping shows them */
@@ -23,7 +24,7 @@ export type TablePart = (typeof TABLE_PARTS)[number];
 
 /**
  * The entries of the file; a table only with a mapping that names at least one column. Unpacking
- * a ZIP container (1PUX, Dashlane, Proton Pass) is asynchronous, so the answer always is.
+ * a ZIP container is asynchronous, so the answer always is.
  */
 export const parseChoice = async (
   choice: VendorChoice,
@@ -31,6 +32,27 @@ export const parseChoice = async (
   columns: Columns = {},
 ): Promise<ImportResult> =>
   choice.format ? choice.format.parse(bytes) : parseTableCsv(columns)(bytes);
+
+export const readBytes = (file: File) =>
+  file.arrayBuffer().then(
+    (buffer) => new Uint8Array(buffer),
+    () => undefined,
+  );
+
+/** The entries of the file; undefined when it can no longer be read */
+export const readExport = async (
+  choice: VendorChoice,
+  file: File,
+): Promise<ImportResult | undefined> => {
+  const open = choice.format?.open;
+  // Such an export may be a gigabyte: it stays on the disk, and so do its files until their turn
+  if (open) return open(onDisk(file)).catch(() => undefined);
+  const bytes = await readBytes(file);
+  if (!bytes) return undefined;
+  const result = await parseChoice(choice, bytes);
+  bytes.fill(0);
+  return result;
+};
 
 /** Column names that usually hold a part, lowercased, in German and English */
 const NAMES: Record<TablePart, readonly string[]> = {

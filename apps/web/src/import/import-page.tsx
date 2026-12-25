@@ -7,7 +7,9 @@
  * state while the mapping or the preview needs it and no longer: the import's end keeps only
  * counts, and leaving the page drops the rest. The file's bytes are zeroed once parsed; strings
  * JavaScript cannot wipe, so they wait for the garbage collector like every decrypted entry.
- * Kennwort's own export may bring the attached files along (import-files.ts, #195).
+ * Kennwort's own export and those of some other managers bring the attached files along
+ * (import-files.ts, #195): from the disk one by one, or out of KeePass's database, which waits in
+ * memory until the import is through and is overwritten then.
  */
 import type { ImportWrite } from "@kennwort/client/entries/entry-import.ts";
 import { type Columns, csvColumns, type ImportedEntry, type ImportResult } from "@kennwort/core";
@@ -17,10 +19,11 @@ import type { TargetVault } from "../entries/target-vault.tsx";
 import { guardLeaving } from "../files/guard-leaving.ts";
 import { type LockTold, watchLock } from "../files/lock-told.ts";
 import type { Navigation } from "../navigation.ts";
+import { type FileSource, fromArchive, fromPlain } from "./file-source.ts";
 import {
   endedInEntry,
-  type FileSource,
   type FilesOutcome,
+  filesToImport,
   type ImportFilesDeps,
   importWithFiles,
 } from "./import-files.ts";
@@ -30,7 +33,7 @@ import { Alert, FileStep, MapStep, VendorStep } from "./import-steps.tsx";
 import { type UnlockRequest, UnlockStep } from "./import-unlock.tsx";
 import { openWithFiles } from "./open-export.ts";
 import type { Comparable } from "./preview.ts";
-import { errorText, guessColumns, parseChoice } from "./read-file.ts";
+import { errorText, guessColumns, parseChoice, readBytes, readExport } from "./read-file.ts";
 import type { SaveBatch } from "./run.ts";
 import { isLocked, isQr, opensWhenEncrypted, type VendorChoice, vendorChoices } from "./vendors.ts";
 
@@ -68,8 +71,8 @@ type Step =
       entries: ImportedEntry[];
       unsupported: number;
       passkeysLeftOut: number;
-      /** The files of Kennwort's own export */
-      source?: FileSource;
+      /** The files the export brings, or names without having them */
+      source?: FileSource | undefined;
     }
   | {
       step: "importing";
@@ -80,17 +83,11 @@ type Step =
       file?: string | undefined;
       stop: () => void;
     }
-  | { step: "done"; outcome: FilesOutcome; weak: number };
+  | { step: "done"; outcome: FilesOutcome; weak: number; unplaced: FileSource["unplaced"] };
 
 /** The step if it is this one, for a Match */
 const at = <K extends Step["step"]>(step: Step, kind: K) =>
   step.step === kind ? (step as Extract<Step, { step: K }>) : undefined;
-
-const readBytes = (file: File) =>
-  file.arrayBuffer().then(
-    (buffer) => new Uint8Array(buffer),
-    () => undefined,
-  );
 
 /** The step after Kennwort's export with files: they stay on the disk until their entry's turn */
 const stepAfter = (
@@ -98,7 +95,8 @@ const stepAfter = (
   archive: NonNullable<Awaited<ReturnType<typeof openWithFiles>>>,
 ): Step => {
   if (archive.ok) {
-    const { entries, ...source } = archive.value;
+    const { entries, ...files } = archive.value;
+    const source = fromArchive(files);
     return { step: "preview", entries, unsupported: 0, passkeysLeftOut: 0, source };
   }
   const error =
@@ -140,7 +138,9 @@ const createImportRun = (
     const controller = new AbortController();
     running.last = controller;
     const stop = () => controller.abort();
-    const withFiles = source !== undefined;
+    const withFiles = contents.some(
+      (write) => write.kind === "new" && filesToImport([write.content], source).count > 0,
+    );
     files.lock?.clear();
     // From here on only the contents being written hold plaintext, and only until they are
     setStep({ step: "importing", done: 0, total, withFiles, stop });
@@ -154,19 +154,23 @@ const createImportRun = (
           setStep({ step: "importing", done, total, withFiles, file, stop }),
       },
     );
+    source?.wipe();
     // An entry that is there without all its files is not finished
     const part = endedInEntry(outcome) ? 1 : 0;
     lock.later(outcome.imported - part, total);
-    setStep({ step: "done", outcome, weak });
+    setStep({ step: "done", outcome, weak, unplaced: source?.unplaced ?? [] });
   };
 };
 
 /** The steps and what moves between them; the deps are read when the import starts */
 const createImportFlow = (deps: () => Pick<ImportDeps, "save" | "files">) => {
   const [step, setStep] = createSignal<Step>({ step: "vendor" });
+  const left = { page: false };
 
   /** The parsed entries to the preview, or the error back to the file step (or unlock step) */
-  const parsed = (choice: VendorChoice, result: ImportResult, locked?: File) =>
+  const parsed = (choice: VendorChoice, result: ImportResult, locked?: File) => {
+    // A database that opens after the page was left: nobody will import it
+    if (left.page && result.ok) return result.files?.wipe();
     setStep(
       result.ok
         ? {
@@ -174,22 +178,25 @@ const createImportFlow = (deps: () => Pick<ImportDeps, "save" | "files">) => {
             entries: result.value,
             unsupported: result.skipped ?? 0,
             passkeysLeftOut: result.skippedPasskeys ?? 0,
+            source: result.files && fromPlain(result.files),
           }
         : { step: "file", choice, error: errorText(result.error, choice.id), locked },
     );
+  };
 
   const onFile = async (choice: VendorChoice, file: File) => {
     setStep({ step: "file", choice, busy: true });
-    const bytes = await readBytes(file);
-    if (!bytes) return setStep({ step: "file", choice, error: m.import_error_unreadable() });
+    const unreadable = () => setStep({ step: "file", choice, error: m.import_error_unreadable() });
     if (choice.format) {
-      const result = await parseChoice(choice, bytes);
-      bytes.fill(0);
+      const result = await readExport(choice, file);
+      if (!result) return unreadable();
       // A Bitwarden export that turns out password-protected: the same file, with its password
       if (!result.ok && result.error === "encrypted" && opensWhenEncrypted(choice))
         return setStep({ step: "file", choice, locked: file });
       return parsed(choice, result);
     }
+    const bytes = await readBytes(file);
+    if (!bytes) return unreadable();
     const columns = csvColumns(bytes);
     if (!columns.ok) {
       bytes.fill(0);
@@ -247,18 +254,22 @@ const createImportFlow = (deps: () => Pick<ImportDeps, "save" | "files">) => {
     parsed(map.choice, result);
   };
 
-  /** The bytes of a table still being mapped, overwritten before they are let go */
+  /** A table still being mapped, and files waiting in memory: overwritten before they are let go */
   const dropBytes = () => {
     const now = step();
     if (now.step === "map") now.bytes.fill(0);
+    if (now.step === "preview") now.source?.wipe();
   };
 
   const backToVendor = () => {
     dropBytes();
     setStep({ step: "vendor" });
   };
-  // Leaving the page in the middle of the mapping lets the bytes go too
-  onCleanup(dropBytes);
+  // Leaving the page in the middle of it lets the bytes go too
+  onCleanup(() => {
+    left.page = true;
+    dropBytes();
+  });
 
   const onImport = createImportRun(deps, step, setStep);
   return { step, setStep, onFile, onLinks, onUnlock, onMapped, backToVendor, onImport };
@@ -372,6 +383,7 @@ export const ImportPage = (props: { nav: Navigation; deps: ImportDeps }) => {
               nav={props.nav}
               outcome={done().outcome}
               weak={done().weak}
+              unplaced={done().unplaced}
               onAgain={() => setStep({ step: "vendor" })}
             />
           )}

@@ -1,10 +1,11 @@
 /**
  * The encrypted export with attached files (#195, F-18) against the real server and worker: Jonas
  * takes Büro's files out and brings them back, sealed anew; one the server lost is named, and an
- * export he cancels leaves no file.
+ * export he cancels leaves no file. A Bitwarden ZIP brings its files too.
  */
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
+import { buildZip } from "../packages/core/src/import/test/zip.ts";
 import { setUpCompany, test, unlock } from "./account.ts";
 import { heading } from "./company.ts";
 import { addEntry } from "./entries.ts";
@@ -97,6 +98,44 @@ test.describe("export with files", { tag: "@phone" }, () => {
       await expect(shown).toHaveCount(0);
       if (one === 0) await toEntries(page);
     }
+  });
+
+  test("Jonas brings the files of a Bitwarden ZIP; one of two banks' is left to him", async ({
+    page,
+  }) => {
+    await setUpCompany(page);
+    const login = (name: string, username: string) => ({ type: 1, name, login: { username } });
+    const items = [login("Router", "admin"), login("Bank", "jonas"), login("Bank", "anna")];
+    const { bytes } = buildZip([
+      { name: "data.json", data: JSON.stringify({ items }) },
+      { name: "attachments/Router/Portliste.txt", data: "Port 1: Büro" },
+      { name: "attachments/Router/Kaputt.txt", data: "x", flags: 1 },
+      { name: "attachments/Bank/Vollmacht.txt", data: "wessen?" },
+    ]);
+    await openData(page, "Importieren");
+    await page.getByRole("button", { name: "Bitwarden (ZIP)", exact: true }).click();
+    await page.getByLabel("Exportdatei wählen").setInputFiles({
+      name: "bitwarden_export.zip",
+      mimeType: "application/zip",
+      buffer: Buffer.from(bytes),
+    });
+    await expect(page.getByText("2 angehängte Dateien kommen mit (1 KiB).")).toBeVisible();
+    await expect(page.getByRole("alert").getByRole("listitem")).toHaveText([
+      "Vollmacht.txt (Bank)",
+    ]);
+    await axe(page);
+    await page.getByRole("button", { name: "3 Einträge importieren" }).click();
+    await expect(page.getByText("Import fertig")).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("alert").getByRole("listitem")).toHaveText([
+      "Kaputt.txt (Router)",
+      "Vollmacht.txt (Bank)",
+    ]);
+    await axe(page);
+    await toEntries(page);
+    await page.getByRole("option", { name: /Router/ }).click();
+    await expect(filesCard(page).getByRole("listitem")).toHaveCount(1);
+    await page.getByRole("button", { name: "Portliste.txt ansehen" }).click();
+    await expect(page.getByRole("dialog", { name: "Portliste.txt" })).toContainText("Port 1: Büro");
   });
 
   test("a file the server lost is named; a cancelled export leaves nothing", async ({ page }) => {

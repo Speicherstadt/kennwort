@@ -65,18 +65,19 @@ with zeros.
 | --- | --- | --- |
 | Kennwort | encrypted export (`.json` or `.kennwort`) from “Export”, with its passphrase | everything as it was: all types and fields, history, tags, favorites, one-time codes, passkeys and, from a `.kennwort` file, attached files; the name of the vault becomes the folder (see [Export](#export)) |
 | Bitwarden / Vaultwarden | JSON (vault or organization), unencrypted or password protected with its export password | all types (login, note, card, identity, SSH key), custom fields, folders or collections, favorites, earlier passwords |
+| Bitwarden | ZIP with attachments (`.zip (with attachments)`, own vault only), as downloaded | everything from `data.json` in it (see previous row) and [attached files](#dateien-beim-import) |
 | Bitwarden / Vaultwarden | CSV (vault or organization) | logins and notes, custom fields, several addresses, folders or collections, favorites |
 | LastPass | CSV from the web vault | logins, secure notes, credit cards, addresses as an identity, other kinds of notes with their fields, folders and shared folders, favorites |
-| 1Password | 1PUX (1Password 8) | all categories: logins, passwords, servers and databases as a login, cards, identities, Wi-Fi routers, API credentials, SSH keys, everything else as a note with its fields; sections as custom fields, one-time codes, several addresses, vaults as folders, tags, favorites, earlier passwords, archived entries; attachments and checkboxes from sign-in forms stay out |
+| 1Password | 1PUX (1Password 8) | all categories: logins, passwords, servers and databases as a login, cards, identities, Wi-Fi routers, API credentials, SSH keys, everything else as a note with its fields; sections as custom fields, one-time codes, several addresses, vaults as folders, tags, favorites, earlier passwords, archived entries, [attached files](#dateien-beim-import) and documents; checkboxes from sign-in forms stay out |
 | 1Password | CSV (1Password 8) | logins with one-time code, tags, favorites |
-| KeePass / KeePassXC / Passbolt | KDBX 4, the database itself, with master password and optionally a key file | everything as with the KeePass 2 XML (next row); attachments stay out |
-| KeePass / KeePassXC | KeePass 2 XML | groups as folders, protected fields as secret fields, one-time codes (KeePassXC and KeePass 2.47+), further addresses, tags, earlier passwords, the expiry date as [Expires on](eintraege.md#ablaufdatum) (the day in UTC); the trash stays out |
+| KeePass / KeePassXC / Passbolt | KDBX 4, the database itself, with master password and optionally a key file | everything as with the KeePass 2 XML (next row) |
+| KeePass / KeePassXC | KeePass 2 XML | groups as folders, protected fields as secret fields, one-time codes (KeePassXC and KeePass 2.47+), further addresses, tags, earlier passwords, the expiry date as [Expires on](eintraege.md#ablaufdatum) (the day in UTC), [attached files](#dateien-beim-import); the trash stays out |
 | KeePassXC | CSV | groups as folders, one-time codes; the trash stays out |
 | KeePass 2 | CSV | logins with notes |
 | Passbolt | CSV (KeePass layout) | folders, one-time codes |
 | Dashlane | ZIP of the CSV export, as downloaded | everything from the CSV files in it (see next row); a CSV file of a type Kennwort does not know stays out |
 | Dashlane | CSV (each file from the ZIP on its own) | credentials with one-time code and category, secure notes, cards and bank accounts, IDs and personal information |
-| Proton Pass | ZIP of the JSON export, as downloaded | everything from `Proton Pass/data.json` in it (see next row); attachments stay out |
+| Proton Pass | ZIP export without PGP encryption, as downloaded | everything from `Proton Pass/data.json` in it (see next row) and [attached files](#dateien-beim-import), if you included them in the export |
 | Proton Pass | JSON (`data.json` from the ZIP) | all types (login, alias, card, note, identity, SSH key, Wi-Fi), custom fields and sections, vaults as folders, pinned items as favorites; the trash stays out |
 | Keeper | CSV | folders and shared folders, custom fields, one-time code |
 | NordPass | CSV | logins with several addresses and custom fields, cards, identities, notes, folders |
@@ -266,16 +267,34 @@ the export password does not match or that was changed. There are no crashes or 
 work in one pass without recursion, reject XML with a document type so that no entity
 can grow, and are tested with random and randomly damaged files.
 
+### Attached files { #dateien-beim-import }
+
+Files come along from KeePass (KDBX and XML), 1Password (1PUX), Bitwarden (ZIP), Proton Pass (ZIP) and Kennwort's own
+export; CSV and every other format bring none. The preview says how many there are and how large. Kennwort encrypts one
+file after the other on the device and uploads it, then saves its entry; keep the page open meanwhile.
+
+An entry arrives even if a file of it cannot. At the end the page names every missing file and the reason: larger than
+25 MiB, damaged, no room left in the company's storage, not in the export, or beyond the 10,000 files and 1 GiB one
+import takes. An entry you skip as a duplicate takes its files with it.
+
+- **Bitwarden** puts files into folders named after the entry, not after its ID. If two entries share a name and only one
+  has files, the export does not say which. Kennwort does not guess: it lists such files, and you attach them yourself.
+- **1Password** and **Proton Pass**: a file in the ZIP that no entry names is listed the same way.
+- **KeePass**: files only an earlier version of an entry had stay out, like the rest of that version except its password.
+- A KDBX or XML file is in memory as a whole, so all its files together are limited by the 64 MiB of the database. The
+  ZIP formats are read from the disk piece by piece.
+
 ### ZIP files { #zip-dateien }
 
 Kennwort unpacks the ZIP files itself, with the browser's `DecompressionStream` and without a
 further library, following PKWARE's specification (APPNOTE.TXT). It unpacks only the files that
-the vendor needs – attachments never. Kennwort trusts no number in the ZIP:
+the vendor needs, and an attached file only when it is its turn. Kennwort trusts no number in the ZIP:
 
 - **Not read** are ZIP64, ZIPs split across several disks and encrypted ZIPs, as well as
   compression methods other than “stored” and “Deflate”; no vendor packs its export that way.
 - **Zip bombs** end before anything is unpacked: at most 10,000 files in the ZIP, at most
-  64 MiB unpacked for all the files read together and packed at most 1 : 200 – an export
+  64 MiB unpacked for all the files read together (25 MiB for an attached file), the list of files at
+  most 16 MiB, and packed at most 1 : 200 – an export
   with all entries of a team has a few megabytes, and Deflate packs text far less densely.
 - **Lengths and checksums**: Every offset must lie within the file, unpacking stops as soon as
   more comes out than stated, and what comes out must have the length and CRC-32 that the ZIP
@@ -299,8 +318,8 @@ password stays empty.
   part of the key. First switch the database to KDBX 4 in KeePassXC or KeePass, in its
   encryption settings, and save it, or take the XML export.
 - **What comes along** is the same as with the XML export: groups as folders, protected fields as
-  secret fields, one-time codes, further addresses, tags and earlier passwords; the trash and
-  attachments stay out.
+  secret fields, one-time codes, further addresses, tags, earlier passwords and
+  attached files; the trash stays out.
 - **Checks**: Kennwort reads every length in the header of the file only as far as the file goes,
   checks its SHA-256 checksum and its HMAC and then every HMAC block of the encrypted
   data. It recognizes a wrong password or a wrong key file by the HMAC of the header, and a
@@ -315,7 +334,8 @@ password stays empty.
   a few seconds. A database above that ends with a message that names the limits.
 - **Password and keys**: The password is in the field only until you choose “Open database”,
   then Kennwort empties the field; it is never stored, logged or uploaded. Kennwort then overwrites
-  the bytes of database and key file with zeros.
+  the bytes of database and key file with zeros. The unpacked database, with the attached files in it, stays in
+  memory until the import ends or you leave the page, and is overwritten then.
 
 The building blocks – SHA-256, HMAC-SHA-256, Argon2, AES and ChaCha20, plus Salsa20 for the inner
 stream of protected fields – come from the audited `@noble` libraries, wrapped in
