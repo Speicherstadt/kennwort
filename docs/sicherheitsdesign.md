@@ -1577,9 +1577,19 @@ has let through.
     - If the server does not accept the account state, what the device has seen still counts as long as the
       account stays open there, and after that where the device keeps the account state itself (the home
       account's offline copy, extension, command line).
-    - A client issues a new certificate later than the one it replaces. For a role the server does not check
-      this: if two owners change the same role at almost the same time and the second one's clock is behind,
-      the account is invalid on every device that has seen the first certificate.
+    - A client issues a new certificate later than the one it replaces, whatever its own clock says, and the
+      server takes no other. If two owners change the same role at almost the same time, it refuses a
+      certificate that is not later than the one it holds, and one signed by a root key that was replaced
+      meanwhile (409, `stale`): otherwise the account would be invalid on every device that has seen the
+      first one. The second owner's client then loads the members anew and says that someone else was first.
+    - The client that gives a role or a name remembers the new certificate as soon as the server has taken it,
+      not before: if the upload fails, the server rightly still serves the earlier one. If only the answer is
+      lost, the next load of the members shows the new one, and the client remembers it then. A server that
+      claims a failure although it has stored the new role can still show this client the earlier one until
+      then, and so can one whose answer finds the app closed; the owner then has no confirmation that the
+      change went through. When another device of the account has replaced the root key meanwhile, the client never
+      counts the change as taken, whatever the server claims. If the server takes a role but refuses the account
+      state, the app reports a failure too, because only this device knows the new certificate.
     - A client accepts a new bundle for a known account only with a newer certificate; when it merges two
       account states, the bundle of the side wins that has seen the newer certificate, otherwise a different
       bundle remains an attack, except where both count as seen just before a change of the root key: there the
@@ -2368,7 +2378,7 @@ printed or as a PDF, with company name (F-07 v2, “Own company” without it; t
 is shown as `R1-` and 52 characters of Crockford Base32 in groups of five with a check character (mod 37)
 that detects every single typo. It is generated on the device and never uploaded. Whoever uses the kit
 creates a new Recovery Key afterwards. Every page that shows a new kit takes it off the screen and out of
-the print sheet when the app locks, for good; whoever had not saved it renews the keys (below). If the device
+the print sheet when the app locks, for good (except an unconfirmed one, #322 below); whoever had not saved it renews the keys (below). If the device
 could not store account ID and Secret Key, the kit warns of that before.
 
 Passphrase forgotten: the device signs in with the Recovery Key ([P-02](#p-02-anmelden)), loads
@@ -2388,6 +2398,23 @@ state. The server takes all of it in one transaction or nothing:
 - only on the counter of the account state it holds (otherwise `409`; the device loads anew and starts
   over once on the newer state);
 - only with ciphertexts in the size of a wrapped AK.
+
+**Lost answer (#322).** The device shows the new kit before it sends anything: if the app is closed or
+the answer is lost, the new keys are nowhere else, and the old ones may no longer count. After every answer
+but a success it asks for the account's keys again (`sentWithoutAnswer` in
+`packages/client/src/account/passphrase.ts`). A refusal proves nothing either: browsers send the `PUT` again by
+themselves when the connection breaks, and if the first one counted, the second gets `403`.
+
+- Its own wrapped AK there means the new kit counts, and the account opens.
+- Another one after `409` means this change never counts, because the server's counter only rises: the
+  device starts over with another new kit.
+- In every other case it stays open, also when the server still serves the old one, because the change may
+  arrive later. The account stays locked, AK is overwritten, and the page keeps the new kit with the advice to
+  keep all of them. Trying again is possible only after the person confirms having kept it. Of several changes on
+  their way the server takes one, since the first uses up the Recovery Key that proves them all.
+
+An unconfirmed kit stays until the person leaves the page or tries again, also past the lock time,
+because nothing is open that could lock, and without it there may be no way in. The device stores nothing of it.
 
 After that the old passphrase and the old Recovery Key no longer sign in. But AK stays the same,
 so that nothing else has to be rewrapped; whoever has kept the old recovery ciphertext –
