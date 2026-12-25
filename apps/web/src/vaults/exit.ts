@@ -193,31 +193,45 @@ const removeAndRewrite = async (
   return rewrite(deps, stores, loaded, vault.idText);
 };
 
+/** Why the entries of whoever leaves could not be signed anew, if that stops or changes the exit */
+type Held = "rotation-first" | "unreachable" | "locked";
+
 /**
  * Before the removal: what these people wrote last, signed anew by this device (#320). A device
  * that starts anew afterwards refuses every version of theirs, so without this an exit that breaks
- * off would lose them. Only a server out of reach stops the exit: a limit, or someone who keeps
- * writing, must not hold up the removal, and the rotation writes those entries beyond the limits
+ * off would lose them. rotation-first: a rotation is due, or a limit is reached, and only a
+ * rotation writes beyond it. Someone who keeps writing the same entry holds nothing up
  */
 const resaveAll = async (
   stores: ExitStores,
   vault: Vault,
   remove: readonly Uint8Array[],
-): Promise<"done" | "rotation-due" | "unreachable" | "locked"> => {
+): Promise<Held | undefined> => {
   for (const accountId of remove) {
     if (!mayEdit(vault.log.members.get(idKey(accountId))?.role)) continue;
     const saved = await stores.resave(vault.idText, accountId);
     if (saved.ok) continue;
     const { error } = saved;
-    if (error === "rotation-due" || error === "unreachable" || error === "locked") return error;
+    if (error === "unreachable" || error === "locked") return error;
+    if (error === "rotation-due" || error === "versions" || error === "storage")
+      return "rotation-first";
   }
-  return "done";
+  return undefined;
 };
+
+/** What keeps entries from being written, but never someone in the vault who is to leave it */
+const ENTRIES_ONLY: readonly ExitError[] = [
+  "versions",
+  "storage",
+  "too-large",
+  "missing-file",
+  "not-saved",
+];
 
 /**
  * Takes these people out of the vault and rotates its key (P-11); with nobody to remove, only the
- * rotation a removal still owes. If that is due and one of these people wrote entries last, the
- * rotation comes first: it signs those anew, which nothing else may while it is due.
+ * rotation a removal still owes. Where their entries cannot be signed anew otherwise, a rotation
+ * goes first and does it: once at most, and the removal follows whatever it left unwritten.
  */
 export const exitVault = async (
   deps: ExitDeps,
@@ -226,15 +240,18 @@ export const exitVault = async (
   trust: Trust,
   remove: readonly Uint8Array[],
 ): Promise<Done> => {
-  const resaved = await resaveAll(stores, vault, remove);
-  if (resaved === "done") return removeAndRewrite(deps, stores, vault, trust, remove);
-  if (resaved !== "rotation-due") return { ok: false, error: resaved };
+  const held = await resaveAll(stores, vault, remove);
+  if (!held) return removeAndRewrite(deps, stores, vault, trust, remove);
+  if (held !== "rotation-first") return { ok: false, error: held };
   const rotated = await removeAndRewrite(deps, stores, vault, trust, []);
-  if (!rotated.ok) return rotated;
+  if (!rotated.ok && !ENTRIES_ONLY.includes(rotated.error)) return rotated;
   const loaded = await stores.reload();
   const next = loaded?.vaults.find((v) => v.idText === vault.idText);
   if (!loaded || !next) return { ok: false, error: "unreachable" };
-  return exitVault(deps, stores, next, loaded.trust, remove);
+  // What they wrote under the first new key; a limit reached again no longer changes anything
+  const again = await resaveAll(stores, next, remove);
+  if (again === "unreachable" || again === "locked") return { ok: false, error: again };
+  return removeAndRewrite(deps, stores, next, loaded.trust, remove);
 };
 
 /** The vaults this account manages that owe a removal or a rotation */

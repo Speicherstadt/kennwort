@@ -2165,13 +2165,15 @@ every entry in its last version (test with a cut after every single write,
 - It signs only versions that count by the log of that moment and that it accepts itself. What
   the person still gets onto the server between this and `remove` no longer counts afterwards; the
   client writes the newest version that counts above it.
-- If the server cannot be reached, nothing is signed and the person stays in. A limit of the server, or a
-  person who keeps writing the same entry, does not hold up the removal: otherwise someone could
-  keep their place by filling an entry up to the limit. The rotation then writes those entries, beyond
-  the limits, from what the device holds in memory.
-- If the vault already owes a key change for someone else, nothing may be written before it. If one of the
-  people to be removed wrote an entry last, the client therefore changes the key first, for everyone
-  the log still names, then removes them and changes it again.
+- If the server cannot be reached, nothing is signed and the person stays in.
+- If the vault already owes a key change for someone else, nothing may be written before it. If a limit of the
+  server is reached (`versions`, `storage`), only a key change writes beyond it. In both cases the client
+  changes the key first, for everyone the log still names, which signs the entries anew; then it removes
+  the people and changes the key again.
+- Nobody can put off their removal this way: the key change in front happens at most once, and the removal
+  follows even if entries stayed unwritten, because the storage is full beyond the ceiling for key changes
+  too or because the person keeps writing the same entry
+  (`apps/web/src/vaults/exit-limits.test.ts`).
 
 **The epoch of an entry never goes back.** A client accepts no newer version of an
 entry whose epoch is older than that of the version it already has (`older-epoch`). An
@@ -2261,10 +2263,11 @@ epochs via `openRings`), `packages/client/src/entries/entry-rotation.ts` and, in
 
 Residual risks:
 
-- **Exit that broke off at a limit:** if the server refuses the rewriting before the removal because of a
-  limit and the exit then breaks off between `remove` and the rewritten entry, other devices fall back to the
-  last version that counts. The same applies to vaults whose exit broke off before this rule
-  existed: the rejected versions are still on the server, but the app offers no way to them.
+- **Exit that broke off although entries stayed unwritten:** if the company's storage is full beyond the ceiling
+  for key changes too (twice the limit), or the person keeps writing the same entry, and the exit then breaks off between
+  `remove` and the rewritten entry, other devices fall back to the last version that counts. The same applies
+  to vaults whose exit broke off before this rule existed: the rejected versions are still on the
+  server, but the app offers no way to them.
 - **Two key changes in a row:** the key of the first one is also wrapped to those the second one removes. If the
   exit breaks off in between, the vault can be written in again, and together with the server they
   could read what is written until the next manager's client removes them. The honest server gives them nothing,
@@ -4301,7 +4304,9 @@ Residual risks:
   themselves would not prevent this, because the same server could withhold it. The others can
   keep writing during that time; what they write gets the “To change” mark.
 - If a device still running an older version of the app deletes the account, it still signs its own `remove`,
-  and the entries the person wrote last are missing for managers who did not have them in memory.
+  and the entries the person wrote last are missing for managers who did not have them in memory. If the
+  device of the manager who takes the person out runs an older version, it signs nothing anew before the
+  `remove`: if that exit breaks off, entries are lost as well. Both end once the app is updated.
 - What the person decrypted before the deletion, they still know; the “To change” mark
   shows the others what they could read.
 - Account ID, public keys, certificates and the company's audit log stay as long as the company
