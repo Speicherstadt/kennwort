@@ -68,8 +68,10 @@ Whoever manages the vault can do the following right there:
   [When someone leaves](#wenn-jemand-geht)).
 
 To the right of the members, **History** shows the signed changes from the vault's
-log, together with a short overview of the roles. If a shared vault is open in the entries,
-**Access** above the list shows how many people see it and leads to it in the team.
+log, together with a short overview of the roles. If a vault is open in the entries, **Access**
+next to the search shows how many people see it and leads to exactly this vault in the team; for your
+personal vault it says there that only you see it. At the top of the vault, the button with the number of
+entries leads to its entries. The back button of the browser returns to where you were.
 
 After a set expiry date, no device opens the vault for the person any more, and the server
 no longer gives them the log and the key; the list then says **expired**. A

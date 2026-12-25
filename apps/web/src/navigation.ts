@@ -66,6 +66,9 @@ export const createNavigation = (
     history.flush();
     void done.catch(() => {});
   };
+  /** The link each history entry was left by, for the focus when the user goes back (#274) */
+  const leftBy = new Map<string, string>();
+  const entryKey = () => history.location.state.__TSR_key ?? "";
   /** Asked before a link leaves the page; true when it holds the step back (unsaved changes) */
   let guard: ((proceed: () => void) => boolean) | undefined;
   return {
@@ -76,6 +79,10 @@ export const createNavigation = (
       if (guard?.(proceed)) return;
       proceed();
     },
+    /** Notes the link the page is left by, so that it has the focus again after going back */
+    leaveBy: (link: string) => void leftBy.set(entryKey(), link),
+    /** Whether the user came back to the page they left by this link; true only once */
+    returnedTo: (link: string) => leftBy.get(entryKey()) === link && leftBy.delete(entryKey()),
     /**
      * Sets the guard asked before `go` (the inline editor with unsaved changes); returns its
      * removal. `replace` is not asked: it only drops what the address carried

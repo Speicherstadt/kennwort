@@ -72,8 +72,8 @@ rücken die Punkte zusammen; reicht auch das nicht, scrollen die oberen, „Sper
 ein Schatten am Rand zeigt, solange dahinter noch etwas ist (`scroll-hint`). Tooltips zeigen nur, was nicht schon dasteht · Seitenleiste (232 px,
 ab `lg`) mit Firma (ihr signierter Name, umbrechend; ohne einen „Eigene Firma“, nie Demodaten), „Alle Einträge“, „Favoriten“, „Zum Ändern“, „Mit mir geteilt“ (sobald jemand
 etwas geteilt hat), Tresoren (der persönliche zuerst, geteilte mit Users-Icon und Zahl der Personen), unten der
-Hinweis zur Verschlüsselung · Liste (340 px, unter `xl` 312 px, damit dem Eintrag neben der Rail genug Platz bleibt) mit Titel (bei einem geteilten Tresor daneben „Zugriff · N“, das zu ihm im Team
-führt), Suche (`/`), unter `lg`, wo die Seitenleiste fehlt, die Filter-Chips und die Tresorauswahl
+Hinweis zur Verschlüsselung · Liste (340 px, unter `xl` 312 px, damit dem Eintrag neben der Rail genug Platz bleibt) mit Titel, Suche (`/`; bei jedem geöffneten Tresor, auch dem persönlichen, rechts
+daneben „Zugriff · N“, auf jeder Breite an derselben Stelle: führt zu genau diesem Tresor unter Team → Tresore), unter `lg`, wo die Seitenleiste fehlt, die Filter-Chips und die Tresorauswahl
 des Handys (auch hier 44 px hoch), und Einträgen (rechts in der Zeile Icon-Knöpfe, 28 px, die Benutzername und
 Passwort kopieren, unter `xl` nur einer für das Passwort, sichtbar bei Hover und Tastaturfokus; ihr Platz ist immer frei, damit nichts springt und
 „ändern“ stehen bleibt) · Detail mit
@@ -178,6 +178,11 @@ in `--info-surface`, nach Rolle gruppierten Mitgliedern mit „⋯“-Menü zum 
 und rechts ab 1020 px Container-Breite dem Verlauf aus dem signierten Log und der Rollen-Legende).
 Zwischen 600 px und 1020 px rutscht der Verlauf unter die Mitglieder; unter 600 px zeigt die Seite
 Liste und Detail nacheinander, mit Zurück-Knopf und einem Bottom Sheet für „Personen hinzufügen“.
+Im Kopf des Details führt „N Einträge“ (umrandet, mit Listen-Icon, zwischen den Badges) zu den Einträgen
+des Tresors, das Gegenstück zu „Zugriff · N“ neben der Suche. Der gewählte Tresor steht in der Adresse
+(`/vaults/<id>/access`): Browser-Zurück führt zu ihm zurück, und der Fokus steht wieder auf dem Link,
+über den man gegangen ist. Der persönliche Tresor hat beides auch: Seine Seite sagt, dass ihn niemand
+sonst sieht, auch Inhaber und Admins nicht.
 
 **Im Fluss bleiben**: Sicherheit behält die Seitenleiste, der Punkt dort ist
 markiert, und in der Rail bleibt „Einträge“ aktiv; „Sicherheit“ ist unter `lg` ein Filter-Chip neben

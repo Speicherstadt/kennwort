@@ -5,21 +5,22 @@
  */
 import type { ShownEntry } from "@kennwort/client/entries/entries.ts";
 import type { LifeError } from "@kennwort/client/vaults/vault-life.ts";
-import { type Loaded, personalVaultId, type Vault } from "@kennwort/client/vaults/vaults.ts";
+import { personalVaultId, type Vault } from "@kennwort/client/vaults/vaults.ts";
 import { encodeBytes } from "@kennwort/core";
 import { cn, Icon, m } from "@kennwort/ui";
 import { Check } from "@kennwort/ui/icons";
-import { createSignal, Match, onCleanup, onSettled, Show, Switch } from "solid-js";
+import { createEffect, createSignal, Match, onCleanup, onSettled, Show, Switch } from "solid-js";
 import type { Navigation } from "../navigation.ts";
+import { routePath } from "../routes.ts";
 import type { Session } from "../session/session.ts";
 import { createVaultRequestsState, type DialogApi } from "./dialog-state.ts";
-import type { ExitError, Exits } from "./exit.ts";
+import type { Exits } from "./exit.ts";
 import { createVaultActions, type VaultActions } from "./vault-actions.ts";
-import { PersonalVaultDetail, VaultDetail } from "./vault-detail.tsx";
 import { CreateVaultDialog, RemoveMemberDialog, UntilMemberDialog } from "./vault-dialogs.tsx";
 import { DeleteVaultDialog, RenameVaultDialog } from "./vault-life-dialogs.tsx";
 import { VaultList } from "./vault-list.tsx";
-import type { Request, VaultMember } from "./vault-members.ts";
+import type { VaultMember } from "./vault-members.ts";
+import { createVaultPick, VaultPane, type VaultPaneProps } from "./vault-pane.tsx";
 import type { VaultStore } from "./vault-store.ts";
 
 type AccessToast = { text: string; undo?: () => void };
@@ -173,101 +174,59 @@ const createDialogs = () => {
   return { removing, setRemoving, limiting, setLimiting, life, closeDialogs };
 };
 
-const VaultsReady = (props: {
-  ready: Loaded;
-  personalId: string | undefined;
-  me: Uint8Array;
-  entryCountOf: (vaultId: string) => number;
-  requestsOf: (vaultId: string) => Request[];
-  busy: boolean;
-  error: ExitError | undefined;
-  flashed: ReadonlySet<string>;
-  justAdded: ReadonlySet<string>;
-  actions: VaultActions;
-  onClearJustAdded: () => void;
-  onAskRemove: (member: VaultMember) => void;
-  onAskLimit: (member: VaultMember) => void;
-  onCreate: () => void;
-  onHandOver?: ((vault: Vault) => void) | undefined;
-  removing: VaultMember | undefined;
-  limiting: VaultMember | undefined;
-  life: VaultLife;
-  onCloseDialogs: () => void;
-}) => {
-  const [selectedId, setSelectedId] = createSignal<string>();
-  const [phoneScreen, setPhoneScreen] = createSignal<"list" | "detail">("list");
-  const shared = () => props.ready.vaults.filter((v) => v.idText !== props.personalId);
-  const personal = () => props.ready.vaults.find((v) => v.idText === props.personalId);
-  const activeId = () => {
-    const picked = selectedId();
-    if (picked && props.ready.vaults.some((v) => v.idText === picked)) return picked;
-    return shared()[0]?.idText ?? personal()?.idText;
-  };
-  const activeVault = () => props.ready.vaults.find((v) => v.idText === activeId());
+const VaultsReady = (
+  props: VaultPaneProps & {
+    onLeaveVault: () => void;
+    onCreate: () => void;
+    removing: VaultMember | undefined;
+    limiting: VaultMember | undefined;
+    life: VaultLife;
+    onCloseDialogs: () => void;
+  },
+) => {
+  const pick = createVaultPick(props);
+  // The back button leaves a vault too, also with a dialog open: what belongs to it must not go on
+  // to act on the next one
+  createEffect(pick.screen, () => props.onLeaveVault());
 
   return (
     <>
       <div class="grid min-h-0 flex-1 grid-cols-[264px_minmax(0,1fr)] @max-[1020px]:grid-cols-[232px_minmax(0,1fr)] @max-[600px]:grid-cols-1">
         <VaultList
-          shared={shared()}
-          personal={personal()}
+          shared={pick.shared()}
+          personal={pick.personal()}
           refused={props.ready.refused}
-          selectedId={activeId()}
+          selectedId={pick.active()?.idText}
           requestCount={(id) => props.requestsOf(id).length}
-          onSelect={(id) => {
-            setSelectedId(id);
-            setPhoneScreen("detail");
-            props.onClearJustAdded();
-          }}
+          onSelect={(id) => props.nav.go(routePath({ page: "vaults", vault: id }))}
           onCreate={props.onCreate}
-          hiddenOnPhone={phoneScreen() === "detail"}
+          hiddenOnPhone={pick.pickedId() !== undefined}
         />
-        <div class={cn("min-w-0 overflow-auto", phoneScreen() === "list" && "@max-[600px]:hidden")}>
+        <div class={cn("min-w-0 overflow-auto", !pick.pickedId() && "@max-[600px]:hidden")}>
+          {/* Anew for every screen, so nothing chosen or open (the phone's sheet) outlives it */}
           <Show
-            when={activeVault()}
+            when={pick.active() && pick.screen()}
+            keyed
             fallback={
               <p class="m-6 rounded-xl border border-dashed border-border px-4 py-8 text-center text-[13px] text-muted-foreground">
                 {m.vaults_empty()}
               </p>
             }
           >
-            {(vault) => (
-              <Show
-                when={vault().idText !== props.personalId}
-                fallback={
-                  <PersonalVaultDetail
-                    name={vault().name ?? m.vaults_personal_name()}
-                    onBack={() => setPhoneScreen("list")}
-                  />
-                }
-              >
-                <VaultDetail
+            <Show when={pick.active()}>
+              {(vault) => (
+                <VaultPane
+                  {...props}
                   vault={vault()}
-                  people={props.ready.people}
-                  me={props.me}
-                  entryCount={props.entryCountOf(vault().idText)}
-                  requests={props.requestsOf(vault().idText)}
-                  busy={props.busy}
-                  error={props.error}
-                  flashedKeys={props.flashed}
-                  justAddedKeys={props.justAdded}
-                  onBack={() => setPhoneScreen("list")}
-                  onAdd={(chosen, role, until) => props.actions.add(vault(), chosen, role, until)}
-                  onRole={(member, role) => void props.actions.role(vault(), member, role)}
-                  onUntil={props.onAskLimit}
-                  onRemove={props.onAskRemove}
-                  onGrant={(request) => void props.actions.grant(vault(), request)}
-                  onDecline={(request) => void props.actions.decline(vault(), request)}
-                  onHandOver={props.onHandOver ? () => props.onHandOver?.(vault()) : undefined}
-                  onRename={() => props.life.ask("rename")}
-                  onDelete={() => props.life.ask("delete")}
+                  onAsk={props.life.ask}
+                  onBack={() => props.nav.go(routePath({ page: "vaults" }))}
                 />
-              </Show>
-            )}
+              )}
+            </Show>
           </Show>
         </div>
       </div>
-      <Show when={activeVault()}>
+      <Show when={pick.active()}>
         {(vault) => (
           <VaultDialogs
             vault={vault()}
@@ -353,6 +312,7 @@ export const VaultsPage = (props: {
         <Match when={readyData()}>
           {(ready) => (
             <VaultsReady
+              nav={props.nav}
               ready={ready()}
               personalId={personalId()}
               me={props.session.opened()?.accountId ?? new Uint8Array()}
@@ -363,7 +323,10 @@ export const VaultsPage = (props: {
               flashed={fb.flashed()}
               justAdded={fb.justAdded()}
               actions={actions}
-              onClearJustAdded={fb.clearJustAdded}
+              onLeaveVault={() => {
+                fb.clearJustAdded();
+                closeDialogs();
+              }}
               onAskRemove={setRemoving}
               onAskLimit={setLimiting}
               onCreate={() => setCreating(true)}
