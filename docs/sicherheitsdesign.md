@@ -1126,6 +1126,39 @@ account state into every one that the server delivers
 (`packages/client/src/session/kept-state.ts`). The passphrase comes from the terminal without echo or, with
 `--passphrase-stdin`, from stdin, never from an argument or an environment variable.
 
+**Handing fields to a program** (`kennwort run -- <command>`, issue #297). Variables whose whole value is
+a reference `kennwort://<vault>/<entry>/<field>` get the field's value, in the environment of this one
+program. What the program and its user's other processes do with it is outside what Kennwort can protect;
+everything before that is:
+
+1. The files of `--env-file` and the inherited environment are read, and the program is looked up, before
+   anything is unlocked. All references are resolved before anything starts; one that is missing or
+   ambiguous stops the command.
+2. stderr shows the program with its full path and, per variable, field, entry, vault and the reference
+   with IDs, never a value; then `kennwort` asks once (`--yes` skips only the question).
+3. The session is signed out at the server and AK overwritten as for every command. Then `kennwort`
+   **replaces itself** with the program (`execve`, no shell): the operating system discards the memory that held
+   the passphrase, the Secret Key and the other entries, and no process of Kennwort remains. A waiting parent
+   process would keep them for as long as the program runs, because JavaScript cannot overwrite a string.
+   Exit code, signals, terminal and stdin are the program's own for the same reason.
+
+| Attack | Defense |
+| --- | --- |
+| Another member names an entry so that it deceives in the question (escape sequences, a reversed reading direction, spaces that fake a further line) | Control and direction characters appear as U+FFFD, runs of spaces as one, names are cut after 60 characters; the number of values and the reference with IDs do not come from the names |
+| Another member renames entries or vaults, so that a reference by name leads elsewhere | Two of the same name are refused, not picked. A single one that took over the name is **not** detected: only IDs are safe, and the question shows them |
+| Another member changes a value that a variable hands to a program which runs it as code (`LD_PRELOAD`, `PATH`, `NODE_OPTIONS`, `BASH_ENV`, `GIT_SSH_COMMAND`, …) | A reference in such a variable is refused, whoever may edit the entry (`apps/cli/src/code-variables.ts`) |
+| A value contains NUL and would cut off the variable or end up in an error message | Refused before the question, without the value. Line breaks are allowed: a private key needs them |
+| Someone else on the computer writes the env file: other references, or `PATH` and `LD_PRELOAD` as plain text | Refused, as ssh does with its configuration, if it belongs to anyone but the user or root or if group or others may write it; checked on the open file, so that it cannot be swapped in between |
+| A pipe or script confirms by accident | Only a terminal on stdin can answer; otherwise only `--yes` |
+| A value reaches the process list, a file or a message | Values go only into the environment; references among the arguments are not replaced; messages name variable, title and ID |
+
+Residual risks: The program, everything it starts and every process of the same user can read the values for as
+long as it runs (on Linux in `/proc/<pid>/environ`), and it can print them; `kennwort` does not mask its output. The
+list of variables that run code cannot be complete: a program may treat any variable of its own that way, and
+whoever may edit an entry decides what address or option a program gets from it. Whoever may write an env file
+legitimately (a shared repository) decides with `--yes` which fields the program gets, and can set any variable
+in plain text. Windows has no `execve`; `run` refuses to work there.
+
 **Defends against:** E-01, E-03, E-18.
 
 ### P-04 New device { #p-04-neues-gerat }
@@ -4306,7 +4339,7 @@ subtitle. Tests hold this for the sync, the web app's editor and the extension's
 - **Deleting for good** (tombstone) also deletes the entry's chunks (to be built). As with entries, nothing enforces this
   against a malicious server.
 - **Leaving Kennwort as text**: The field's value holds the file's key, so nothing that hands out fields as text may
-  take it along. One-time links, the CSV and KDBX export, `kennwort get` (with and without `--field`), the search and the line under
+  take it along. One-time links, the CSV and KDBX export, `kennwort get` (with and without `--field`), `kennwort run`, the search and the line under
   an entry's title leave out every field that `isAttachment` recognizes by its ID. Copying in the list, filling in and
   the checks for weak, reused and leaked passwords read only fields with fixed IDs. Kennwort's own
   encrypted export ([F-13](#f-13-verschlusselter-export-v1)) still carries the reference, without the file (to be
