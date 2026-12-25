@@ -187,7 +187,7 @@ describe("files that were deleted or are to change", () => {
     expect(c.button("Alt.txt löschen")).toBeNull();
     c.button("Alt.txt herunterladen")?.click();
     expect(c.calls.save.mock.calls[0]?.[1]).toMatchObject({ fieldId: "attachment:a" });
-    dispose();
+    mounted.dispose();
     // Through a share the server gives only the files the entry names now
     const shared = card({ ...removed, sharedBy: "Jonas" });
     expect(shared.root.textContent).not.toContain("Alt.txt");
@@ -204,7 +204,7 @@ describe("files that were deleted or are to change", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     flush();
     expect(c.toasts.toasts().map((t) => t.text)).toEqual(["Vertrag.pdf ist abgehakt."]);
-    dispose();
+    mounted.dispose();
     const reader = card(entry(files, "read", { toChange }));
     expect(reader.root.textContent).toContain("zum Ändern");
     expect(reader.button(label("Vertrag.pdf"))).toBeNull();

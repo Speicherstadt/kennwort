@@ -133,6 +133,7 @@ export const office = async () => {
   return {
     ...server,
     session: w.c.session,
+    loaded: loaded.value,
     store,
     open,
     buero: buero.value,

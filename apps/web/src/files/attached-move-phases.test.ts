@@ -50,6 +50,11 @@ const expectNothingLost = async (o: Office, names: string[], moved: Moved, at: s
   return { old, there };
 };
 
+function* numbersFrom(first: number): Generator<number> {
+  yield first;
+  yield* numbersFrom(first + 1);
+}
+
 /** One move for each request it makes, disturbed right before that one, until one is through */
 const atEveryRequest = async (
   disturb: (o: Office, colleague: Office["store"], n: number) => Promise<void> | void,
@@ -57,7 +62,7 @@ const atEveryRequest = async (
   { count, from } = MANY,
 ) => {
   const every = { count: 0 };
-  for (let n = from; ; n++) {
+  for (const n of numbersFrom(from)) {
     const { o, names } = await manyFiles(count);
     const colleague = await o.open();
     flush();

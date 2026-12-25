@@ -112,7 +112,7 @@ als Hauptaktion; nicht `destructive`, der Eintrag bleibt erhalten. Gelingt nur e
 Dialog statt der Auswahl die Einträge, die jetzt in beiden Tresoren stehen, nicht verschoben
 sind oder im alten Tresor inzwischen fehlten (`role="status"`), mit „Schließen“; blieb ein Eintrag wegen seiner Dateien stehen, sagt ein Satz je Grund
 warum. Solange Dateien mitgehen, steht der Name der aktuellen über den Knöpfen; „Abbrechen“, Esc und × beenden das, und
-der Dialog bleibt mit „Wird abgebrochen“, bis er weiß, ob im Ziel etwas liegen blieb. Dann nennt er Tresor und Eintrag. Gelingt nichts, bleibt die Auswahl mit dem Grund darunter.
+der Dialog bleibt mit „Wird abgebrochen“, bis er weiß, ob im Ziel etwas liegen blieb. Dann nennt er Tresor und Eintrag. Gibt es einen Eintrag im alten Tresor nicht mehr und hat der Ziel-Tresor ihn nicht bestätigt, bleibt der Dialog auch bei Esc und × offen, mit „Noch einmal versuchen“ und „Trotzdem schließen“. Gelingt nichts, bleibt die Auswahl mit dem Grund darunter.
 
 **Mehrere Einträge**: „Auswählen“ (Ghost-Knopf neben „Neu“, mit `aria-pressed`, dann „Fertig“)
 macht aus der Liste eine Liste von Checkboxen; was die Person nicht ändern darf, ist ausgegraut.

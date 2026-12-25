@@ -4339,7 +4339,9 @@ subtitle. Tests hold this for the sync, the web app's editor and the extension's
   and goes on only if the entry is there, out of the trash, with every field and file. The tombstone counts for the very version that
   was moved: if someone writes the entry in between, their version stays, and the client takes the new entry back.
   If the old entry already ended under a tombstone, the new one stays, with the files the client had by then: it may be the only one left
-  (P-09), and the dialog names it. With more than ten
+  (P-09), and the dialog names it. Until the target confirms it, the client gives this last content up only when the person closes the dialog
+  or the app locks: a lost answer, a rotation that is due or the person's own “Cancel” leave it in memory, and the dialog offers to try
+  again. If someone deleted or changed what lay in the target, it arrives there as a new entry, without files. With more than ten
   files the uploads need an entry that names them on the way, since an account may have only 20 open. That is a **placeholder** in the
   target's trash, with the entry's type and title and the files' IDs, without any other field and without a file's name or key.
   The client writes each version only onto its own last one: if someone else restores, changes or deletes the placeholder, the

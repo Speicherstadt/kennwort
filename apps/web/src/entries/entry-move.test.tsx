@@ -1,4 +1,5 @@
 import { type ShownEntry, shown } from "@kennwort/client/entries/entries.ts";
+import type { Moved } from "@kennwort/client/entries/entry-move.ts";
 import { setLocale } from "@kennwort/ui";
 import { render } from "@solidjs/web";
 import { createSignal, flush } from "solid-js";
@@ -259,28 +260,59 @@ describe("what was gone in the old vault already", () => {
   });
 });
 
-describe("moving entries with files (#195)", () => {
-  it("says when the old entry's files went with it before they were taken along", async () => {
+describe("what may be the last of an entry (#195)", () => {
+  const none = { moved: [], notMoved: [], notDeleted: [], gone: [] };
+  /** Sparkasse may be in no vault any more; `tries` says what each further try gives */
+  const holding = async (tries: Moved[]) => {
     const s = setup();
-    const value = {
-      moved: [{ from: "e1", to: "neu" }],
-      notMoved: ["e2"],
-      notDeleted: [],
-      gone: ["e1"],
-      withoutFiles: ["e1"],
-      filesLeft: [{ id: "e2", error: "gone" }],
-    };
-    s.deps.moveEntries.mockResolvedValueOnce({ ok: true, value } as never);
-    s.move.start([bank, telekom]);
+    const again = vi.fn(async () => tries.shift() ?? none);
+    const held = { ...none, notMoved: ["e1"], filesLeft: [{ id: "e1", error: "last", again }] };
+    for (const one of tries) if (one.filesLeft?.[0]) one.filesLeft[0].again = again;
+    s.deps.moveEntries.mockResolvedValueOnce({ ok: true, value: held } as never);
+    s.move.start([bank]);
     flush();
     await s.click("Verschieben");
-    const lines = [...document.querySelectorAll('[role="status"] p')].map((p) => p.textContent);
-    expect(lines).toHaveLength(3);
-    expect(lines[0]).toContain("im alten Tresor nicht mehr da: „Sparkasse“");
-    expect(lines[1]).toContain("Ohne alle ihre Dateien verschoben: „Sparkasse“");
-    expect(lines[2]).toContain("Nicht vollständig im Ziel-Tresor angekommen");
+    const lines = () =>
+      [...document.querySelectorAll('[role="status"] p')].map((p) => p.textContent);
+    return { ...s, again, lines };
+  };
+
+  it("stays until another try has it in the target, then says what came along", async () => {
+    const arrived = {
+      ...none,
+      moved: [{ from: "e1", to: "neu" }],
+      gone: ["e1"],
+      withoutFiles: ["e1"],
+    };
+    const failed: Moved = { ...none, notMoved: ["e1"], filesLeft: [{ id: "e1", error: "last" }] };
+    const s = await holding([failed, arrived]);
+    expect(s.lines()).toHaveLength(1);
+    expect(s.lines()[0]).toContain("Vielleicht nirgends mehr gespeichert: „Sparkasse“");
+    await s.click("Noch einmal versuchen");
+    expect(s.lines()[0]).toContain("Vielleicht nirgends mehr gespeichert: „Sparkasse“");
+    await s.click("Noch einmal versuchen");
+    expect(s.again).toHaveBeenCalledTimes(2);
+    expect(s.lines()).toHaveLength(2);
+    expect(s.lines()[0]).toContain("im alten Tresor nicht mehr da: „Sparkasse“");
+    expect(s.lines()[1]).toContain("Ohne alle ihre Dateien verschoben: „Sparkasse“");
+    await s.click("Schließen");
+    expect(s.went).toEqual(["/vaults/v2/neu"]);
   });
 
+  it("goes only by its button, not by Esc", async () => {
+    const s = await holding([]);
+    document.querySelector("dialog")?.close();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    flush();
+    expect(document.querySelector("dialog")?.open).toBe(true);
+    expect(s.lines()[0]).toContain("Vielleicht nirgends mehr");
+    await s.click("Trotzdem schließen");
+    expect(document.querySelector("dialog")).toBeNull();
+    expect(s.again).not.toHaveBeenCalled();
+  });
+});
+
+describe("moving entries with files (#195)", () => {
   /** A move that waits on its first file until the test, or the person, ends it */
   const carrying = () => {
     const s = setup();

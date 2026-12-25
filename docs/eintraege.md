@@ -239,7 +239,9 @@ is lost with the deletion. An entry with files is checked for that once more aft
 If someone else, or you on another device, deletes the entry there for good or
 moves it to another vault at that moment, the dialog names it. Your copy stays in the new vault, as it could
 be the only one left: check whether you need it, or have it twice. Files that were not copied by then are
-gone with the old entry; the dialog says that too.
+gone with the old entry; the dialog says that too. If the new vault cannot take such an entry at that moment, for example
+without a connection, the dialog stays open and offers to try again. Its content may then be nowhere else, so
+do not close the dialog or lock Kennwort before it has arrived.
 
 ### Several entries at once { #mehrere-eintrage-auf-einmal }
 

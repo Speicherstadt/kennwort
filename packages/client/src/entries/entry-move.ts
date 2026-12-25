@@ -24,7 +24,13 @@ import { queuedAsBefore } from "./entry-import.ts";
 import type { SaveError, SyncEntries, VaultState } from "./entry-store.ts";
 import type { Arrival, FileCarrier, FileMoveError, LeftCopy, MovingEntry } from "./move-files.ts";
 
-type FilesLeft = { id: string; error: FileMoveError; copy?: LeftCopy };
+/** again: writes what may be the last of the entry once more, and says how that went */
+type FilesLeft = {
+  id: string;
+  error: FileMoveError;
+  copy?: LeftCopy;
+  again?: () => Promise<Moved>;
+};
 /**
  * moved: in the target now, from the old ID to the new. notMoved: not taken by the target, still
  * only where it was. notDeleted: moved, but the old vault did not take the tombstone, so the entry
@@ -130,6 +136,28 @@ const endOld = async (deps: StoreAccess, fromIdText: string, moved: readonly Mov
   };
 };
 
+/** What came of moving entries with files, for the person */
+const reported = (results: readonly { entry: MovingEntry; arrival: Arrival }[]): Moved => {
+  const all: Moved = { moved: [], notMoved: [], notDeleted: [], gone: [] };
+  for (const { entry, arrival } of results) {
+    const id = encodeBytes(entry.entryId);
+    if (typeof arrival === "object" && "error" in arrival) {
+      const { again, ...left } = arrival;
+      const retry = again && (async () => reported([{ entry, arrival: await again() }]));
+      all.notMoved.push(id);
+      all.filesLeft = [...(all.filesLeft ?? []), { id, ...left, ...(retry && { again: retry }) }];
+      continue;
+    }
+    const to = typeof arrival === "object" ? arrival.gone : entry.to;
+    all.moved.push({ from: id, to: encodeBytes(to) });
+    if (arrival === "open") all.notDeleted.push(id);
+    if (typeof arrival !== "object") continue;
+    all.gone.push(id);
+    if (!arrival.whole) all.withoutFiles = [...(all.withoutFiles ?? []), id];
+  }
+  return all;
+};
+
 /** Moves entries with files one after the other, each ended in its old vault once it arrived */
 const moveHolding = async (
   deps: StoreAccess,
@@ -150,29 +178,21 @@ const moveHolding = async (
     // Without a way to take the files along the entry stays: its tombstone would delete them
     if (!files) return { error: "not-saved" };
     const loaded = await import("./move-files.ts").catch(() => undefined);
-    if (!loaded) return { error: "unreachable" };
+    if (!loaded)
+      return isGone(deps.current(fromIdText)?.device, entry.entryId)
+        ? { error: "last", again: () => arrive(entry) }
+        : { error: "unreachable" };
     return loaded.moveWithFiles({ ...deps, end }, files, fromIdText, toIdText, entry);
   };
-  const moved: Moved["moved"] = [];
-  const [notDeleted, gone, withoutFiles]: [string[], string[], string[]] = [[], [], []];
-  const filesLeft: FilesLeft[] = [];
+  const results: { entry: MovingEntry; arrival: Arrival }[] = [];
   for (const held of holding) {
     // As it is by now: the files of the entries before it may have taken minutes. Gone by now: as it
     // was, since this may be the only device that still knows it
     const from = deps.current(fromIdText);
     const entry = (from && leavingNow(from, held.entryId)) ?? held;
-    const arrival = await arrive(entry);
-    const id = encodeBytes(entry.entryId);
-    if (typeof arrival === "object") {
-      filesLeft.push({ id, ...arrival });
-      continue;
-    }
-    moved.push({ from: id, to: encodeBytes(entry.to) });
-    if (arrival === "open") notDeleted.push(id);
-    if (arrival === "gone" || arrival === "gone-files") gone.push(id);
-    if (arrival === "gone-files") withoutFiles.push(id);
+    results.push({ entry, arrival: await arrive(entry) });
   }
-  return { moved, notDeleted, gone, withoutFiles, filesLeft };
+  return reported(results);
 };
 
 export const entryMove = (deps: StoreAccess) => ({
@@ -211,20 +231,18 @@ export const entryMove = (deps: StoreAccess) => ({
     const endedAs = (as: Ending) =>
       arrived.filter((m) => ending(m.entryId) === as).map((m) => encodeBytes(m.entryId));
     const held = await moveHolding(deps, files, fromIdText, toIdText, holding);
-    const { filesLeft, withoutFiles } = held;
     const notMoved = moving.filter((m) => left.has(idKey(m.to))).map((m) => encodeBytes(m.entryId));
     return {
       ok: true,
       value: {
+        ...held,
         moved: [
           ...arrived.map((m) => ({ from: encodeBytes(m.entryId), to: encodeBytes(m.to) })),
           ...held.moved,
         ],
-        notMoved: [...notMoved, ...filesLeft.map((one) => one.id)],
+        notMoved: [...notMoved, ...held.notMoved],
         notDeleted: [...endedAs("kept"), ...held.notDeleted],
         gone: [...endedAs("gone"), ...held.gone],
-        ...(withoutFiles.length > 0 && { withoutFiles }),
-        ...(filesLeft.length > 0 && { filesLeft }),
       },
     };
   },

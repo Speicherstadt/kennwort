@@ -32,6 +32,33 @@ export type MoveOutcome = Moved & { error?: SaveError };
 export const targetsFor = (entries: readonly ShownEntry[], vaults: MoveDeps["targets"]) =>
   vaults().filter((vault) => entries.some((entry) => entry.vault !== vault.idText));
 
+const addTo = (all: MoveOutcome, more: Moved) => {
+  all.moved.push(...more.moved);
+  all.notMoved.push(...more.notMoved);
+  all.notDeleted.push(...more.notDeleted);
+  all.gone.push(...more.gone);
+  if (more.withoutFiles) all.withoutFiles = [...(all.withoutFiles ?? []), ...more.withoutFiles];
+  if (more.filesLeft) all.filesLeft = [...(all.filesLeft ?? []), ...more.filesLeft];
+};
+/** Whether entries wait here that may be in no vault any more */
+const holdsLast = (outcome: MoveOutcome) => outcome.filesLeft?.some((one) => one.again) === true;
+/** The outcome after another try with what may be the last of its entries */
+const triedAgain = async (outcome: MoveOutcome): Promise<MoveOutcome> => {
+  const { filesLeft = [], ...rest } = outcome;
+  const waiting = filesLeft.filter((one) => one.again).map((one) => one.id);
+  const all: MoveOutcome = {
+    ...rest,
+    moved: [...rest.moved],
+    notDeleted: [...rest.notDeleted],
+    gone: [...rest.gone],
+    notMoved: rest.notMoved.filter((id) => !waiting.includes(id)),
+  };
+  const others = filesLeft.filter((one) => !one.again);
+  if (others.length > 0) all.filesLeft = others;
+  for (const one of filesLeft) if (one.again) addTo(all, await one.again());
+  return all;
+};
+
 /**
  * Moves each vault's entries among these to the target, one vault after the other; what is in the
  * target already stays. A vault that fails leaves its entries where they are, and the next goes on.
@@ -56,13 +83,7 @@ export const moveAll = async (
       all.error ??= done.error;
       continue;
     }
-    all.moved.push(...done.value.moved);
-    all.notMoved.push(...done.value.notMoved);
-    all.notDeleted.push(...done.value.notDeleted);
-    if (done.value.filesLeft) all.filesLeft = [...(all.filesLeft ?? []), ...done.value.filesLeft];
-    all.gone.push(...done.value.gone);
-    const { withoutFiles } = done.value;
-    if (withoutFiles) all.withoutFiles = [...(all.withoutFiles ?? []), ...withoutFiles];
+    addTo(all, done.value);
   }
   return all;
 };
@@ -80,7 +101,7 @@ const FILES_LEFT: Partial<Record<FileMoveError, (titles: { titles: string }) => 
   "no-room": m.move_files_no_room,
   unreadable: m.move_files_unreadable,
   changed: m.move_files_changed,
-  gone: m.move_files_ended,
+  last: m.move_files_last,
   "target-changed": m.move_files_target_changed,
 };
 /** A sentence for each such reason with the entries it kept, and the entries it explains */
@@ -116,6 +137,8 @@ const MoveReport = (props: {
   outcome: MoveOutcome;
   /** The target's name */
   vault: string;
+  busy: boolean;
+  onAgain: () => void;
   onClose: () => void;
 }) => {
   const files = () => filesReport(props.entries, props.outcome);
@@ -140,9 +163,21 @@ const MoveReport = (props: {
         </For>
       </div>
       <DialogFooter>
-        <Button variant="primary" onClick={() => props.onClose()}>
-          {m.ui_close()}
-        </Button>
+        <Show
+          when={holdsLast(props.outcome)}
+          fallback={
+            <Button variant="primary" onClick={() => props.onClose()}>
+              {m.ui_close()}
+            </Button>
+          }
+        >
+          <Button disabled={props.busy} onClick={() => props.onClose()}>
+            {m.move_close_anyway()}
+          </Button>
+          <Button variant="primary" disabled={props.busy} onClick={() => props.onAgain()}>
+            {m.move_again()}
+          </Button>
+        </Show>
       </DialogFooter>
     </>
   );
@@ -224,14 +259,23 @@ export const MoveDialog = (props: {
   };
   /**
    * Esc and × have closed the dialog already. With files on their way it comes back until it can
-   * say what became of them.
+   * say what became of them, and with what may be the last of an entry until a button is pressed.
    */
   const closed = () => {
-    if (partly() || file() === undefined) return props.onClose(partly());
-    cancel();
+    const outcome = partly();
+    if (outcome ? !holdsLast(outcome.value) : file() === undefined) return props.onClose(outcome);
+    if (!outcome) cancel();
     setShown(false);
     flush();
     setShown(true);
+  };
+  const again = async () => {
+    const before = partly();
+    if (!before) return;
+    setBusy(true);
+    const value = await triedAgain(before.value);
+    setBusy(false);
+    setPartly({ ...before, value });
   };
   const submit = async (to: string) => {
     // Read now: the vault may be gone from the list once the move ends
@@ -247,7 +291,7 @@ export const MoveDialog = (props: {
     // Ended by the person before anything moved: there is nothing to tell
     const { moved, notMoved, notDeleted, gone } = done;
     const copies = done.filesLeft?.some((one) => one.copy);
-    if (moved.length === 0 && stop.signal.aborted && !copies)
+    if (moved.length === 0 && stop.signal.aborted && !copies && !holdsLast(done))
       return screen.open ? props.onClose() : undefined;
     const told = copies || filesReport(props.entries, done).ids.length > 0;
     if (moved.length === 0 && !told) return setError(done.error ?? "not-saved");
@@ -286,6 +330,8 @@ export const MoveDialog = (props: {
             entries={props.entries}
             outcome={moved().value}
             vault={moved().vault}
+            busy={busy()}
+            onAgain={() => void again()}
             onClose={() => props.onClose(moved())}
           />
         )}
