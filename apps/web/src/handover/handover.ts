@@ -54,7 +54,8 @@ export type HandoverDeps = {
   reduce: (vault: Vault, accountId: Uint8Array) => Promise<Changed>;
 };
 
-export type HandoverStep = "create" | "entries" | "customer" | "role";
+/** What failed; "gone" and "left": who was chosen is no member any more, before or after the vault was made */
+export type HandoverStep = "gone" | "create" | "entries" | "left" | "customer" | "role";
 export type HandoverOutcome =
   | { ok: true; value: { vaultIdText: string; written: number } }
   | { ok: false; step: HandoverStep; vaultIdText?: string };
@@ -68,6 +69,13 @@ export const runHandover = async (
   customer: Certificate,
   me: Uint8Array,
 ): Promise<HandoverOutcome> => {
+  // The list as it is now, before anything is made and once more when it matters: writing takes time
+  const customerIn = (loaded: Loaded | undefined) =>
+    customers(loaded?.people ?? [], me).find(
+      (p) => idKey(p.accountId) === idKey(customer.accountId),
+    )?.certificate;
+  const before = await deps.reload();
+  if (before && !customerIn(before)) return { ok: false, step: "gone" };
   const made = await deps.create(handover.vaultName);
   if (!made.ok) return { ok: false, step: "create" };
   const vaultIdText = made.value;
@@ -75,8 +83,14 @@ export const runHandover = async (
   if (!created) return { ok: false, step: "create", vaultIdText };
   const written = await runImport(deps.save(vaultIdText), handover.writes, () => {});
   if (written.error) return { ok: false, step: "entries", vaultIdText };
-  const added = await deps.add(created, customer);
-  if (!added.ok) return { ok: false, step: "customer", vaultIdText };
+  const now = await deps.reload();
+  const filled = vaultIn(now, vaultIdText);
+  if (!filled) return { ok: false, step: "customer", vaultIdText };
+  const taker = customerIn(now);
+  if (!taker) return { ok: false, step: "left", vaultIdText };
+  const added = await deps.add(filled, taker);
+  if (!added.ok)
+    return { ok: false, step: added.error === "left" ? "left" : "customer", vaultIdText };
   // The customer is a manager now; the installer's reduced role is signed on the log as it stands
   const withCustomer = vaultIn(await deps.reload(), vaultIdText);
   const reduced = withCustomer && (await deps.reduce(withCustomer, me));

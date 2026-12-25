@@ -1350,7 +1350,8 @@ which starts over with it (`onFragment`). The new device polls every four second
 2. Adding: a manager checks the new member's certificate
    ([P-07](#p-07-firmen-wurzelschlussel-und-zertifikate)), wraps VKₑ to their X-Wing key
    (F-02) and signs a log entry with account, fingerprint, role (read, edit,
-   manage), optionally an expiry time, and the commitment to VKₑ.
+   manage), optionally an expiry time, and the commitment to VKₑ. The server does not store an
+   `add` for an account that has left the company (400, `left`).
 3. The new member unwraps VKₑ and checks the commitment against the signed log entry of their
    epoch; a package that the server built with a key of its own does not match (E-16).
 4. Requesting access: the server only stores a request; only a manager carries out step 2.
@@ -2017,6 +2018,8 @@ this order (`revokeShare` in `apps/web/src/shares/shares.ts`):
    in place and listed, and the waiting change loses its claim to a new EK: the
    revocation has not happened and can be repeated as a whole, even after locking; a
    later change does not complete it halfway, without rewrapping the remaining shares.
+
+The server stores no share for an account that has left the company (400, `left`).
 
 The recipient is not a member of the vault; they know neither VKₑ nor the log. Before they
 read the entry, their client checks (`openShared` in `packages/core/src/sync/share.ts`):
@@ -4230,7 +4233,9 @@ new vault would not bring anyway:
    ([P-05](#p-05-tresor-anlegen-und-mitglieder-aufnehmen), genesis from the tradesperson's account), writes
    every entry anew by the normal path ([P-09](#p-09-eintrage-speichern-und-lesen): new
    entry keys, AAD with the new vault, signed) and adds the person who is the customer as a
-   manager – only if the pinned root key of this company confirms them.
+   manager – only if the pinned root key of this company confirms them and they are still in
+   it: the device loads the members again before it creates the vault and before it adds them.
+   If they have left, the vault stays with the tradesperson.
 3. After that the tradesperson, as long as they are still a manager, signs `role` with “edit” for
    themselves, so that they can keep maintaining the entries during maintenance work. If the customer later
    downgrades them to “read”, the customer's client rewrites the tradesperson's entries (P-09).
