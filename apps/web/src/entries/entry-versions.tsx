@@ -92,12 +92,12 @@ const VersionRows = (props: {
   >
     <For each={props.versions}>
       {(version) => (
-        <li>
+        <li class="first:*:rounded-t-xl last:*:rounded-b-xl">
           <button
             type="button"
             aria-pressed={props.selected === version ? "true" : "false"}
             disabled={props.locked}
-            class="group flex min-h-11 w-full items-center gap-2 px-4 py-2 text-left text-sm enabled:hover:bg-accent aria-pressed:bg-accent aria-pressed:ring-2 aria-pressed:ring-foreground/60 aria-pressed:ring-inset disabled:opacity-60"
+            class="group flex min-h-11 w-full items-center gap-2 px-4 py-2 text-left text-sm enabled:hover:bg-accent aria-pressed:bg-accent aria-pressed:ring-2 aria-pressed:ring-foreground/60 aria-pressed:ring-inset disabled:opacity-60 disabled:aria-pressed:opacity-100"
             onClick={() => props.onChoose(version)}
           >
             <Row version={version} personName={props.personName} />
@@ -115,7 +115,7 @@ const VersionRows = (props: {
 );
 
 /** What the list leaves out or cannot vouch for: versions without a key, and the unsigned time */
-const Notes = (props: { withoutKey: number }) => (
+const Notes = (props: { withoutKey: number; timed: boolean }) => (
   <>
     <Show when={props.withoutKey > 0}>
       <p class="text-xs text-muted-foreground">
@@ -124,7 +124,9 @@ const Notes = (props: { withoutKey: number }) => (
           : m.history_without_key_many({ count: props.withoutKey })}
       </p>
     </Show>
-    <p class="text-xs text-muted-foreground">{m.history_server_time()}</p>
+    <Show when={props.timed}>
+      <p class="text-xs text-muted-foreground">{m.history_server_time()}</p>
+    </Show>
   </>
 );
 
@@ -198,11 +200,22 @@ const Body = (props: {
           <Show when={props.state.canRestore()}>
             <p class="text-xs text-muted-foreground">{m.history_restore_hint()}</p>
           </Show>
+          <Show
+            when={
+              props.entry.editable !== false &&
+              !props.state.canRestore() &&
+              list().versions.length > 1
+            }
+          >
+            <p class="text-xs text-muted-foreground">{m.history_pick_older()}</p>
+          </Show>
           <Show when={props.entry.editable === false}>
-            <p class="text-xs text-muted-foreground">{m.history_read_only()}</p>
+            <p class="text-xs text-muted-foreground">
+              {props.entry.rotationDue ? m.history_rotation_due() : m.history_read_only()}
+            </p>
           </Show>
         </Show>
-        <Notes withoutKey={list().withoutKey} />
+        <Notes withoutKey={list().withoutKey} timed={list().versions.length > 0} />
         <ErrorNote error={props.state.saveError()} />
         <Show when={props.state.error() === "changed"}>
           <p role="alert" class="rounded-lg border border-danger px-3 py-2 text-[13px] text-danger">

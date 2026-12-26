@@ -45,6 +45,25 @@ describe("„Verlauf …“ restoring a version", () => {
 });
 
 describe("„Verlauf …“ after a restore that did not go through", () => {
+  it("takes the error away while the next try is written", async () => {
+    const s = setup(undefined);
+    s.deps.restoreVersion.mockResolvedValueOnce({ ok: false, error: "unreachable" } as never);
+    let finish: (done: { ok: true; value: string }) => void = () => {};
+    s.deps.restoreVersion.mockImplementationOnce(
+      () => new Promise((resolve) => (finish = resolve)),
+    );
+    s.open();
+    await s.settle();
+    await s.click("Jemand aus der Firma");
+    await s.click("Diesen Stand wiederherstellen");
+    expect(document.querySelector('[role="alert"]')).not.toBeNull();
+    await s.click("Diesen Stand wiederherstellen");
+    expect(s.text()).toContain("Wird wiederhergestellt");
+    expect(document.querySelector('[role="alert"]')).toBeNull();
+    finish({ ok: true, value: "e1" });
+    await s.settle();
+  });
+
   it('goes by the record the server holds now when it is tried again after "changed"', async () => {
     const s = setup(undefined);
     s.deps.restoreVersion.mockResolvedValueOnce({ ok: false, error: "changed" });

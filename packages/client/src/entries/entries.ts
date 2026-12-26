@@ -70,6 +70,8 @@ export type ShownEntry = {
   access: string[];
   /** false in a vault this account may only read; the demo's entries leave it out */
   editable?: boolean;
+  /** The vault waits for its key change: nobody can write until a manager has made it */
+  rotationDue?: boolean;
   /** Who shared it with this account (P-10); only entries from "Mit mir geteilt" have it */
   sharedBy?: string;
 };
@@ -168,4 +170,5 @@ export const shown = (entry: StoredEntry): ShownEntry => ({
   changedBy: "",
   access: [],
   editable: entry.role !== "read" && !entry.rotationDue,
+  ...(entry.rotationDue ? { rotationDue: true } : {}),
 });

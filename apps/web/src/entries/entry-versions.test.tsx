@@ -92,11 +92,40 @@ describe("„Verlauf …“", () => {
     s.open();
     await s.settle();
     await s.click("Jemand aus der Firma");
-    expect(s.text()).toContain("gerade nichts ändern");
+    expect(s.text()).toContain("nur Leserechte");
+    expect(s.text()).not.toContain("Wähle einen älteren Stand");
     expect(s.text()).toContain("Passwort aufdecken");
     expect(s.button("Diesen Stand wiederherstellen")).toBeUndefined();
     expect(s.text()).not.toContain("Nichts wird überschrieben");
     expect(s.deps.restoreVersion).not.toHaveBeenCalled();
+  });
+});
+
+describe("„Verlauf …“ who may restore, and what the list says", () => {
+  it("tells an editor that waits for the key change what it is, and not that they may only read", async () => {
+    const s = setup(undefined, "rotation");
+    s.open();
+    await s.settle();
+    await s.click("Jemand aus der Firma");
+    expect(s.text()).toContain("Schlüsselwechsel");
+    expect(s.text()).not.toContain("Leserechte");
+    expect(s.button("Diesen Stand wiederherstellen")).toBeUndefined();
+  });
+
+  it("tells an editor how to restore while the newest version is the one looked at", async () => {
+    const s = setup(undefined);
+    s.open();
+    await s.settle();
+    expect(s.text()).toContain("Wähle einen älteren Stand");
+    await s.click("Jemand aus der Firma");
+    expect(s.text()).not.toContain("Wähle einen älteren Stand");
+  });
+
+  it("says nothing about a time the server gave when there is no version to show it for", async () => {
+    const s = setup({ ok: true, value: { versions: [], withoutKey: 0 } });
+    s.open();
+    await s.settle();
+    expect(s.text()).not.toContain("Zeit nennt der Server");
   });
 });
 

@@ -7,7 +7,7 @@ import {
   sealRecord,
   sealTombstone,
 } from "@kennwort/core";
-import { bank, contextFor, id, jonas, withField } from "@kennwort/core/testing";
+import { bank, contextFor, id, jonas, max, withField } from "@kennwort/core/testing";
 import { describe, expect, it, vi } from "vitest";
 import type { VaultState } from "./entry-store.ts";
 import { entryVersions, markedForExits, openVersions, restoredContent } from "./entry-versions.ts";
@@ -94,6 +94,20 @@ describe("openVersions", () => {
     );
     expect(shown.versions.map((v) => v.version)).toEqual([1]);
     expect(encodeBytes(shown.versions[0]?.author ?? new Uint8Array())).toBe(encodeBytes(jonas.id));
+  });
+
+  it("leaves out a version whose author may not write in the vault now (open decision, see the PR)", () => {
+    // Max reads in the fixtures' log: a record of his is validly signed but not by an editor
+    const byReader = sealRecord(
+      { id: max.id, edSecretKey: max.ed.secretKey },
+      ctx.ring,
+      entryId,
+      2,
+      bank,
+      ctx.lastSeen,
+    );
+    const shown = openVersions(ctx, entryId, [stored(sealed(1)), stored(byReader)]);
+    expect(shown.versions.map((v) => v.version)).toEqual([1]);
   });
 
   it("shows a version without a time when the server gave none", () => {

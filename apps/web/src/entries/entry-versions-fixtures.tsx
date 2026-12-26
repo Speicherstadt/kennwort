@@ -37,8 +37,15 @@ export const content = (password: string): EntryContent => ({
   favorite: false,
   history: [],
 });
-export const entry = (role: "edit" | "read" = "edit"): ShownEntry =>
-  shown({ idText: "e1", vaultIdText: "v1", role, version: 2, content: content("Neu-2027!") });
+export const entry = (role: "edit" | "read" | "rotation" = "edit"): ShownEntry =>
+  shown({
+    idText: "e1",
+    vaultIdText: "v1",
+    role: role === "read" ? "read" : "edit",
+    rotationDue: role === "rotation",
+    version: 2,
+    content: content("Neu-2027!"),
+  });
 const anna = new Uint8Array(16).fill(1);
 const stranger = new Uint8Array(16).fill(2);
 export const DAY = Date.UTC(2027, 0, 15, 10, 30);
@@ -65,7 +72,7 @@ export const newest = versions[0] as (typeof versions)[number];
 
 export const setup = (
   listed: Awaited<ReturnType<HistoryDeps["history"]>> | undefined,
-  role?: "read",
+  role?: "read" | "rotation",
 ) => {
   setLocale("de", { reload: false });
   const deps = {

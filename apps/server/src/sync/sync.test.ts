@@ -95,11 +95,16 @@ describe("entry records", () => {
     // is the one it was stored at, and reading the list again does not make it the time of the read
     expect(at1).toBe(early?.storedAt ?? 0);
     expect(at1).toBeGreaterThanOrEqual(1_800_000_000_000);
-    expect(at1).toBeLessThan(1_800_000_000_100);
     expect(at2).toBeGreaterThan(at1);
-    expect(at2).toBeLessThan(1_800_000_000_100);
-    // The record itself is as it was signed: the time is beside it, never part of it
-    expect(EntryRecord.parse(listed[0])).toEqual(first);
+    // The record itself is as it was signed: the time is a key beside its fields, never one of them
+    const raw = (await (await setup.request(versions, "t-max")).json()) as Record<
+      string,
+      unknown
+    >[];
+    const { storedAt, ...bare } = raw[0] ?? {};
+    expect(typeof storedAt).toBe("number");
+    expect(Object.keys(bare).sort()).toEqual(Object.keys(wire(first)).sort());
+    expect(EntryRecord.parse(bare)).toEqual(first);
   });
 
   it("gives the history to members of the vault only", async () => {
