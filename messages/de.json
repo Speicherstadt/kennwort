@@ -1597,7 +1597,7 @@
   "history_content_untimed": "Inhalt des ausgewählten Stands",
   "history_restored": "Stand vom {time} ist wiederhergestellt.",
   "history_restored_untimed": "Der Stand ist wiederhergestellt.",
-  "history_read_only": "Du hast in diesem Tresor nur Leserechte, deshalb kannst du keinen Stand wiederherstellen.",
+  "history_read_only": "In diesem Tresor darfst du nur lesen, deshalb kannst du keinen Stand wiederherstellen.",
   "history_rotation_due": "In diesem Tresor steht ein Schlüsselwechsel aus. Bis ein Verwalter ihn macht, kann dort niemand etwas ändern, auch keinen Stand wiederherstellen.",
   "history_pick_older": "Wähle einen älteren Stand, um ihn wiederherzustellen.",
   "move_title_one": "„{title}“ verschieben",

@@ -126,6 +126,18 @@ describe("the history of an entry", () => {
     expect(none).toEqual({ ok: true, value: { versions: [], withoutKey: 0 } });
   });
 
+  it("restores nothing in a vault or of an entry it does not know", async () => {
+    const w = await buero();
+    expect(await w.phone.restoreVersion("unknown", w.entry, 1, "s")).toEqual({
+      ok: false,
+      error: "unreachable",
+    });
+    expect(await w.phone.restoreVersion(w.vault, "short", 1, "s")).toEqual({
+      ok: false,
+      error: "unreachable",
+    });
+  });
+
   it("does not show a version whose signature was changed", async () => {
     const w = await buero();
     w.lieWith((versions) =>

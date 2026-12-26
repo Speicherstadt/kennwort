@@ -86,13 +86,29 @@ describe("„Verlauf …“", () => {
     await s.click("Passwort aufdecken");
     expect(s.text()).toContain("Rohr-Ventil-2026!");
   });
+});
+
+describe("„Verlauf …“ covering and revealing", () => {
+  it("covers a revealed secret again when another version is looked at", async () => {
+    const s = setup(undefined);
+    s.open();
+    await s.settle();
+    await s.click("Jemand aus der Firma");
+    await s.click("Passwort aufdecken");
+    expect(s.text()).toContain("Rohr-Ventil-2026!");
+    await s.click("aktuell");
+    expect(s.text()).not.toContain("Rohr-Ventil-2026!");
+    expect(s.text()).not.toContain("Neu-2027!");
+    await s.click("Jemand aus der Firma");
+    expect(s.text()).not.toContain("Rohr-Ventil-2026!");
+  });
 
   it("offers a reader the versions but no restore, and says why", async () => {
     const s = setup(undefined, "read");
     s.open();
     await s.settle();
     await s.click("Jemand aus der Firma");
-    expect(s.text()).toContain("nur Leserechte");
+    expect(s.text()).toContain("darfst du nur lesen");
     expect(s.text()).not.toContain("Wähle einen älteren Stand");
     expect(s.text()).toContain("Passwort aufdecken");
     expect(s.button("Diesen Stand wiederherstellen")).toBeUndefined();
@@ -108,7 +124,7 @@ describe("„Verlauf …“ who may restore, and what the list says", () => {
     await s.settle();
     await s.click("Jemand aus der Firma");
     expect(s.text()).toContain("Schlüsselwechsel");
-    expect(s.text()).not.toContain("Leserechte");
+    expect(s.text()).not.toContain("darfst du nur lesen");
     expect(s.button("Diesen Stand wiederherstellen")).toBeUndefined();
   });
 
@@ -125,6 +141,17 @@ describe("„Verlauf …“ who may restore, and what the list says", () => {
     const s = setup({ ok: true, value: { versions: [], withoutKey: 0 } });
     s.open();
     await s.settle();
+    expect(s.text()).not.toContain("Zeit nennt der Server");
+  });
+
+  it("says nothing about the server's time either when no version has one", async () => {
+    const s = setup({
+      ok: true,
+      value: { versions: versions.map((v) => ({ ...v, storedAt: undefined })), withoutKey: 0 },
+    });
+    s.open();
+    await s.settle();
+    expect(s.text()).toContain("Zeit unbekannt");
     expect(s.text()).not.toContain("Zeit nennt der Server");
   });
 });

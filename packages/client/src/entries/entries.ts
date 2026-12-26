@@ -68,7 +68,7 @@ export type ShownEntry = {
   changedAt: number;
   changedBy: string;
   access: string[];
-  /** false in a vault this account may only read; the demo's entries leave it out */
+  /** false where this account may not write: a reader, or a vault waiting for its key change; the demo's entries leave it out */
   editable?: boolean;
   /** The vault waits for its key change: nobody can write until a manager has made it */
   rotationDue?: boolean;

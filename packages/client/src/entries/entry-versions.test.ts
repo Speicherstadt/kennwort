@@ -142,6 +142,17 @@ describe("restoredContent", () => {
     expect(restored.toChange).toBeUndefined();
   });
 
+  it("brings back the old tags, favorite mark and type with the old content", () => {
+    const restored = restoredContent(
+      { ...current, tags: ["Neu"], favorite: true, type: "note" },
+      { ...old, tags: ["Alt"], favorite: false },
+      1,
+    );
+    expect(restored.tags).toEqual(["Alt"]);
+    expect(restored.favorite).toBe(false);
+    expect(restored.type).toBe("login");
+  });
+
   it("keeps the history of earlier passwords and adds the value it replaces", () => {
     expect(restoredContent(current, old, 1_800_000_000).history).toEqual([
       { fieldId: "password", value: "Alt-2025!", replacedAt: 100 },

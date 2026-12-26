@@ -97,7 +97,7 @@ const VersionRows = (props: {
             type="button"
             aria-pressed={props.selected === version ? "true" : "false"}
             disabled={props.locked}
-            class="group flex min-h-11 w-full items-center gap-2 px-4 py-2 text-left text-sm enabled:hover:bg-accent aria-pressed:bg-accent aria-pressed:ring-2 aria-pressed:ring-foreground/60 aria-pressed:ring-inset disabled:opacity-60 disabled:aria-pressed:opacity-100"
+            class="group flex min-h-11 w-full items-center gap-2 px-4 py-2 text-left text-sm enabled:hover:bg-accent aria-pressed:bg-accent aria-pressed:ring-2 aria-pressed:ring-foreground/60 aria-pressed:ring-inset focus-visible:-outline-offset-2 disabled:opacity-60 disabled:aria-pressed:opacity-100"
             onClick={() => props.onChoose(version)}
           >
             <Row version={version} personName={props.personName} />
@@ -215,7 +215,10 @@ const Body = (props: {
             </p>
           </Show>
         </Show>
-        <Notes withoutKey={list().withoutKey} timed={list().versions.length > 0} />
+        <Notes
+          withoutKey={list().withoutKey}
+          timed={list().versions.some((v) => v.storedAt !== undefined)}
+        />
         <ErrorNote error={props.state.saveError()} />
         <Show when={props.state.error() === "changed"}>
           <p role="alert" class="rounded-lg border border-danger px-3 py-2 text-[13px] text-danger">
