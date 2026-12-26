@@ -249,7 +249,7 @@
   "name_unconfirmed": "{name} (name unconfirmed)",
   "members_name_unconfirmed": "Name unconfirmed",
   "members_name_confirm": "Confirm name",
-  "members_name_confirm_of": "Confirm the name of {name}",
+  "members_name_confirm_of": "Confirm name: {name}",
   "members_name_change": "Change name",
   "members_name_change_of": "Change the name of {name}",
   "members_name_text_confirm": "Kennwort knows which keys belong to this account, but not whose it is: so far only the server gives a name. Compare the code below with the one the person sees on their device under Team → Members at “Show my code”, in person or on the phone. If every digit matches, enter their name.",
