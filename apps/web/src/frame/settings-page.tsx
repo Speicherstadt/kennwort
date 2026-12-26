@@ -4,7 +4,7 @@
  * list of the groups jumps to each; on a phone the rows lead to their own screens. Locking is not
  * a setting: it sits in the rail and, on a phone, in the header of every page.
  */
-import { Button, getLocale, Icon, type Locale, locales, m, pageClass } from "@kennwort/ui";
+import { Button, cn, getLocale, Icon, type Locale, locales, m, pageClass } from "@kennwort/ui";
 import type { IconNode } from "@kennwort/ui/icons";
 import {
   ArrowLeft,
@@ -233,7 +233,7 @@ export const SettingsPage = (props: SettingsProps) => {
     shown().some((g) => g.id === selected()) ? selected() : "settings-general",
   );
   return (
-    <section aria-labelledby="page-title" class={pageClass("wide")}>
+    <section aria-labelledby="page-title" class={cn(pageClass("wide"), "max-w-[66.5rem]")}>
       <h1 id="page-title" class="mb-1 text-[28px] font-semibold md:text-lg">
         {m.nav_settings()}
       </h1>
