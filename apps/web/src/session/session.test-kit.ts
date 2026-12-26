@@ -7,13 +7,15 @@ import {
   loginKeyPair,
   PASSPHRASE_CHANGE_PURPOSE,
   passphraseChangeFields,
+  RENEWAL_PURPOSE,
   recoveryLoginKeyPair,
+  recoveryRenewalFields,
   type Stored,
 } from "@kennwort/core";
 import { ed25519KeyPair, passphraseKeysWith, verify } from "@kennwort/crypto";
 
 /** The session's calls, the change of the passphrase (issue #185) and the renewal of keys (P-12) */
-type Api = AccountApi & Pick<FullApi, "changePassphrase" | "rekey">;
+type Api = AccountApi & Pick<FullApi, "changePassphrase" | "rekey" | "members">;
 
 export const derive = (p: string, salt: Uint8Array, key: Uint8Array, account: Uint8Array) =>
   passphraseKeysWith({ m: 8, t: 1, p: 1 }, p, salt, key, account);
@@ -21,7 +23,11 @@ export const PASSPHRASE = "Heizung Wasser Licht Kupfer";
 
 /** A server in memory: stores the upload, signs in only with the right sign-in key */
 export const fakeApi = (overrides: Partial<Api> = {}) => {
-  const accounts = new Map<string, AccountUpload>();
+  /** What the server holds: the upload, and later states under their own counter */
+  const accounts = new Map<
+    string,
+    Omit<AccountUpload, "stateCounter"> & Pick<Stored, "stateCounter">
+  >();
   const api: Api = {
     setup: async (code, _companyId, upload) => {
       if (code !== "richtiger-code") return { ok: false, error: "wrong-code" };
@@ -39,6 +45,7 @@ export const fakeApi = (overrides: Partial<Api> = {}) => {
       return { ok: true, value: "token-2" };
     },
     uploadKeys: async () => true,
+    members: async () => [],
     keys: async (token): Promise<Stored | undefined> => {
       const upload = [...accounts.values()].find((_, i) => token === `signed-in-${i}`);
       return upload;
@@ -68,11 +75,17 @@ export const fakeApi = (overrides: Partial<Api> = {}) => {
       const index = [...accounts.keys()].indexOf(encodeBytes(accountId));
       return ok ? { ok: true, token: `signed-in-${index}` } : { ok: false, error: "denied" };
     },
+    // As apps/server after the Recovery Key: only with the proof of its sign-in key over the
+    // account state too, only on the next counter
     replaceUnlock: async (token, update) => {
-      const [id, upload] = [...accounts.entries()].find((_, i) => token === `signed-in-${i}`) ?? [];
-      if (!id || !upload) return false;
-      accounts.set(id, { ...upload, ...update });
-      return true;
+      const [id, held] = [...accounts.entries()].find((_, i) => token === `signed-in-${i}`) ?? [];
+      if (!id || !held || !("state" in update)) return "failed";
+      const { proof, ...values } = update;
+      const fields = recoveryRenewalFields(id, values);
+      if (!verify(held.recoveryLoginPublicKey, proof, RENEWAL_PURPOSE, ...fields)) return "failed";
+      if (update.stateCounter !== held.stateCounter + 1) return "stale";
+      accounts.set(id, { ...held, ...values });
+      return "ok";
     },
     // As apps/server: only with the proof of the current sign-in key, only on the next counter
     changePassphrase: async (token, upload) => {

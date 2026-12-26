@@ -4,7 +4,7 @@
  * cannot open.
  */
 import type { ShownEntry } from "@kennwort/client/entries/entries.ts";
-import type { Vault, VaultDeps } from "@kennwort/client/vaults/vaults.ts";
+import type { VaultDeps } from "@kennwort/client/vaults/vaults.ts";
 import { encodeBytes } from "@kennwort/core";
 import { m, pageClass, type Toasts } from "@kennwort/ui";
 import { onSettled, Show } from "solid-js";
@@ -102,7 +102,7 @@ export const importPage =
     store: VaultStore,
     entries: () => ShownEntry[],
     files: ImportDeps["files"],
-    save: ImportDeps["save"],
+    { save, settled }: Pick<ImportDeps, "save" | "settled">,
   ) =>
   () => {
     const deps: ImportDeps = {
@@ -110,6 +110,7 @@ export const importPage =
       existing: (vaultIdText) => entries().filter((e) => e.vault === vaultIdText),
       files,
       save,
+      settled,
     };
     return <ImportPage nav={nav} deps={deps} />;
   };
@@ -119,9 +120,17 @@ export const exportPage = (deps: ExportPageDeps, files: ExportPageDeps["files"])
   <ExportPage deps={{ ...deps, files }} />
 );
 
-/** The members of the company, with the links of the invitations made since unlocking (P-08) */
+/**
+ * The members of the company, with the links of the invitations made since unlocking (P-08) and the
+ * vaults to offer someone just confirmed (#326)
+ */
 export const membersPage =
-  (props: { api: MembersApi; session: Session }, exits: MemberExits, links: InvitationLinks) =>
+  (
+    props: { api: MembersApi & VaultDeps; session: Session },
+    exits: MemberExits,
+    links: InvitationLinks,
+    store: VaultStore,
+  ) =>
   () => (
     <MembersPage
       session={props.session}
@@ -129,6 +138,7 @@ export const membersPage =
       origin={ownServer()}
       exits={exits}
       links={links}
+      vaults={{ api: props.api, store }}
     />
   );
 
@@ -169,10 +179,15 @@ export const vaultsPage =
 
 /** Konto → Notfallzugriff (K-307 part d) with the vaults it may grant and the frame's toasts */
 export const emergencyPage =
-  (props: { api: EmergencyPageApi; session: Session }, vaults: () => Vault[] | undefined) =>
-  (toasts: Toasts) => (
-    <EmergencyPage api={props.api} session={props.session} vaults={vaults} toasts={toasts} />
-  );
+  (props: { api: EmergencyPageApi; session: Session }, store: VaultStore) => (toasts: Toasts) => {
+    const loaded = () => {
+      const shown = store.shown();
+      return shown.state === "ready" ? shown : undefined;
+    };
+    return (
+      <EmergencyPage api={props.api} session={props.session} loaded={loaded} toasts={toasts} />
+    );
+  };
 
 /** Whether a vault is not this account's, by the vaults as loaded; none while they still load */
 const isForeign = (store: VaultStore, vaultId: string) => {

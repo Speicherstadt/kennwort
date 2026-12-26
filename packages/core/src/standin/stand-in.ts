@@ -11,7 +11,8 @@ import { entryHash, GENESIS_HASH, isLifeAction, type LogEntry } from "../members
 import { nameCommitment } from "../membership/vault-life.ts";
 import { idKey, type LogError, verifyLog } from "../membership/verify-log.ts";
 import { PushedRecord } from "../sync/attachment-wire.ts";
-import { bytes, encodeBytes } from "../sync/bytes.ts";
+import { encodeBytes } from "../sync/bytes.ts";
+import { LogAppend, VaultIdWire } from "../sync/log-append-wire.ts";
 import {
   type EntryRecord,
   isSignedBy,
@@ -19,7 +20,6 @@ import {
   parseJson,
   recordToWire,
 } from "../sync/record.ts";
-import { LogEntryWire } from "../sync/wire.ts";
 import { json, notFound } from "./answers.ts";
 import { isOverChunk, standInAttachments } from "./stand-in-attachments.ts";
 import { standInShares } from "./stand-in-shares.ts";
@@ -39,6 +39,8 @@ type Vault = {
   /** Only who created the vault writes the genesis of its log, as on the server */
   createdBy: string;
   entries: Map<string, EntryRecord[]>;
+  /** When each entry's newest version came, by the stand-in's clock */
+  storedAt: Map<string, number>;
   listeners: Set<(change: Change) => void>;
   log: LogEntry[];
 };
@@ -48,20 +50,6 @@ const parsedBody = <T extends z.ZodType>(schema: T, body: string) =>
   z.object({ ok: z.literal(true), value: schema }).safeParse(parseJson(body));
 /** As the server's body limit on records (apps/server/src/sync/routes.ts) */
 const MAX_RECORD_BYTES = 1024 * 1024;
-const VaultRequest = z.object({ id: bytes(16) });
-const WRAPPED_KEY_LENGTH = 1194;
-const Append = z.object({
-  entry: LogEntryWire,
-  /** A rename's sealed name (P-05); the stand-in lists no vaults, so it only checks it */
-  name: bytes()
-    .refine((b) => b.length >= 42 && b.length <= 441)
-    .optional(),
-  wrappedKey: bytes(WRAPPED_KEY_LENGTH).optional(),
-  /** A rotation's new vault key, wrapped to each member (P-11) */
-  wrappedKeys: z
-    .array(z.object({ accountId: bytes(16), wrapped: bytes(WRAPPED_KEY_LENGTH) }))
-    .optional(),
-});
 
 /**
  * The role of a current member by the vault's log, as the server reads its stored entries; none
@@ -85,6 +73,14 @@ const newest = (vault: Vault) =>
     .map((entryId) =>
       recordToWire((vault.entries.get(entryId) as EntryRecord[]).at(-1) as EntryRecord),
     );
+
+/** The age of every entry's newest version by this clock, in seconds */
+const agesIn = (vault: Vault, now: number) =>
+  [...vault.entries].map(([entryId, versions]) => ({
+    entryId,
+    version: versions.at(-1)?.version,
+    seconds: Math.floor((now - (vault.storedAt.get(entryId) ?? now)) / 1000),
+  }));
 
 /**
  * The live stream (SSE): "ready", then "record" for every new version, until either side stops or
@@ -142,7 +138,7 @@ const appendLog = (
   body: string,
   onDeleted: () => void,
 ) => {
-  const parsed = parsedBody(Append, body);
+  const parsed = parsedBody(LogAppend, body);
   if (!parsed.success) return json({ error: "invalid" }, 400);
   const { entry, wrappedKey, wrappedKeys, name } = parsed.data.value;
   const takesKey = entry.action === "create" || entry.action === "add";
@@ -247,12 +243,13 @@ const pushRecord = (
     );
   if (gone) shares.drop(vaultId, entryId);
   vault.entries.set(entryId, gone ? [record] : [...versions, record]);
+  vault.storedAt.set(entryId, company.now());
   for (const listener of vault.listeners) listener({ entryId, version: record.version });
   return json({ stored: true });
 };
 
 const createVault = (vaults: Map<string, Vault>, session: StandInSession, body: string) => {
-  const parsed = parsedBody(VaultRequest, body);
+  const parsed = parsedBody(VaultIdWire, body);
   if (!parsed.success) return json({ error: "invalid" }, 400);
   const id = encodeBytes(parsed.data.value.id);
   if (vaults.has(id)) return json({ error: "taken" }, 409);
@@ -261,6 +258,7 @@ const createVault = (vaults: Map<string, Vault>, session: StandInSession, body: 
     createdBy: session.accountId,
     entries: new Map(),
     listeners: new Set(),
+    storedAt: new Map(),
     log: [],
   });
   return json({ id }, 201);
@@ -316,6 +314,7 @@ export const standIn = (
     const versions = rest.match(/^\/entries\/([^/]+)\/versions$/);
     const call = `${method} ${versions ? "/versions" : rest}`;
     if (call === "GET /records") return json(newest(vault));
+    if (call === "GET /ages") return json(agesIn(vault, company.now()));
     if (call === "GET /versions")
       return json((vault.entries.get(versions?.[1] as string) ?? []).map(recordToWire));
     if (call === "PUT /records")

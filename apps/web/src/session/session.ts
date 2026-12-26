@@ -4,6 +4,7 @@
  * nothing usable lingers once the references are gone.
  */
 import type { AccountApi } from "@kennwort/client/session/api.ts";
+import type { MembersApi } from "@kennwort/client/session/members-api.ts";
 import { type Opened, stateUpdater } from "@kennwort/client/session/open-account.ts";
 import { LOCK_AFTER_MS, type Outcome, type SessionError } from "@kennwort/client/session/unlock.ts";
 import { createAccount, type Derive, emptyState, encodeBytes } from "@kennwort/core";
@@ -24,14 +25,13 @@ import {
   type AccountCopy,
   keepAccount,
   keepFromServer,
-  withKeptState,
   withServedState,
 } from "./offline-unlock.ts";
 import { createPasskeyUnlock, type PasskeyPlatform, type PasskeyUnlock } from "./passkey.ts";
 import { unlockWith } from "./passphrase-unlock.ts";
-import { recoverAccount } from "./recover.ts";
+import { recoverWith } from "./recover.ts";
 import { openRenewed } from "./renewed.ts";
-import { followingPassphrase, stateChanges } from "./state-changes.ts";
+import { followingOtherDevices, stateChanges } from "./state-changes.ts";
 
 export { signInError } from "@kennwort/client/session/unlock.ts";
 // Shared with the extension (packages/client); named here as well for the app's own modules
@@ -41,8 +41,11 @@ export { LOCK_AFTER_MS };
 /** What the recovery kit shows: the account ID is needed to unlock on a device that does not know it */
 export type NewKeys = { accountId: Uint8Array; secretKey: Uint8Array; recoveryKey: Uint8Array };
 
+/** The account's own calls, and the member list for the offline copy (state-changes.ts) */
+export type SessionApi = AccountApi & Pick<MembersApi, "members">;
+
 export type SessionDeps = {
-  api: AccountApi;
+  api: SessionApi;
   storage: Pick<Storage, "getItem" | "setItem" | "removeItem"> | undefined;
   lockAfterMs?: number;
   schedule?: (run: () => void, ms: number) => unknown;
@@ -122,7 +125,7 @@ const accountsInMemory = (
 ) => {
   let reset = () => {};
   const lock = createLock(deps, () => reset(), locked);
-  const updateState = followingPassphrase(
+  const updateState = followingOtherDevices(
     deps.api,
     deps.copy,
     lock.opened,
@@ -181,7 +184,7 @@ export const createSession = (deps: SessionDeps) => {
     void biometric?.end();
     return finishEnrolment(account, token, upload, remember, openAndKeep);
   };
-  const changes = stateChanges(deps.copy, opened, setOpened, updateState);
+  const changes = stateChanges(deps.api, deps.copy, opened, setOpened, updateState);
 
   return {
     opened,
@@ -227,20 +230,9 @@ export const createSession = (deps: SessionDeps) => {
     },
     unlock: unlockWith(deps, memory, { open, passkey, biometric }),
     /** The passphrase is forgotten: the Recovery Key opens the account and is renewed (recover.ts) */
-    recover: async (
-      recoveryKey: Uint8Array,
-      passphrase: string,
-      accountIdText?: string,
-    ): Promise<Outcome<NewKeys>> => {
-      const result = await recoverAccount(deps, recoveryKey, passphrase, accountIdText);
-      if (!result.ok) return result;
-      const { keys, opened: served } = result.value;
+    recover: recoverWith(deps, remember, open, () => {
       void biometric?.end("passphrase-changed");
-      remember(keys.accountId, keys.secretKey);
-      // The server's state, like at every unlock, with what this device kept merged in (E-07)
-      openAndKeep({ ...served, ...(await withKeptState(deps.copy, keys.accountId, served)) });
-      return { ok: true, value: keys };
-    },
+    }),
     renewed: openRenewed({ ...memory, copy: deps.copy, renew, passkey, biometric }),
     ...memory.forRenewal,
     /** Unlocking with a passkey (K-707) */

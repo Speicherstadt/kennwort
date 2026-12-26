@@ -103,6 +103,10 @@ Zeile „zum Ändern“ und bekommt einen Haken zum Abhaken. Am Handy rücken me
 mitnehmen“ mit der Gesamtgröße, an. Solange Dateien unterwegs sind, zeigt die Karte Balken, Namen der Datei und
 „Abbrechen“ und sagt, nach wie vielen Minuten ohne Eingabe sich Kennwort sperrt. Was fehlt, steht danach als Liste in einem Kasten in `--danger`, nach dem Grund geordnet: Datei und Eintrag.
 
+**Import, Anbieter wählen:** ein Knopf je Anbieter, die häufigsten zuerst (Browser, dann die verbreiteten Manager, dann
+Authenticator-Apps), „Andere Tabelle“ zuletzt. Hat einer mehrere Formate, steht über dem nächsten Schritt eine Auswahl,
+vorbelegt mit dem, das am meisten mitbringt. Am Ende ist „Einträge ansehen“ die Hauptaktion.
+
 **Fortschritt** (`Progress` in `packages/ui`): ein schmaler Balken, 6 px, rund, in `--primary` auf `--border`, hell und
 dunkel; nie der Balken des Browsers. Er hat immer einen Namen (`aria-label`), daneben steht der Stand in Worten.
 
@@ -111,7 +115,13 @@ Fokus) und legt den Eintrag in den Papierkorb seines Tresors. Unter der Liste ei
 unter „Alle Einträge“ steht dann, als Ghost-Knopf in `--muted-foreground` mit Papierkorb-Icon,
 „Papierkorb · N“; er öffnet einen Dialog mit einer Zeile je Eintrag (Titel, darunter Tresor und
 letzter Tag, rechts „Wiederherstellen“ und ein Icon-Knopf in `--danger` für „endgültig löschen“, der
-noch einmal fragt). Wer nur liest, sieht auch den Papierkorb nicht.
+noch einmal fragt). Damit er bei vielen Einträgen nicht erst ganz unten zu finden ist, führt ab `lg` auch „Papierkorb“ mit
+der Zahl in der Seitenleiste dorthin (alle Tresore), darunter der letzte Punkt der Tresorauswahl neben den Filter-Chips: ohne
+eigenen Platz. Ist er leer, fehlen alle drei. Wer nur liest, sieht auch den Papierkorb nicht.
+
+**Nach dem Löschen und Verschieben** sagt ein Toast, was passiert ist: „„Sparkasse“ liegt im Papierkorb.“ mit dem Knopf
+„Rückgängig“, der genau diese Einträge wiederherstellt, oder „„Sparkasse“ ist jetzt im Tresor Büro.“ Mit einem Knopf bleibt ein
+Toast 12 statt 5 Sekunden stehen. Beim Sperren und beim Wechsel der Firma verschwindet er.
 
 **Eintrag verschieben**: ein Dialog `md` mit dem Titel des Eintrags (oder „N Einträge
 verschieben“), einem Satz dazu, was Verschieben heißt, der Auswahl „Ziel-Tresor“ und „Verschieben“
@@ -123,8 +133,10 @@ der Dialog bleibt mit „Wird abgebrochen“, bis er weiß, ob im Ziel etwas lie
 
 **Mehrere Einträge**: „Auswählen“ (Ghost-Knopf neben „Neu“, mit `aria-pressed`, dann „Fertig“)
 macht aus der Liste eine Liste von Checkboxen; was die Person nicht ändern darf, ist ausgegraut.
-Darunter klebt eine umrandete Leiste mit „N ausgewählt“, „Verschieben …“ und „Löschen …“ (`danger`),
-beide erst mit einer Auswahl benutzbar.
+Darüber klebt eine umrandete Leiste mit „N ausgewählt“, „Alle N auswählen“ (Ghost-Knopf, sind alle gewählt
+„Auswahl aufheben“; gilt für das Suchergebnis), „Verschieben …“ und „Löschen …“ (`danger`),
+beide erst mit einer Auswahl benutzbar. Sie steht vor den Zeilen, damit die Tastatur nicht erst durch alle muss.
+Umschalt und Klick oder Leertaste nehmen alle Zeilen seit der zuletzt gewählten mit.
 
 **Eintrag bearbeiten und anlegen**: kein Dialog, sondern ein Formular an Ort und Stelle im Bereich
 des Eintrags, mittig in derselben Spalte wie die Anzeige (nichts springt beim Öffnen; zwei Spalten nur, wenn der Eintrag Zugriff und Verlauf zeigt), mit demselben Kopf
@@ -151,6 +163,25 @@ verwerfen?“ mit „Weiter bearbeiten“ (Fokus) und „Verwerfen“ in `--dang
 oben. Das Notfall-Blatt danach (Seite, Druck und PDF) nennt zuerst die Firma; nach einer Einladung oder über den
 Anmeldedienst erst, wenn ihre Richtlinie geprüft ist, bis dahin fehlt die Zeile.
 
+**Einladung annehmen**: Über der Passphrase stehen in `--muted` „Eingeladen von“ und „Firma“ aus dem Link, darunter
+„So steht es im Link, geprüft ist es nicht.“ Kein Häkchen, kein Schild, keine Farbe, die Vertrauen verspricht. Fehlt
+ein Name, fehlt seine Zeile; fehlen beide, fehlt die Fläche. Heißt die Firma laut Unterschrift anders als im Link, steht
+das als Fehler über dem Notfall-Blatt.
+
+**Entsperren**: Mit Maus steht der Cursor gleich im ersten leeren Feld (`createStartFocus`), am Handy nicht, sonst
+ginge die Tastatur auf. Ein Gerät ohne gemerktes Konto bietet „Mit Notfall-Blatt anmelden“ an, so heißt dann auch die
+Seite; „Anderes Konto“ steht nur dort, wo schon eins gemerkt ist. Ein leeres Feld nennt der Fehler beim Namen.
+
+**Passphrase eintippen** (`PassphraseInput`: Entsperren, Firma anlegen, Einladung annehmen, Passphrase zurücksetzen und
+ändern): Das Feld ist verdeckt, rechts daneben „{Feld} aufdecken“ mit `Eye`/`EyeOff` und `aria-pressed`; jedes Feld hat seinen
+eigenen Knopf. Beim Abschicken ist es wieder verdeckt. Aufgedeckt bleibt es dasselbe Feld für Passwortmanager, ohne
+Rechtschreibprüfung und Autokorrektur.
+
+**Fehler in den Konto-Formularen**: Geht es sicher um ein Feld, steht der Fehler unter diesem Feld (`error` an `Input`: Rand und
+Text in `--danger`, `aria-invalid`, `aria-describedby`) und der Cursor springt dorthin, erst beim Abschicken, nie beim
+Tippen. Kommen mehrere Felder in Frage („Konto-ID, Geräteschlüssel oder Passphrase stimmt nicht“) oder keins, steht er
+wie bisher oben auf der Karte. Es gibt immer nur einen Fehler.
+
 **Notfall-Blatt**: Konto-ID, Geräteschlüssel und Wiederherstellungsschlüssel, jeder mit einem Satz in
 `--muted-foreground` dazu, wofür man ihn braucht, zwischen Name und Wert. Darunter nebeneinander
 „Drucken“ und „Als PDF speichern“ (umrandet), die Bestätigung als Checkbox und „Weiter“ als Hauptaktion.
@@ -173,7 +204,10 @@ zwei Spalten: Mitglieder mit der Liste links und den Firmen-Regeln rechts (ab `x
 der Liste links und den Push-Einstellungen rechts (ab `lg`). Kopf jeder Seite: Titel, darunter ein Satz in
 `--muted-foreground` (`introClass`). Ein Abschnitt ist ein Panel (`panelClass`, `panelTitleClass`):
 Rahmen, Radius 12 px, 16–20 px innen, Titel 14 px halbfett. Leere Listen stehen in einem gestrichelten
-Rahmen statt als loser Satz.
+Rahmen statt als loser Satz. Findet eine Suche nichts, steht dort „Nichts gefunden für „…““ und, wenn
+der Filter oder Tresor Treffer verdeckt, der Knopf „N Treffer in allen Einträgen“ (`NothingFound`, auch im
+Popup). Solange beim Öffnen noch Tresore laden, steht dort „Einträge werden geladen …“, bei schon
+gezeigten Zeilen als Leiste am unteren Rand der Liste.
 
 **Sicherheit** (`reading`): oben „Zu ändern“, darunter der Monatsbericht und die Prüfung gegen Datenlecks. Die
 Zahlen sind Filter-Chips als Umschalter („Alle · 7“, dann je Grund), genau einer ist an; „Alle“ oder ein zweiter
@@ -192,7 +226,9 @@ weiter). Rail und Tab-Leiste markieren „Team“ auf beiden.
 gibt): je Zeile Name, „Eingeladen am … · gültig bis …“, „Link kopieren“ nur auf dem Gerät, das den
 Link noch hat, und „Zurücknehmen“. „Inhaber“ in der Rollen-Auswahl fragt mit einem Dialog nach
 (`sm`, nicht destruktiv: Hauptknopf „Zum Inhaber machen“); bis zur Antwort zeigt die Auswahl die
-bisherige Rolle. „Firmenschlüssel“ (Vergleichscode, „Neuen Firmenschlüssel anlegen“) ist das letzte Panel
+bisherige Rolle. Nach „Bestätigen“ (auch nach dem Code-Vergleich beim Anmeldedienst) fragt der Dialog „Tresore für {Name}“,
+wenn es gemeinsame Tresore gibt, die man verwaltet: je Tresor eine Auswahl, zuerst „Kein Zugriff“, dazu „Überspringen“
+und „Freigeben“ (gesperrt, bis etwas gewählt ist). Was scheitert, bleibt mit Namen und Rolle im Dialog stehen. „Firmenschlüssel“ (Vergleichscode, „Neuen Firmenschlüssel anlegen“) ist das letzte Panel
 der rechten Spalte und eingeklappt (`Disclosure`): Man braucht es selten, und nie beim Einladen.
 
 **Team → Tresore**: zweispaltig ohne Dialog für Mitglieder (links 264 px Liste der geteilten Tresore
@@ -251,7 +287,7 @@ schmale Kopfzeile mit der Mitteilungen-Glocke (bei offenem Konto; 44 px, Zähler
 daneben dem Schloss zum Sperren (44 px), großer Titel, Suchfeld,
 Filter-Chips („Alle“, „Favoriten“, „Zum Ändern · 3“, „Mit mir geteilt“ wie in der Seitenleiste) und
 daneben die Auswahl „Alle Tresore“ für einen einzelnen Tresor,
-Liste mit Zeichen im 40-px-Rahmen, jede Zeile mit dem Namen ihres Tresors (bei einem mit mir geteilten Eintrag „Geteilt von …“) vor dem Benutzernamen und rechts, immer sichtbar, einem Knopf „Kopieren“ für das Passwort (44 px; ebenso auf jedem breiten Bildschirm ohne Hover, etwa einem Tablet); Eintrag mit Zurück-Link, großem Zeichen, Feldkarte; unten Tab-Leiste mit 5 Tabs
+Liste mit Zeichen im 40-px-Rahmen, jede Zeile mit dem Namen ihres Tresors (bei einem mit mir geteilten Eintrag „Geteilt von …“) vor dem Benutzernamen und rechts, immer sichtbar, einem Knopf „Kopieren“ für das Passwort (44 px; ebenso auf jedem breiten Bildschirm ohne Hover, etwa einem Tablet); Eintrag mit Zurück-Link, großem Zeichen und den Knöpfen daneben, darunter der Titel (höchstens zwei Zeilen), Feldkarte; unten Tab-Leiste mit 5 Tabs
 (Einträge, Generator, „Links“ für die Einmal-Links, Team, Einstellungen; gleich breit, außer ein
 Name braucht mehr, abgeschnitten wird keiner) und Safe-Area-Abstand.
 Berührungsziele mindestens 44 px. Der Hinweis „Offline – nur lesen“ schwebt hier nicht: Er ist ein
@@ -263,7 +299,9 @@ einer Listenzeile mit Steuerung (Mitglieder) bekommt die Steuerung eine eigene Z
 „Favoriten“, „Für <Host>“ mit Treffern (Kopieren von Benutzername, Passwort und Einmalcode als
 Icon-Knöpfe; ausgefüllt wird im Inline-Menü), darunter alle Einträge, Fußzeile mit „Generator“,
 Sperrzeit und Link zur Web-App. Ein Treffer mit Einmalcode zeigt
-ihn als dritte Zeile: Geist Mono 13 px in zwei Gruppen, daneben klein „noch 25 s“. Generator und
+ihn als dritte Zeile: Geist Mono 13 px in zwei Gruppen, daneben klein „noch 25 s“.
+Beim Öffnen steht der Cursor in der Suche, gesperrt in der Passphrase, beim Verbinden im ersten leeren Feld
+(`createStartFocus`; nur mit Maus, am Handy ginge sonst die Tastatur auf). Generator und
 Einstellungen ersetzen die Liste, ihr Knopf ist dann gedrückt; die Einstellungen sind Schalter mit
 Titel und einer Zeile Erklärung, darunter das Tastenkürzel als `kbd`. Gesperrt: Schloss, „Kennwort ist gesperrt“, der Server darunter in Geist Mono, die
 Passphrase mit dem Hauptknopf „Entsperren“, Link „Anderes Konto“; „Mit Passkey entsperren“ wird der
@@ -315,7 +353,7 @@ Eigene Komponenten in `packages/ui`, ohne Bibliothek, auf nativen Elementen:
 
 | Komponente | Grundlage | Hinweise |
 | --- | --- | --- |
-| Button | `<button>` | Varianten `primary`, `outline`, `ghost`, `danger`, `icon`; Icon-Knöpfe immer mit `aria-label` |
+| Button | `<button>` | Varianten `primary`, `outline`, `ghost`, `danger`, `icon`; Icon-Knöpfe immer mit `aria-label`. Höhe aus `--control` (`styles.css`): 32 px (`sm` 28 px), am Handy immer 44 px, ohne Klasse am einzelnen Knopf; die Seiten der Extension bleiben mit `data-dense` bei Mausbedienung klein |
 | Eingabe, Suche | `<input>` mit `<label>` | 32 px hoch am Desktop, 44 px (`text-base`) am Handy; Suche mit Lupe und Desktop-Kürzel |
 | Auswahl | natives `<select>` mit `selectClass` | wie die Eingabefelder: 32 px hoch (44 px am Handy, in der Liste unter `lg`), Radius 8 px, Rahmen in `--border`, eigener Chevron rechts in `--muted-foreground`; die Liste bleibt die des Browsers |
 | Checkbox | `<input type="checkbox">`, `appearance-none` | 16 px, Radius 4 px, gefüllt in `--primary` mit Haken; für Auswahl in Formularen, die erst mit dem Absenden gilt. Nie eine native Checkbox |
@@ -324,8 +362,8 @@ Eigene Komponenten in `packages/ui`, ohne Bibliothek, auf nativen Elementen:
 | Menü, Popover, Tooltip | Popover-API, CSS Anchor Positioning | Tastatur selbst: Pfeile, Home/End, Esc; `aria-expanded` am Auslöser |
 | Disclosure | `<details>` mit `<summary>` | selten Gebrauchtes, eingeklappt: Chevron, der sich beim Öffnen dreht, die ganze Zeile klickbar, am Handy 44 px hoch; Tastatur und Zustand vom Browser |
 | Combobox | `<input>` + Popover | Rolle `combobox`, `aria-activedescendant`, Auswahl auf `click` |
-| Toast | eigener Bereich mit `aria-live="polite"` | verschwindet nicht, solange Fokus darin ist; Fehler-Toasts mit `role="alert"` |
-| Badge | `<span>` mit `badgeVariants` | wie shadcn: `rounded-md`, `px-2.5 py-0.5`, 12 px halbfett; `default`, `secondary`, `outline`, `destructive`, dazu `warning` („ändern“: dezent umrandet mit einem Punkt in `--warning`, keine gefüllte Pille; in den letzten 7 Tagen vor dem Ablauf eines Eintrags und danach `destructive`) und `success` („Bestätigt“). Jedes Etikett, jede Rolle, jeder Status und jeder Zähler (in der Seitenleiste `outline`) nutzt sie; der Zähler an „Zum Ändern“ fehlt, solange er 0 wäre |
+| Toast | eigener Bereich mit `aria-live="polite"` | höchstens ein Knopf (`sm`, am Handy 44 px) vor dem ×; verschwindet nicht, solange Fokus darin ist oder die Maus hineinbewegt wurde; eine neue Meldung zum selben Thema ersetzt die alte (Kopieren: es steht nie mehr als eine da, und sie sagt, was die Zwischenablage verliert); Fehler-Toasts mit `role="alert"` |
+| Badge | `<span>` mit `badgeVariants` | wie shadcn: `rounded-md`, `px-2.5 py-0.5`, 12 px halbfett; `default`, `secondary`, `outline`, `destructive`, dazu `warning` („ändern“: dezent umrandet mit einem Punkt in `--warning`, keine gefüllte Pille; in den letzten 7 Tagen vor dem Ablauf eines Eintrags und danach `destructive`; in der Liste „Zum Ändern“ nur dann, sonst nähme es jedem Titel Platz) und `success` („Bestätigt“). Jedes Etikett, jede Rolle, jeder Status und jeder Zähler (in der Seitenleiste `outline`) nutzt sie; der Zähler an „Zum Ändern“ fehlt, solange er 0 wäre |
 | Filter-Chip | `toggleVariants` (wie shadcn Toggle/ToggleGroup) | `h-8`, `rounded-md`, Rahmen, `px-3`, 14 px; ausgewählt `bg-accent`, gelesen aus `aria-pressed` (Knopf), `aria-current="page"` (Link) oder `data-state="on"`. Unter `lg` im 44-px-Link, im Popup als Knopf mit `aria-pressed` |
 | Zähler an der Glocke | `CountDot` | kleiner runder Punkt in `--primary`, „99+“ ab 100; nur Anzeige, den Namen trägt der Link |
 | Geheimnisfeld | Text + Aufdecken + Kopieren | Punkte in Geist Mono (`translate="no"`), 44-px-Knöpfe am Handy |

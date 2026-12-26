@@ -6,7 +6,7 @@
 import type { LoginInput, ShownEntry } from "@kennwort/client/entries/entries.ts";
 import type { LinkApi } from "@kennwort/client/session/links-api.ts";
 import { exitReport } from "@kennwort/core";
-import { getLocale, type Locale, setLocale } from "@kennwort/ui";
+import { createToasts, getLocale, type Locale, setLocale } from "@kennwort/ui";
 import type { JSX } from "@solidjs/web";
 import { QueryClientProvider } from "@tanstack/solid-query";
 import { createMemo, createSignal, Match, onSettled, Show, Switch, untrack } from "solid-js";
@@ -26,14 +26,12 @@ import {
   OpenLink,
   vaultsPage,
 } from "./app-pages.tsx";
-import { type AppApi, createStores } from "./app-stores.ts";
+import { type AppApi, createAllEntries, createStores } from "./app-stores.ts";
 import { type CompanySwitcher, createCompanySwitch } from "./companies/company-switch.ts";
 import { nameRows } from "./companies/name-rows.tsx";
 import { EmergencyNotice } from "./emergency/emergency-notice.tsx";
 import { createEntryActions } from "./entries/entry-actions.tsx";
 import { inPane } from "./entries/in-pane.ts";
-import { markToChange } from "./entries/to-change.ts";
-import { createToday } from "./entries/today.ts";
 import { createFiles } from "./files/files-wiring.tsx";
 import { Frame } from "./frame/frame.tsx";
 import { createHandover } from "./handover/handover-wiring.tsx";
@@ -59,11 +57,11 @@ import {
 } from "./parts/parts.ts";
 import { ApplyPolicy } from "./policy/policy-section.tsx";
 import { privacyPage } from "./privacy/privacy-wiring.tsx";
-import { createAccountQueries } from "./queries.ts";
+import { createAccountQueries, refreshPeople } from "./queries.ts";
 import { createSecurity } from "./security/security-wiring.tsx";
 import type { Session } from "./session/session.ts";
 import { RotationNotice } from "./vaults/rotation-notice.tsx";
-import { namedMarks, peopleOf, vaultViews } from "./vaults/vault-views.ts";
+import { vaultViews } from "./vaults/vault-views.ts";
 
 /** What the opened account hands the mobile app's autofill picker (mobile/autofill-sheet.tsx) */
 export type AutofillHost = (deps: {
@@ -97,26 +95,15 @@ const OpenedFrame = (props: {
   const { offline, online } = createOfflineView(() => props.copy, props.session, reload);
   const { canWrite, vaultName, shownVaults } = vaultViews(store);
   const own = createOwnStatus(store, () => props.session.opened()?.accountId, loads.ended);
-  const today = createToday();
-  /**
-   * Every entry this account sees, marked „Zum Ändern“ against all of them (K-306 part 5) and
-   * against the device's calendar day (#193)
-   */
-  const allEntries = createMemo(() =>
-    markToChange(
-      namedMarks([...entries.entries(), ...sharing.entries()], peopleOf(store)),
-      today(),
-    ),
-  );
+  const allEntries = createAllEntries({ entries, sharing, store });
   const security = createSecurity({ ...props, store, loads, entries: allEntries, vaultName });
   const memberExits: MemberExits = {
     onLeft: reload,
     report: (accountId) => exitReport(accountId, entries.seen()),
     vaultName,
   };
-  const Editor = entries.editor;
   const ShareDialog = sharing.dialog;
-  const notifications = createNotifications(props, store);
+  const notifications = createNotifications(props, store, refreshPeople(queries));
   const handover = createHandover(props, {
     store,
     stored: entries.stored,
@@ -124,26 +111,30 @@ const OpenedFrame = (props: {
   });
   const files = createFiles(props, { entries, shared: sharing.stored, offline });
   const labels = createLabels();
-  const actions = createEntryActions(entries, store, vaultName, props.nav, files.carrier);
+  // Gone with this frame at the lock and the switch of the company, and „Rückgängig“ in them too
+  const toasts = createToasts();
+  const actions = createEntryActions(entries, store, vaultName, props.nav, toasts, files.carrier);
   // The links of the invitations made since unlocking: gone with this frame at the lock (P-08)
   const invitationLinks = createInvitationLinks();
   return (
     <QueryClientProvider client={queries}>
       <Frame
         nav={props.nav}
+        toasts={toasts}
         onLock={() => props.session.lock()}
         onLocale={props.onLocale}
         onAddDevice={() => props.nav.go("/link")}
-        members={membersPage(props, memberExits, invitationLinks)}
+        members={membersPage(props, memberExits, invitationLinks, store)}
         vaults={shownVaults}
         entries={allEntries}
         vaultName={vaultName}
         onNewEntry={canWrite() ? online(entries.startNew) : undefined}
         firstSteps={own.firstSteps()}
+        loading={!loads.ended() && store.shown().state !== "failed"}
         waiting={own.waiting()}
         onEditEntry={online(entries.startChange)}
         editing={entries.editing}
-        editor={() => <Editor nav={props.nav} vaults={store} offline={offline()} />}
+        editor={() => <entries.editor nav={props.nav} vaults={store} offline={offline()} />}
         onFavoriteEntry={online(entries.toggleFavorite)}
         onShareEntry={online(sharing.start)}
         onLinkEntry={online(links.start)}
@@ -162,14 +153,15 @@ const OpenedFrame = (props: {
         noAccess={noAccessFor(props, store, entries.editing)}
         notifications={notifications}
         vaultsPage={vaultsPage(props, { store, exits, entries: allEntries }, handover)}
-        importPage={importPage(props.nav, store, allEntries, files.transfer, () =>
-          online(entries.saveImport),
-        )}
+        importPage={importPage(props.nav, store, allEntries, files.transfer, {
+          save: () => online(entries.saveImport),
+          settled: entries.settled,
+        })}
         exportPage={exportPage(exporting, files.transfer)}
         canExport={exporting.allowed()}
         auditPage={auditPage(props, store, exporting.allowed)}
         privacyPage={privacyPage(props, exporting.allowed)}
-        emergencyPage={emergencyPage(props, shownVaults)}
+        emergencyPage={emergencyPage(props, store)}
         renewPage={renewPage(props, store, reload)}
         passphrasePage={passphrasePage(props)}
         devices={devicesFor(props)}
@@ -178,7 +170,7 @@ const OpenedFrame = (props: {
         notice={() => <OfflineNotice offline={offline()} syncedAt={props.copy?.syncedAt()} />}
       />
       <ShareDialog vaults={store} />
-      {links.dialog()}
+      {links.dialog(allEntries)}
       {handover.startDialog()}
       {handover.finishDialog()}
       {labels.dialog()}
@@ -188,7 +180,7 @@ const OpenedFrame = (props: {
       <NotRemembered session={props.session} />
       {entries.conflictNotice()}
       <EmergencyNotice api={props.api} session={props.session} nav={props.nav} />
-      {notifications.live(entries.pullVault)}
+      {notifications.live(entries.vaultChanged)}
       {props.autofill?.({ entries: allEntries, onSave: inPane(props.nav, entries.startNewLogin) })}
     </QueryClientProvider>
   );

@@ -151,9 +151,9 @@ does not exist.
 | E-02 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/invitation.test.ts`, `packages/core/src/membership/members.enrolled.test.ts`, `apps/server/src/adversary/oidc-attacks.test.ts` | MAC does not match; through the identity provider only an account without a certificate until the codes are compared |
 | E-03 | `apps/server/src/adversary/oidc-attacks.test.ts`, `e2e/oidc.spec.ts` | no session, no key: the identity provider is not a key service |
 | E-04 | `packages/core/src/adversary/emergency.test.ts`, `packages/client/src/emergency/emergency.test.ts` | waiting time running, objected to, not one's own request, replayed |
-| E-05 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/root-check.test.ts`, `packages/core/src/adversary/emergency.test.ts`, `apps/server/src/account/emergency.test.ts`, `packages/core/src/adversary/name-swap.test.ts`, `apps/server/src/adversary/name-attacks.test.ts` | uncertified author, not for me; swapped names: the signed name stays with the key, one that is only claimed is shown as “Name unconfirmed” |
+| E-05 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/root-check.test.ts`, `packages/core/src/adversary/emergency.test.ts`, `apps/server/src/account/emergency.test.ts`, `packages/core/src/adversary/name-swap.test.ts`, `apps/server/src/adversary/name-attacks.test.ts`, `apps/web/src/members/certificate-rollback.test.ts`, `apps/web/src/members/certificate-pin.test.ts`, `apps/web/src/members/certificate-forged-pin.test.ts`, `apps/web/src/members/certificate-renewed-pin.test.ts`, `apps/web/src/members/certificate-old-keys-pin.test.ts`, `apps/web/src/members/enrolled-old-keys-pin.test.ts` | uncertified author, not for me; swapped names: the signed name stays with the key, one that is only claimed is shown as “Name unconfirmed”; an earlier certificate replayed (name, role): invalid |
 | E-06 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/account-deletion.test.ts`, `packages/core/src/adversary/handover.test.ts`, `packages/core/src/membership/vault-life.test.ts`, `apps/server/src/adversary/vault-life-attacks.test.ts` | not a manager, wrong signature; also for renaming and deleting a vault |
-| E-07 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/exit.test.ts`, `packages/core/src/adversary/account-deletion.test.ts`, `packages/core/src/adversary/handover.test.ts`, `apps/web/src/session/offline-unlock.test.ts`, `apps/extension/src/account/popup-restart.test.ts`, `apps/server/src/adversary/passphrase-attacks.test.ts`, `apps/web/src/session/session-passphrase.test.ts`, `packages/core/src/account/change-passphrase.test.ts`, `apps/extension/src/account/popup-account.test.ts`, `apps/cli/src/account.test.ts`, `apps/server/src/adversary/vault-life-attacks.test.ts`, `apps/web/src/vaults/vault-life.test.ts` | gap, rollback, newer or unknown epoch; replayed name, faked or withdrawn deletion of a vault; a retired wrapped AK after a new passphrase: retired, stays locked |
+| E-07 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/exit.test.ts`, `packages/core/src/adversary/account-deletion.test.ts`, `packages/core/src/adversary/handover.test.ts`, `apps/web/src/session/offline-unlock.test.ts`, `apps/extension/src/account/popup-restart.test.ts`, `apps/server/src/adversary/passphrase-attacks.test.ts`, `apps/server/src/adversary/forgotten-passphrase-attacks.test.ts`, `apps/web/src/session/session-passphrase.test.ts`, `packages/core/src/account/change-passphrase.test.ts`, `packages/core/src/account/renew.test.ts`, `apps/web/src/session/recover.known-state.test.ts`, `apps/extension/src/account/popup-account.test.ts`, `apps/cli/src/account.test.ts`, `apps/server/src/adversary/vault-life-attacks.test.ts`, `apps/web/src/vaults/vault-life.test.ts` | gap, rollback, newer or unknown epoch; replayed name, faked or withdrawn deletion of a vault; a retired wrapped AK after a new passphrase: retired, stays locked |
 | E-08 | `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/epoch-order.test.ts`, `packages/core/src/adversary/handover.test.ts`, `packages/core/src/account/merge-fork.test.ts` | fork, older epoch, not an editor |
 | E-09 | `packages/core/src/adversary/catalog.test.ts`, `apps/web/src/pairing/pairing.test.ts`, `apps/server/src/auth/pairing.test.ts`, `apps/server/src/adversary/pairing-attacks.test.ts`, `apps/web/src/account/add-device-page.test.tsx`, `apps/web/src/recovery/recovery.test.ts` | a device of the server gets no AK: the fingerprint from the QR code does not match, the package does not open without the pairing secret. A device whose link someone sends does not get one either: wrong device code, wrong passphrase, no package before the confirmation. Kennwort has no device keys that anything would be shared to; sharing goes only to certified account keys (E-05) |
 | E-10 | `packages/core/src/adversary/eth.test.ts`, `apps/server/src/adversary/root-attacks.test.ts`, `packages/core/src/membership/root-change.test.ts`, `packages/core/src/membership/verify-log.root.test.ts`, `apps/server/src/account/root.test.ts` | uncertified signer, fork, replaced root key |
@@ -314,7 +314,9 @@ login      = kdf(p₁, secretKey (16 bytes), "kennwort/login/v1", account ID)
 ```
 
 The account ID goes in here as its 16 bytes, not as its Base64url text, under which the server
-keeps it; only the signature of the sign-in names the text, just as the server checks it.
+keeps it. Only the signatures of the sign-in and those with the purposes `passphrase-change`,
+`unlock-renewal`, `unlock-renewal-account`, `key-block` and `delete-account` name the text, just as the
+server checks it.
 
 The parameters belong to the format version and are not in the database; the server cannot
 lower them (E-18). Stronger parameters are called v2. The salt is exactly 16 bytes, as libsodium
@@ -720,12 +722,14 @@ Implemented in `packages/crypto/src/account.ts` (AK, key block, ways to unlock),
 `commitment.ts` (commitments), `company-recovery.ts` (P-13) and `emergency.ts` (P-14).
 
 What a client remembers in order to check the server is in the **account state**: the fingerprint of the
-company root key, known key bundles, the latest head of every membership log,
+company root key, known key bundles and which accounts had another one before (`rekeyed`,
+[P-08](#p-08-einladung)), the latest head of every membership log,
 the highest version of every entry shared with the account ([P-10](#p-10-einzelnen-eintrag-teilen)), the invitations that the account has certified, together with the account
 for each, per account the issue date of the newest certificate it has seen, and the
 highest version of the company policy with its lock time and its company name (`companyName`) and the confirmed changes of the
-root key (`retiredRoots`, P-07), plus the name of every wrapped AK that a passphrase changed in the
-settings has retired (`retiredUnlock`, [P-03](#p-03-entsperren)); also the length and last hash of the
+root key (`retiredRoots`, P-07), plus the name of every wrapped AK that a new passphrase has
+retired, changed in the settings ([P-03](#p-03-entsperren)) or set with the Recovery Key
+([P-12](#p-12-recovery-kit); `retiredUnlock`); also the length and last hash of the
 audit log as the account last checked it, and how often a person has accepted a new state (`auditSeen`, [P-20](#p-20-audit-log)); also the access data for the account's further companies
 (`linked`, [P-27](#p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten)); also, not a check but a
 setting that should not be on the disk in plaintext on any device: the hosts for which the extension never offers
@@ -1140,7 +1144,7 @@ also in P-01, P-08, P-12, P-13 and P-25.
 4. **The devices:** The changing device replaces the wrapped AK in its offline copy (P-22). The others keep
    their session; at the next unlock, the server rejects the old login key, and they ask for the new
    passphrase. A device that stayed open learns of the change with the next account state it writes, and
-   fetches the ciphertexts for its offline copy anew (`followingPassphrase` in
+   fetches the ciphertexts for its offline copy anew (`followingOtherDevices` in
    `apps/web/src/session/state-changes.ts`): otherwise the retired wrapped AK would sit there next to an
    account state that rejects it.
 5. **Without an answer** to the replacement, the changing device asks what the server holds: the new wrapped
@@ -1172,7 +1176,7 @@ signature with `node:crypto` (`packages/core/src/account/change-passphrase.test.
 - A device without a kept account state, or one that has neither unlocked nor written the account state since
   the change, does not detect a server that replays ciphertext, salt and account state from before the change
   together.
-- A new passphrase after the Recovery Key (P-12) does not enter the retired ciphertext in the account state.
+- After company recovery (P-13) the retired ciphertext is not named in the account state.
 - A client from before this version leaves `retiredUnlock` out when it writes the account state back; devices
   that have kept their account state bring it back in.
 
@@ -1435,7 +1439,8 @@ which starts over with it (`onFragment`). The new device polls every four second
 2. Adding: a manager checks the new member's certificate
    ([P-07](#p-07-firmen-wurzelschlussel-und-zertifikate)), wraps VKₑ to their X-Wing key
    (F-02) and signs a log entry with account, fingerprint, role (read, edit,
-   manage), optionally an expiry time, and the commitment to VKₑ.
+   manage), optionally an expiry time, and the commitment to VKₑ. The server stores neither
+   an `add` nor a `role` with “manage” for an account that has left the company (400, `left`).
 3. The new member unwraps VKₑ and checks the commitment against the signed log entry of their
    epoch; a package that the server built with a key of its own does not match (E-16).
 4. Requesting access: the server only stores a request; only a manager carries out step 2.
@@ -1634,12 +1639,52 @@ has let through.
   account ID); an employee gets none, and the server deletes an earlier one. The recipient's
   client fetches it with `GET /api/account/root-grant` and accepts it only if its public
   part has the pinned fingerprint; it rejects a key that the server wrapped itself.
-  After that it is in the account state, for every device of the account. Only an owner gives roles, and
+  After that it is in the account state, for every device of the account. Only an owner gives roles, never to
+  an account that has left (409, `left`) and
   never to themselves: so there is always an owner left; for this the server checks the caller once more in
-  the same transaction in which it writes. A new certificate is always issued later than
-  the one it replaces, and every client remembers for each account the newest one it has seen (in
-  the account state); an older one that the server replays no longer counts, not even for accepting a
-  root key. If an account has renewed its keys ([P-12](#p-12-recovery-kit)),
+  the same transaction in which it writes. Whoever becomes an employee loses the
+  root key on the server, but not a copy they already have; the new
+  root key protects against that (below).
+- **Remembering certificates.** When a client loads the members, it remembers in the account state, for
+  each account, the newest valid certificate it has seen, together with its bundle (`rememberCertificates` in
+  `packages/client/src/root/certificates.ts`). The web app does so for the members page, the vaults,
+  emergency access, “Add device” and renewing the own keys; the extension and the command line do so with
+  the vaults.
+    - An older one that the server replays afterwards no longer counts, neither for name and role nor for
+      accepting a root key: the account is then invalid, and nobody wraps anything to it.
+    - Only a certificate signed by the root key in force is remembered: with a
+      replaced one, whoever kept it could displace the real one. For the same reason, once a new root key is
+      confirmed, the account state counts every certificate from the change on as seen just before it
+      (`capAtRootChange`): a real new one is never earlier than the change. It also notes for good which
+      accounts had other keys before (`rekeyed`), so that neither an invitation ([P-08](#p-08-einladung)) nor the
+      first confirmation of someone who came through the identity provider
+      ([P-25](#p-25-anmeldung-uber-openid-connect)) confirms them again.
+    - If the server does not accept the account state, what the device has seen still counts as long as the
+      account stays open there, and after that where the device keeps the account state itself (the home
+      account's offline copy, extension, command line).
+    - A client issues a new certificate later than the one it replaces, whatever its own clock says, and the
+      server takes no other. If two owners change the same role at almost the same time, it refuses a
+      certificate that is not later than the one it holds, and one signed by a root key that was replaced
+      meanwhile (409, `stale`): otherwise the account would be invalid on every device that has seen the
+      first one. The second owner's client then loads the members anew and says that someone else was first.
+      A first confirmation, too, counts only when the root key of now signed it: one by a replaced root key would
+      be valid nowhere and block the next one.
+    - The client that gives a role or a name, or confirms renewed keys or someone who came through the
+      identity provider, remembers the new certificate as soon as the server has taken it, not before: if the
+      upload fails or another owner was first, the server rightly serves another one. If only the answer is
+      lost, the next load of the members shows the new one, and the client remembers it then. A server that
+      claims a failure although it has stored the new certificate can still show this client the earlier one until
+      then, and so can one whose answer finds the app closed; the owner then has no confirmation that the
+      change went through. When another device of the account has replaced the root key meanwhile, the client never
+      counts the change as taken, whatever the server claims. If the server takes a role or such a confirmation but refuses the account
+      state, the app reports a failure too, because only this device knows the new certificate.
+    - A client accepts a new bundle for a known account only with a newer certificate; when it merges two
+      account states, the bundle of the side wins that has seen the newer certificate, otherwise a different
+      bundle remains an attack, except where both count as seen just before a change of the root key: there the
+      next certificate decides.
+    - The server can still deceive a device that does not know the newer certificate this way; only a signed
+      log of the company roles will bring gapless proof.
+- **Certificates of replaced bundles.** If an account has renewed its keys ([P-12](#p-12-recovery-kit)),
   the server keeps the certificates of the replaced bundles (table `superseded_certificates`,
   in `GET /api/members` as `previous`), so that the logs and records signed by the old
   keys verify; every client checks these too under the pinned root key and
@@ -1647,13 +1692,7 @@ has let through.
   correct, or none although the client has seen a newer one than the newest of the previous ones,
   it has hidden or falsified the certificate that limits the previous ones: the account then counts as
   invalid, and the previous ones do not count, instead of the old keys signing without a limit
-  again. A client accepts a new bundle for a known account
-  only with a newer certificate; in the account state, merging lets the
-  bundle of the side win that has seen the newer certificate, otherwise a different bundle remains an
-  attack. The server can still deceive a device that has never seen the newer role
-  this way; only a signed log of the company roles will bring gapless proof. Whoever becomes an employee loses the
-  root key on the server, but not a copy they already have; the new
-  root key protects against that (below).
+  again.
 - The root key signs the employees' key bundles (F-06) and the
   company policies, among them the company recovery key and whether company recovery is on.
 - **Member names (F-06 v2).** Whoever picks someone when sharing or adding picks them by
@@ -1703,11 +1742,9 @@ has let through.
       key”, or the previous certificate of a renewed bundle) counts like the server's
       word: whoever kept the old key can backdate a certificate with any
       name.
-    - Residual risks: if the server replays an earlier certificate of an account, a device shows
-      the earlier signed name or, for a certificate without a name, “Name unconfirmed”; never
-      the name of another account. So far only the account that signs itself (name, role, confirmation)
-      remembers the newest certificate seen for each account; the devices of the other
-      members do not detect the replay. Whoever adds a name without comparing the code
+    - Residual risks: if the server replays an earlier certificate of an account, a device that does
+      not know the newer one shows the earlier signed name or, for a certificate without a name,
+      “Name unconfirmed”; never the name of another account. Whoever adds a name without comparing the code
       signs what they believe to be right; as with every comparison code, only the
       comparison protects. Letters of different scripts that look the same (Latin a,
       Cyrillic а) remain possible: only an owner or admin signs a name, and they
@@ -1856,9 +1893,21 @@ root key themselves.
 Accepting does not ask for the name: it is signed by whoever sent the invitation, namely the one they
 typed in themselves ([P-07](#p-07-firmen-wurzelschlussel-und-zertifikate)). Anything the invited person stated
 would arrive only as the server's word and change nothing about it; the page therefore says who gives the
-name. After accepting, the client checks the company policy under the root key from the
+name. Before that it shows who invites and to which company, as the link says it
+(`by` and `company`). **These two names prove nothing:** whoever makes or alters a link can
+write any name into it, just as they can choose any root key. The page therefore shows them as
+what the link says and as not checked, and advises going on only with an invitation one expects.
+It takes a name only in the form of a signed one (1 to 64 characters, no control, direction or
+invisible characters), shows it as text and otherwise leaves it out; the rest of the link then
+works as without a name. Nothing depends on the names: token, `s`, root fingerprint and MAC are used
+exactly as before. A link from an older app has no names; an older app ignores them in a
+new link. After accepting, the client checks the company policy under the root key from the
 link, and the recovery kit names the signed company name. It shows the keys at once; as long as the
 check is running, or if it fails, the line with the company is missing on the page and in the PDF.
+If the company signed another name than the one in the link, the page says so above the kit: the
+company may have been renamed, or someone altered the link. The name is signed by the company the
+link leads to, so a foreign company that also calls itself by the expected name goes unnoticed here; only
+the way the link came protects against that. The name of who invites is not compared.
 
 A bundle that the server substitutes has no valid MAC; a root key that it
 substitutes does not match the link. The invitation is thus checked in both directions.
@@ -1867,7 +1916,9 @@ This is how it is built: the manager's client chooses the invitation ID (16 rand
 itself and stores `s` on the server sealed under its own AK (F-01, purpose
 `invite-secret`, context the manager's account ID and the invitation ID). This way it can check the answer
 later too, and on another of its devices; the server cannot open `s`. The link
-is `/invite/<id>#token=…&s=…&root=…`. The invited person's app reads the fragment once, before
+is `/invite/<id>#token=…&s=…&root=…`, with `&by=…&company=…` after the token when they are signed: the name of
+whoever invites, from their certificate, and the company's, from its policy
+([P-07](#p-07-firmen-wurzelschlussel-und-zertifikate)); never a name that only the server states. The invited person's app reads the fragment once, before
 it displays or requests anything, and removes it at once from the address, the history and the router's
 state, like the links of [P-04](#p-04-neues-gerat) and [P-12](#p-12-recovery-kit); so the
 secret is neither in the address bar nor in the history while the page is open or after the
@@ -1907,13 +1958,16 @@ hash), so the link cannot be formed again later, even though `s` is sealed on th
 server. There is no comparison code for the way via the link: the MAC under `s` is the
 check (step 4). An invitation always makes an employee: the client certifies the role `member`,
 no matter what the server claims. Only an owner gives a higher role, in a separate step.
+Right after confirming, the manager's app can offer the shared vaults they manage: it gives access with the
+same signed log entry as **Team → Vaults** ([P-06](#p-06-mitgliedschafts-log)) and only to the certificate
+that the freshly loaded and checked list holds. Nothing is chosen beforehand.
 Only someone who has the root key can certify. An invitation certifies exactly one account:
 before the client uploads the certificate, it remembers invitation and account in the account state (and
 the bundle's fingerprint among the known bundles). In doing so it checks against the account state
 that it has just merged with the server's, so also against what other devices of the
 account have remembered: if the server shows a second account with the same invitation, for example with someone
-who has seen the link, or if the account state knows a different bundle for the account, the
-client refuses and writes nothing. It calls two
+who has seen the link, if the account state knows a different bundle for the account, or if the account
+had another one before, the client refuses and writes nothing. It calls two
 accounts with the same invitation in one list not trustworthy. The name that the
 inviter typed in is signed into the certificate by their client when confirming (F-06 v2,
 [P-07](#p-07-firmen-wurzelschlussel-und-zertifikate), “Member names”): from its own
@@ -1998,8 +2052,8 @@ signature = F-03(author, "entry", vault ID, entry ID, version, epoch, SHA-512/25
   and demoting to “read” rewrite it like every entry.
 - **Moving** to another vault is a new entry there and a tombstone here, in
   this order (`packages/client/src/entries/entry-move.ts`): the client seals the
-  content that the next sync would write in the old vault (a waiting change, otherwise the
-  known version; `leaving` in `packages/core/src/sync/move.ts`) under a new EK and the
+  content the device knows of the entry in the old vault (a change still on its way is not part of
+  it; `leaving` in `packages/core/src/sync/move.ts`) under a new EK and the
   VKₑ of the target, with a **new entry ID** (an ID does not come back after its tombstone,
   so otherwise an entry could never move back), and writes the tombstone in the old vault only when the
   target's server has accepted it. The change marks according to
@@ -2020,9 +2074,14 @@ signature = F-03(author, "entry", vault ID, entry ID, version, epoch, SHA-512/25
   knows of no lost answer. The copy in the target may be the only one left, so the client never deletes it but
   names it to the person. Whoever could read the entry in the old vault still knows its content; moving
   into a smaller circle changes no password.
-- **Period in the trash**: 30 days after `trashedAt` no client shows the entry any more; the web app
+- **Period in the trash**: 30 days after `trashedAt` the web app
   (also as the phone app) of a member who may edit writes the tombstone as soon as it loads the
-  vaults the next time (`apps/web/src/app-stores.ts`,
+  vaults the next time, if the server too has had this very version for 30 days
+  (`GET /api/vaults/:id/ages`, by the server's clock). `trashedAt` comes from the device that deleted, and
+  the comparison from the one that writes; if one of them is off, the entry stays. What the server says here is not
+  signed and may only delay: a lying server keeps an entry longer, which it can do anyway, but
+  gets none deleted that is not due by the device's clock. Without an answer nothing is deleted. Until the tombstone the
+  trash shows the entry and it can be restored (`apps/web/src/app-stores.ts`,
   `packages/client/src/entries/entry-trash.ts`); extension and CLI do not write it. The server
   cannot: it does not see the mark and cannot sign.
 - **Keys**: EK and VKₑ are created only in the client. EK stays the same across the versions of an entry,
@@ -2099,9 +2158,11 @@ this order (`revokeShare` in `apps/web/src/shares/shares.ts`):
 4. It rewraps the new EK to the remaining recipients (`reshare` in
    `packages/core/src/sync/share.ts`), with the same validity.
 5. Only then does the server delete the share. If the new version fails, the share remains
-   in place and listed, and the waiting change loses its claim to a new EK: the
+   in place and listed, and nothing of the attempt waits on the device: the
    revocation has not happened and can be repeated as a whole, even after locking; a
    later change does not complete it halfway, without rewrapping the remaining shares.
+
+The server stores no share for an account that has left the company (400, `left`).
 
 The recipient is not a member of the vault; they know neither VKₑ nor the log. Before they
 read the entry, their client checks (`openShared` in `packages/core/src/sync/share.ts`):
@@ -2200,7 +2261,7 @@ afterwards, and the change marks make sure that what they could read gets change
    old EKs; with them they read no later version, nor the changed password.
 4. **Change marks**: if the new version replaces one from an epoch whose key
    the person had, the client marks every secret field (kind `secret` or `totp` with a value) that
-   still has the value of that version “To change”; a password that a waiting change sets
+   still has the value of that version “To change”; a password that a change made since sets
    anew the person has never seen. The mark is in the content of the entry (P-09), so it is encrypted, signed with every
    version and visible to all members; the server cannot remove it
    unnoticed:
@@ -2270,8 +2331,8 @@ who may edit, bound to vault, entry, version and epoch –, but the
 person who left can read it with the old key, and it does not carry the marks of the
 change. Without the rule it would displace the re-encrypted version together with its
 mark on sync; now the version of the newer epoch stays, the sync reports the attack and
-writes nothing on top of it. What a member changed offline before learning of the change waits
-in the queue as content, not as ciphertext: it is sealed only on sync, under
+writes nothing on top of it. What a member changes before learning of the change is on
+its way as content, not as ciphertext: it is sealed only on sync, under
 the key of the epoch that the checked log then names, merged with the
 re-encrypted version and marked. An already sealed record is never re-encrypted
 and carried over. An older version of the same epoch stays readable as long as no newer epoch of the
@@ -2311,7 +2372,7 @@ left. The server stand-in answers the same (contract `sync/test/rotation-contrac
    without a change is caught up on later by the manager's client. After that it seals the name of the vault
    under VKₑ₊₁; until then every client reads a name with the key of the name's own epoch.
 2. It reloads the vault, fetches the entries from the server and rewrites every one that is still in an
-   earlier epoch, and every waiting change (`rotateEntries`); what is already in the
+   earlier epoch (`rotateEntries`); what is already in the
    current epoch gets no new version.
 3. It rewraps the shares of the rewritten entries (P-10), but none from or to
    anyone who has left the vault or the company, even if the server still lists them.
@@ -2331,7 +2392,7 @@ left. The server stand-in answers the same (contract `sync/test/rotation-contrac
    rotating device thus gets its mark as soon as someone writes it (test
    against the lying server in `packages/core/src/adversary/exit.test.ts`).
 6. **As long as a key change is due** (`rotationDue`), no client writes: the sync aborts
-   (`rotation-due`), the web app does not even take a change into the queue, offers
+   (`rotation-due`), the web app does not even start a change, offers
    neither creating nor editing and shows the notice that a key change is due in the
    vault. Reading remains possible, also from the offline copy.
 7. The marks are under **To change** with the person's name, the day and the fields;
@@ -2405,22 +2466,71 @@ printed or as a PDF, with company name (F-07 v2, “Own company” without it; t
 is shown as `R1-` and 52 characters of Crockford Base32 in groups of five with a check character (mod 37)
 that detects every single typo. It is generated on the device and never uploaded. Whoever uses the kit
 creates a new Recovery Key afterwards. Every page that shows a new kit takes it off the screen and out of
-the print sheet when the app locks, for good; whoever had not saved it renews the keys (below). If the device
+the print sheet when the app locks, for good (except an unconfirmed one, #322 below); whoever had not saved it renews the keys (below). If the device
 could not store account ID and Secret Key, the kit warns of that before.
 
 Passphrase forgotten: the device signs in with the Recovery Key ([P-02](#p-02-anmelden)), loads
 the ciphertexts and opens AK with the Recovery Key. Then the user chooses a new passphrase,
-and the device generates a new account salt and a new Recovery Key, rewraps AK under both
-and replaces in one step (`PUT /api/account/unlock`) both ciphertexts, the salt and both
-login keys. The server accepts this only with a signature of the previous recovery login
-key over account and all new values (purpose `unlock-renewal`) and only with ciphertexts in
-the size of a wrapped AK: a session alone, such as a stolen token, replaces nothing.
+and the device (`renewUnlock` in `packages/core/src/account/renew.ts`) generates a new account salt and
+a new Recovery Key, rewraps AK under both and writes the name of the wrapped AK that the new
+passphrase retires into the account state (`retiredUnlock`, as in [P-03](#p-03-entsperren)). In one
+step (`PUT /api/account/unlock`) it replaces both ciphertexts, the salt, both login keys and the account
+state. The server takes all of it in one transaction or nothing:
+
+- only with the proof of the previous recovery login key over every new value,
+  `sign("unlock-renewal", account ID, salt, login pk, recovery login pk, AK under the passphrase,
+  AK under the Recovery Key, account state, counter)` (F-03; the account ID as its Base64url text,
+  F-05): a session alone, such as a stolen token, replaces nothing. A client from before #248 sends and
+  signs no account state; the server refuses that (`403`), or the retired ciphertext would stay
+  without a name;
+- only on the counter of the account state it holds (otherwise `409`; the device loads anew and starts
+  over once on the newer state);
+- only with ciphertexts in the size of a wrapped AK.
+
+**Lost answer (#322).** The device shows the new kit before it sends anything: if the app is closed or
+the answer is lost, the new keys are nowhere else, and the old ones may no longer count. After every answer
+but a success it asks for the account's keys again (`sentWithoutAnswer` in
+`packages/client/src/account/passphrase.ts`). A refusal proves nothing either: browsers send the `PUT` again by
+themselves when the connection breaks, and if the first one counted, the second gets `403`.
+
+- Its own wrapped AK there means the new kit counts, and the account opens.
+- Another one after `409` means this change never counts, because the server's counter only rises: the
+  device starts over with another new kit.
+- In every other case it stays open, also when the server still serves the old one, because the change may
+  arrive later. The account stays locked, AK is overwritten, and the page keeps the new kit with the advice to
+  keep all of them. Trying again is possible only after the person confirms having kept it. Of several changes on
+  their way the server takes one, since the first uses up the Recovery Key that proves them all.
+
+An unconfirmed kit stays until the person leaves the page or tries again, also past the lock time,
+because nothing is open that could lock, and without it there may be no way in. The device stores nothing of it.
 
 After that the old passphrase and the old Recovery Key no longer sign in. But AK stays the same,
 so that nothing else has to be rewrapped; whoever has kept the old recovery ciphertext –
 the server, or whoever recorded an earlier answer – still opens AK with the old Recovery
-Key. If the kit has fallen into the wrong hands, only the renewal of AK and the
+Key, and `retiredUnlock` does not name that ciphertext. If the kit has fallen into the wrong hands, only the renewal of AK and the
 user keys protects (below, K-307 part e).
+
+**Rollback protection (#248).** If a server delivers the retired wrapped AK of the forgotten passphrase
+again, no device opens it whose account state names it; this is checked in the same places as after a
+change in the settings ([P-03](#p-03-entsperren), E-07), and the residual risks named there apply here too.
+What the reset adds:
+
+- The device takes along every name from the account state it kept: after a restored backup the
+  server holds an older one.
+- It keeps the new state in its offline copy ([P-22](#p-22-offline-kopie)) as it sent it, without asking
+  the server again, which could stay silent.
+- It cannot check whether the wrapped AK the server delivers is the real one, because the passphrase
+  for it is forgotten: a server that lies already then could deliver another one and hold the real one
+  back for later. So the device also names the one from its offline copy.
+
+**Residual risk:** The last point helps only if the copy holds the real one. It does not if there is
+none, if the passphrase was changed on another device and this one has not unlocked with the new one
+since, or if the passphrase never opened the wrapped AK in the copy and the server already lied when it
+delivered it. The copy takes what the server delivers after setup, an invitation, company recovery or
+pairing (until the first unlock with the passphrase and a connection), after unlocking with a passkey
+and after signing in again after unlocking offline. If someone resets the passphrase on such a device
+while the server lies again, the real ciphertext does not stand out later. Nor does it if the tab is
+closed while the device writes its copy.
 
 A device that knows the account keeps its Secret Key, so that the other devices continue to
 work; a foreign device does not know it and generates a new one, which the new kit shows.
@@ -2675,7 +2785,7 @@ hash of the account state match what the server delivers, AK opens key block and
 account state, and the company's root key has the fingerprint from the key block and has
 certified exactly its keys for this account (`checkRecovered`). After that the
 employee chooses a new passphrase; the device generates a new Secret Key and a new Recovery
-Key and replaces the ways to unlock as in P-12 (`PUT /api/account/unlock`), proven with the
+Key and replaces the ways to unlock as in P-12 (`PUT /api/account/unlock`), but without the account state, proven with the
 account's Ed25519 key from the key block (purpose `unlock-renewal-account`), since neither
 passphrase nor Recovery Key is there. The new recovery kit is shown. AK stays the same; the
 owner knew it anyway (that is the point of the deposit).
@@ -2788,7 +2898,11 @@ they sign every opening as an event `emergency-access` into the audit log.
 
 **After a key change** (P-11), after every load of the vaults the grantor's client renews
 every View grant that carries an older VKₑ, with the current keys and the same
-terms (`renewGrants`). Like every new grant this ends a running request: the
+terms (`renewGrants`). A vault falls out of the grant only if its log ends with a manager's signed
+deletion. If the client does not have one of the named vaults open for any other reason, it leaves the grant
+as it is and says so on the page (`waitsForVault`): a server that leaves out a vault for a moment would otherwise
+take it from the person for good. After the grantor was removed from a vault it looks the same to their
+client, because the server gives the log to members only; they then give the access anew. Like every new grant this ends a running request: the
 grantor is evidently there and can release a new request at once. Until then
 emergency access opens only what was written before the change. If the grantor or the person leaves the
 company, the server deletes grant and revocation, likewise if one of the two renews their
@@ -2859,6 +2973,8 @@ recognized for sure.
 - **Extension**: plaintext interface in the extension, reproducible build per browser. Planned, not built yet:
   the extension checks the web app.
 - **Dependencies**: few runtime packages on a list with reasons (K-102), pinned exactly, no install scripts.
+- **Compression**: the server sends the web app's text files with gzip. Answers under `/api` and `/auth` stay
+  uncompressed: the length of a compressed answer can give away a secret in it (BREACH).
 
 #### Signed releases of the PWA { #signierte-releases-der-pwa }
 
@@ -3753,7 +3869,8 @@ mutation tests with a threshold of 100%), `apps/web/src/audit/` (the page) and `
 For each entry, the server stores the ciphertexts with a version; clients load changes by SSE and
 write with the version they started from. The client resolves conflicts: Both states are
 kept, fields are merged, and in a contradiction neither wins silently. A
-queue holds changes as long as the device is offline. Every answer of the server is checked according to
+change is saved at once or not at all: if the server does not take it, the app says so, and nothing
+waits on the device to go out later (`packages/client/src/entries/write-now.ts`). Every answer of the server is checked according to
 [P-06](#p-06-mitgliedschafts-log) and [P-09](#p-09-eintrage-speichern-und-lesen) before it
 changes the local state.
 
@@ -3777,7 +3894,8 @@ the same.
 Merging means three-way against the state from which the change started; for a form, that is the state it opened
 with, not one the device fetched since. If a form's save got no answer, the next one starts from that
 save, provided the server has the very record this device sent (told by its signature), also
-below a later version. A change still waiting for the same entry goes out together with the form's. What only one side
+below a later version. Another change to the same entry on its way at that moment is a save of its
+own: if it fails, it does not go out with the form's. What only one side
 changed applies; if both changed the same field differently, the value that is already
 on the server stays, and one's own goes into the entry's earlier values. If one's own side also
 changed the field's name or type, one's own field stays next to it as a separate field;
@@ -3797,6 +3915,7 @@ Over HTTP (all routes need a session and see only vaults of the account's own co
 | `POST /api/vaults` | create a vault; the client chooses the ID, an ID that is taken is taken (409) |
 | `GET /api/vaults/:id/records` | the newest version of every entry |
 | `GET /api/vaults/:id/entries/:entry/versions` | all versions of an entry |
+| `GET /api/vaults/:id/ages` | for every entry, how many seconds ago its newest version came, by the server's clock ([P-09](#p-09-eintrage-speichern-und-lesen)) |
 | `PUT /api/vaults/:id/records` | only as the next version; otherwise 409 with the current state; over a tombstone only a tombstone, otherwise 409 `deleted` |
 | `GET /api/vaults/:id/events` | SSE: `ready`, then for each new version `record` with entry and version |
 | `POST /api/vaults/:id/entries/:entry/attachments` | announce a file with ID and padded length ([P-29](#p-29-anhange)); the answer names the chunk that comes `next` |
@@ -3831,7 +3950,7 @@ store has upper limits ([Limits](verwaltung.md#grenzen)): vaults per company and
 per entry, the storage of all the company's entries, the size of an attached file and the storage of all of them. Above an upper limit the server answers with
 `403` and `{"error": "limit", "limit": …}` (`vaults`, `account-vaults`, `versions`, `storage`; for files
 `attachment-size`, `attachments`, `open-attachments`); the
-client leaves the change in the queue and tells the person the limit. Security comes before
+client does not save the change and tells the person the limit. Security comes before
 quota: The first version of an entry in a newer epoch, that is, the rewriting after
 a key change (P-11), is accepted by the server beyond both limits, once per entry and
 epoch, and counted. Otherwise an entry would stay readable with the key that a
@@ -3864,7 +3983,7 @@ server has in any case:
 | --- | --- | --- |
 | `account` | account ID to which the copy belongs | when an account is opened |
 | `keys` | account salt, AK wrapped under passphrase and Recovery Key, key block, account state (all F-01 under AK or the unlock keys) | after every unlock with the server, after a new passphrase on this device and as soon as an open device learns of one on another ([P-03](#p-03-entsperren)); only if the account state opens with this AK |
-| `state` | the account state as this device last knew it (F-01 under AK, purpose `account-state`, with counter) | after unlocking and after every write of the account state |
+| `state` | the account state as this device last knew it (F-01 under AK, purpose `account-state`, with counter) | after unlocking, after every write of the account state, and when a write that remembers newly seen certificates fails ([P-07](#p-07-firmen-wurzelschlussel-und-zertifikate)) |
 | `read:<path>` | the server's answers for the vault list, log and wrapped vault keys per vault, company with its signed name, members (the name only in the signed certificate) and shares | on every 200 answer to these fetches |
 | `records:<vault>` | for each entry the record with the highest version that passed the check according to P-09, encrypted as the server sends it; an empty list if the server answered without entries, so that offline an empty vault differs from one that never answered (the server knows both, and the vault's ID is in `read:<path>` anyway) | after every fetch and write |
 | `synced` | when the vault list last came from the server | with the vault list |
@@ -3925,6 +4044,12 @@ fetched vault is being checked for the screen any more, but not for a vault that
 and runs in portions like the fetch itself; before writing, the client looks whether another tab
 has kept something meanwhile, and if so starts from that.
 
+**Another device saw a newer certificate** ([P-07](#p-07-firmen-wurzelschlussel-und-zertifikate)): An open
+device learns of it with the next account state it writes, also with a new passphrase, and fetches the member
+list for its copy anew (`apps/web/src/session/state-changes.ts`). Otherwise the copy would still hold
+the earlier certificate, which the account state refuses, and without the server every vault whose log
+names that member would stay shut.
+
 **One account only**: Everything written into the copy, and every read served from it, belongs to the account
 for which it began. If another one has been opened since, in this tab or another, it is dropped. The store
 checks the account in the same IndexedDB transaction as it writes.
@@ -3947,6 +4072,8 @@ Residual risk:
   since, or an access that a manager has revoked since, is still readable in the old version on this device until the
   next sync. In any case, only with a
   key change does revoking protect against what someone already had (P-11).
+- If the connection drops before the member list has been fetched for a newer certificate (above), the vaults
+  whose log names that member stay shut until the server answers again.
 - If this device is signed out from another one, this deletes the copy only when this device itself
   is signed out; it stays encrypted.
 - If the passphrase was changed on another device, the login key from the
@@ -4089,7 +4216,9 @@ five minutes. If the stream brings a new notification about a vault (`vault-adde
 `vault-deleted`), the web app also loads the vaults anew and checks their logs as on every load; so a new name or a deleted vault appears for all members
 at once, without the notification itself deciding anything. The same stream says `vault` with the ID
 of a vault in which the account is a member and which has a new version of an entry
-([P-21](#p-21-sync)); there is nothing in it beyond the ID.
+([P-21](#p-21-sync)); there is nothing in it beyond the ID. The session that wrote the version does not hear of it.
+The app pulls the vault at once, and changes that follow each other closely together; after a save of its
+own that got no answer it pulls once by itself, as the server may have stored it.
 
 **Web push** (RFC 8030, VAPID according to RFC 8292): A device switches push on only after a click; only
 then does the browser ask for permission for notifications. It subscribes at its browser's push
@@ -4315,7 +4444,10 @@ new vault would not bring anyway:
    ([P-05](#p-05-tresor-anlegen-und-mitglieder-aufnehmen), genesis from the tradesperson's account), writes
    every entry anew by the normal path ([P-09](#p-09-eintrage-speichern-und-lesen): new
    entry keys, AAD with the new vault, signed) and adds the person who is the customer as a
-   manager – only if the pinned root key of this company confirms them.
+   manager – only if the pinned root key of this company confirms them and they are still in
+   it: the device loads the members again before it creates the vault, before it adds them and
+   before step 3. If they have left, the tradesperson stays the manager, and another try goes on
+   with the same vault.
 3. After that the tradesperson, as long as they are still a manager, signs `role` with “edit” for
    themselves, so that they can keep maintaining the entries during maintenance work. If the customer later
    downgrades them to “read”, the customer's client rewrites the tradesperson's entries (P-09).

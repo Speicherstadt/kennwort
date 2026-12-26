@@ -11,11 +11,11 @@ import {
   type StoredEntry,
   shown,
 } from "@kennwort/client/entries/entries.ts";
+import { gatherChanges } from "@kennwort/client/entries/entry-live.ts";
 import type { EntryCopy } from "@kennwort/client/entries/entry-servers.ts";
 import { createEntryStore, type ServerFor } from "@kennwort/client/entries/entry-store.ts";
-import type { Unanswered } from "@kennwort/client/entries/lost-answers.ts";
-import { encodeBytes } from "@kennwort/core";
-import { randomBytes } from "@kennwort/crypto";
+import { newTries, saveTry, type Tries } from "@kennwort/client/entries/save-tries.ts";
+import type { EntryContent } from "@kennwort/core";
 import { m } from "@kennwort/ui";
 import { createEffect, createSignal, Show } from "solid-js";
 import type { Navigation } from "../navigation.ts";
@@ -31,31 +31,23 @@ import { contentOf, type EntryInput, inputOf, loginInput, newInput } from "./ent
  * also keeps its saves that got no answer, and a new entry its ID in each vault it was sent to: saved
  * again, it is the same entry and not a second one
  */
-type Editing = { initial: EntryInput; unanswered: Unanswered[] } & (
-  | { kind: "new"; ids: Map<string, string> }
+type Editing = { initial: EntryInput; tries: Tries } & (
+  | { kind: "new" }
   | { kind: "change"; opened: StoredEntry }
 );
 
 const newOf = (initial: EntryInput): Editing => ({
   kind: "new",
   initial,
-  unanswered: [],
-  ids: new Map(),
+  tries: newTries(),
 });
 
 const changeOf = (opened: StoredEntry): Editing => ({
   kind: "change",
   opened,
   initial: inputOf(opened.content),
-  unanswered: [],
+  tries: newTries(),
 });
-
-const idIn = (what: Editing, vaultIdText: string) => {
-  if (what.kind === "change") return what.opened.idText;
-  const id = what.ids.get(vaultIdText) ?? encodeBytes(randomBytes(16));
-  what.ids.set(vaultIdText, id);
-  return id;
-};
 
 /** The vaults a new entry may go to: this account may write there, and no rotation is due (P-11) */
 export const writableVaults = (vaults: VaultStore) => {
@@ -82,6 +74,7 @@ const trashOf = (store: ReturnType<typeof createEntryStore>) => ({
   trashEntry: store.trashEntry,
   trashEntries: store.trashEntries,
   restoreEntry: store.restoreEntry,
+  restoreEntries: store.restoreEntries,
   purgeEntry: store.purgeEntry,
 });
 
@@ -108,17 +101,13 @@ const saveInput = async (
   if (what.kind === "change" && !isThere) return { ok: false, error: "gone" } as const;
   const opened = what.kind === "change" ? what.opened : undefined;
   const vault = vaultIdText ?? opened?.vaultIdText ?? "";
-  const id = idIn(what, vault);
-  const start = await store.startOf(vault, id, opened, what.unanswered);
-  if (!start.ok) return start;
-  const from = start.value;
-  const content = contentOf(input, from?.content, Math.floor(Date.now() / 1000));
-  const saved = await store.saveNow(vault, content, id, from);
-  if (!saved.ok && saved.sent) what.unanswered.push(saved.sent);
-  if (!saved.ok || !from) return saved;
+  const make = (from: EntryContent | undefined) =>
+    contentOf(input, from, Math.floor(Date.now() / 1000));
+  const { saved, from, content } = await saveTry(store, what.tries, vault, opened, make);
+  if (!saved.ok || !from || !content) return saved;
   // Put into the trash at that very moment: the entry is not on screen any more, the form still is
   if (saved.content.trashedAt !== undefined) return { ok: false, error: "gone" } as const;
-  const before = [...(opened ? [opened] : []), ...what.unanswered].map((b) => b.content);
+  const before = [...(opened ? [opened] : []), ...what.tries.unanswered].map((b) => b.content);
   return { ...saved, lost: lostIn(before, content, saved.content) };
 };
 
@@ -132,8 +121,30 @@ const shownOnce = () => {
   };
 };
 
+/**
+ * The store, which pulls a vault anew once a write to it has ended without an answer: the server may
+ * have stored it, and its live channel tells every session but the one that wrote
+ */
+export const pullingStore = (serverFor: ServerFor, session: Session, copy?: EntryCopy) => {
+  const store = createEntryStore(
+    serverFor,
+    session,
+    copy,
+    (idText) => void store.pullVault(idText),
+  );
+  return store;
+};
+
+/** The import, and the live channel's news (P-21): a vault pulled anew, a burst of changes at once */
+const importAndLive = (store: ReturnType<typeof createEntryStore>) => ({
+  saveImport: store.saveImport,
+  settled: store.settled,
+  vaultChanged: gatherChanges(store.pullVault),
+  pullVault: store.pullVault,
+});
+
 export const createEntries = (serverFor: ServerFor, session: Session, copy?: EntryCopy) => {
-  const store = createEntryStore(serverFor, session, copy);
+  const store = pullingStore(serverFor, session, copy);
   const cutSave = createCutSave(session);
   const conflict = createConflictNotice();
   const [editing, setEditing] = createSignal<Editing>();
@@ -191,8 +202,8 @@ export const createEntries = (serverFor: ServerFor, session: Session, copy?: Ent
     load: store.load,
     entries,
     incomplete: store.incomplete,
-    /** The vaults whose entries are not all here, which the export must not take for all (#293) */
-    unready: store.unready,
+    /** What is not here or not as new as on the server: an export waits for it or names it (#293) */
+    ...store.gaps,
     /** The entry keys, for sharing an entry and revoking a share (P-10) */
     keys: { keyOf: store.keyOf, refresh: store.refresh, rekey: store.rekey },
     /** After someone left: every entry written anew under the vault's new key (P-11) */
@@ -207,8 +218,6 @@ export const createEntries = (serverFor: ServerFor, session: Session, copy?: Ent
     moveEntries: store.moveEntries,
     /** Deletes for good what lay in the trash for longer than it keeps entries */
     purgeExpired: store.purgeExpired,
-    /** A vault pulled anew when the live channel names it (P-21) */
-    pullVault: store.pullVault,
     /** The vaults and entries as this device knows them, for the exit report */
     seen: store.seen,
     /** Names an uploaded file in its entry, takes one out, and ticks one off (#195, P-29) */
@@ -225,7 +234,7 @@ export const createEntries = (serverFor: ServerFor, session: Session, copy?: Ent
     /** Whether the editor is open, so the frame shows it in the entry pane */
     editing: () => editing() !== undefined,
     /** New entries and codes for logins from an import, a batch in one sync (K-501, K-503) */
-    saveImport: store.saveImport,
+    ...importAndLive(store),
     startNew: () => setEditing(newOf(newInput("login"))),
     /** A login to save from the mobile app's autofill (K-802): saved only from the editor */
     startNewLogin: (login: LoginInput) => setEditing(newOf(loginInput(login))),

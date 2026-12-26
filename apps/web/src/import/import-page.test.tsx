@@ -13,6 +13,7 @@ import google from "../../../../packages/core/src/import/fixtures/google-authent
 import exportFile from "../../../../packages/core/src/import/fixtures/kennwort-export.json?raw";
 import twofas from "../../../../packages/core/src/import/fixtures/twofas.2fas?raw";
 import type { Navigation } from "../navigation.ts";
+import { chooseFormat } from "./choose-format.test-kit.ts";
 import { type ImportDeps, ImportPage } from "./import-page.tsx";
 import type { Comparable } from "./preview.ts";
 
@@ -46,6 +47,7 @@ const deps = (over: Partial<ImportDeps> = {}) => {
   const all: ImportDeps = {
     vaults: () => VAULTS,
     existing: () => [],
+    settled: () => true as const,
     save: () => save,
     files: { connection: () => undefined, addFile: async () => ({ ok: false }) },
     ...over,
@@ -88,7 +90,10 @@ const pick = async (root: ParentNode, text: string, name = "export") => {
   flush();
   await settle();
 };
-const choose = async (root: ParentNode, vendor: string) => click(button(root, vendor));
+const choose = async (root: ParentNode, format: string) => {
+  chooseFormat(root, format);
+  await settle();
+};
 const rows = (root: ParentNode) =>
   [...root.querySelectorAll('ul[aria-label="Einträge in der Datei"] > li')].map(
     (li) => li.textContent ?? "",
@@ -97,12 +102,31 @@ const rows = (root: ParentNode) =>
 describe("ImportPage up to the file", () => {
   it("offers every vendor and shows how to export from the chosen one", async () => {
     const root = await show(deps().deps);
-    expect(root.querySelectorAll("li button").length).toBe(28);
+    expect(root.querySelectorAll("li button").length).toBe(20);
     await choose(root, "Bitwarden (JSON)");
     expect(root.textContent).toContain("Werkzeuge");
     expect(root.querySelector<HTMLInputElement>('input[type="file"]')?.accept).toBe(
       ".json,application/json",
     );
+  });
+
+  it("asks a vendor with several exports for the format, and starts with the fullest", async () => {
+    const root = await show(deps().deps);
+    await click(button(root, "KeePass / KeePassXC"));
+    const labels = [...(root.querySelector("select")?.options ?? [])].map((o) => o.textContent);
+    expect(labels).toEqual([
+      "KeePass / KeePassXC (KDBX)",
+      "KeePass (XML)",
+      "KeePassXC (CSV)",
+      "KeePass (CSV)",
+    ]);
+    expect(root.querySelector("h2")?.textContent).toBe("KeePass / KeePassXC (KDBX)");
+    await click(button(root, "Zurück"));
+    await choose(root, "KeePass (XML)");
+    expect(root.querySelector<HTMLInputElement>('input[type="file"]')?.accept).toContain(".xml");
+    await click(button(root, "Zurück"));
+    await click(button(root, "Firefox"));
+    expect(root.querySelector("select")).toBeNull();
   });
 
   it("previews a Bitwarden JSON with counts per type, never showing a secret", async () => {
@@ -212,7 +236,21 @@ describe("ImportPage preview and import", () => {
         title: "portal.sanitaer-grosshandel.example",
         username: "jonas@weber-haustechnik.example",
         website: "https://portal.sanitaer-grosshandel.example/login",
-        fields: [],
+        fields: [
+          { id: "username", value: "jonas@weber-haustechnik.example", kind: "text" },
+          { id: "password", value: "Gr0ssh@ndel-2026", kind: "secret" },
+          {
+            id: "website",
+            value: "https://portal.sanitaer-grosshandel.example/login",
+            kind: "url",
+          },
+          {
+            id: "note",
+            value:
+              'Kundennummer 40711, Lieferadresse Lager\nAnsprechpartner: Herr "Kalle" Schröder',
+            kind: "note",
+          },
+        ],
       },
     ];
     const root = await show(deps({ existing: () => existing }).deps);
@@ -247,6 +285,9 @@ describe("ImportPage preview and import", () => {
     const contents = newContents(written);
     expect(contents.find((c) => c.title === "Online-Banking Sparkasse")?.tags).toContain("Büro");
     expect(root.textContent).toContain("Import fertig");
+    // On to what came in: the vault it went into (#326)
+    const see = root.querySelector('a[href="/vaults/buero"]');
+    expect(see?.textContent).toBe("Einträge ansehen");
     expect(root.querySelector('[role="note"]')?.textContent).toContain(
       "Lösche jetzt die Exportdatei",
     );

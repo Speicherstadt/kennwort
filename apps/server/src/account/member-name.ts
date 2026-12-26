@@ -6,22 +6,30 @@
  * (a new role or root carries it, see members.ts and root.ts). Who trusts a name checks the
  * certificate itself: none of this makes the server's word a name.
  */
-import { bytes, type Certificate, CertificateWire, isCertified, toWire } from "@kennwort/core";
+import {
+  bytes,
+  type Certificate,
+  CertificateWire,
+  DoneWire,
+  isCertified,
+  toWire,
+} from "@kennwort/core";
 import { and, eq } from "drizzle-orm";
 import type { Db } from "../db/database.ts";
 import { accountKeys } from "../db/schema.ts";
 import { afterBody, onlyRoles } from "../tenancy/after-body.ts";
+import { refuse, reply } from "../web/reply.ts";
 
-/** The name of a stored certificate; undefined when it signs none (v1) or does not parse */
-export const storedName = (certificate: string | null) =>
-  certificate === null ? undefined : CertificateWire.safeParse(JSON.parse(certificate)).data?.name;
+/** The certificate as stored; undefined when there is none or it does not parse */
+export const storedCertificate = (certificate: string | null | undefined) =>
+  CertificateWire.safeParse(JSON.parse(certificate ?? "null")).data;
 
 /** The same certificate again but for the name and a later time, signed by the company's root */
 const renames = (root: Uint8Array, old: Certificate, next: Certificate) =>
   next.name !== undefined &&
   next.issuedAt > old.issuedAt &&
   next.role === old.role &&
-  ["accountId", "companyId", "xwingPublicKey", "edPublicKey"].every(
+  (["accountId", "companyId", "xwingPublicKey", "edPublicKey"] as const).every(
     (field) => toWire(next)[field] === toWire(old)[field],
   ) &&
   isCertified(root, next);
@@ -32,19 +40,17 @@ export const nameMember = (db: Db, now: () => number) =>
     (c, body) => {
       const { scope, session } = c.var;
       const me = scope.account(session.accountId);
-      if (!me || (me.role !== "owner" && me.role !== "admin"))
-        return c.json({ error: "forbidden" }, 403);
+      if (!me || (me.role !== "owner" && me.role !== "admin")) return refuse(c, "forbidden", 403);
       const member = scope.account(c.req.param("id") ?? "");
-      if (!member) return c.json({ error: "not-found" }, 404);
+      if (!member) return refuse(c, "not-found", 404);
       const parsed = CertificateWire.safeParse(body);
-      if (!parsed.success) return c.json({ error: "invalid" }, 400);
-      if (member.leftAt !== null) return c.json({ error: "left" }, 409);
+      if (!parsed.success) return refuse(c, "invalid", 400);
+      if (member.leftAt !== null) return refuse(c, "left", 409);
       const keys = db.select().from(accountKeys).where(eq(accountKeys.accountId, member.id)).get();
-      const old = CertificateWire.safeParse(JSON.parse(keys?.certificate ?? "null"));
-      if (!keys?.certificate || !old.success) return c.json({ error: "not-certified" }, 409);
+      const old = storedCertificate(keys?.certificate);
+      if (!keys?.certificate || !old) return refuse(c, "not-certified", 409);
       const root = bytes(32).safeParse(scope.company()?.rootPublicKey);
-      if (!root.success || !renames(root.data, old.data, parsed.data))
-        return c.json({ error: "invalid" }, 400);
+      if (!root.success || !renames(root.data, old, parsed.data)) return refuse(c, "invalid", 400);
       // Only in place of the certificate it was made from: a role given meanwhile is not undone
       const stored = db
         .update(accountKeys)
@@ -54,7 +60,7 @@ export const nameMember = (db: Db, now: () => number) =>
         )
         .returning()
         .get();
-      if (!stored) return c.json({ error: "stale" }, 409);
+      if (!stored) return refuse(c, "stale", 409);
       scope.audit({
         time: now(),
         actor: me.id,
@@ -62,7 +68,7 @@ export const nameMember = (db: Db, now: () => number) =>
         subject: member.id,
         signature: new Uint8Array(),
       });
-      return c.json({ named: true });
+      return reply(c, DoneWire, { named: true });
     },
     onlyRoles("owner", "admin"),
   );

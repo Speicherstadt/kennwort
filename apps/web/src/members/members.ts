@@ -7,8 +7,10 @@
 
 import { loadPolicy } from "@kennwort/client/policy/policy.ts";
 import { makeRecoveryKey, ownRecoveryKey } from "@kennwort/client/policy/recovery.ts";
+import { rememberCertificates, rememberTaken } from "@kennwort/client/root/certificates.ts";
 import { replaceRoot } from "@kennwort/client/root/root-change.ts";
-import type { MembersApi } from "@kennwort/client/session/members-api.ts";
+import type { MembersApi, RoleAnswer } from "@kennwort/client/session/members-api.ts";
+import type { UpdateState } from "@kennwort/client/session/open-account.ts";
 import type { PolicyApi } from "@kennwort/client/session/policy-api.ts";
 import type { RecoveryApi } from "@kennwort/client/session/recovery-api.ts";
 import type { StateDeps } from "@kennwort/client/session/state-sync.ts";
@@ -23,25 +25,27 @@ import {
   cleanMemberName,
   encodeBytes,
   grantRecoveryKey,
+  isFirstBundle,
   isNameTaken,
   type MemberView,
-  newerCertificates,
   newInvitation,
   openRootGrant,
   type PendingMember,
   rootOf,
 } from "@kennwort/core";
-import {
-  bundleFingerprint,
-  comparisonCode,
-  constantTimeEqual,
-  type RootChange,
-} from "@kennwort/crypto";
+import { bundleFingerprint, comparisonCode, type RootChange } from "@kennwort/crypto";
 import type { Opened, Session } from "../session/session.ts";
 
 export type MembersDeps = MembersApi & PolicyApi & StateDeps & RecoveryApi;
 
-export type Loaded = { views: MemberView[]; me: MemberView | undefined };
+export type Loaded = {
+  views: MemberView[];
+  me: MemberView | undefined;
+  /** The accounts in the company that have handed in no keys yet */
+  keyless: string[];
+  /** The server did not answer since: this is the list from before (members-query.ts) */
+  stale?: boolean;
+};
 export type LoadError = "unreachable" | "root-mismatch" | "root-fork" | "root-retired";
 /** A new company root waits for this person to compare its code with an owner (P-07) */
 export type PendingRoot = { changes: RootChange[]; code: string };
@@ -55,11 +59,13 @@ const seconds = () => Math.floor(Date.now() / 1000);
 
 /**
  * The list under the pinned root and the roots this account replaced; a new root the server serves
- * comes back as waiting for the person, never as trusted (P-07, K-307 part f)
+ * comes back as waiting for the person, never as trusted (P-07, K-307 part f). The newest
+ * certificates are remembered, so an earlier one the server plays back later does not count (#247)
  */
 export const loadMembers = async (
   api: MembersDeps,
   opened: Opened,
+  updateState: UpdateState,
 ): Promise<{ ok: true; value: Loaded } | LoadFailure> => {
   const [company, members] = await Promise.all([
     api.company(opened.token),
@@ -77,7 +83,13 @@ export const loadMembers = async (
   if (root.kind === "refused") return { ok: false, error: root.error };
   const { certificates, retiredRoots } = opened.state;
   const views = checkMembers(root.root, members, certificates, retiredRoots);
-  return { ok: true, value: { views, me: views.find((v) => same(v.accountId, opened.accountId)) } };
+  await rememberCertificates(api, opened, updateState, root.root, views);
+  const me = views.find((v) => same(v.accountId, opened.accountId));
+  // Accepting makes the account first and hands in its keys right after (#325)
+  const keyless = members
+    .filter((member) => !member.xwingPublicKey && member.leftAt == null)
+    .map((member) => encodeBytes(member.id));
+  return { ok: true, value: { views, me, keyless } };
 };
 
 /** Owners and admins invite, once the root key confirms their own role */
@@ -131,13 +143,6 @@ export const adoptRoot = async (
   return saved.ok ? { ok: true } : { ok: false, error: "failed" };
 };
 
-/** Remembers the newest certificate seen per account, so an older one played back does not count */
-export const rememberCertificates = (api: MembersDeps, session: Session, views: MemberView[]) =>
-  session.updateState(api, (state) => {
-    const newer = newerCertificates(views, state.certificates);
-    return newer ? { ...state, certificates: newer } : undefined;
-  });
-
 /**
  * An owner left or is an owner no more (K-307 part c): it held the recovery key and with it every
  * deposit, so while company recovery is on, a remaining owner makes a new key and everyone deposits
@@ -188,54 +193,74 @@ const recoveryGrantFor = async (api: MembersDeps, opened: Opened, certificate: C
 };
 
 /**
- * An owner gives another certified member a new role (root-grant.ts); the new certificate is
- * remembered before it is uploaded, so the old role never counts again on this account's devices
+ * An owner gives another certified member a new role (root-grant.ts). The new certificate is
+ * remembered once the server took it, so the old role never counts again on this account's devices
+ * (rememberTaken); "failed" also when the account state could not be written
  */
 export const setRole = async (
   api: MembersDeps,
   session: Session,
   view: MemberView,
   role: CompanyRole,
-) => {
+): Promise<RoleAnswer> => {
   const opened = session.opened();
   const root = opened?.state.rootSecretKey;
-  if (!opened || !root || !view.certificate) return false;
+  if (!opened || !root || !view.certificate) return "failed";
   const { certificate, rootGrant } = changeRole(root, view.certificate, role);
   const recovery = await recoveryGrantFor(api, opened, certificate);
-  if (!recovery.ok) return false;
-  const id = encodeBytes(certificate.accountId);
-  const remembered = await session.updateState(api, (state) => ({
-    ...state,
-    certificates: { ...state.certificates, [id]: certificate.issuedAt },
-  }));
-  const saved =
-    remembered.ok && (await api.changeRole(opened.token, certificate, rootGrant, recovery.grant));
-  if (!saved) return false;
+  if (!recovery.ok) return "failed";
+  const saved = await api.changeRole(opened.token, certificate, rootGrant, recovery.grant);
+  // Another device of this account may have been first and replaced the root (P-07): with its state
+  // the list loads anew under that root, instead of asking this owner to compare its code
+  if (saved === "stale") await session.updateState(api, (state) => state);
+  if (saved !== "ok") return saved;
+  const remembered = await rememberTaken(api, opened, session.updateState, certificate);
+  const ownerLeft = view.role === "owner" && role !== "owner";
+  // The old role still counts then, so nothing may go on as if it were gone (P-07). Unless the root
+  // was replaced just after: a former owner still holds the recovery key (P-13)
+  if (remembered === "replaced")
+    return ownerLeft && !(await afterOwnerLeft(api, session)) ? "failed" : "stale";
   // Whoever loses the root with the new role still has a copy of it (P-07)
   if (view.role !== "member" && role === "member" && !(await afterManagerLeft(api, session)))
-    return false;
-  if (view.role !== "owner" || role === "owner") return true;
-  return afterOwnerLeft(api, session);
+    return "failed";
+  if (ownerLeft && !(await afterOwnerLeft(api, session))) return "failed";
+  return remembered;
 };
 
-/** The link's fragment never reaches the server: the secret and the pinned root fingerprint */
+/** Who invites and to which company, as the link says it (#326): each only when it is signed */
+export type LinkNames = { by?: string | undefined; company?: string | undefined };
+
+/**
+ * The link's fragment never reaches the server: the secret, the pinned root fingerprint and the
+ * names of who invites and the company. These stand before the last part: programs that make a link
+ * of a text leave out a dot at its end, and "e. K." ends with one
+ */
 export const invitationLink = (
   origin: string,
   id: Uint8Array,
   token: string,
   secret: Uint8Array,
   rootFingerprint: Uint8Array,
+  names: LinkNames = {},
 ) =>
   `${origin}/invite/${encodeBytes(id)}#token=${encodeURIComponent(token)}` +
+  (names.by ? `&by=${encodeURIComponent(names.by)}` : "") +
+  (names.company ? `&company=${encodeURIComponent(names.company)}` : "") +
   `&s=${encodeBytes(secret)}&root=${encodeBytes(rootFingerprint)}`;
 
 /**
  * The name typed for the person is remembered in the account state before the invitation exists
  * on the server (#190): the certificate of whoever accepts signs this name, not the server's label.
  * Returns the invitation's ID with its link, so the page can offer the link again beside the open
- * invitation
+ * invitation. `by`: the signed name of who invites, for the link alone
  */
-export const invite = async (api: MembersDeps, session: Session, label: string, origin: string) => {
+export const invite = async (
+  api: MembersDeps,
+  session: Session,
+  label: string,
+  origin: string,
+  by?: string,
+) => {
   const opened = session.opened();
   const name = cleanMemberName(label);
   if (!opened || name === undefined) return undefined;
@@ -254,6 +279,7 @@ export const invite = async (api: MembersDeps, session: Session, label: string, 
           made.token,
           invitation.secret,
           opened.state.rootFingerprint,
+          { by, company: opened.state.companyName },
         ),
       }
     : undefined;
@@ -286,9 +312,9 @@ const certifyAgainst = (
   const invitation = encodeBytes(pending.invitation.id);
   const typed = state.invitationNames[invitation];
   const free = typed !== undefined && !isNameTaken(views, pending.accountId, typed);
-  const known = state.bundles[encodeBytes(pending.accountId)];
+  const account = encodeBytes(pending.accountId);
   const fingerprint = bundleFingerprint(pending.xwingPublicKey, pending.edPublicKey);
-  if (known && !constantTimeEqual(known, fingerprint)) return { ok: false, error: "other-keys" };
+  if (!isFirstBundle(state, account, fingerprint)) return { ok: false, error: "other-keys" };
   return certifyInvited(
     {
       accountKey: opened.accountKey,

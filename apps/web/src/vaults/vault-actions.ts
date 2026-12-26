@@ -16,6 +16,7 @@ import type { ExitError, Exits } from "./exit.ts";
 import { type AddCandidate, firstNameOf } from "./vault-access.ts";
 import {
   addToVault,
+  certificateNow,
   changeVaultUntil,
   declineRequest,
   grantRequest,
@@ -73,8 +74,9 @@ const memberActions = (deps: VaultActionsDeps) => ({
     const addedKeys: string[] = [];
     for (const person of chosen) {
       const current = deps.ready()?.vaults.find((v) => v.idText === vault.idText) ?? vault;
-      const failed = await deps.run(() =>
-        addToVault(deps.api, deps.session, current, person.certificate, role, validUntil),
+      const now = certificateNow(deps.ready()?.people ?? [], person.accountId);
+      const failed = await deps.run(async () =>
+        now.ok ? addToVault(deps.api, deps.session, current, now.value, role, validUntil) : now,
       );
       if (failed) {
         if (addedKeys.length > 0) deps.flashKeys(addedKeys, true);

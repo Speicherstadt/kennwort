@@ -67,6 +67,10 @@ As an owner or admin you invite people here:
    confirmation it also signs the name from step 1 with their keys; until then it is marked
    **Name unconfirmed** ([Confirm and change names](team.md#mitglieder)).
 
+If you manage shared vaults, Kennwort then asks which of them the person may open, with a role for
+each. Nothing is chosen beforehand and you can skip it; later you give access under **Team → Vaults**.
+If it does not work for a vault, the page names it.
+
 Whoever created the invitation can confirm. An invitation always makes an employee and
 is valid for exactly one account, even if the server later shows a second one for it. You do not compare
 a code here: the link carries a secret with which your device checks the person's keys.
@@ -150,7 +154,11 @@ An owner or admin sends you an invitation link. It is valid for seven days and o
 it, choose a passphrase and save your recovery kit. You do not enter your name yourself:
 whoever invited you provided it, and it is signed once that person confirms you. The part of the link after `#` never reaches the
 server. It contains the fingerprint of the company key, by which your device recognizes the company,
-and a secret with which your device binds your keys to this invitation. Only when the
+and a secret with which your device binds your keys to this invitation. It also says who invites you
+and to which company, and the page shows both. This is only what the link says: whoever makes a
+link can write any name into it. So only accept an invitation you expect, from a channel you trust. If
+the company later turns out to have another name than in the link, the page says so above your kit;
+ask whoever invited you before you save anything. Only when the
 inviter's device has checked this binding does it confirm your keys for the company; a
 key slipped in by the server lacks it.
 
@@ -201,8 +209,9 @@ of it does not open your account.
 ## Unlock { #entsperren }
 
 Your device remembers the account ID and Secret Key, never the passphrase. To unlock, the passphrase is
-therefore enough. On a new device, or for an account other than the remembered one, you choose **Another
-account** and enter the account ID, Secret Key and passphrase, or you scan the QR code on the recovery kit.
+therefore enough. On a new device you choose **Sign in with the recovery kit**, for an account other than the
+remembered one **Another account**. Then you enter the account ID, Secret Key and passphrase, or you scan the QR
+code on the recovery kit.
 
 A device remembers one account. If you open another one, it forgets the previous one: to get back into that
 account on this device, you need **its recovery kit**, because the passphrase alone is not enough any more. **Back to the
@@ -327,6 +336,21 @@ filled in on a known device) and the Recovery Key from the recovery kit, and cho
 passphrase. Kennwort then shows a new recovery kit; nobody can sign in any more with the old Recovery Key and the
 old passphrase. Print the new one again or save it as a PDF and keep it
 safe.
+
+Keep the old sheet until Kennwort has confirmed the new one. If the connection drops at that moment, the app
+asks the server. If the server does not show the new sheet's keys, the change may still be on its way: the app
+leaves the new sheet on the screen and says that it is open which one counts. Save it and keep **all** sheets
+until you are back in your account. Once you are connected, try the new passphrase first, on a new device with
+the details from the new sheet. If that works, the new sheet counts. Otherwise choose **Try again**, or later
+**Forgot your passphrase?**: take the Recovery Key from the older sheet first, and if it is wrong, the one from
+the newer sheet. Each try makes another sheet. Once you are in, only the last confirmed one counts, and you can
+destroy the others.
+
+If the server later delivers the state with the forgotten passphrase again, every device that already
+knows of the new one stays locked, as after [changing the passphrase](#passphrase-andern). It is best to
+reset the passphrase on the device you last unlocked with it and with a connection, and not with a
+passkey since: its [offline copy](#ohne-verbindung) holds the state that applied until then, even if
+the server delivers a wrong one during the reset ([Security design](sicherheitsdesign.md#p-12-recovery-kit)).
 
 !!! warning "If the sheet has fallen into the wrong hands"
     The new Recovery Key blocks signing in with the old one. But whoever obtained a copy of your account's
@@ -454,7 +478,10 @@ in the company's [audit log](verwaltung.md#protokoll).
     - The server counts the waiting time. A lying server could shorten it, but only for the
       person you chose yourself.
     - View applies to the keys the vaults have at the moment. After a key change,
-      your device renews the emergency access by itself the next time it opens.
+      your device renews the emergency access by itself the next time it opens. If a vault was deleted,
+      the renewed access covers the ones that remain. If your device cannot open one of the vaults,
+      the access stays as it is and the page says so: the person then cannot read what was saved since the key
+      change. If you are no longer in that vault, give the emergency access again.
     - Full access gives the person the key of your account. If you take it back after they have
       already opened it, only a new account key helps.
     - If you or the person leave the company, the emergency access ends.

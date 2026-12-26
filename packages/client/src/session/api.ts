@@ -5,17 +5,23 @@
  * and ciphertexts go out; every answer is parsed before it is used.
  */
 import {
+  type AcceptRequest,
   type AccountUpload,
   type Certificate,
   type Derive,
   encodeBytes,
+  type KeysUpload,
   keysProof,
   OtherAddressWire,
   type Policy,
   type Post,
   policyToWire,
   postTo,
+  type Renewal,
+  type RenewalUpload,
   SessionWire,
+  type SetupRequest,
+  type SignInBody,
   type Stored,
   StoredWire,
   serverAddress,
@@ -24,6 +30,9 @@ import {
   signInWithRecoveryKey,
   toWire,
   type UnlockUpload,
+  unlockToWire,
+  type WireInput,
+  type WireSchema,
 } from "@kennwort/core";
 import { auditCalls } from "./audit-api.ts";
 import type { DeviceIdentity } from "./device-identity.ts";
@@ -96,12 +105,19 @@ const signedEnrolment = (upload: AccountUpload, address: string) => {
     : { ...enrolment(upload), server, signature: encodeBytes(upload.enrolAt(server)) };
 };
 
-export type Call = (
+/**
+ * One request. A call with a body names the schema the server reads it with, so a missing field or
+ * a wrong type does not compile (issue #169); without a schema there is no body to give.
+ */
+export type Call = <S extends WireSchema = never>(
   method: string,
   path: string,
-  body?: unknown,
+  body?: WireInput<S>,
   token?: string,
 ) => Promise<{ status: number; json: unknown }>;
+
+/** The body of a request that says everything in its path */
+export type EmptyBody = WireSchema<Record<string, never>>;
 
 /** Every request names the device (K-303, device list): one session per device on the server */
 const identityHeaders = (identity: DeviceIdentity | undefined): Record<string, string> =>
@@ -147,7 +163,7 @@ const keysCalls = (call: Call, server: string) => ({
     inviteMac?: Uint8Array,
   ) =>
     (
-      await call(
+      await call<typeof KeysUpload>(
         "PUT",
         "/api/account/keys",
         keysBody(upload, server, certificate, inviteMac),
@@ -180,7 +196,7 @@ const signInCalls = (post: Post) => ({
  */
 export const createApi = (send: typeof fetch, server: string, identity?: DeviceIdentity) => {
   const call = callerOf(send, identity);
-  const post = postTo(server, (path, body) => call("POST", path, body));
+  const post = postTo(server, (path, body) => call<WireSchema<SignInBody>>("POST", path, body));
   /** fetch for the sync (K-306): every request names the device, as the API's own calls do */
   const syncFetch: typeof fetch = (input, init = {}) =>
     send(input, {
@@ -217,7 +233,7 @@ export const createApi = (send: typeof fetch, server: string, identity?: DeviceI
       policy?: Policy,
     ) =>
       session(
-        await call("POST", "/auth/setup", {
+        await call<typeof SetupRequest>("POST", "/auth/setup", {
           code,
           companyId: encodeBytes(companyId),
           ...signedEnrolment(upload, server),
@@ -227,32 +243,26 @@ export const createApi = (send: typeof fetch, server: string, identity?: DeviceI
       ),
     accept: async (invitationId: string, token: string, upload: AccountUpload) =>
       session(
-        await call("POST", `/auth/invitations/${encodeURIComponent(invitationId)}/accept`, {
-          token,
-          ...signedEnrolment(upload, server),
-        }),
+        await call<typeof AcceptRequest>(
+          "POST",
+          `/auth/invitations/${encodeURIComponent(invitationId)}/accept`,
+          { token, ...signedEnrolment(upload, server) },
+        ),
       ),
     ...keysCalls(call, server),
     ...signInCalls(post),
-    /** New passphrase and Recovery Key after the old Recovery Key was used */
-    replaceUnlock: async (token: string, upload: UnlockUpload) =>
-      (
-        await call(
-          "PUT",
-          "/api/account/unlock",
-          {
-            accountSalt: encodeBytes(upload.accountSalt),
-            loginPublicKey: encodeBytes(upload.loginPublicKey),
-            recoveryLoginPublicKey: encodeBytes(upload.recoveryLoginPublicKey),
-            unlock: {
-              passphrase: encodeBytes(upload.unlock.passphrase),
-              recovery: encodeBytes(upload.unlock.recovery),
-            },
-            proof: encodeBytes(upload.proof),
-          },
-          token,
-        )
-      ).status === 200,
+    /**
+     * New passphrase and Recovery Key after the old Recovery Key was used (P-12) or after company
+     * recovery (P-13); "stale" when another device wrote the account state meanwhile (P-12),
+     * "unreachable" when it is open whether the server took them: no answer, or only a proxy's (#322)
+     */
+    replaceUnlock: async (token: string, upload: RenewalUpload | UnlockUpload) => {
+      const body = unlockToWire(upload);
+      const { status } = await call<typeof Renewal>("PUT", "/api/account/unlock", body, token);
+      if (status === 200) return "ok" as const;
+      if (status === 409) return "stale" as const;
+      return status === 0 || status >= 500 ? ("unreachable" as const) : ("failed" as const);
+    },
   };
 };
 

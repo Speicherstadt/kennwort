@@ -26,11 +26,11 @@ describe("a demotion the server undoes", () => {
       status: "certified",
       certificate: asMember,
     };
-    expect(await setRole(s.api, jonas.session, view, "admin")).toBe(true);
+    expect(await setRole(s.api, jonas.session, view, "admin")).toBe("ok");
     const admin = s.roles[0]?.certificate;
     if (!admin) throw new Error("admin");
     const adminView: MemberView = { ...view, role: "admin", certificate: admin };
-    expect(await setRole(s.api, jonas.session, adminView, "member")).toBe(true);
+    expect(await setRole(s.api, jonas.session, adminView, "member")).toBe("ok");
     // The server keeps the admin certificate and says Anna is still admin
     const replayed = server(jonas, [
       ownerRow(jonas),
@@ -40,7 +40,7 @@ describe("a demotion the server undoes", () => {
     Object.assign(replayed.company, s.company);
     const opened = jonas.session.opened();
     if (!opened) throw new Error("locked");
-    const loaded = await loadMembers(replayed.api, opened);
+    const loaded = await loadMembers(replayed.api, opened, jonas.session.updateState);
     if (!loaded.ok) throw new Error(loaded.error);
     const anna = loaded.value.views.find((v) => v.name === "Anna");
     expect({ role: anna?.role, status: anna?.status }).not.toEqual({

@@ -42,7 +42,10 @@ const expectNoSecretIn = async (page: Page, path: string, token: string) => {
 };
 
 test.describe("an account", { tag: "@phone" }, () => {
-  test("a first owner sets up the company, keeps the kit, locks and unlocks", async ({ page }) => {
+  test("a first owner sets up the company, keeps the kit, locks and unlocks", async ({
+    page,
+    isMobile,
+  }) => {
     await page.goto("/");
     await expect(heading(page, "Willkommen bei Kennwort")).toBeVisible();
     await axe(page);
@@ -77,12 +80,24 @@ test.describe("an account", { tag: "@phone" }, () => {
     await expect(heading(page, "Kennwort ist gesperrt")).toBeVisible();
     await expect(page.getByLabel("Geräteschlüssel (Secret Key)")).toHaveCount(0);
     await axe(page);
-    await page.getByLabel("Passphrase").fill("Pumpe Kessel Rohr Falsch");
+    // With a mouse one types right away; on a phone the keyboard stays closed (#325, #164)
+    const field = page.getByLabel("Passphrase");
+    if (isMobile) await expect(field).not.toBeFocused();
+    else await expect(field).toBeFocused();
+    await field.fill("Pumpe Kessel Rohr Falsch");
+    // #326: shown while asked to, hidden again once sent; the error marks the field
+    await page.getByRole("button", { name: "Passphrase aufdecken" }).click();
+    await expect(field).toHaveAttribute("type", "text");
+    await expect(field).toHaveValue("Pumpe Kessel Rohr Falsch");
     await page.getByRole("button", { name: "Entsperren" }).click();
+    await expect(field).toHaveAttribute("type", "password");
     await expect(page.getByRole("alert")).toHaveText(
       "Die Passphrase stimmt nicht, oder deine Schlüssel wurden auf einem anderen Gerät erneuert.",
       { timeout: 20_000 },
     );
+    await expect(field).toHaveAttribute("aria-invalid", "true");
+    await expect(field).toBeFocused();
+    await axe(page);
     await page.getByLabel("Passphrase").fill(PASSPHRASE);
     await page.getByRole("button", { name: "Entsperren" }).click();
     await expect(heading(page, where)).toBeVisible({ timeout: 20_000 });
@@ -197,8 +212,8 @@ test.describe("an account", { tag: "@phone" }, () => {
     await expect(page.getByLabel("Konto-ID")).toHaveValue(accountId);
     await axe(page);
     await page.getByLabel("Wiederherstellungsschlüssel (Recovery Key)").fill(owner.recoveryKey);
-    await page.getByLabel("Passphrase", { exact: true }).fill("Rohr Zange Ventil Kessel");
-    await page.getByLabel("Passphrase wiederholen").fill("Rohr Zange Ventil Kessel");
+    await page.getByLabel("Neue Passphrase", { exact: true }).fill("Rohr Zange Ventil Kessel");
+    await page.getByLabel("Neue Passphrase wiederholen").fill("Rohr Zange Ventil Kessel");
     await page.getByRole("button", { name: "Neue Passphrase festlegen" }).click();
     await expect(heading(page, "Dein Notfall-Blatt")).toBeVisible({ timeout: 20_000 });
     // Same device, same Secret Key; a new Recovery Key
@@ -212,7 +227,7 @@ test.describe("an account", { tag: "@phone" }, () => {
     // The old passphrase and the old Recovery Key no longer open anything
     const other = await newDevice(browser);
     await other.goto("/entries");
-    await other.getByRole("button", { name: "Anderes Konto" }).click();
+    await other.getByRole("button", { name: "Mit Notfall-Blatt anmelden" }).click();
     await other.getByLabel("Konto-ID").fill(accountId);
     await other.getByLabel("Geräteschlüssel (Secret Key)").fill(owner.secretKey);
     await other.getByLabel("Passphrase").fill(PASSPHRASE);
@@ -225,8 +240,8 @@ test.describe("an account", { tag: "@phone" }, () => {
     await third.goto("/recover");
     await third.getByLabel("Konto-ID").fill(accountId);
     await third.getByLabel("Wiederherstellungsschlüssel (Recovery Key)").fill(owner.recoveryKey);
-    await third.getByLabel("Passphrase", { exact: true }).fill("Noch eine neue Passphrase");
-    await third.getByLabel("Passphrase wiederholen").fill("Noch eine neue Passphrase");
+    await third.getByLabel("Neue Passphrase", { exact: true }).fill("Noch eine neue Passphrase");
+    await third.getByLabel("Neue Passphrase wiederholen").fill("Noch eine neue Passphrase");
     await third.getByRole("button", { name: "Neue Passphrase festlegen" }).click();
     await expect(third.getByRole("alert")).toHaveText(
       "Konto-ID oder Wiederherstellungsschlüssel stimmt nicht.",
@@ -234,6 +249,43 @@ test.describe("an account", { tag: "@phone" }, () => {
         timeout: 20_000,
       },
     );
+  });
+
+  test("the answer to a new passphrase is lost: the new kit stays, and it opens the account", async ({
+    page,
+    browser,
+  }) => {
+    const owner = await setUpCompany(page);
+    const { accountId } = JSON.parse(owner.device) as { accountId: string };
+    const other = await newDevice(browser);
+    await other.goto("/recover");
+    await other.getByLabel("Konto-ID").fill(accountId);
+    await other.getByLabel("Wiederherstellungsschlüssel (Recovery Key)").fill(owner.recoveryKey);
+    await other.getByLabel("Neue Passphrase", { exact: true }).fill("Rohr Zange Ventil Kessel");
+    await other.getByLabel("Neue Passphrase wiederholen").fill("Rohr Zange Ventil Kessel");
+    // The server takes the new ways; then the connection is gone
+    await other.route("**/api/account/unlock", async (route) => {
+      expect((await route.fetch()).status()).toBe(200);
+      await other.route("**/api/account/keys", (keys) => keys.abort());
+      await route.abort();
+    });
+    await other.getByRole("button", { name: "Neue Passphrase festlegen" }).click();
+    await expect(other.getByRole("alert")).toContainText("hebe alle Blätter auf", {
+      timeout: 20_000,
+    });
+    await expect(heading(other, "Dein Notfall-Blatt")).toBeVisible();
+    await axe(other);
+    const secretKey = (await other.getByTestId("secret-key").textContent()) ?? "";
+    await other.getByRole("checkbox").check();
+    await other.getByRole("button", { name: "Weiter" }).click();
+
+    await other.unroute("**/api/account/keys");
+    await other.getByRole("button", { name: "Mit Notfall-Blatt anmelden" }).click();
+    await other.getByLabel("Konto-ID").fill(accountId);
+    await other.getByLabel("Geräteschlüssel (Secret Key)").fill(secretKey);
+    await other.getByLabel("Passphrase").fill("Rohr Zange Ventil Kessel");
+    await other.getByRole("button", { name: "Entsperren" }).click();
+    await expect(heading(other, "Alle Einträge")).toBeVisible({ timeout: 20_000 });
   });
 
   test("a wrong setup code is refused", async ({ page }) => {
@@ -261,7 +313,7 @@ test.describe("an account", { tag: "@phone" }, () => {
     ).secretKey;
     const other = await newDevice(browser);
     await other.goto("/entries");
-    await other.getByRole("button", { name: "Anderes Konto" }).click();
+    await other.getByRole("button", { name: "Mit Notfall-Blatt anmelden" }).click();
     await other.getByLabel("Konto-ID").fill(accountId);
     await other.getByLabel("Geräteschlüssel (Secret Key)").fill(secretKey);
     await other.getByLabel("Passphrase").fill(PASSPHRASE);

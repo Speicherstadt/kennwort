@@ -46,7 +46,9 @@ test.describe("members", { tag: "@phone" }, () => {
     await page.getByLabel("Name", { exact: true }).fill("Anna");
     await page.getByRole("button", { name: "Einladen" }).click();
     const link = await page.getByLabel("Einladungslink").inputValue();
-    expect(link).toMatch(/\/invite\/[\w-]{22}#token=.+&s=[\w-]{43}&root=[\w-]{43}$/);
+    expect(link).toMatch(
+      /\/invite\/[\w-]{22}#token=.+&by=Jonas%20Kr%C3%BCger&company=Fliesen%20Kr%C3%BCger&s=[\w-]{43}&root=[\w-]{43}$/,
+    );
     await axe(page);
 
     const anna = await newDevice(browser);
@@ -66,6 +68,10 @@ test.describe("members", { tag: "@phone" }, () => {
       "Wartet auf Bestätigung",
     );
     await expect(anna.getByRole("button", { name: "Einladen" })).toHaveCount(0);
+
+    // #325: the page Jonas still has open shows her by itself, without a change of page
+    const joined = members.getByRole("listitem").filter({ hasText: "Anna" });
+    await expect(joined.getByRole("button", { name: "Bestätigen" })).toBeVisible();
 
     members = await openMembers(page);
     const annaRow = members.getByRole("listitem").filter({ hasText: "Anna" });

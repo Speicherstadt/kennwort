@@ -40,7 +40,8 @@ export type AccountUpload = {
   edPublicKey: Uint8Array;
   keyBlock: Uint8Array;
   state: Uint8Array;
-  stateCounter: number;
+  /** A new account starts at 0, and the server takes nothing else (P-03) */
+  stateCounter: 0;
   unlock: { passphrase: Uint8Array; recovery: Uint8Array };
   /** Proves the sign-in key to the server at this address, which the device is connected to (answer.ts) */
   enrolAt: (server: string) => Uint8Array;

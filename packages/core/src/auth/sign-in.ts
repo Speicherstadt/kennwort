@@ -6,19 +6,19 @@
  * the passphrase signs in with the key the Recovery Key gives (P-12), under a purpose of its own.
  */
 import { ed25519KeyPair, passphraseKeys, recoveryLoginSeed } from "@kennwort/crypto";
-import { z } from "zod";
-import { bytes, encodeBytes } from "../sync/bytes.ts";
+import type { z } from "zod";
+import type { ChallengeAnswer, ChallengeRequest, SignInWay } from "../account/requests.ts";
+import { encodeBytes } from "../sync/bytes.ts";
 import { ANSWER_VERSION, answerChallenge, serverAddress } from "./answer.ts";
+import { ChallengeWire, OtherAddressWire, TokenWire } from "./sign-in-wire.ts";
 
+export type SignInBody = z.input<typeof ChallengeRequest | typeof ChallengeAnswer>;
+type Send = (path: string, body: SignInBody) => Promise<{ status: number; json: unknown }>;
 /** Posts to one server and says which: what the device signs names the address it is connected to */
-export type Post = ((path: string, body: unknown) => Promise<{ status: number; json: unknown }>) & {
-  readonly server: string;
-};
+export type Post = Send & { readonly server: string };
 /** The address as the device connected to it, never as the server names itself (answer.ts) */
-export const postTo = (
-  server: string,
-  post: (path: string, body: unknown) => Promise<{ status: number; json: unknown }>,
-): Post => Object.assign((path: string, body: unknown) => post(path, body), { server });
+export const postTo = (server: string, post: Send): Post =>
+  Object.assign((path: string, body: SignInBody) => post(path, body), { server });
 export type Derive = typeof passphraseKeys;
 
 /** The sign-in key pair of an account, derived with its 16-byte ID as F-05 says (`konto-ID`) */
@@ -33,16 +33,6 @@ export const loginKeyPair = (
 /** The sign-in key pair the Recovery Key gives (P-12) */
 export const recoveryLoginKeyPair = (recoveryKey: Uint8Array, accountId: Uint8Array) =>
   ed25519KeyPair(recoveryLoginSeed(recoveryKey, accountId));
-
-const Challenge = z.object({
-  challengeId: z.string(),
-  challenge: bytes(32),
-  accountSalt: bytes(16),
-  version: z.number().optional(),
-});
-const Token = z.object({ token: z.string().min(1) });
-/** The server is configured with another address than the one signed for */
-export const OtherAddressWire = z.object({ error: z.literal("other-address") });
 
 export type SignInResult =
   | { ok: true; token: string }
@@ -76,13 +66,13 @@ const failure = (status: number): SignInResult => ({
 });
 
 /** The secret key that answers this challenge */
-type KeyFor = (challenge: z.infer<typeof Challenge>) => Uint8Array;
+type KeyFor = (challenge: z.infer<typeof ChallengeWire>) => Uint8Array;
 
 /** Challenge, signature, token: the same for both ways, only the key and purpose differ */
 const signIn = async (
   post: Post,
   accountId: Uint8Array,
-  way: "passphrase" | "recovery",
+  way: SignInWay,
   keyFor: KeyFor,
 ): Promise<SignInResult> => {
   // On the wire and in the signature the ID is its base64url text, as the server keeps it
@@ -90,7 +80,7 @@ const signIn = async (
   const server = serverAddress(post.server);
   if (server === undefined) return { ok: false, error: "unexpected" };
   const started = await post("/auth/login-key/challenge", { accountId: wireId, way });
-  const challenge = Challenge.safeParse(started.json);
+  const challenge = ChallengeWire.safeParse(started.json);
   if (started.status !== 200 || !challenge.success) return failure(started.status);
   // Nothing is signed for a server of before: an answer without an address works at any server
   if (challenge.data.version !== ANSWER_VERSION) return { ok: false, error: "server-outdated" };
@@ -101,7 +91,7 @@ const signIn = async (
     signature: encodeBytes(signature),
     server,
   });
-  const token = Token.safeParse(verified.json);
+  const token = TokenWire.safeParse(verified.json);
   if (OtherAddressWire.safeParse(verified.json).success)
     return { ok: false, error: "other-address" };
   return verified.status === 200 && token.success

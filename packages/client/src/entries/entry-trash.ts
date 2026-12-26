@@ -1,20 +1,23 @@
 /**
  * The trash of a vault (issue 176, P-09 in docs/sicherheitsdesign.md): deleting moves an entry
  * there, as its next version; from there it comes back, or is deleted for good with a tombstone.
- * What lay there for TRASH_DAYS is deleted for good by the next device of someone who may edit;
- * until then no device shows it any more.
+ * What lay there for TRASH_DAYS, by this device's clock and by the server's, is deleted for good by
+ * the next device of someone who may edit; until then it can be brought back.
  */
 import {
   bytes,
   type Device,
   type EntryContent,
   idKey,
+  type Known,
   purge,
+  purgeVersion,
   restore,
+  type SyncServer,
   trash,
 } from "@kennwort/core";
-import { queuedAsBefore } from "./entry-import.ts";
-import type { SaveError, SyncChange, SyncEntries, VaultState } from "./entry-store.ts";
+import type { SaveError, VaultState } from "./entry-store.ts";
+import type { WriteEntry, WriteNow } from "./write-now.ts";
 
 /** How long an entry stays in the trash before it is deleted for good */
 export const TRASH_DAYS = 30;
@@ -29,19 +32,16 @@ type Done = { ok: true; value: string } | { ok: false; error: SaveError };
 const seconds = () => Math.floor(Date.now() / 1000);
 
 type Deps = {
-  syncChange: SyncChange;
-  syncEntries: SyncEntries;
+  writeEntry: WriteEntry;
+  writeNow: WriteNow;
   states: () => readonly VaultState[];
-  current: (vaultIdText: string) => VaultState | undefined;
-  update: (vaultIdText: string, change: (state: VaultState) => VaultState) => void;
+  serverNow: (state: VaultState) => { server: SyncServer } | undefined;
 };
 
-export const entryTrash = ({ syncChange, syncEntries, states, current, update }: Deps) => {
+export const entryTrash = ({ writeEntry, writeNow, states, serverNow }: Deps) => {
   /**
    * Queues what `change` makes of the entry and syncs it. Not saved when there was nothing to
-   * change, or when the entry is gone and was meant to stay (`gone`: it was meant to go). What the
-   * server did not take does not stay queued: the person was asked, hears that nothing was changed
-   * and may leave it at that, so no later write of the vault sends it, a tombstone least of all
+   * change, or when the entry is gone and was meant to stay (`gone`: it was meant to go)
    */
   const write = async (
     vaultIdText: string,
@@ -52,20 +52,32 @@ export const entryTrash = ({ syncChange, syncEntries, states, current, update }:
     const entryId = bytes(16).safeParse(entryIdText);
     if (!entryId.success) return { ok: false, error: "unreachable" };
     const queued = { any: false };
-    const before = current(vaultIdText)?.device.queue ?? [];
-    const saved = await syncChange(vaultIdText, entryId.data, (device) => {
+    const saved = await writeEntry(vaultIdText, entryId.data, (device) => {
       const next = change(device, entryId.data);
       queued.any = next !== device;
       return next;
     });
-    if (!saved.ok) {
-      update(vaultIdText, (state) => queuedAsBefore(state, before, [entryId.data]));
-      return saved;
-    }
+    if (!saved.ok) return saved;
     const isGone = saved.value.known.get(idKey(entryId.data))?.gone === true;
     return queued.any && isGone === gone
       ? { ok: true, value: entryIdText }
       : { ok: false, error: "not-saved" };
+  };
+
+  /**
+   * Of these entries those the server has had in this version for as long. One wrong clock, of the
+   * device that deleted or of this one, then empties no trash (issue #323). The server cannot have
+   * anything deleted by what it says here: only entries due by this device's clock are asked about.
+   * One that does not say deletes nothing.
+   */
+  const alsoByServer = async (state: VaultState, due: readonly Known[]) => {
+    const ages =
+      (await Promise.resolve(serverNow(state)?.server.ages?.()).catch(() => undefined)) ?? [];
+    const old = new Map(ages.map((age) => [idKey(age.entryId), age]));
+    return due.filter((known) => {
+      const age = old.get(idKey(known.entryId));
+      return age?.version === known.version && age.seconds >= TRASH_SECONDS;
+    });
   };
 
   return {
@@ -74,23 +86,30 @@ export const entryTrash = ({ syncChange, syncEntries, states, current, update }:
       write(vaultIdText, entryIdText, (d, id) => trash(d, id, seconds()), false),
     /** Takes the entry out of the trash */
     restoreEntry: (vaultIdText: string, entryIdText: string) =>
-      write(vaultIdText, entryIdText, restore, false),
+      write(vaultIdText, entryIdText, (d, id) => restore(d, id), false),
     /** Deletes the entry for good; another device may have done so already */
     purgeEntry: (vaultIdText: string, entryIdText: string) =>
       write(vaultIdText, entryIdText, purge, true),
     /**
      * Deletes for good what lay in the trash for longer than it keeps entries, in every vault this
-     * account may write in now. What the server does not take is tried again at the next load.
+     * account may write in now, once the server's clock says so too. What the server does not take
+     * is found due again at the next load.
      */
     purgeExpired: async () => {
       const now = seconds();
       for (const state of states()) {
         if (state.vault.role === "read" || state.vault.log.rotationDue) continue;
-        const due = [...state.device.known.values()]
-          .filter((known) => !known.gone && isExpired(known.content, now))
-          .map((known) => known.entryId);
-        if (due.length > 0)
-          await syncEntries(state.vault.idText, due, (device) => due.reduce(purge, device));
+        const expired = [...state.device.known.values()].filter(
+          (known) => !known.gone && isExpired(known.content, now),
+        );
+        if (expired.length === 0) continue;
+        const due = await alsoByServer(state, expired);
+        const ids = due.map((known) => known.entryId);
+        if (due.length === 0) continue;
+        // Only the version found due: whoever took it out of the trash meanwhile keeps it
+        await writeNow(state.vault.idText, ids, (device) =>
+          due.reduce((d, known) => purgeVersion(d, known.entryId, known.version), device),
+        );
       }
     },
   };

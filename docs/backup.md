@@ -32,6 +32,8 @@ backup, also across a restart. The files are called `kennwort-<YYYYMMDD>T<hhmmss
 (time in UTC) and are built and checked like those of [`backup`](#backup-von-hand). The server
 deletes only files with exactly this name, and its own unfinished ones, directly in the directory;
 everything else there is left alone.
+If the server's clock was ahead for a while, the next backup comes as soon as it is right again. The
+backup just written always stays; those dated in the future are older than they say and go first.
 The server makes them in a process of its own and keeps answering meanwhile; only one runs at a
 time. If the server stops during a backup, the unfinished file goes before the next one.
 
@@ -182,6 +184,17 @@ the server migrates an older one when it starts. The replaced database stays nex
 works the same way: create the volume, `restore`, start, with the same
 `KENNWORT_AUTH_SECRET` and the same `KENNWORT_PUBLIC_URL` (passkeys are tied to the host).
 
+If a restore is cut off, for example by a power cut, the database can be missing afterwards. The
+server then does not start with an empty one, but exits with `a restore was cut off and the database is missing`.
+Run `restore` again with the same backup, or with the file the message names under `replaced` to go
+back to the database from before. A leftover `kennwort.db.restoring-…` can be deleted once the server runs. To
+begin with an empty database on purpose, move the `kennwort.db.replaced-…` and
+`kennwort.db.restoring-…` files elsewhere first.
+
+An older version did start with an empty database in this case. The way back is the same: stop
+the server and run `restore` with the `kennwort.db.replaced-…` file that holds your data; the empty database is
+set aside too.
+
 Whatever was written after the backup is then gone: new entries, changes, members. To
 the devices, an older backup looks like a server that rolls back to an old state: a
 device that has already checked a newer state of a vault's log or of its account state
@@ -192,12 +205,34 @@ is missing or was written anew. So tell the owners and admins when you restored 
 backup: only with that can they tell the message from an attack and
 [accept the new state](verwaltung.md#neuen-stand-annehmen), each for their own account.
 
-To lose as little as possible, always take the most recent backup, and make one before every update.
+A member whose name, role or keys were signed anew after the backup appears as **Not trustworthy** on
+every device that has already seen that
+([P-07](sicherheitsdesign.md#p-07-firmen-wurzelschlussel-und-zertifikate)), and a vault whose log names
+them does not open there. An owner or admin whose account has not seen it yet can confirm the member again
+for everyone by signing their name anew. If all of them have seen it, one of them first signs in with a
+browser that does not know their account yet: it starts with the account state from the backup. This works
+only as long as no other device of that account has written its newer state to the server. Signing the name
+confirms the role and the keys from the backup:
+
+- Set the role again afterwards.
+- Whoever had renewed their keys signs in with the recovery kit from before that and
+  [renews them](konto.md#schlussel-erneuern) again, because the old keys count until then. Without that kit,
+  a device that has not been online since the renewal still unlocks with the passphrase; otherwise only
+  [company recovery](konto.md#firmen-recovery) helps, if it is on, or a new invitation.
+
+If the [company key](konto.md#neuer-firmenschlussel) was replaced after the backup, as happens whenever an
+owner or admin leaves or becomes an employee, devices that know the new one show no members and open no
+vault.
+
+To lose as little as possible, always take the most recent backup, and make one before every update and
+after changing names, roles or keys, the company key included.
 
 If someone [changed their passphrase](konto.md#passphrase-andern) after the backup, the
 server knows only the old one again: it rejects the new one, and the devices that know
 of the change no longer accept the old one. The person unlocks with their passkey or through **Forgot your passphrase?**
-with the recovery kit and chooses a new passphrase there.
+with the recovery kit and chooses a new passphrase there. If they set a new passphrase through
+**Forgot your passphrase?** after the backup, the same applies, but the server then knows only the recovery kit
+from before.
 
 ## Rehearsing the restore { #die-wiederherstellung-proben }
 

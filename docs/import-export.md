@@ -21,7 +21,9 @@ only the entries already encrypted.
 Under **Settings → Import**:
 
 1. **Choose the vendor**: every manager, browser and authenticator app from the table below, or
-   “Other spreadsheet (CSV)”. Kennwort shows right away where to find the export there.
+   “Other spreadsheet (CSV)”; the most common ones come first. Kennwort shows right away where to find the
+   export there. If a vendor has several exports, **Format of the export file** starts with the one that brings
+   the most along, and you can choose another.
 2. **Choose the file**: Kennwort reads it on the device; a vendor's ZIP (1Password's 1PUX,
    Dashlane, Proton Pass) you choose as it is, without unzipping it. You open a KeePass database
    (`.kdbx`) with its master password and, if it has one, its key file
@@ -40,8 +42,10 @@ Under **Settings → Import**:
    choose the vault (only vaults you may write in right now) and whether the other
    manager's folders become tags.
     - **Duplicate** is an entry that already exists in the chosen vault or already appears further
-      up in the file: same title, same username and same address, ignoring upper and lower
-      case and a `/` at the end. It is skipped unless you tick “Import
+      up in the file: same type, same title and the same values in all fields, passwords and one-time codes
+      included. For title, username and address, upper and lower case, a missing `https://` and a `/` at the end do
+      not matter; in passwords every letter counts.
+      Two cards with the same name but different numbers are both imported. A duplicate is skipped unless you tick “Import
       anyway”.
     - **Weak** is a password by the same rule as under “To change” (see
       [Entries](eintraege.md)).
@@ -53,7 +57,7 @@ Under **Settings → Import**:
    due in the vault, the import writes nothing. If it stops, it says how many entries
    are already saved; Kennwort does not send what did not arrive later on its own either.
 6. **Afterwards**: Delete the export file, from Downloads and the trash too – it holds every
-   password in plaintext. You find weak passwords through the link right there under “To change”.
+   password in plaintext. **See the entries** opens the vault you imported into. You find weak passwords through the link right there under “To change”.
 
 The plaintext of the file stays in memory only as long as mapping and preview need it:
 after the import, or when you leave the page, it is gone, and Kennwort overwrites the bytes it read
@@ -71,7 +75,7 @@ with zeros.
 | 1Password | 1PUX (1Password 8) | all categories: logins, passwords, servers and databases as a login, cards, identities, Wi-Fi routers, API credentials, SSH keys, everything else as a note with its fields; sections as custom fields, one-time codes, several addresses, vaults as folders, tags, favorites, earlier passwords, archived entries, [attached files](#dateien-beim-import) and documents; checkboxes from sign-in forms stay out |
 | 1Password | CSV (1Password 8) | logins with one-time code, tags, favorites |
 | KeePass / KeePassXC / Passbolt | KDBX 4, the database itself, with master password and optionally a key file | everything as with the KeePass 2 XML (next row) |
-| KeePass / KeePassXC | KeePass 2 XML | groups as folders, protected fields as secret fields, one-time codes (KeePassXC and KeePass 2.47+), further addresses, tags, earlier passwords, the expiry date as [Expires on](eintraege.md#ablaufdatum) (the day in UTC); the trash stays out. For attached files take the KDBX: KeePassXC leaves them out of the XML of a KDBX 4 database |
+| KeePass / KeePassXC | KeePass 2 XML | groups as folders, protected fields as secret fields, one-time codes (KeePassXC and KeePass 2.47+; a second one of an entry becomes a field of its own), further addresses, tags, earlier passwords, the expiry date as [Expires on](eintraege.md#ablaufdatum) (the day in UTC); the trash stays out. For attached files take the KDBX: KeePassXC leaves them out of the XML of a KDBX 4 database |
 | KeePassXC | CSV | groups as folders, one-time codes; the trash stays out |
 | KeePass 2 | CSV | logins with notes |
 | Passbolt | CSV (KeePass layout) | folders, one-time codes |
@@ -106,7 +110,7 @@ Not included yet and planned as parts of their own:
 
 As an admin, you export all passwords in Team Password Manager under **Passwords → Export**,
 as an IT user those you have access to; within a project, **Export** exports only
-its passwords. In Kennwort, choose “Team Password Manager (CSV)” and the downloaded file. Kennwort
+its passwords. In Kennwort, choose “Team Password Manager” and the downloaded file. Kennwort
 reads the columns by their place, as [Team Password Manager's export docs](https://teampasswordmanager.com/docs/export/)
 name them; the wording of the header row may differ by version and language.
 
@@ -134,8 +138,8 @@ per project, export the projects one by one and import each into its vault.
 The FIDO Alliance's Credential Exchange Format is a common format with which
 password managers pass on credentials including passkeys. It has been a
 Proposed Standard since 14 August 2025 (version 1.0, errata of 9 March 2026). Kennwort reads a CXF
-file as unencrypted JSON that you saved in the other manager: choose “FIDO Credential Exchange
-(JSON)” and take the file. Kennwort does not read the encrypted transfer between two apps
+file as unencrypted JSON that you saved in the other manager: choose “FIDO Credential Exchange”
+and take the file. Kennwort does not read the encrypted transfer between two apps
 (CXP).
 
 | In the file | In Kennwort |
@@ -354,7 +358,7 @@ bytes and randomly damaged files.
 ### Bitwarden's encrypted export { #bitwardens-verschlusselter-export }
 
 Bitwarden exports as “.json (Encrypted)” in two ways, and Kennwort recognizes both from the
-file itself; you simply choose “Bitwarden (JSON)”:
+file itself; you simply choose “Bitwarden”:
 
 - **Password protected** is read by Kennwort. After the file, it asks for the export password that you
   set when exporting in Bitwarden – not for the master password. After that it
@@ -400,7 +404,10 @@ opens, out of Kennwort – as a backup, for a move or for an auditor.
   and the server has to accept it; it accepts it only from owners and admins. Without an entry – for
   example offline – there is no export. So every export is in the audit log with who, what and when.
 - **Only what is complete**: As long as a chosen vault is not fully loaded, the page names it and the
-  export waits. If a vault does not load at all, export the others one by one.
+  export waits. If a vault does not load at all, export the others one by one. What your device loaded
+  but could not read, single entries or a whole vault, is missing from the file: the page says so
+  before the export and again after it, with the vault and the number of entries. It also says how many
+  entries are in the file only in an older version, because your device could not read the newest one.
 - **On the device only**: The file is made in the browser and goes straight to the download; Kennwort
   revokes the address of the file right after the click and overwrites the bytes with
   zeros. Nothing goes to the server except the audit event, neither an entry nor the passphrase.
@@ -453,7 +460,7 @@ fields, history, tags and favorites; the name of its vault becomes its folder an
 tag. The export does not take along “To change” marks after someone left; they name people
 of the old company. A wrong passphrase ends with “The passphrase does not match this export”,
 an export from a newer version of Kennwort with the note to update Kennwort. Kennwort also reads
-KDBX and CSV back in, through “KeePass / KeePassXC (KDBX)” and “Bitwarden (CSV)”.
+KDBX and CSV back in, through “KeePass / KeePassXC” and “Bitwarden” with the format “Bitwarden (CSV)”.
 
 Files from a `.kennwort` export are encrypted anew and uploaded while you keep the page open. If the company's storage is
 full, a file is too large for this server or damaged, the entry arrives without it and the page names it. If you cancel or

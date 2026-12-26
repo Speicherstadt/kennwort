@@ -9,17 +9,18 @@
 import { fileLabel } from "@kennwort/client/entries/entry-files.ts";
 import type { ImportWrite } from "@kennwort/client/entries/entry-import.ts";
 import { typeLabel } from "@kennwort/client/entries/entry-types.ts";
+import { saveErrorText } from "@kennwort/client/entries/save-error-text.ts";
 import type { ImportedEntry } from "@kennwort/core";
 import {
   Button,
+  buttonClass,
   Checkbox,
-  limitText,
   m,
   Progress,
   panelClass,
   panelTitleClass,
 } from "@kennwort/ui";
-import { createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
+import { createMemo, createSignal, createUniqueId, For, flush, onCleanup, Show } from "solid-js";
 import { createTarget, TargetChoice, type TargetVault } from "../entries/target-vault.tsx";
 import { resealError, sizeText, uploadError } from "../files/file-texts.ts";
 import { MissingFiles } from "../files/missing-files.tsx";
@@ -65,6 +66,7 @@ export const PreviewStep = (props: {
   lockMinutes?: number | undefined;
   vaults: TargetVault[];
   existing: (vaultIdText: string) => Comparable[];
+  settled: (vaultIdText: string) => true | Promise<boolean>;
   /** Missing while nothing may be written (offline) */
   canWrite: boolean;
   onImport: (vaultIdText: string, writes: ImportWrite[], weak: number) => void;
@@ -99,6 +101,26 @@ export const PreviewStep = (props: {
   };
   const putCode = (index: number, target: string) =>
     setTargets(new Map(targets()).set(index, target));
+  const [asking, setAsking] = createSignal<"now" | "failed">();
+  const page = { left: false };
+  onCleanup(() => {
+    page.left = true;
+  });
+  /** What an import whose answer got lost has stored is marked first, or it would come in twice */
+  const start = async () => {
+    const vault = target.id();
+    const answer = props.settled(vault);
+    if (answer === true) return props.onImport(vault, chosen(), weak());
+    setAsking("now");
+    const settled = await answer;
+    // Back or off the page meanwhile: nobody waits for this import any more
+    if (page.left) return;
+    setAsking(settled ? undefined : "failed");
+    flush();
+    // The vault may be gone from the choice by now; the duplicates are those of the one there
+    if (settled && target.id() === vault && chosen().length > 0)
+      props.onImport(vault, chosen(), weak());
+  };
   return (
     <div class={`${panelClass} gap-4`}>
       <h2 class={panelTitleClass}>{m.import_preview_title()}</h2>
@@ -112,7 +134,12 @@ export const PreviewStep = (props: {
       </ul>
       <Show when={props.vaults.length > 0} fallback={<Alert text={m.import_no_vault()} />}>
         <div class="grid max-w-md gap-3">
-          <TargetChoice label={m.import_vault()} target={target} none={m.import_no_vault()} />
+          <TargetChoice
+            label={m.import_vault()}
+            target={target}
+            none={m.import_no_vault()}
+            disabled={asking() === "now"}
+          />
           <label for={`${id}-tags`} class="flex min-h-11 items-center gap-2 md:min-h-0">
             <Checkbox
               id={`${id}-tags`}
@@ -152,15 +179,17 @@ export const PreviewStep = (props: {
       <Show when={weak() > 0}>
         <p class="text-[13px] text-warning">{m.import_weak_found({ count: weak() })}</p>
       </Show>
-      <Show when={!props.canWrite}>
+      <Show when={!props.canWrite || asking() === "failed"}>
         <Alert text={m.import_offline()} />
       </Show>
       <div class="flex flex-wrap gap-2">
         <Button onClick={() => props.onBack()}>{m.import_back()}</Button>
         <Button
           variant="primary"
-          disabled={!props.canWrite || target.id() === "" || chosen().length === 0}
-          onClick={() => props.onImport(target.id(), chosen(), weak())}
+          disabled={
+            !props.canWrite || asking() === "now" || target.id() === "" || chosen().length === 0
+          }
+          onClick={() => void start()}
         >
           {m.import_start({ count: chosen().length })}
         </Button>
@@ -213,9 +242,14 @@ export const ProgressStep = (props: {
 const stoppedText = ({ error }: FilesOutcome) => {
   if (error === undefined) return undefined;
   if (error === "stopped") return m.import_stopped();
-  if (error === "rotation-due") return m.import_stopped_rotation();
-  if (error === "read-only") return m.import_stopped_read_only();
-  return limitText(error) ?? m.import_stopped_failed();
+  return saveErrorText(error, {
+    "rotation-due": m.import_stopped_rotation,
+    "read-only": m.import_stopped_read_only,
+    locked: m.import_stopped_failed,
+    unreachable: m.import_stopped_failed,
+    "not-saved": m.import_stopped_failed,
+    gone: m.import_stopped_failed,
+  });
 };
 
 /** Why a file did not get into its entry; any other reason is one the file's row would give */
@@ -233,6 +267,8 @@ const missingText = (why: MissingFile["why"]): string => {
 
 export const DoneStep = (props: {
   nav: Navigation;
+  /** The vault the entries went into */
+  vault: string;
   outcome: FilesOutcome;
   weak: number;
   unplaced: FileSource["unplaced"];
@@ -268,8 +304,17 @@ export const DoneStep = (props: {
         {m.import_to_change()}
       </Link>
     </Show>
-    <Button class="w-fit" onClick={() => props.onAgain()}>
-      {m.import_again()}
-    </Button>
+    <div class="flex flex-wrap gap-2">
+      <Show when={props.outcome.imported > 0}>
+        <Link
+          nav={props.nav}
+          href={`/vaults/${props.vault}`}
+          class={buttonClass({ variant: "primary" })}
+        >
+          {m.import_see_entries()}
+        </Link>
+      </Show>
+      <Button onClick={() => props.onAgain()}>{m.import_again()}</Button>
+    </div>
   </div>
 );

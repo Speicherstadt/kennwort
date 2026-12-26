@@ -2,7 +2,14 @@ import { passphraseKeysWith } from "@kennwort/crypto";
 import { describe, expect, it } from "vitest";
 import { bytes, encodeBytes } from "../sync/bytes.ts";
 import { ANSWER_VERSION, checkAnswer } from "./answer.ts";
-import { type Derive, loginKeyPair, type Post, postTo, signInWithPassphrase } from "./sign-in.ts";
+import {
+  type Derive,
+  loginKeyPair,
+  type Post,
+  postTo,
+  type SignInBody,
+  signInWithPassphrase,
+} from "./sign-in.ts";
 
 const quick: Derive = (p, salt, key, account) =>
   passphraseKeysWith({ m: 8, t: 1, p: 1 }, p, salt, key, account);
@@ -161,7 +168,7 @@ describe("signInWithPassphrase", () => {
 });
 
 /** Everything a device sent to a server at this address, which answers as `like` does */
-const recorded = (address: string, like: (path: string, body: unknown) => ReturnType<Post>) => {
+const recorded = (address: string, like: (path: string, body: SignInBody) => ReturnType<Post>) => {
   const sent: { path: string; body: Record<string, unknown> }[] = [];
   const post = postTo(address, async (path, body) => {
     sent.push({ path, body: body as Record<string, unknown> });
@@ -182,7 +189,11 @@ describe("which server the device signs for", () => {
     expect(await signIn(foreign.post)).toEqual({ ok: false, error: "other-address" });
     const passedOn = foreign.sent.at(-1)?.body;
     expect(passedOn?.server).toBe("https://evil.example");
-    const relabelled = await genuine("/auth/login-key/verify", { ...passedOn, server: SERVER });
+    const relabelled = await genuine("/auth/login-key/verify", {
+      challengeId: String(passedOn?.challengeId),
+      signature: String(passedOn?.signature),
+      server: SERVER,
+    });
     expect(relabelled.status).toBe(401);
   });
 

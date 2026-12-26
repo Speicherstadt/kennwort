@@ -5,10 +5,10 @@ import { setLocale } from "../paraglide/runtime.js";
 import { Badge } from "./badge.tsx";
 import { Button, IconButton } from "./button.tsx";
 import { Combobox, matching } from "./combobox.tsx";
-import { Input, SearchInput } from "./input.tsx";
+import { Input, PassphraseInput, SearchInput } from "./input.tsx";
 import { List } from "./list.tsx";
 import { Tabs } from "./tabs.tsx";
-import { createToasts, TOAST_MS, Toaster } from "./toast.tsx";
+import { createToasts, TOAST_ACTION_MS, TOAST_MS, Toaster } from "./toast.tsx";
 import { Tooltip } from "./tooltip.tsx";
 
 // happy-dom has no Popover API; Playwright checks the real one (e2e/components.spec.ts)
@@ -52,7 +52,7 @@ describe("Button", () => {
     expect(save?.getAttribute("type")).toBe("button");
     expect(save?.className).toContain("bg-primary");
     expect(copy?.getAttribute("aria-label")).toBe("Kopieren");
-    expect(copy?.className).toContain("size-8");
+    expect(copy?.className).toContain("size-(--control)");
   });
 });
 
@@ -89,6 +89,78 @@ describe("Input and SearchInput", () => {
     expect(document.activeElement).toBe(search);
     expect(search?.getAttribute("aria-keyshortcuts")).toBe("/");
     key(document.body, "x");
+  });
+});
+
+describe("a field with an error (#326)", () => {
+  it("is marked, points to hint and error, and takes the focus when the error comes", () => {
+    const [error, setError] = createSignal<string>();
+    const root = mount(() => (
+      <>
+        <button type="submit">Weiter</button>
+        <Input label="Benutzername" hint="So wie auf der Website" error={error()} />
+      </>
+    ));
+    const input = root.querySelector("input") as HTMLInputElement;
+    expect(input.hasAttribute("aria-invalid")).toBe(false);
+    expect(root.querySelector('[role="alert"]')).toBeNull();
+    root.querySelector("button")?.focus();
+    setError("Gib den Benutzernamen ein.");
+    flush();
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    const described = (input.getAttribute("aria-describedby") ?? "").split(" ");
+    expect(described.map((id) => document.getElementById(id)?.textContent)).toEqual([
+      "So wie auf der Website",
+      "Gib den Benutzernamen ein.",
+    ]);
+    expect(root.querySelector('[role="alert"]')?.textContent).toBe("Gib den Benutzernamen ein.");
+    expect(document.activeElement).toBe(input);
+    setError(undefined);
+    flush();
+    expect(input.hasAttribute("aria-invalid")).toBe(false);
+  });
+});
+
+describe("PassphraseInput", () => {
+  const field = () => {
+    const root = mount(() => (
+      <form onSubmit={(event) => event.preventDefault()}>
+        <PassphraseInput label="Passphrase" autocomplete="current-password" />
+      </form>
+    ));
+    const input = root.querySelector("input") as HTMLInputElement;
+    const button = root.querySelector("button") as HTMLButtonElement;
+    const reveal = () => {
+      button.click();
+      flush();
+    };
+    return { root, input, button, reveal };
+  };
+
+  it("is hidden first, and shows what was typed only while asked to", () => {
+    const { input, button, reveal } = field();
+    input.value = "Pumpe Kessel";
+    expect(input.type).toBe("password");
+    expect(button.textContent).toBe("Passphrase aufdecken");
+    expect(button.getAttribute("aria-pressed")).toBe("false");
+    reveal();
+    expect(input.type).toBe("text");
+    expect(input.value).toBe("Pumpe Kessel");
+    expect(button.textContent).toBe("Passphrase verdecken");
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    // For password managers it stays the same field; no spell check sees it while it is text
+    expect(input.getAttribute("autocomplete")).toBe("current-password");
+    expect(input.getAttribute("spellcheck")).toBe("false");
+    reveal();
+    expect(input.type).toBe("password");
+  });
+
+  it("is hidden again as soon as the form is sent", () => {
+    const { root, input, reveal } = field();
+    reveal();
+    expect(input.type).toBe("text");
+    root.querySelector("form")?.dispatchEvent(new Event("submit", { cancelable: true }));
+    expect(input.type).toBe("password");
   });
 });
 
@@ -334,6 +406,48 @@ describe("Combobox", () => {
 });
 
 describe("Toasts", () => {
+  // #325: it came up under a resting mouse and covered the button there for good
+  it("stay for a pointer moved onto them, not for one they came up under nor on a phone", () => {
+    const device = { mouse: true };
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: device.mouse && query === "(any-hover: hover)",
+    }));
+    vi.useFakeTimers();
+    try {
+      const toasts = createToasts();
+      const root = mount(() => <Toaster toasts={toasts} />);
+      const region = root.querySelector("section") as HTMLElement;
+      const pointer = (type: string) =>
+        region.dispatchEvent(new PointerEvent(type, { bubbles: true }));
+      toasts.show("Kopiert");
+      pointer("pointerenter");
+      vi.advanceTimersByTime(TOAST_MS);
+      flush();
+      expect(toasts.toasts()).toHaveLength(0);
+
+      toasts.show("Kopiert");
+      pointer("pointerenter");
+      pointer("pointermove");
+      vi.advanceTimersByTime(TOAST_MS);
+      flush();
+      expect(toasts.toasts()).toHaveLength(1);
+      pointer("pointerleave");
+      vi.advanceTimersByTime(TOAST_MS);
+      flush();
+      expect(toasts.toasts()).toHaveLength(0);
+
+      device.mouse = false;
+      toasts.show("Kopiert");
+      pointer("pointermove");
+      vi.advanceTimersByTime(TOAST_MS);
+      flush();
+      expect(toasts.toasts()).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("expire after a while, but not while held", () => {
     vi.useFakeTimers();
     try {
@@ -363,6 +477,86 @@ describe("Toasts", () => {
     (root.querySelector('button[aria-label="Schließen"]') as HTMLButtonElement).click();
     flush();
     expect(toasts.toasts()).toEqual([]);
+  });
+});
+
+describe("Toasts with buttons", () => {
+  // #326: with the keyboard one landed on the body, and Tab started over at the top of the page
+  it("give the focus back to where it came from, else to the page", () => {
+    const toasts = createToasts();
+    const root = mount(() => (
+      <>
+        <main tabindex={-1}>
+          <button type="button">Liste</button>
+        </main>
+        <Toaster toasts={toasts} />
+      </>
+    ));
+    const list = root.querySelector("main button") as HTMLElement;
+    const shown = () => [...root.querySelectorAll<HTMLElement>("section button")];
+    const undo = { label: "Undo", run: () => {} };
+    toasts.show("Weg", "success", undefined, undo);
+    flush();
+    list.focus();
+    shown()[0]?.focus();
+    shown()[0]?.click();
+    flush();
+    expect(document.activeElement).toBe(list);
+
+    toasts.show("Weg", "success", undefined, undo);
+    flush();
+    shown()[1]?.focus();
+    list.remove();
+    shown()[1]?.click();
+    flush();
+    expect(document.activeElement).toBe(root.querySelector("main"));
+  });
+
+  // #326: undoing takes longer to reach than reading takes, above all with the keyboard
+  it("offer an action once, longer than a message without one stays", () => {
+    vi.useFakeTimers();
+    try {
+      const run = vi.fn();
+      const toasts = createToasts();
+      const root = mount(() => <Toaster toasts={toasts} />);
+      const action = () =>
+        [...root.querySelectorAll("button")].find((b) => b.textContent === "Rückgängig");
+      toasts.show("Gelöscht", "success", undefined, { label: "Rückgängig", run });
+      vi.advanceTimersByTime(TOAST_ACTION_MS - 1);
+      flush();
+      const button = action();
+      button?.click();
+      button?.click();
+      flush();
+      expect(run).toHaveBeenCalledTimes(1);
+      expect(toasts.toasts()).toEqual([]);
+
+      toasts.show("Gelöscht", "success", undefined, { label: "Rückgängig", run });
+      vi.advanceTimersByTime(TOAST_ACTION_MS);
+      flush();
+      expect(action()).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // The button that had the focus goes with its message, and no focusout says so
+  it("expire again after one was closed with the focus in it", () => {
+    vi.useFakeTimers();
+    try {
+      const toasts = createToasts();
+      const root = mount(() => <Toaster toasts={toasts} />);
+      const id = toasts.show("Gelöscht");
+      flush();
+      root.querySelector("button")?.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+      toasts.dismiss(id);
+      toasts.show("Wiederhergestellt");
+      vi.advanceTimersByTime(TOAST_MS);
+      flush();
+      expect(toasts.toasts()).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

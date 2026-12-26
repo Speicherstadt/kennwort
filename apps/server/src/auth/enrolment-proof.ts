@@ -4,16 +4,11 @@
  * where an account gets its own keys, with their Ed25519 key. A foreign server a device is connected
  * to can put a sign-in key of its own into the first, but not the person's keys into the account.
  */
-import { type AnswerWay, bytes, checkAnswer, ServerAddressWire } from "@kennwort/core";
+import { type AnswerWay, checkAnswer } from "@kennwort/core";
 import type { Context } from "hono";
+import { refuse } from "../web/reply.ts";
 import type { ClientAddress, ClientEnv } from "./client-address.ts";
 import type { SecurityEvents } from "./security-events.ts";
-
-/** What a device of before does not send */
-export const enrolmentProof = {
-  server: ServerAddressWire.optional(),
-  signature: bytes(65).optional(),
-};
 
 /** `origin` is the server's own (KENNWORT_PUBLIC_URL) */
 export type ProofDeps = { origin: string; security?: SecurityEvents };
@@ -65,5 +60,5 @@ export const keysRefusal = (
 ) => {
   const from = address(c.req.raw, c.env as ClientEnv);
   const refused = refusal(deps, { ...keys, way: "keys", key: keys.edPublicKey }, from);
-  return refused && c.json({ error: refused.error }, refused.status);
+  return refused && refuse(c, refused.error, refused.status);
 };
