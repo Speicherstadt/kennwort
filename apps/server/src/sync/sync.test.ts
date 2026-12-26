@@ -79,6 +79,42 @@ describe("entry records", () => {
     expect(await none.json()).toEqual([]);
   });
 
+  it("tells the time it stored each version at, for the history of an entry (#194)", async () => {
+    const setup = await withVault();
+    const first = recordBy(jonas, 1);
+    const versions = `/api/vaults/${vaultId}/entries/${encodeBytes(entryId)}/versions`;
+    type Listed = { version: number; storedAt: number }[];
+    const list = async () => (await (await setup.request(versions, "t-max")).json()) as Listed;
+    await put(setup, "t-jonas", wire(first));
+    const [early] = await list();
+    await put(setup, "t-anna", wire(recordBy(anna, 2, withField(bank, "password", "Neu-2027!"))));
+    const listed = await list();
+    expect(listed.map((v) => v.version)).toEqual([1, 2]);
+    const [at1, at2] = listed.map((v) => v.storedAt) as [number, number];
+    // The stand-in's clock starts at 1_800_000_000_000 and ticks at every ask: the time of a write
+    // is the one it was stored at, and reading the list again does not make it the time of the read
+    expect(at1).toBe(early?.storedAt ?? 0);
+    expect(at1).toBeGreaterThanOrEqual(1_800_000_000_000);
+    expect(at2).toBeGreaterThan(at1);
+    // The record itself is as it was signed: the time is a key beside its fields, never one of them
+    const raw = (await (await setup.request(versions, "t-max")).json()) as Record<
+      string,
+      unknown
+    >[];
+    const { storedAt, ...bare } = raw[0] ?? {};
+    expect(typeof storedAt).toBe("number");
+    expect(Object.keys(bare).sort()).toEqual(Object.keys(wire(first)).sort());
+    expect(EntryRecord.parse(bare)).toEqual(first);
+  });
+
+  it("gives the history to members of the vault only", async () => {
+    const setup = await withVault();
+    await put(setup, "t-jonas", wire(recordBy(jonas, 1)));
+    const versions = `/api/vaults/${vaultId}/entries/${encodeBytes(entryId)}/versions`;
+    expect((await setup.request(versions, "t-petra")).status).toBe(404);
+    expect((await setup.request(versions, "t-sandra")).status).toBe(404);
+  });
+
   it("answers anything but the next version with a conflict and the current record", async () => {
     const setup = await withVault();
     const skipped = await put(setup, "t-jonas", wire(recordBy(jonas, 2)));

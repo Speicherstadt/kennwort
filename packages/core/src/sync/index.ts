@@ -92,9 +92,12 @@ export {
   RecordsWire,
   recordOpener,
   recordToWire,
+  type StoredVersion,
   sealRecord,
   sealTombstone,
+  TimeWire,
   type VaultKeyring,
+  VersionsWire,
 } from "./record.ts";
 export { refusedByReaders, resaveBy, restoreRefused, writtenByReaders } from "./resave.ts";
 export {

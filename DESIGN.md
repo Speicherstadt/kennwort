@@ -78,7 +78,7 @@ des Handys (auch hier 44 px hoch), und Einträgen (rechts in der Zeile Icon-Knö
 Passwort kopieren, unter `xl` nur einer für das Passwort, sichtbar bei Hover und Tastaturfokus; ihr Platz ist immer frei, damit nichts springt und
 „ändern“ stehen bleibt) · Detail mit
 Kopfzeile in einer Reihe (Zeichen, Titel, darunter Art, Tresor und letzte Änderung; rechts Stern,
-„Bearbeiten“ als einzige Hauptaktion und „⋯“ mit Teilen, Einmal-Link, Etikett und, nur für wer
+„Bearbeiten“ als einzige Hauptaktion und „⋯“ mit Teilen, Einmal-Link, Etikett, „Verlauf …“ (auch für wer nur liest, nicht bei einem geteilten Eintrag) und, nur für wer
 bearbeiten darf, zuletzt „Verschieben …“ und „Löschen …“, nur dieses in `--danger`, als Menü auf der Popover-API), Feldkarte (höchstens `max-w-2xl`, Zeilen mindestens 56 px hoch, Kopieren und Aufdecken
 als Ghost-Icon-Knöpfe mit Tooltip; eine Adresse, die sich mit `http`/`https` öffnen lässt (auch
 `sparkasse.de` ohne Angabe davor), hat davor „Öffnen“ als Link im selben Aussehen, neuer Tab mit
@@ -122,6 +122,22 @@ eigenen Platz. Ist er leer, fehlen alle drei. Wer nur liest, sieht auch den Papi
 **Nach dem Löschen und Verschieben** sagt ein Toast, was passiert ist: „„Sparkasse“ liegt im Papierkorb.“ mit dem Knopf
 „Rückgängig“, der genau diese Einträge wiederherstellt, oder „„Sparkasse“ ist jetzt im Tresor Büro.“ Mit einem Knopf bleibt ein
 Toast 12 statt 5 Sekunden stehen. Beim Sperren und beim Wechsel der Firma verschwindet er.
+
+**Verlauf**: ein Dialog `lg` mit dem Titel des Eintrags und einem Satz dazu; darunter die Liste der Stände, neuester
+zuerst (Zeit und Person, „aktuell“ am neuesten; je Zeile ein Knopf mit `aria-pressed`; lange Namen brechen um, statt gekürzt zu werden, denn am Handy gibt es kein `title`),
+dann der gewählte Stand als Feldkarte wie im Eintrag (höchstens `max-h-64`, die Liste `max-h-56`), geheime Felder
+verdeckt bis „Aufdecken“, und zwei Sätze: die Zeit stammt vom Server und ist nicht signiert, wer einen Stand schrieb,
+steht in seiner Signatur. Wer bearbeiten darf, hat bei jedem früheren Stand „Diesen Stand wiederherstellen“ als
+Hauptaktion (nicht `destructive`: es wird eine neue Version, nichts geht verloren) mit einem Satz dazu; wer nicht schreiben darf, bekommt stattdessen einen Satz, warum die Aktion fehlt (nur lesen dürfen, oder ein Tresor, der auf seinen Schlüsselwechsel wartet; der Satz zum Schlüsselwechsel hat Vorrang, auch für Leser, denn er gilt für alle). Wer bearbeiten darf, liest beim neuesten Stand einen Satz, dass man einen älteren wählt (nur wenn es einen älteren gibt). Der Fokus einer Zeile liegt innen (`focus-visible:-outline-offset-2`), weil die Liste abschneidet. Die gesperrte Zeile des Stands, der geschrieben wird, behält ihren vollen Ring (`disabled:aria-pressed:opacity-100`).
+
+Zustände: Beim Laden steht ein Hinweis in einem dauerhaften `role="status"` (leer nur für Screenreader, `sr-only`);
+schlägt das Laden fehl, steht ein `role="alert"` mit „Noch einmal versuchen“, und der Fokus wandert beim Klick in den
+Statushinweis und, sobald die Liste da ist, auf den gewählten Stand (ist sie leer, auf den Satz, der das sagt). Statushinweis und leere Liste zeigen den Fokus mit dem Ring der anderen Elemente. Ist die Liste da, sagt der Statushinweis es (für Screenreader), und die Wahl eines Stands wird einmal angesagt; nach einem Fehler beim Wiederherstellen geht der Fokus zurück auf den Knopf, nach einem fehlgeschlagenen Neuversuch auf „Noch einmal versuchen“. Der Knopf „Wiederherstellen“ wird bei der Wahl ins Bild geholt, am Handy liegt er unter der Karte. Der gewählte Stand ist durch Hintergrund und Ring gekennzeichnet, nicht durch eine andere Schrift, damit die Zeile nicht springt. Ist die Liste leer, sagt ein Satz, dass kein Stand geprüft werden konnte. Beim Wiederherstellen nennt sich
+der Knopf „Wird wiederhergestellt …“ und ist gesperrt, ebenso die Zeilen, damit der gesperrte Knopf zum Stand gehört, der
+geschrieben wird. Ein Fehler steht als `role="alert"` im Dialog (der Fokus bleibt auf dem Knopf, siehe oben); wurde der Dialog währenddessen geschlossen, kommt der Fehler als Toast (bei einem Erfolg nur der Toast, den Dialog eines anderen Eintrags schließt er nicht); wurde nichts geschrieben, weil unter der Nummer ein
+anderer Datensatz liegt oder der Eintrag inzwischen weiter ist, sagt der Dialog das und lädt die Liste neu. Hat der Server keine Zeit genannt, steht „Zeit unbekannt“ in der Zeile, die Sätze mit der Zeit sagen es ohne sie. Stände, die
+nicht geprüft werden konnten, fehlen; fehlt nur der Schlüssel aus der Zeit vor einem Schlüsselwechsel, sagt ein Satz, wie
+viele. Ohne Verbindung fehlt „Verlauf …“ im Menü ganz (wie „Verschieben“ und „Löschen“), bei geteilten Einträgen ebenso.
 
 **Eintrag verschieben**: ein Dialog `md` mit dem Titel des Eintrags (oder „N Einträge
 verschieben“), einem Satz dazu, was Verschieben heißt, der Auswahl „Ziel-Tresor“ und „Verschieben“
@@ -358,7 +374,7 @@ Eigene Komponenten in `packages/ui`, ohne Bibliothek, auf nativen Elementen:
 | Auswahl | natives `<select>` mit `selectClass` | wie die Eingabefelder: 32 px hoch (44 px am Handy, in der Liste unter `lg`), Radius 8 px, Rahmen in `--border`, eigener Chevron rechts in `--muted-foreground`; die Liste bleibt die des Browsers |
 | Checkbox | `<input type="checkbox">`, `appearance-none` | 16 px, Radius 4 px, gefüllt in `--primary` mit Haken; für Auswahl in Formularen, die erst mit dem Absenden gilt. Nie eine native Checkbox |
 | Switch | `<input type="checkbox" role="switch">` | 32 × 18 px, Daumen rutscht nach rechts; für Einstellungen, die sofort gelten. In Einstellungslisten als Zeile: links Name (fett) und ein Satz in `--muted-foreground`, rechts der Switch |
-| Dialog | `<dialog>` mit `showModal()` | Eine Hülle für alle Dialoge: Hintergrund `black/50` mit Unschärfe; Karte mittig, `rounded-lg`, Schatten, Breiten `sm` (384 px, Bestätigungen), `md` (512 px, Standard), `lg` (672 px, Teilen, Etikett, Tresor-Mitglieder); Kopf mit Titel (16 px halbfett), Beschreibung und ×; dann Inhalt und Fußzeile (`footer` oder `DialogFooter` in einem Formular) mit den Knöpfen rechts, Abbrechen vor der Hauptaktion. `variant="destructive"` zeigt ein Warnzeichen in `--danger` neben dem Titel, die Hauptaktion ist dann `danger`. Am Handy ein Bottom Sheet: volle Breite, unten, oben gerundet, `overscroll-contain` + Safe-Area, Knöpfe 44 px untereinander mit der Hauptaktion oben. Fokusfalle und Esc vom Browser |
+| Dialog | `<dialog>` mit `showModal()` | Eine Hülle für alle Dialoge: Hintergrund `black/50` mit Unschärfe; Karte mittig, `rounded-lg`, Schatten, Breiten `sm` (384 px, Bestätigungen), `md` (512 px, Standard), `lg` (672 px, Teilen, Etikett, Tresor-Mitglieder, Verlauf); Kopf mit Titel (16 px halbfett, `leading-snug`), Beschreibung und ×, lange Wörter darin (ein Dateiname, ein Eintragsname) brechen um (`wrap-anywhere`), statt die Karte zu weiten; dann Inhalt und Fußzeile (`footer` oder `DialogFooter` in einem Formular) mit den Knöpfen rechts, Abbrechen vor der Hauptaktion. `variant="destructive"` zeigt ein Warnzeichen in `--danger` neben dem Titel, die Hauptaktion ist dann `danger`. Am Handy ein Bottom Sheet: volle Breite, unten, oben gerundet, `overscroll-contain` + Safe-Area, Knöpfe 44 px untereinander mit der Hauptaktion oben. Fokusfalle und Esc vom Browser |
 | Menü, Popover, Tooltip | Popover-API, CSS Anchor Positioning | Tastatur selbst: Pfeile, Home/End, Esc; `aria-expanded` am Auslöser |
 | Disclosure | `<details>` mit `<summary>` | selten Gebrauchtes, eingeklappt: Chevron, der sich beim Öffnen dreht, die ganze Zeile klickbar, am Handy 44 px hoch; Tastatur und Zustand vom Browser |
 | Combobox | `<input>` + Popover | Rolle `combobox`, `aria-activedescendant`, Auswahl auf `click` |

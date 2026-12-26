@@ -3,7 +3,7 @@ title: Entries
 description: >-
   How Kennwort stores logins in vaults: the kinds of entries and custom fields, creating, changing,
   deleting, moving and individually sharing an entry, the expiry date with a reminder, earlier passwords,
-  favorites, tags, search and “To change”, generating passwords and passphrases, what a device checks before it shows
+  the history of an entry with restore, favorites, tags, search and “To change”, generating passwords and passphrases, what a device checks before it shows
   an entry, and what the server sees of it.
 ---
 
@@ -149,6 +149,41 @@ one-time code.
 If two devices changed the same field at the same time, the value that does not stay is also added
 to the earlier values of the entry; of these, Kennwort shows secret fields under
 **Earlier passwords**.
+
+## History of an entry { #verlauf-eines-eintrags }
+
+If an entry was overwritten by mistake, you can bring back an earlier version. Open the entry, then **⋯**
+and **History …**. The list shows every version your device can open, newest first, with the time and the
+person who saved it. Choose one to look at it: the fields are shown as in the entry, secret fields as
+dots until you reveal them. Everyone who can read the vault may look at the history, including readers.
+
+The person is the one whose signature the version carries; your device checks that signature, the
+vault and the place of the version as it does for any entry (see
+[What your device checks](#was-dein-gerat-pruft)), and a version that fails is not listed. That includes a version
+written by someone who may no longer edit the vault, as such a version would be refused at a sync too. The time is
+different: it is the time at which the server stored the version, nobody signed it, so Kennwort shows it
+as the server's statement and never decides anything by it. If an older version was written before a
+key change and this device does not have that key, the history says how many such versions it cannot
+open.
+
+**Restore this version** is offered to members who may edit the vault, for every version but the newest; readers, and
+everyone while the vault waits for a key change, see a note saying why it is missing.
+It saves the old content as a new version of the entry, with its title, fields, tags, favorite mark and type: the restore overwrites and deletes no version,
+so the history keeps growing, the version you replaced stays in it, and other devices show the restored
+entry as soon as they hear of the change. A restore counts toward the
+[limit](verwaltung.md#grenzen) on versions per entry like any change.
+[Earlier passwords](#fruhere-passworter) are kept, and the value the restore replaces is added to them; a secret that
+the old version did not have is not added, it stays in the version it was in.
+Attached files stay as the entry has them now, and an entry in the trash stays there. Before it writes, the
+device asks the server for the version once more and checks it again. If the server now holds another record
+under that version than the one you looked at, nothing is written and the history says so.
+
+A secret that someone who has since left the vault could read comes back marked under
+[To change](#zum-andern) for that person again, also for a version that the exit itself re-sealed under
+the new key, as that version carries the marks of those who read the same values before.
+
+The history needs a connection to the server: without one the menu item is not shown, and neither is it
+for entries [shared with you](#mit-mir-geteilt).
 
 ## Files { #dateien }
 
