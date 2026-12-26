@@ -232,6 +232,12 @@ export const SettingsPage = (props: SettingsProps) => {
   const active = createMemo(() =>
     shown().some((g) => g.id === selected()) ? selected() : "settings-general",
   );
+  const selectTab = (id: string) => {
+    setSelected(id);
+    if (globalThis.location.hash !== `#${id}`) {
+      globalThis.history?.replaceState(globalThis.history.state, "", `#${id}`);
+    }
+  };
   return (
     <section aria-labelledby="page-title" class={cn(pageClass("wide"), "max-w-[66.5rem]")}>
       <h1 id="page-title" class="mb-1 text-[28px] font-semibold md:text-lg">
@@ -239,7 +245,7 @@ export const SettingsPage = (props: SettingsProps) => {
       </h1>
       <p class="mb-6 text-[13px] text-muted-foreground">{m.settings_intro()}</p>
       <div class="grid gap-6 md:grid-cols-[12rem_minmax(0,48rem)] md:gap-10">
-        <SectionTabs groups={shown()} active={active()} onSelect={setSelected} />
+        <SectionTabs groups={shown()} active={active()} onSelect={selectTab} />
         <div
           id="settings-panel"
           role="tabpanel"

@@ -327,7 +327,7 @@ export const VaultDetail = (props: {
                   >
                     <Icon icon={roleIcon(section().role)} size={13} />
                   </span>
-                  <b class="text-[13px] font-semibold">{roleText(section().role)}</b>
+                  <h3 class="text-[13px] font-semibold">{roleText(section().role)}</h3>
                   <span class="text-xs text-muted-foreground tabular-nums">
                     {section().members.length}
                   </span>

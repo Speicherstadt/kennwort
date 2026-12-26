@@ -309,6 +309,7 @@ export const EntryEditor = (props: {
                 </Show>
                 <Input
                   label={m.entry_editor_title()}
+                  autocomplete="off"
                   value={input().title}
                   required
                   onInput={(event) =>
