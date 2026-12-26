@@ -140,7 +140,7 @@ export const PersonalVaultDetail = (props: {
       <button
         type="button"
         aria-label={m.vault_access_back()}
-        class="-mt-1 -ml-2 hidden size-10 cursor-pointer place-items-center rounded-lg text-foreground hover:bg-accent @max-[600px]:grid"
+        class="-mt-1 -ml-2 hidden size-11 cursor-pointer place-items-center rounded-lg text-foreground hover:bg-accent @max-[600px]:grid"
         onClick={() => props.onBack()}
       >
         <Icon icon={ChevronLeft} size={22} />
