@@ -473,7 +473,7 @@
   "popup_loading": "Loading entries …",
   "popup_load_failed": "The entries could not be loaded. Lock and unlock again.",
   "popup_untrusted": "The server delivered a different company key than the known one, so Kennwort shows nothing.",
-  "popup_lock_after": "Locks after {minutes} min without use",
+  "popup_lock_after": "Locks in {minutes} min",
   "popup_open_web_app": "Open web app",
   "error_invalid_server": "That is not a valid server address.",
   "error_insecure_server": "The server must be reachable over HTTPS.",
