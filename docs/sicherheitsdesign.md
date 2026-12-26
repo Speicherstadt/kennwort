@@ -315,7 +315,7 @@ login      = kdf(p₁, secretKey (16 bytes), "kennwort/login/v1", account ID)
 
 The account ID goes in here as its 16 bytes, not as its Base64url text, under which the server
 keeps it. Only the signatures of the sign-in and those with the purposes `passphrase-change`,
-`unlock-renewal`, `unlock-renewal-account`, `key-block` and `delete-account` name the text, just as the
+`unlock-renewal`, `unlock-renewal-account`, `key-block` and `server-delete-account` name the text, just as the
 server checks it.
 
 The parameters belong to the format version and are not in the database; the server cannot
@@ -4567,7 +4567,7 @@ Residual risks:
   is already gone; the home account stays and can be deleted again.
 
 Implemented in `packages/core/src/membership/account-deletion.ts` (mutation tests with a threshold of 100%),
-`packages/core/src/auth/sign-in.ts` (`answerDeletionChallenge`), `apps/server/src/account/deletion.ts`,
+`packages/core/src/auth/answer.ts` (`answerChallenge`), `apps/server/src/account/deletion.ts`,
 `erase.ts` and `privacy-export.ts`, `packages/client/src/account/deletion.ts` and
 `apps/web/src/privacy/`; tested in `packages/core/src/adversary/account-deletion.test.ts`,
 `apps/server/src/account/deletion.test.ts`, `privacy-export.test.ts`,
