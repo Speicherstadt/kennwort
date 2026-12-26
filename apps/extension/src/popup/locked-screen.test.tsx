@@ -210,3 +210,44 @@ it("starts in the passphrase, and with a known account in its new Secret Key", (
     vi.unstubAllGlobals();
   }
 });
+
+it("ignores a second submit while unlocking or connecting is still pending", async () => {
+  let resolveUnlock!: (value: PopupOutcome) => void;
+  const onUnlock = vi.fn(
+    () =>
+      new Promise<PopupOutcome>((resolve) => {
+        resolveUnlock = resolve;
+      }),
+  );
+  const locked = mount("de", () => (
+    <LockedScreen
+      server="https://kennwort.test"
+      onUnlock={onUnlock}
+      onOther={async () => ({ ok: true })}
+      onNewKey={() => {}}
+    />
+  ));
+  type(field(locked, texts.de.passphrase), "Pumpe Kessel Rohr Ventil");
+  const lockedForm = locked.querySelector("form") as HTMLFormElement;
+  lockedForm.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  lockedForm.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  expect(onUnlock).toHaveBeenCalledOnce();
+  resolveUnlock({ ok: true });
+  await settle();
+  dispose();
+
+  let resolveConnect!: (value: PopupOutcome) => void;
+  const onConnect = vi.fn(
+    () =>
+      new Promise<PopupOutcome>((resolve) => {
+        resolveConnect = resolve;
+      }),
+  );
+  const connect = mount("de", () => <ConnectScreen onConnect={onConnect} />);
+  const connectForm = connect.querySelector("form") as HTMLFormElement;
+  connectForm.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  connectForm.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  expect(onConnect).toHaveBeenCalledOnce();
+  resolveConnect({ ok: true });
+  await settle();
+});

@@ -84,31 +84,33 @@ const DeleteDialog = (props: {
       description={m.privacy_delete_warning()}
       variant="destructive"
     >
-      <form class="grid gap-3" onSubmit={submit}>
-        <Show when={props.linked.length > 0}>
-          <p class="text-[13px]">{m.privacy_delete_linked()}</p>
-          <List label={m.privacy_delete_linked()} items={props.linked} />
-        </Show>
-        <PassphraseInput
-          label={m.passphrase()}
-          name="passphrase"
-          autocomplete="current-password"
-          required
-        />
-        <Show when={error()}>
-          {(text) => (
-            <p role="alert" class={alertClass}>
-              {text()}
-            </p>
-          )}
-        </Show>
-        <DialogFooter>
-          <Button onClick={() => props.onClose()}>{m.ui_cancel()}</Button>
-          <Button type="submit" variant="danger" disabled={busy()}>
-            <Icon icon={Trash2} /> {busy() ? m.working() : m.privacy_delete_confirm()}
-          </Button>
-        </DialogFooter>
-      </form>
+      <Show when={props.open}>
+        <form class="grid gap-3" onSubmit={submit}>
+          <Show when={props.linked.length > 0}>
+            <p class="text-[13px]">{m.privacy_delete_linked()}</p>
+            <List label={m.privacy_delete_linked()} items={props.linked} />
+          </Show>
+          <PassphraseInput
+            label={m.passphrase()}
+            name="passphrase"
+            autocomplete="current-password"
+            required
+          />
+          <Show when={error()}>
+            {(text) => (
+              <p role="alert" class={alertClass}>
+                {text()}
+              </p>
+            )}
+          </Show>
+          <DialogFooter>
+            <Button onClick={() => props.onClose()}>{m.ui_cancel()}</Button>
+            <Button type="submit" variant="danger" disabled={busy()}>
+              <Icon icon={Trash2} /> {busy() ? m.working() : m.privacy_delete_confirm()}
+            </Button>
+          </DialogFooter>
+        </form>
+      </Show>
     </Dialog>
   );
 };
@@ -117,11 +119,17 @@ export const PrivacyPage = (props: PrivacyPageProps) => {
   const [open, setOpen] = createSignal(false);
   const [downloading, setDownloading] = createSignal(false);
   const [downloadFailed, setDownloadFailed] = createSignal(false);
+  const pending = { download: false };
   const download = async () => {
-    if (downloading()) return;
+    if (pending.download) return;
+    pending.download = true;
     setDownloading(true);
-    setDownloadFailed(!(await props.download()));
-    setDownloading(false);
+    try {
+      setDownloadFailed(!(await props.download()));
+    } finally {
+      pending.download = false;
+      setDownloading(false);
+    }
   };
   return (
     <section aria-labelledby="page-title" class={pageClass()}>

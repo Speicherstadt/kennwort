@@ -27,18 +27,24 @@ export const ConnectScreen = (props: {
   const [passphrase, setPassphrase] = createSignal("");
   const [error, setError] = createSignal<string>();
   const [busy, setBusy] = createSignal(false);
+  const pending = { submit: false };
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
-    if (busy()) return;
+    if (pending.submit) return;
+    pending.submit = true;
     setBusy(true);
-    const result = await props.onConnect({
-      server: server(),
-      accountId: accountId(),
-      secretKey: secretKey(),
-      passphrase: passphrase(),
-    });
-    setBusy(false);
-    setError(result.ok ? undefined : errorText(result.error, "connect"));
+    try {
+      const result = await props.onConnect({
+        server: server(),
+        accountId: accountId(),
+        secretKey: secretKey(),
+        passphrase: passphrase(),
+      });
+      setError(result.ok ? undefined : errorText(result.error, "connect"));
+    } finally {
+      pending.submit = false;
+      setBusy(false);
+    }
   };
   return (
     <main

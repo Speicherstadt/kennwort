@@ -244,19 +244,25 @@ export const AddDevicePage = (props: {
     setError(undefined);
     setAnswered({ link, code: result.code, ...(member ? { member } : {}) });
   };
+  const pending = { confirm: false };
   const confirm = async (shown: Answered) => {
-    if (busy()) return;
+    if (pending.confirm) return;
+    pending.confirm = true;
     setBusy(true);
-    // The account that answered confirms: the company's for a member, the home for the own device
-    const from = shown.member ? props.session.opened() : props.session.companies.home();
-    const confirmed =
-      from !== undefined &&
-      (shown.member
-        ? await confirmRecovery(props.api, from, shown.member, shown.link)
-        : await props.api.confirmPairing(from.token, shown.link.id));
-    setBusy(false);
-    if (!confirmed) return setError(m.add_error_gone());
-    setDone(true);
+    try {
+      // The account that answered confirms: the company's for a member, the home for the own device
+      const from = shown.member ? props.session.opened() : props.session.companies.home();
+      const confirmed =
+        from !== undefined &&
+        (shown.member
+          ? await confirmRecovery(props.api, from, shown.member, shown.link)
+          : await props.api.confirmPairing(from.token, shown.link.id));
+      if (!confirmed) return setError(m.add_error_gone());
+      setDone(true);
+    } finally {
+      pending.confirm = false;
+      setBusy(false);
+    }
   };
 
   return (

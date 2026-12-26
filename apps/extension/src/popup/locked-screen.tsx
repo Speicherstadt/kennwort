@@ -22,13 +22,19 @@ export const LockedScreen = (props: {
   const [passphrase, setPassphrase] = createSignal("");
   const [error, setError] = createSignal<PopupError>();
   const [busy, setBusy] = createSignal(false);
+  const pending = { submit: false };
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
-    if (busy()) return;
+    if (pending.submit) return;
+    pending.submit = true;
     setBusy(true);
-    const result = await props.onUnlock(passphrase());
-    setBusy(false);
-    setError(result.ok ? undefined : result.error);
+    try {
+      const result = await props.onUnlock(passphrase());
+      setError(result.ok ? undefined : result.error);
+    } finally {
+      pending.submit = false;
+      setBusy(false);
+    }
   };
   const other = async () => {
     const result = await props.onOther();

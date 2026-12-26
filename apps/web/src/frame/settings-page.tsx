@@ -235,7 +235,7 @@ export const SettingsPage = (props: SettingsProps) => {
   const selectTab = (id: string) => {
     setSelected(id);
     if (globalThis.location.hash !== `#${id}`) {
-      globalThis.history?.replaceState(null, "", `#${id}`);
+      globalThis.history?.replaceState(globalThis.history.state, "", `#${id}`);
     }
   };
   return (
