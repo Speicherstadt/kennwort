@@ -9,7 +9,7 @@ import { exitReport } from "@kennwort/core";
 import { createToasts, getLocale, type Locale, setLocale } from "@kennwort/ui";
 import type { JSX } from "@solidjs/web";
 import { QueryClientProvider } from "@tanstack/solid-query";
-import { createMemo, createSignal, Match, onSettled, Show, Switch, untrack } from "solid-js";
+import { createSignal, Match, onSettled, Show, Switch, untrack } from "solid-js";
 import { AddDevicePage } from "./account/add-device-page.tsx";
 import { InvitePage } from "./account/invite-page.tsx";
 import { NotRemembered } from "./account/not-remembered.tsx";
