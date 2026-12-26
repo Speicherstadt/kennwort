@@ -6,7 +6,7 @@
  * the first connection it says what will go to the server: the Chrome Web Store wants that in the
  * product itself (#278).
  */
-import { Button, createStartFocus, Icon, Input, m, verbatim } from "@kennwort/ui";
+import { Button, createStartFocus, Icon, Input, m, PassphraseInput, verbatim } from "@kennwort/ui";
 import { Link2 } from "@kennwort/ui/icons";
 import { createSignal, Show } from "solid-js";
 import type { ConnectInput, PopupOutcome } from "../account/popup-account.ts";
@@ -29,6 +29,7 @@ export const ConnectScreen = (props: {
   const [busy, setBusy] = createSignal(false);
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
+    if (busy()) return;
     setBusy(true);
     const result = await props.onConnect({
       server: server(),
@@ -67,6 +68,7 @@ export const ConnectScreen = (props: {
           type="url"
           autocomplete="url"
           value={server()}
+          {...verbatim}
           required
           onInput={(event) => setServer(event.currentTarget.value)}
         />
@@ -85,9 +87,8 @@ export const ConnectScreen = (props: {
           required
           onInput={(event) => setSecretKey(event.currentTarget.value)}
         />
-        <Input
+        <PassphraseInput
           label={m.passphrase()}
-          type="password"
           autocomplete="current-password"
           required
           onInput={(event) => setPassphrase(event.currentTarget.value)}

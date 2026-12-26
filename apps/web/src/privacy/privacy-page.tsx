@@ -5,7 +5,7 @@
  * passphrase. The passphrase is read from the field when the form is sent and the form is reset at
  * once, like the export's (export-page.tsx).
  */
-import { Button, Dialog, DialogFooter, Icon, Input, m, pageClass } from "@kennwort/ui";
+import { Button, Dialog, DialogFooter, Icon, m, PassphraseInput, pageClass } from "@kennwort/ui";
 import { Download, Trash2 } from "@kennwort/ui/icons";
 import type { JSX } from "@solidjs/web";
 import { createSignal, For, Show } from "solid-js";
@@ -89,10 +89,9 @@ const DeleteDialog = (props: {
           <p class="text-[13px]">{m.privacy_delete_linked()}</p>
           <List label={m.privacy_delete_linked()} items={props.linked} />
         </Show>
-        <Input
+        <PassphraseInput
           label={m.passphrase()}
           name="passphrase"
-          type="password"
           autocomplete="current-password"
           required
         />
@@ -116,8 +115,14 @@ const DeleteDialog = (props: {
 
 export const PrivacyPage = (props: PrivacyPageProps) => {
   const [open, setOpen] = createSignal(false);
+  const [downloading, setDownloading] = createSignal(false);
   const [downloadFailed, setDownloadFailed] = createSignal(false);
-  const download = async () => setDownloadFailed(!(await props.download()));
+  const download = async () => {
+    if (downloading()) return;
+    setDownloading(true);
+    setDownloadFailed(!(await props.download()));
+    setDownloading(false);
+  };
   return (
     <section aria-labelledby="page-title" class={pageClass()}>
       <h1 id="page-title" class="mb-4 text-[28px] font-semibold md:text-lg">
@@ -151,8 +156,8 @@ export const PrivacyPage = (props: PrivacyPageProps) => {
         </Section>
         <Section title={m.privacy_data_title()}>
           <p class="text-muted-foreground">{m.privacy_data_intro()}</p>
-          <Button class="w-fit" onClick={() => void download()}>
-            <Icon icon={Download} /> {m.privacy_download()}
+          <Button class="w-fit" disabled={downloading()} onClick={() => void download()}>
+            <Icon icon={Download} /> {downloading() ? m.working() : m.privacy_download()}
           </Button>
           <Show when={downloadFailed()}>
             <p role="alert" class={alertClass}>

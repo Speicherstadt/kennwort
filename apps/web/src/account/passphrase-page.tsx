@@ -38,6 +38,7 @@ export const PassphrasePage = (props: {
   const [done, setDone] = createSignal(false);
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
+    if (busy()) return;
     const passphrases = { current: current(), next: next().value };
     const problem = passphraseProblem(passphrases.next, next().repeated);
     if (problem) return errors.fail(problem);

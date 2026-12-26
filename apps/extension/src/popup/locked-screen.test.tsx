@@ -54,7 +54,8 @@ it.each(["de", "en"] as const)(
     expect(root.textContent).toContain("kennwort.weber-haustechnik.test");
     expect(field(root, text.passphrase).type).toBe("password");
     const buttons = [...root.querySelectorAll("button")];
-    expect(buttons.map((b) => b.textContent)).toEqual([text.unlock, text.other]);
+    const reveal = locale === "de" ? "Passphrase aufdecken" : "Reveal Passphrase";
+    expect(buttons.map((b) => b.textContent)).toEqual([reveal, text.unlock, text.other]);
     expect(buttons.filter((b) => b.className.includes("bg-primary"))).toHaveLength(1);
   },
 );
