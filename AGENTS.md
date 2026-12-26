@@ -44,7 +44,7 @@ Paket `solid-js`, ein Test hält sie gleich; nicht von Hand ändern).
 
 ## Der Agenten-Loop
 
-Arbeitet ein Agent im Auftrag des Maintainers selbstständig Issues ab, gilt `docs/mitwirken.md`, Review, „the agent
+Startet der Maintainer den Loop und benennt die Issues dafür, gilt `docs/mitwirken.md`, Review, „the agent
 loop“: ein Issue je Pull Request, Tests zuerst, bei grüner CI selbst mergen (Squash). Was als sicherheitsrelevant gilt
 und deshalb vorher ein unabhängiges `tdd-review` ohne offene Befunde braucht, steht dort.
 

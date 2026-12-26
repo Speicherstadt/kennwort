@@ -303,14 +303,14 @@ server can secretly give access.
 
 Kennwort was built as a finished product, without an MVP: an agent worked through a build list item by
 item, until every check was green. That list is done; numbers such as K-407 in the code and the docs are its
-items, readable in its [last version](https://github.com/Speicherstadt/kennwort/blob/v0.2.0-rc.1/BAULISTE.md).
+items, readable in its [last version](https://github.com/Speicherstadt/kennwort/blob/3889e7dbc3e9a0f7baf0d39a1510fa63dece400f/BAULISTE.md).
 New work comes from the [issues](https://github.com/Speicherstadt/kennwort/issues), what only humans can do is under [Scope of 1.0](#funktionsumfang-10).
 
-Rules for the loop:
+Rules for the loop (who reviews and merges is under [Contributing](mitwirken.md#review)):
 
 1. **Specification first**: `docs/sicherheitsdesign.md` and the acceptance criteria per
    issue. No code without a criterion.
-2. **One pass, one item**: take the next open issue, tests first (Vitest; Playwright
+2. **One pass, one item**: take the next of the issues the maintainer named, tests first (Vitest; Playwright
    desktop and `@phone`), implement, bring docs and texts de/en along, `bun run check` green, own
    branch, pull request, for security-relevant code an independent review, CI green, merge.
 3. **Automatic security gates in CI**: test vectors and property tests for the cryptography,
@@ -334,15 +334,6 @@ Order by dependencies:
    screenshots.
 8. **Mobile app** – at the very end: Tauri 3 with autofill for Android; the iOS project is created,
    the iOS app itself is built by a human on a Mac.
-
-What only humans can do, all after the loop:
-
-- iOS app: AutoFill extension in Xcode, signature, App Store.
-- Generate and keep the signing keys for release manifest, extension and apps; until then
-  the loop signs with a test key (`KENNWORT_RELEASE_KEY`, P-16).
-- Store submissions (Chrome, Firefox, Edge, App Store, Play) and answers to reviews.
-- Pilot operation at a real business.
-- External audit (e.g. Cure53) before publication; the loop works through the findings.
 
 ## Tests { #tests }
 
@@ -472,18 +463,20 @@ in the audit log.
 
 ## Scope of 1.0 { #funktionsumfang-10 }
 
-The planned functions are built. Version 1.0 comes when these steps, which only humans can do, are done:
+The planned functions of server, web app, extension and command line are built; what the phone app still lacks
+is under [Phone and app](handy.md#stand). Version 1.0 comes when these steps, which only humans can do, are done:
 
 - **Real signing key**, a condition for 1.0: make and keep the keys for the release manifest, the extension and the
   apps; `release.yml` gets the seed for the manifest as `KENNWORT_RELEASE_KEY`. Until then every release signs the
   web app with the test key, whose seed is public in the repository (`apps/web/scripts/release-build.ts`), and says so.
   The build provenance of the image does not replace it: it proves where the image was built, not which key the
   service worker trusts.
-- **External audit**
+- **External audit** (e.g. Cure53); its findings are fixed before 1.0
 - **Pilot** in a real business
-- **Stores**: submit the extension and the apps, answer the reviews
+- **Extension in the stores** (Chrome, Firefox, Edge): submit it, answer the reviews
+- **Apps in the stores** (App Store, Play): submit them, answer the reviews
 - **iOS app**, on a Mac: add the AutoFill extension in Xcode, build and sign it
-  ([Phone and app](handy.md)); it is written but has never been built
+  ([Phone and app](handy.md)); the part for passwords is written but has never been built, passkeys are missing
 
 Postponed on purpose:
 
@@ -491,6 +484,7 @@ Postponed on purpose:
   restore. To be taken up once Microsoft documents an export.
 - **Notifications by mail** (K-602): the server knows no mail addresses. They would be new personal data, with
   confirmation and an SMTP client, more attack surface than benefit as long as bell and push are enough.
+  To be taken up once accounts have a contact address, for example from OpenID Connect.
 - **SCIM** (K-604): with end-to-end encryption the server can neither really create an account nor remove one. To be
   taken up when a business needs it.
 
