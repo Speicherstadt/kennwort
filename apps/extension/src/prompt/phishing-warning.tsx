@@ -35,7 +35,7 @@ const Details = (props: {
 }) => (
   // Hosts break anywhere: the page chooses the length of its own, and all of it must be readable
   <div class="grid grid-cols-1 gap-2 wrap-anywhere">
-    <p role="alert" class="flex items-center gap-1.5 text-[13px] font-semibold text-danger">
+    <p class="flex items-center gap-1.5 text-[13px] font-semibold text-danger">
       <Icon icon={ShieldExclamationPoint} size={16} class="shrink-0" />
       {m.alert_title({ site: props.shown.site })}
     </p>

@@ -4,7 +4,7 @@
  * account's, stored on the server; in the app every kind always shows.
  */
 import { NOTIFICATION_KINDS, type NotificationKind, type NotificationPrefs } from "@kennwort/core";
-import { Button, Disclosure, m, panelClass, panelTitleClass, Switch } from "@kennwort/ui";
+import { Button, cn, m, panelClass, panelTitleClass, Switch } from "@kennwort/ui";
 import { useQuery, useQueryClient } from "@tanstack/solid-query";
 import { createSignal, createUniqueId, For, Loading, onSettled, Show } from "solid-js";
 import { queryKeys } from "../queries.ts";
@@ -157,16 +157,9 @@ export const PushSettings = (props: { deps: NotificationsDeps; browser?: PushDep
           </>
         )}
       </Show>
-      <Show
-        when={state() === "unsupported" || state() === "denied"}
-        fallback={<KindChoice deps={props.deps} />}
-      >
-        <Disclosure summary={<span class="text-xs font-medium">{m.push_kinds()}</span>}>
-          <div class="pt-3">
-            <KindChoice deps={props.deps} />
-          </div>
-        </Disclosure>
-      </Show>
+      <div class={cn((state() === "unsupported" || state() === "denied") && "opacity-70")}>
+        <KindChoice deps={props.deps} />
+      </div>
     </section>
   );
 };
