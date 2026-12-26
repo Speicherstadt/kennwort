@@ -44,15 +44,14 @@ Paket `solid-js`, ein Test hält sie gleich; nicht von Hand ändern).
 
 ## Der Agenten-Loop
 
-Startet der Maintainer den Loop und benennt die Issues dafür, gilt `docs/mitwirken.md`, Review, „the agent
-loop“: ein Issue je Pull Request, Tests zuerst, bei grüner CI selbst mergen (Squash). Was als sicherheitsrelevant gilt
-und deshalb vorher ein unabhängiges `tdd-review` ohne offene Befunde braucht, steht dort.
+Lässt der Maintainer einen Agenten von ihm benannte Issues nacheinander abarbeiten, gilt `docs/mitwirken.md`, Review,
+„the agent loop“: ein Issue je Pull Request, Tests zuerst, bis zur grünen CI; der Loop mergt nicht selbst. Was als
+sicherheitsrelevant gilt und deshalb vor dem Merge ein unabhängiges `tdd-review` ohne offene Befunde braucht, steht dort.
 
 ## Nie
 
 - Auf `main` pushen (Ausnahme: Reparatur eines roten `main` durch oder auf Anweisung des Maintainers), Commits von
-  Beitragenden umschreiben, mergen (nur Maintainer oder Collaborator mit dessen Zustimmung; Ausnahme: der
-  Agenten-Loop mergt seine Pull Requests nach `docs/mitwirken.md` selbst), Sicherheitsrelevantes ohne unabhängiges Review
+  Beitragenden umschreiben, mergen (nur Maintainer oder Collaborator mit dessen Zustimmung), Sicherheitsrelevantes ohne unabhängiges Review
   mergen, eigenen Code reviewen.
 - Eine eigene kryptografische Primitive schreiben oder in `packages/crypto` etwas anderes als `@noble/*` nutzen; ein
   Format für Geheimtexte oder Schlüssel ohne neue Formatversion und neue Testvektoren ändern.
