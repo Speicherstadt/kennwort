@@ -34,7 +34,7 @@ type RowProps = {
 const NotificationRow = (props: RowProps) => {
   const shown = () => notificationText(props.note, props.names);
   return (
-    <li class="flex items-start gap-3 px-3.5 py-2.5">
+    <li class="flex items-start gap-3 px-3.5 py-2.5 max-md:flex-wrap">
       <span
         class={cn(
           "mt-1.5 size-2 shrink-0 rounded-full",
