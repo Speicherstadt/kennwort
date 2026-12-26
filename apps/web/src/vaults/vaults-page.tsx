@@ -7,7 +7,7 @@ import type { ShownEntry } from "@kennwort/client/entries/entries.ts";
 import type { LifeError } from "@kennwort/client/vaults/vault-life.ts";
 import { personalVaultId, type Vault } from "@kennwort/client/vaults/vaults.ts";
 import { encodeBytes } from "@kennwort/core";
-import { cn, createToasts, m, Toaster } from "@kennwort/ui";
+import { cn, createToasts, m, Toaster, type Toasts } from "@kennwort/ui";
 import {
   createEffect,
   createMemo,
@@ -34,17 +34,18 @@ import type { VaultStore } from "./vault-store.ts";
 
 const alertClass = "m-6 rounded-lg border border-danger px-3 py-2 text-[13px] text-danger";
 
-const createFeedback = () => {
-  const toasts = createToasts();
+const createFeedback = (shared?: Toasts) => {
+  const own = shared ? undefined : createToasts();
+  const toasts = shared ?? (own as Toasts);
   const [flashed, setFlashed] = createSignal<ReadonlySet<string>>(new Set());
   const [justAdded, setJustAdded] = createSignal<ReadonlySet<string>>(new Set());
   let flashTimer: ReturnType<typeof setTimeout> | undefined;
   onCleanup(() => {
     clearTimeout(flashTimer);
-    for (const toast of toasts.toasts()) toasts.dismiss(toast.id);
+    if (own) for (const toast of own.toasts()) own.dismiss(toast.id);
   });
   return {
-    toasts,
+    own,
     flashed,
     justAdded,
     clearJustAdded: () => setJustAdded(new Set<string>()),
@@ -269,9 +270,10 @@ export const VaultsPage = (props: {
   session: Session;
   exits: Pick<Exits, "remove" | "changeRole">;
   entries?: (() => ShownEntry[]) | undefined;
+  toasts?: Toasts | undefined;
   onHandOver?: ((vault: Vault) => void) | undefined;
 }) => {
-  const fb = createFeedback();
+  const fb = createFeedback(props.toasts);
   const dialogs = createDialogs(props.nav);
   onSettled(() => void props.store.reload());
 
@@ -353,7 +355,7 @@ export const VaultsPage = (props: {
         onClose={() => dialogs.setCreating(false)}
         onCreate={props.store.create}
       />
-      <Toaster toasts={fb.toasts} />
+      <Show when={fb.own}>{(own) => <Toaster toasts={own()} />}</Show>
     </section>
   );
 };

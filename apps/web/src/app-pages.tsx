@@ -148,7 +148,7 @@ export const membersPage =
  */
 export const vaultsPage =
   (
-    props: Pick<VaultsProps, "nav" | "api" | "session">,
+    props: Pick<VaultsProps, "nav" | "api" | "session" | "toasts">,
     stores: Pick<VaultsProps, "store" | "exits" | "entries">,
     handover: { possible: () => boolean; open: NonNullable<VaultsProps["onHandOver"]> },
   ) =>
@@ -169,6 +169,7 @@ export const vaultsPage =
           session={props.session}
           exits={stores.exits}
           entries={stores.entries}
+          toasts={props.toasts}
           onHandOver={handover.possible() ? handover.open : undefined}
         />
       }

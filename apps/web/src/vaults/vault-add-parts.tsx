@@ -61,17 +61,16 @@ export const RolePickerButton = (props: {
 }) => {
   const id = createUniqueId();
   const [open, setOpen] = createSignal(false);
-  let trigger: HTMLButtonElement | undefined;
-  let pop: HTMLDivElement | undefined;
+  const els: { trigger?: HTMLButtonElement; pop?: HTMLDivElement } = {};
   const close = () => {
-    pop?.hidePopover();
-    trigger?.focus();
+    els.pop?.hidePopover();
+    els.trigger?.focus();
   };
   return (
     <>
       <button
         ref={(el) => {
-          trigger = el;
+          els.trigger = el;
         }}
         type="button"
         popovertarget={id}
@@ -89,7 +88,7 @@ export const RolePickerButton = (props: {
       <div
         id={id}
         ref={(el) => {
-          pop = el;
+          els.pop = el;
         }}
         popover="auto"
         role="menu"
@@ -98,9 +97,9 @@ export const RolePickerButton = (props: {
         onToggle={(event) => {
           const isOpen = (event as ToggleEvent).newState === "open";
           setOpen(isOpen);
-          if (isOpen) roleItems(pop)[0]?.focus();
+          if (isOpen) roleItems(els.pop)[0]?.focus();
         }}
-        onKeyDown={(event) => onRoleMenuKey(event, pop, close)}
+        onKeyDown={(event) => onRoleMenuKey(event, els.pop, close)}
         class="w-[272px] overscroll-contain rounded-xl border border-border bg-background p-1.5 text-foreground shadow-lg"
       >
         <For each={ROLES}>
