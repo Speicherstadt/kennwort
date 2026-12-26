@@ -27,6 +27,8 @@ nicht auf `docs/*.md`.
 
 ## Skills
 
+Weitere aus der Werkbank: `sicherheitsmeldungen` (private Meldungen über GitHub finden und beheben).
+
 Weitere aus der Werkbank: `funde-sichten` (ob aus einem Nebenfund ein Issue wird).
 
 Weitere aus der Werkbank: `sicherheit-pruefen` (Lücken mit Angriffstest belegen, parallel zu `tdd-review` oder als Audit).
