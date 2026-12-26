@@ -16,7 +16,7 @@ End-to-end encrypted, with post-quantum protection, open source and with no cost
 <a href="/demo/" class="md-button md-button--primary">Try the demo</a>
 [Install](installation.md){ .md-button }
 
-!!! warning "For trying out, not yet externally audited"
+!!! warning "Beta: for trying out, not yet externally audited"
     Kennwort still lacks an external audit. The Android app is an alpha without a release and has not
     been tried on any device yet; the code for iOS is ready, but there is no iOS app yet. Please do not
     manage real passwords with it yet. In the demo you only enter test data anyway.

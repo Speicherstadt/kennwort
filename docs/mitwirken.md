@@ -96,7 +96,11 @@ Before a pull request goes into [review](#review), no matter whose it is, someon
 
 Every pull request with code gets an independent **TDD review** (skill `tdd-review`) before the merge, every one with Markdown a **docs check** (skill `doku-pruefen`); if it has both, both run side by side.
 
-**Project: the agent loop.** Pull requests that the loop builds from the [build list](https://github.com/Speicherstadt/kennwort/blob/main/BAULISTE.md) follow “So arbeitet der Loop” (how the loop works) there: an independent `tdd-review` only for security-relevant changes (the list is there, the paths under `heikel` in `.github/werkbank.json`), merged only without open findings; the loop merges everything else itself when CI is green, without waiting for a human.
+**Project: the agent loop.** When the maintainer has an agent work through issues on its own, these rules hold:
+
+- **One issue, one branch, one pull request**, criteria and tests before the code. The agent may sharpen a criterion, never drop one. If something fails three times, it says why in the issue and goes on with the next.
+- **Independent `tdd-review` for security-relevant changes**, merged only without open findings. Security-relevant are `packages/crypto`; sync, membership log, shares and signatures in `packages/core`; sign-in, sessions, access checks and the malicious test server in `apps/server`; unlocking, keys, passphrases, recovery and device pairing in every client, also links with a secret in the fragment; autofill, the content scripts and the storage of the extension; the signed update of the service worker; the CSP and the list of allowed packages (paths: `heikel` in `.github/werkbank.json`).
+- **Merging:** With green CI the loop merges its own pull requests by squash, without waiting for a human. For `packages/crypto` a stricter gate takes the place of a release by a human: test vectors and property tests in CI, mutation tests at 100% every night. A red nightly run is fixed first.
 
 1. **Independent:** Whoever wrote the code does not review it. An agent that helped write it starts a new one without this history.
 2. **Only with a red test:** Only a test that fails on the current state of the pull request is a finding. Style and names are not.

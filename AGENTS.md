@@ -14,7 +14,8 @@ Abschnitte lesen, die die Änderung berühren.
 
 | Was | Wo |
 | --- | --- |
-| Was als Nächstes gebaut wird, Kriterien, wie der Agenten-Loop arbeitet | `BAULISTE.md` |
+| Was als Nächstes gebaut wird | [Issues](https://github.com/Speicherstadt/kennwort/issues); was für 1.0 fehlt: `docs/plan.md`, Scope of 1.0 |
+| Wie der Agenten-Loop arbeitet | `docs/mitwirken.md`, Review |
 | Warum: Ziele, Entscheidungen, Stack, Kryptografie, Bedrohungsmodell, Tests | `docs/plan.md` |
 | Aussehen und Bedienung der Oberfläche | `DESIGN.md` |
 | Protokolle und Formate (vor allem in `packages/crypto`, `packages/core` oder am Sync) | `docs/sicherheitsdesign.md` |
@@ -43,15 +44,15 @@ Paket `solid-js`, ein Test hält sie gleich; nicht von Hand ändern).
 
 ## Der Agenten-Loop
 
-Die Bauliste wird abgearbeitet, wie `BAULISTE.md` unter „So arbeitet der Loop“ beschreibt: ein Punkt je Pull
-Request, Tests zuerst, bei grüner CI selbst mergen (Squash) und den Punkt im selben Pull Request abhaken. Was als
-sicherheitsrelevant gilt und deshalb vorher ein unabhängiges `tdd-review` ohne offene Befunde braucht, steht dort.
+Arbeitet ein Agent im Auftrag des Maintainers selbstständig Issues ab, gilt `docs/mitwirken.md`, Review, „the agent
+loop“: ein Issue je Pull Request, Tests zuerst, bei grüner CI selbst mergen (Squash). Was als sicherheitsrelevant gilt
+und deshalb vorher ein unabhängiges `tdd-review` ohne offene Befunde braucht, steht dort.
 
 ## Nie
 
 - Auf `main` pushen (Ausnahme: Reparatur eines roten `main` durch oder auf Anweisung des Maintainers), Commits von
   Beitragenden umschreiben, mergen (nur Maintainer oder Collaborator mit dessen Zustimmung; Ausnahme: der
-  Agenten-Loop mergt seine Pull Requests nach `BAULISTE.md` selbst), Sicherheitsrelevantes ohne unabhängiges Review
+  Agenten-Loop mergt seine Pull Requests nach `docs/mitwirken.md` selbst), Sicherheitsrelevantes ohne unabhängiges Review
   mergen, eigenen Code reviewen.
 - Eine eigene kryptografische Primitive schreiben oder in `packages/crypto` etwas anderes als `@noble/*` nutzen; ein
   Format für Geheimtexte oder Schlüssel ohne neue Formatversion und neue Testvektoren ändern.
@@ -79,7 +80,7 @@ mit `Umgesetzt #…` oder `Refs #…`, nie `Closes`/`Fixes`; Prüfungen grün vo
 übersprungene nennen, danach die CI prüfen; vor jedem Push prüfen, ob der Pull Request des Branches noch offen ist
 (gemergt: neu von `origin/main`, neuer Pull Request); die Beschreibung des Pull Requests wird die Squash-Nachricht und
 wird bei jedem Push nachgezogen, der etwas daran ändert; vor dem Merge ein unabhängiges Review durch einen eigenen
-Agenten (`tdd-review` für Code, `doku-pruefen` für Markdown), im Agenten-Loop nach `BAULISTE.md`.
+Agenten (`tdd-review` für Code, `doku-pruefen` für Markdown), im Agenten-Loop nach `docs/mitwirken.md`.
 
 ## Arbeitsweise
 

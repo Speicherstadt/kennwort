@@ -10,8 +10,8 @@ description: >-
 A self-hosted password manager for teams in small businesses: web app and browser extension,
 end-to-end encrypted, post-quantum hybrid, built so that even a hacked server cannot read the entries it stores. It fits into
 the Speicherstadt suite but knows no other app: sign-in through OpenID Connect, without a
-Pro version. What is built in detail, and in which order, is in the
-[build list](https://github.com/Speicherstadt/kennwort/blob/main/BAULISTE.md).
+Pro version. What is still missing for 1.0 is under [Scope of 1.0](#funktionsumfang-10), what gets built next in
+the [issues](https://github.com/Speicherstadt/kennwort/issues).
 
 The plan calls the keys by their protocol names (recovery kit, Secret Key, Recovery Key, Account Key,
 company recovery); what they are called in the interface is under
@@ -155,7 +155,7 @@ later).
 | What the identity provider may do | It confirms a person; an existing account gets **no session** from it (it goes on signing in with the passphrase), a new person only an account without a certificate and without a vault, which an owner or admin certifies after comparing codes | End-to-end encryption must not depend on the identity provider (ETH study: SSO as a key service, E-03). Without a session, a hijacked identity provider also cannot fetch ciphertexts or remove members with an admin session |
 | Groups from the identity provider | *(Superseded on 27 November 2026 by “No groups”, K-608)* A group follows the group of the same name in the claim; joining only creates access requests, leaving only takes back the requests and reports to the managers who is still in the vault; groups given by an admin stay | Only a manager with a wrapped key and a signed log entry gives access (P-05); only a client can do the key change after a departure (P-11) |
 | Joining through the identity provider | Turned on per company by an owner or admin, link to join with the company ID; the root key on first contact, secured by two codes (bundle and company) that both sides compare | A link without a secret cannot carry a MAC as with the invitation (P-08); the code comparison replaces it. A server can carry many companies, so the link names the company |
-| SCIM | Postponed (build list) | Without keys the server cannot really remove an account; SCIM would bring tokens per company, a second interface for creating accounts and only a mark “remove” that an admin carries out themselves anyway |
+| SCIM | Postponed ([Scope of 1.0](#funktionsumfang-10)) | Without keys the server cannot really remove an account; SCIM would bring tokens per company, a second interface for creating accounts and only a mark “remove” that an admin carries out themselves anyway |
 | Deep links | The app's addresses and the scheme `web+kennwort:` (`protocol_handlers`, on to `/open`), later `kennwort:` in the mobile app; only IDs, never a secret | open standards without coupling to an app; a link opens nothing without unlocking and only what the account may read (P-26) |
 | Monthly report before the notifications | Owners and admins see it once a month in “Security”, below the list of what to change, computed by the device, with numbers per vault and without titles; the month read is in the account state. Push and mail come with K-602 | K-602 is not built yet; a report computed by the device needs no server that knows entries. Titles can be confidential themselves (“Termination Müller”), the list above it has them for whoever acts |
 | Several companies in one account | Per company an account of its own on the server with its own AK, its own keys, its own certificate and its own logs; the account state of the account the person unlocks with the passphrase (home account) holds, per further company, account ID, Secret Key and a passphrase of 32 random bytes that the device never shows (`linked`, P-27). Joining by invitation link or creating with the setup code only from the home account, the login is written before the account; switching signs in to the other account, the home account stays in memory, locking overwrites both; removing leaves a tombstone that wins on merging | One account in several companies on the server would have broken up every access check, the key block with its one root fingerprint, the certificates and the account state per company; separate accounts leave the proven separation of the tenants (K-202) unchanged and need no new check in the server. The made-up passphrase is as strong as AK, lies only sealed under the home account's AK and uses the existing path for signing in and unlocking |
@@ -301,19 +301,18 @@ server can secretly give access.
 
 ## Build plan in the agent loop { #bauplan-im-agenten-loop }
 
-Kennwort is built as a finished product, without an MVP: an agent works through the
-[build list](https://github.com/Speicherstadt/kennwort/blob/main/BAULISTE.md) item by item, until
-every box is ticked and every check is green. It never waits for a human; what only humans
-can do comes after the loop (below).
+Kennwort was built as a finished product, without an MVP: an agent worked through a build list item by
+item, until every check was green. That list is done; numbers such as K-407 in the code and the docs are its
+items, readable in its [last version](https://github.com/Speicherstadt/kennwort/blob/v0.2.0-rc.1/BAULISTE.md).
+New work comes from the [issues](https://github.com/Speicherstadt/kennwort/issues), what only humans can do is under [Scope of 1.0](#funktionsumfang-10).
 
 Rules for the loop:
 
-1. **Specification first**: `docs/sicherheitsdesign.md` and the acceptance criteria per item of the
-   build list. No code without a criterion.
-2. **One pass, one item**: take the next open item, tests first (Vitest; Playwright
+1. **Specification first**: `docs/sicherheitsdesign.md` and the acceptance criteria per
+   issue. No code without a criterion.
+2. **One pass, one item**: take the next open issue, tests first (Vitest; Playwright
    desktop and `@phone`), implement, bring docs and texts de/en along, `bun run check` green, own
-   branch, pull request, for security-relevant code an independent review, CI green, merge, tick
-   the item off.
+   branch, pull request, for security-relevant code an independent review, CI green, merge.
 3. **Automatic security gates in CI**: test vectors and property tests for the cryptography,
    manipulated test server with the attacks of the ETH study, list of allowed runtime packages,
    bundle size, CSP, accessibility with axe.
@@ -473,9 +472,27 @@ in the audit log.
 
 ## Scope of 1.0 { #funktionsumfang-10 }
 
-The complete list with build phases and acceptance criteria is in the
-[build list](https://github.com/Speicherstadt/kennwort/blob/main/BAULISTE.md). Version 1.0 is finished
-when everything there is ticked off and the human steps are done.
+The planned functions are built. Version 1.0 comes when these steps, which only humans can do, are done:
+
+- **Real signing key**, a condition for 1.0: make and keep the keys for the release manifest, the extension and the
+  apps; `release.yml` gets the seed for the manifest as `KENNWORT_RELEASE_KEY`. Until then every release signs the
+  web app with the test key, whose seed is public in the repository (`apps/web/scripts/release-build.ts`), and says so.
+  The build provenance of the image does not replace it: it proves where the image was built, not which key the
+  service worker trusts.
+- **External audit**
+- **Pilot** in a real business
+- **Stores**: submit the extension and the apps, answer the reviews
+- **iOS app**, on a Mac: add the AutoFill extension in Xcode, build and sign it
+  ([Phone and app](handy.md)); it is written but has never been built
+
+Postponed on purpose:
+
+- **Microsoft Authenticator import** (K-503): the app has no export, only a backup in Microsoft's cloud that it alone can
+  restore. To be taken up once Microsoft documents an export.
+- **Notifications by mail** (K-602): the server knows no mail addresses. They would be new personal data, with
+  confirmation and an SMTP client, more attack surface than benefit as long as bell and push are enough.
+- **SCIM** (K-604): with end-to-end encryption the server can neither really create an account nor remove one. To be
+  taken up when a business needs it.
 
 ## Open questions { #offene-fragen }
 
