@@ -48,7 +48,7 @@ const NotificationRow = (props: RowProps) => {
         <a
           href={shown().href}
           class={cn(
-            "text-[13px] underline decoration-border underline-offset-2 hover:decoration-foreground",
+            "text-[13px] underline-offset-2 hover:underline",
             !props.note.read && "font-medium",
           )}
           onClick={(event) => {
@@ -67,24 +67,26 @@ const NotificationRow = (props: RowProps) => {
         </Show>
       </div>
       <Show when={!props.note.held}>
-        <Show when={!props.note.read}>
-          <Button
-            size="sm"
-            class="h-11 md:h-7"
+        <div class="flex shrink-0 items-center gap-1 max-md:basis-full max-md:justify-end">
+          <Show when={!props.note.read}>
+            <Button
+              size="sm"
+              class="h-11 md:h-7"
+              disabled={props.busy}
+              onClick={() => props.onRead()}
+            >
+              {m.notifications_mark_read()}
+            </Button>
+          </Show>
+          <IconButton
+            label={m.notifications_delete()}
+            class="size-11 md:size-8"
             disabled={props.busy}
-            onClick={() => props.onRead()}
+            onClick={() => props.onDelete()}
           >
-            {m.notifications_mark_read()}
-          </Button>
-        </Show>
-        <IconButton
-          label={m.notifications_delete()}
-          class="size-11 md:size-8"
-          disabled={props.busy}
-          onClick={() => props.onDelete()}
-        >
-          <Icon icon={Trash2} size={16} />
-        </IconButton>
+            <Icon icon={Trash2} size={16} />
+          </IconButton>
+        </div>
       </Show>
     </li>
   );

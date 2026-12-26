@@ -473,7 +473,7 @@
   "popup_loading": "Einträge werden geladen …",
   "popup_load_failed": "Die Einträge ließen sich nicht laden. Sperre und entsperre noch einmal.",
   "popup_untrusted": "Der Server hat einen anderen Firmen-Schlüssel geliefert als bekannt. Kennwort zeigt deshalb nichts an.",
-  "popup_lock_after": "Sperrt nach {minutes} Min. ohne Nutzung",
+  "popup_lock_after": "Sperrt nach {minutes} Min.",
   "popup_open_web_app": "Web-App öffnen",
   "error_invalid_server": "Das ist keine gültige Adresse eines Servers.",
   "error_insecure_server": "Der Server muss über HTTPS erreichbar sein.",
