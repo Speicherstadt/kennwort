@@ -11,7 +11,7 @@ After=network-online.target
 ContainerName=kennwort
 # A fixed release, never `latest`: an update happens when this version is raised, after a backup
 # (docs/updates.md)
-Image=ghcr.io/speicherstadt/kennwort:0.1.3
+Image=ghcr.io/speicherstadt/kennwort:0.2.2
 EnvironmentFile=/etc/kennwort/kennwort.env
 Network=kennwort.network
 Volume=kennwort-data.volume:/data
