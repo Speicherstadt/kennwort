@@ -1,8 +1,8 @@
 /**
  * An entry on the wire and how a client seals and accepts it (docs/sicherheitsdesign.md, P-09):
  * entry key under the vault key, content under the entry key, both bound to vault, entry and
- * version, signed by the author; the client accepts a record only from an author who may edit, and
- * never an older version than it has seen (E-13).
+ * version, signed by the author; the client accepts a record only from an author who may edit
+ * now and could edit when signing it, and never an older version than it has seen (E-13).
  */
 import {
   digest,
@@ -17,6 +17,7 @@ import {
 } from "@kennwort/crypto";
 import { z } from "zod";
 import type { Certificate } from "../membership/certificate.ts";
+import { couldEditAt } from "../membership/edit-rights.ts";
 import {
   certificateFor,
   certificateOf,
@@ -172,6 +173,7 @@ export type AcceptError =
   | "uncertified-author"
   | "bad-signature"
   | "not-editor"
+  | "newer-log"
   | "unreadable";
 
 /** Whether the record's signature is the author's, by the key of the given certificate */
@@ -240,6 +242,12 @@ export const recordOpener = (log: LogState, trust: Trust) => {
       return err("bad-signature");
     const role = log.members.get(idKey(record.author))?.role;
     if (role !== "edit" && role !== "manage") return err("not-editor");
+    // Nor what its author signed while only reading, kept back until they may edit
+    const couldEdit = couldEditAt(log.rights, record.author, record.lastSeen);
+    // Not "not-editor", which a re-save goes above: this may be an honest version under a log entry
+    // this device has not loaded yet, and an older version must not replace it
+    if (couldEdit === undefined) return err("newer-log");
+    if (!couldEdit) return err("not-editor");
     if (isTombstone(record))
       return ok({ content: NO_CONTENT, entryKey: record.entryKey, gone: true as const });
     const at = { vaultId: record.vaultId, entryId: record.entryId, epoch: record.epoch };

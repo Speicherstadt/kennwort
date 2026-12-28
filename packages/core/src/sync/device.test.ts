@@ -225,7 +225,7 @@ describe("the epoch of an entry (P-11)", () => {
       e1,
       2,
       withField(bank, "user", "anna"),
-      new Uint8Array(),
+      contextFor(anna).lastSeen,
     );
     const keyless = {
       known: new Map([["e1".repeat(16), { entryId: e1, version: 1, content: bank }]]),

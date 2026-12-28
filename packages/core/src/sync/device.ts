@@ -83,6 +83,8 @@ export type SyncContext = {
  * rotation or rolled the log back (E-07, E-26), or ("older-epoch") a newer version in an older
  * epoch than the one the device holds the entry in: written by someone the server kept from the
  * rotation, readable for whoever left and without the rotation's marks (P-11, E-08), or
+ * ("newer-log") a record whose author named a log state the checked log does not have: the device
+ * loads the log anew and writes nothing above it until then (P-09), or
  * ("deleted") an entry above a tombstone the device holds: what is gone stays gone (P-09)
  */
 export type Refused = {

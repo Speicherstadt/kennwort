@@ -6,6 +6,7 @@
 import { constantTimeEqual, verify } from "@kennwort/crypto";
 import { err, ok, type Result } from "../result.ts";
 import { type Certificate, certificateFingerprint, isCertifiedIn } from "./certificate.ts";
+import { type EditRights, editRightsOf } from "./edit-rights.ts";
 import {
   entryBytes,
   entryHash,
@@ -47,6 +48,8 @@ export type LogState = {
   superseded: string[];
   /** The name the newest rename bound (vault-life.ts); none in a log from before names were signed */
   name?: NameBinding;
+  /** Who could edit in which state of the log: what a record is checked against (P-09) */
+  rights: EditRights;
   /** A manager deleted the vault: the log ends here, and no client opens it any more */
   deleted: boolean;
 };
@@ -186,8 +189,8 @@ const isManager = (state: Chain, accountId: Uint8Array, now: number) => {
   return member?.role === "manage" && (member.validUntil === 0 || member.validUntil > now);
 };
 
-/** The log's state while its entries are checked; which bundles are superseded comes at the end */
-type Chain = Omit<LogState, "superseded">;
+/** The log's state while its entries are checked; superseded bundles and the rights come at the end */
+type Chain = Omit<LogState, "superseded" | "rights">;
 
 const genesisState = (): Chain => ({
   seq: -1,
@@ -376,7 +379,8 @@ export const verifyLog = (
   const superseded = [...state.members]
     .filter(([key, member]) => isSuperseded(trust, fromIdKey(key), member.fingerprint))
     .map(([key]) => key);
-  return ok({ ...state, superseded, rotationDue: state.rotationDue || superseded.length > 0 });
+  const rotationDue = state.rotationDue || superseded.length > 0;
+  return ok({ ...state, superseded, rotationDue, rights: editRightsOf(entries) });
 };
 
 export const fromIdKey = (key: string) =>

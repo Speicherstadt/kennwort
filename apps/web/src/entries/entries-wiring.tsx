@@ -141,6 +141,8 @@ const importAndLive = (store: ReturnType<typeof createEntryStore>) => ({
   settled: store.settled,
   vaultChanged: gatherChanges(store.pullVault),
   pullVault: store.pullVault,
+  /** What the last pulls refused (P-09): a newer log state makes the app load the log anew */
+  refused: store.refused,
 });
 
 export const createEntries = (serverFor: ServerFor, session: Session, copy?: EntryCopy) => {

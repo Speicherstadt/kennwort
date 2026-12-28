@@ -99,6 +99,7 @@ export {
   type VaultKeyring,
   VersionsWire,
 } from "./record.ts";
+export { allRefused } from "./refusals.ts";
 export { refusedByReaders, resaveBy, restoreRefused, writtenByReaders } from "./resave.ts";
 export {
   genuineShares,

@@ -20,6 +20,7 @@ import { createMemo, createSignal, untrack } from "solid-js";
 import type { PairDeps } from "./account/pair-page.tsx";
 import { renewEmergency } from "./emergency/emergency.ts";
 import { createEntries } from "./entries/entries-wiring.tsx";
+import { reloadForNewerLog } from "./entries/newer-log.ts";
 import { markToChange } from "./entries/to-change.ts";
 import { createToday } from "./entries/today.ts";
 import { exportDeps } from "./export/export-wiring.ts";
@@ -87,6 +88,7 @@ export const createStores = (props: {
     // Emergency grants behind a key rotation are made anew with the current keys (P-14)
     void renewEmergency(props.api, props.session, loaded);
   });
+  reloadForNewerLog(entries.refused, () => store.reload());
   // The export (K-504) reads the vaults and their entries' content as loaded
   const exporting = exportDeps(props.api, props.session, store, entries);
   const links = createLinks(props.api, props.session);
