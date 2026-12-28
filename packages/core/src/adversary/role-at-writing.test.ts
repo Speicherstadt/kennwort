@@ -175,6 +175,40 @@ describe("an honest version that names a log state this device has not loaded ye
     expect(await read(server)).toEqual(withField(bank, "password", "Max-neu"));
   });
 
+  it("is not written over either while the log here still names its author a reader, or no member", async () => {
+    const added = [...logEntries, entry(3, logEntries.at(-1), sandra, "edit")];
+    for (const [author, log] of [
+      [max, withRole(logEntries, max, "edit")],
+      [sandra, added],
+    ] as const) {
+      const server = memoryServer();
+      server.push(sealedBy(anna, headOf(logEntries)));
+      const { device } = await pull(emptyDevice(), server, under(logEntries));
+      server.push(
+        sealRecord(
+          { id: author.id, edSecretKey: author.ed.secretKey },
+          contextFor(author).ring,
+          entryId,
+          2,
+          withField(bank, "password", "Max-neu"),
+          headOf(log),
+        ),
+      );
+      const synced = await sync(
+        edit(device, entryId, { ...slipped, favorite: true }),
+        server,
+        under(logEntries),
+      );
+      expect(synced.refused.map((r) => r.error)).toContain("newer-log");
+      expect(synced.device.queue).toHaveLength(1);
+      expect(server.pull()[0]?.version).toBe(2);
+      const fresh = await pull(emptyDevice(), server, under(log));
+      expect(fresh.device.known.get(idKey(entryId))?.content).toEqual(
+        withField(bank, "password", "Max-neu"),
+      );
+    }
+  });
+
   it("is not replaced by an older one when a manager's client catches up", async () => {
     const server = memoryServer();
     server.push(first);

@@ -218,6 +218,9 @@ const pushRecord = (
   const { attachments, ...record } = parsed.data.value;
   const named = attachments?.map(encodeBytes);
   if (encodeBytes(record.author) !== session.accountId) return json({ error: "forbidden" }, 403);
+  // Only a state of the vault's log, as the server: clients write nothing above an invented one
+  if (!vault.log.some((e) => idKey(entryHash(e)) === idKey(record.lastSeen)))
+    return json({ error: "invalid" }, 400);
   const gone = isTombstone(record);
   if (gone && named?.length) return json({ error: "invalid" }, 400);
   // A tombstone makes the stand-in delete, as the server, and so may the files a version names:

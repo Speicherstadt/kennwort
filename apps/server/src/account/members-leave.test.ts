@@ -4,6 +4,7 @@ import { describe, expect, it } from "bun:test";
 import {
   addMember,
   encodeBytes,
+  entryHash,
   MembersWire,
   recordToWire,
   sealRecord,
@@ -165,7 +166,7 @@ describe("leaving the company (K-307, P-11)", () => {
       new Uint8Array(16).fill(0xe1),
       1,
       { type: "note", title: "Heizungsraum", fields: [], tags: [], favorite: false, history: [] },
-      new Uint8Array(),
+      entryHash(vault.genesis),
     );
     const put = await w.o.setup.request(`/api/vaults/${vaultId}/records`, {
       method: "PUT",

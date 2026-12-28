@@ -74,7 +74,7 @@ describe("sync regressions found in the review of K-109", () => {
       id(0xe2),
       1,
       bank,
-      new Uint8Array(),
+      contextFor(max).lastSeen,
     );
     let device = (await sync(edit(emptyDevice(), entryId, bank), real, ctx)).device;
     real.push(sealRecord(ctx.author, ctx.ring, entryId, 2, { ...bank, title: "x" }, ctx.lastSeen));
@@ -114,7 +114,7 @@ describe("sync regressions found in the review of K-109", () => {
       id(0xe2),
       1,
       bank,
-      new Uint8Array(),
+      contextFor(max).lastSeen,
     );
     let device = (await sync(edit(emptyDevice(), entryId, bank), real, ctx)).device;
     real.push(sealRecord(ctx.author, ctx.ring, entryId, 2, { ...bank, title: "x" }, ctx.lastSeen));

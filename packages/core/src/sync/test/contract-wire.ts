@@ -30,7 +30,9 @@ const outcome = (r: Promise<Response>) =>
   r.then(async (res) => [res.status, await res.json()]).catch((e: Error) => ["rejects", e.name]);
 const answer = async (r: Response) => [r.status, await r.json()];
 const own = () =>
-  recordToWire(sealRecord(contextFor(jonas).author, ring, id(0xe1), 1, bank, new Uint8Array()));
+  recordToWire(
+    sealRecord(contextFor(jonas).author, ring, id(0xe1), 1, bank, contextFor(jonas).lastSeen),
+  );
 
 export const wireContract = (target: () => Promise<Target>) =>
   describe("the way fetch sends requests", () => {

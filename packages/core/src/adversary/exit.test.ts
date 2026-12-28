@@ -170,7 +170,7 @@ describe("E-26 the server serves the old key to the member who left", () => {
       id(0xe1),
       3,
       withField(bank, "password", "Max-war-hier"),
-      new Uint8Array(),
+      contextFor(max).lastSeen,
     );
     const lying = lyingServer(server, { pull: (records) => records.map(() => late) });
     const pulled = await pull(emptyDevice(), lying, ctx(anna));

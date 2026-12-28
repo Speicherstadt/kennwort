@@ -13,7 +13,7 @@ const record = sealRecord(
   id(0xe1),
   1,
   bank,
-  new Uint8Array(),
+  contextFor(jonas).lastSeen,
 );
 
 /** Opens a stream and resolves with a function that waits for text in it */

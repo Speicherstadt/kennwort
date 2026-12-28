@@ -225,7 +225,7 @@ describe("a member who could edit in the old epoch and left", () => {
         e1,
         version,
         withField(bank, "password", "Max-war-hier"),
-        new Uint8Array(),
+        contextFor(max).lastSeen,
       );
       const lying = lyingServer(server, { pull: () => [late] });
       // A remaining device that holds version 3 and a new device that holds nothing

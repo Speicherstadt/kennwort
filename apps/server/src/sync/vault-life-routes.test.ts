@@ -7,6 +7,7 @@ import {
   addMember,
   deleteVault,
   encodeBytes,
+  entryHash,
   type LogState,
   nameCommitment,
   recordToWire,
@@ -324,7 +325,7 @@ describe("deleting a vault (issue #177)", () => {
       new Uint8Array(16).fill(0xe2),
       1,
       { type: "note", title: "Heizungsraum", fields: [], tags: [], favorite: false, history: [] },
-      new Uint8Array(),
+      entryHash(b.vault.genesis),
     );
     const text = new TextEncoder().encode(JSON.stringify(recordToWire(record)));
     let finish = () => {};

@@ -6,6 +6,7 @@ import {
   changeAccess,
   createVault,
   encodeBytes,
+  entryHash,
   LogEntryWire,
   recordToWire,
   removeMember,
@@ -74,7 +75,7 @@ describe("queries of a request", () => {
         entryId,
         1,
         bank,
-        new Uint8Array(),
+        entryHash(vault.genesis),
       );
       const answer = await w.o.setup.request(`/api/vaults/${vaultId}/records`, {
         method: "PUT",
@@ -164,7 +165,14 @@ describe("the account's live channel", () => {
         method: "PUT",
         token: by,
         body: recordToWire(
-          sealRecord(author, vault.ring, new Uint8Array(16).fill(byte), 1, bank, new Uint8Array()),
+          sealRecord(
+            author,
+            vault.ring,
+            new Uint8Array(16).fill(byte),
+            1,
+            bank,
+            entryHash(vault.genesis),
+          ),
         ),
       });
     const { accountId: id, edSecretKey } = w.jonas.signer;
