@@ -197,6 +197,17 @@ describe("storage per company (#181)", () => {
     expect((await put(setup, "t-jonas", recordBy(jonas, 0xe3, 1)))[0]).toBe(200);
   });
 
+  it("attack: tombstones of entries that never were count as storage", async () => {
+    const setup = syncSetup({ limits: { companyBytes: 50 } });
+    await setup.openBuero();
+    const { author, ring, lastSeen } = contextFor(jonas);
+    const tombstone = recordToWire(sealTombstone(author, ring, id(0xe9), 1, lastSeen));
+    expect(await put(setup, "t-jonas", tombstone)).toEqual([
+      403,
+      { error: "limit", limit: "storage" },
+    ]);
+  });
+
   it("usageMeter.add does not double-count or go negative when the cache expires between read and add", () => {
     let time = 0;
     let stored = 1000;

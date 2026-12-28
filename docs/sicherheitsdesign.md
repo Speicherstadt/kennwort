@@ -2016,9 +2016,14 @@ signature = F-03(author, "entry", vault ID, entry ID, version, epoch, SHA-512/25
   (`apps/web/src/entries/newer-log.ts`), extension and CLI load it with every start. An invented
   state would thus block the entry for everyone; so the server stores a version only if its log has
   the named state (`isLogState` in `apps/server/src/sync/vault-chain.ts`). A malicious server can
-  still show such a version, but it can withhold the entry anyway.
+  still show such a version, but it can withhold the entry anyway. Residual risk: a version with an
+  invented state that a server stored before it checked this blocks its entry also after its author
+  is demoted; no released client writes one.
   Residual risk: whoever could edit before, then lost that right (demoted or removed) and may edit
   again can name a state from the earlier time; that cannot be told from a version really written then.
+  The other way round: whoever may edit again, but writes from a device that last loaded the log
+  before they lost the right, names a state in which they could edit. A device that knows only the
+  loss takes that version for a refused one and may write the one before it above.
   The key for this comes only from a certificate that the company root key signed for exactly
   this author and whose fingerprint the log names for them (E-05).
 - **Demoting to “read”**: so that the entries of a member who may no longer edit

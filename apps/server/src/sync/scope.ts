@@ -142,8 +142,8 @@ const recordAppender = (
       const dropped = gone
         ? (tx.select({ bytes: recordBytesSql }).from(entryRecords).where(earlier).get()?.bytes ?? 0)
         : 0;
-      // A tombstone only skips the storage limit while it frees space (or stays neutral); a
-      // bloated lastSeen field cannot bypass the limit
+      // A tombstone only skips the storage limit while it frees space (or stays neutral), so
+      // tombstones of entries that never were count in full
       const net = deleting ? bytes - dropped : bytes;
       if (net > 0 && net > (rewrite ? room.rewriteBytes : room.bytes))
         return { stored: false, limit: "storage" };

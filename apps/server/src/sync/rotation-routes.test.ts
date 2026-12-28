@@ -80,6 +80,14 @@ const putRecord = (w: Weber, vault: NewVault, epoch: number, version: number) =>
   });
 
 describe("key rotation on the server (K-307, P-11)", () => {
+  it("attack: a record names no log state of another vault", async () => {
+    const w = await weber();
+    const [{ vault }, other] = [await createBuero(w), await createBuero(w)];
+    const elsewhere = { ...vault, genesis: other.vault.genesis };
+    expect((await putRecord(w, elsewhere, 0, 1)).status).toBe(400);
+    expect((await putRecord(w, vault, 0, 1)).status).toBe(200);
+  });
+
   it("keeps a rotation's keys for every member; Anna opens hers against the signed log", async () => {
     const w = await weber();
     const { vault, vaultId, entries, state } = await withAnna(w);
