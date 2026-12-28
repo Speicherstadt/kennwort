@@ -53,7 +53,8 @@ the build of the web app, with the same interface and the same
 | Sign-in via OIDC | not yet | not yet |
 | Release | none yet, only debug APKs for testing | never built yet |
 
-Until the first release, the web app is the way to go on the phone.
+Until the first release, the web app is the way to go on the phone. To build the app yourself, see
+[Build the phone app](handy-development.md).
 
 ### Connecting to the server { #mit-dem-server-verbinden }
 

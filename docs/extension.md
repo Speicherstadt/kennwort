@@ -13,8 +13,8 @@ The extension also [saves new logins, warns about phishing and holds passkeys](e
 
 ## Set it up { #einrichten }
 
-The extension is not in the browser stores yet. Whoever runs your server
-[loads it unpacked](extension-development.md#entpackt-laden).
+The extension is not in the browser stores yet: for now it has to be built and
+[loaded unpacked](extension-development.md#entpackt-laden) into your browser. Ask whoever set up Kennwort for help.
 
 1. Open the popup of the extension.
 2. Enter **Server**, **Account ID** and **Secret Key** from your recovery kit, and your **Passphrase**.
