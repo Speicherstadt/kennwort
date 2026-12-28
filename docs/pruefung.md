@@ -1,8 +1,8 @@
 ---
-title: Overview for auditors
+title: "Security overview for auditors"
 description: >-
-  Kennwort in 15 minutes for an external security audit: what is where, who is trusted, keys, the main
-  claims with code and attack tests, known limits, a suggested scope by risk, and how to build and test.
+  Kennwort in 15 minutes for an external audit: trust model, keys, main claims with code and attack
+  tests, limits and suggested scope.
 ---
 
 # Overview for auditors { #pruefung }
@@ -30,8 +30,11 @@ signing and checking happens in the clients.
   members for anything new. The [attacker table](sicherheitsdesign.md#wer-angreift) says what each can and cannot do.
 - **Trusted:** the unlocked device with its browser and operating system, and the code that runs there.
 - **Trusted within the company:** owners and admins hold the company root key, which certifies members' keys;
-  managers of a vault decide who is in it. If company recovery is switched on (it is off at first), owners
-  can open every account that has deposited its key ([P-13](sicherheitsdesign.md#p-13-firmen-recovery)).
+    managers of a vault decide who is in it.
+
+    If company recovery is switched on (it is off at first), owners can open every account that has deposited its
+    key ([P-13](sicherheitsdesign.md#p-13-firmen-recovery)).
+
 - **Trusted once:** the root key at first contact, where no invitation link carries its fingerprint.
 
 ## Keys and algorithms { #schluessel }

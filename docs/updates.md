@@ -1,16 +1,15 @@
 ---
-title: Updates
+title: "Update Kennwort and verify a release"
 description: >-
-  Update Kennwort and go back to the old version: fixed versions of the image on ghcr.io,
-  the copy before every migration, the update notice for owners and admins and how a release
-  is made.
+  Update the Kennwort server safely, go back to the old version, turn off the update notice and verify
+  image, SBOM and release files.
 ---
 
 # Updates { #updates }
 
 ## Updating { #aktualisieren }
 
-The examples name a fixed version of the image, never `latest`: an update happens when you raise the
+Here you update Kennwort, go back if something is wrong and verify a release. The examples name a fixed version of the image, never `latest`: an update happens when you raise the
 version, not by itself.
 
 1. Read the notes of the [release](https://github.com/Speicherstadt/kennwort/releases).
@@ -28,32 +27,40 @@ version, not by itself.
 
 4. Check that the server is running: `docker compose ps` or `podman ps` shows `healthy`.
 
-The server migrates the database when it starts. If the new version brings migrations, it first
-(from 0.2.0 on) writes a copy of the old state next to the database by itself,
-`/data/kennwort.db.before-migration-<time>`, checked like a backup and readable only by its
-owner; the last three are kept. The log gives the name in the line
-`database copied before migrating`. If the copy cannot be written, for example because there is no
-space, the server does not migrate and exits with a message; the database stays as it was. The
-volume therefore needs free space the size of the database, attached files included, in the long run for up to three copies; with
-many files the first start after an update takes longer. The
-copy is in the same volume and therefore does not replace the backup from step 2.
+### The copy before a migration { #kopie-vor-der-migration }
+
+The server migrates the database when it starts. If the new version brings migrations, it first (from 0.2.0 on)
+writes a copy of the old state next to the database by itself, `/data/kennwort.db.before-migration-<time>`, checked
+like a backup and readable only by its owner; the last three are kept. The log gives the name in the line `database
+copied before migrating`.
+
+If the copy cannot be written, for example because there is no space, the server does not migrate and exits with a
+message; the database stays as it was.
+
+The volume therefore needs free space the size of the database, attached files included, in the long run for up to
+three copies; with many files the first start after an update takes longer. The copy is in the same volume and
+therefore does not replace the backup from step 2.
+
+### Web app, extension and apps { #clients-aktualisieren }
 
 The web app then updates itself, but only through the signed release manifest: the
 service worker accepts a new version only with a valid signature, matching hashes and a higher
 sequence number ([Security design](sicherheitsdesign.md#p-16-ausgelieferter-code)). This way a
 server cannot roll back to an older, signed version with a known vulnerability.
 
-Update the extension, the mobile app and the CLI along with the server. If signing in changed between two versions, as
-it did when signatures began to name the server, a newer client says that the server is
-too old, and an older one only that it did not work, until both are up to date. Nothing is lost, and
-neither counts as a failed attempt.
+Update the extension, the mobile app and the CLI along with the server. If signing in changed between two versions,
+as it did when signatures began to name the server, a newer client says that the server is too old, and an older
+one only that it did not work, until both are up to date.
+
+Nothing is lost, and neither counts as a failed attempt.
 
 ## Back to the old version { #zuruck-auf-die-alte-version }
 
-An older version (from 0.2.0 on) does not start on a database that a newer one has migrated: it
-exits with `the database was migrated by a newer Kennwort` and names the version the
-database needs. So the only way back is with the state from before the update. Whatever was saved since the
-update is then gone ([what the devices show then](backup.md#wiederherstellen)).
+An older version (from 0.2.0 on) does not start on a database that a newer one has migrated: it exits with `the
+database was migrated by a newer Kennwort` and names the version the database needs. So the only way back is with
+the state from before the update.
+
+Whatever was saved since the update is then gone ([what the devices show then](restore.md#wiederherstellen)).
 
 1. Stop the server: `docker compose stop kennwort` or `systemctl stop kennwort-caddy kennwort`.
 2. Enter the old version again (`KENNWORT_VERSION` in `.env` or `Image=` in the unit, then
@@ -73,7 +80,7 @@ update is then gone ([what the devices show then](backup.md#wiederherstellen)).
 
     If the update had no migration, there is no copy and nothing to restore: the old
     version then simply starts again. Instead of the copy, the backup from step 2 works too
-    ([Restoring](backup.md#wiederherstellen)).
+    ([Restoring](restore.md#wiederherstellen)).
 
 4. Start: `docker compose up -d` or `systemctl start kennwort-caddy`.
 
@@ -95,24 +102,31 @@ When a newer release is out, owners and admins of every company on the server ge
 notification “A newer version of Kennwort is out” once, in the bell and, where switched on,
 as a push ([Notifications](mitteilungen.md)). Members do not get it.
 
-For this, the server asks ten minutes after it starts and then once a day:
+??? note "What exactly the server asks GitHub"
 
-```text
-GET https://api.github.com/repos/Speicherstadt/kennwort/releases/latest
-Accept: application/vnd.github+json
-User-Agent: Kennwort
-```
+    For this, the server asks ten minutes after it starts and then once a day:
 
-- **Nothing else**: no cookie, no token, no version, no host name, no number of companies
-  or accounts. GitHub sees the server's address and that Kennwort runs there, not the addresses of the
-  people: the browsers never ask themselves, the CSP stays at `connect-src 'self'`.
-- **Fixed host**: The address is in the code, and the server follows no redirect; an answer
-  comes from `api.github.com` or not at all. Only `tag_name` is read, as `vX.Y.Z`, at most
-  256 KiB, and after 10 seconds it gives up. GitHub does not deliver pre-releases and drafts here.
-- **Only a notice**: Nothing is installed. Whoever forges the answer achieves at most an
-  unnecessary notification; an update of the web app must still be signed.
-- **Once per release**: The version last reported is in the database; a restart does not report
-  anything twice.
+    ```text
+    GET https://api.github.com/repos/Speicherstadt/kennwort/releases/latest
+    Accept: application/vnd.github+json
+    User-Agent: Kennwort
+    ```
+
+    - **Nothing else**: no cookie, no token, no version, no host name, no number of companies or accounts.
+
+        GitHub sees the server's address and that Kennwort runs there, not the addresses of the people: the
+        browsers never ask themselves, the CSP stays at `connect-src 'self'`.
+
+    - **Fixed host**: The address is in the code, and the server follows no redirect; an answer comes from
+        `api.github.com` or not at all.
+
+        Only `tag_name` is read, as `vX.Y.Z`, at most 256 KiB, and after 10 seconds it gives up. GitHub does not
+        deliver pre-releases and drafts here.
+
+    - **Only a notice**: Nothing is installed. Whoever forges the answer achieves at most an
+      unnecessary notification; an update of the web app must still be signed.
+    - **Once per release**: The version last reported is in the database; a restart does not report
+      anything twice.
 
 To turn it off, for example if the server should have no connection to the outside:
 
@@ -138,27 +152,30 @@ their version from the same `package.json`:
    built twice and compared, the server for Linux x64 and arm64, the
    [command line](cli.md) for Linux, macOS and Windows, plus `SHA256SUMS`.
 3. The image is built per platform on a runner of its own (arm64 natively) and goes to
-   `ghcr.io/speicherstadt/kennwort`. Before that, the workflow builds the web app in the image and compares
-   `release.json` and `release.sig` byte for byte with the release files. Each platform image
-   gets a software bill of materials (SBOM) when it is built.
+    `ghcr.io/speicherstadt/kennwort`.
+
+    Before that, the workflow builds the web app in the image and compares `release.json` and `release.sig` byte
+    for byte with the release files. Each platform image gets a software bill of materials (SBOM) when it is built.
+
 4. The platform images are joined into one manifest, which also goes to Docker Hub
    (`tristanteu/kennwort`). For its digest, the workflow issues a signed
    build provenance: [Verifying a release](#ein-release-pruefen).
 5. The GitHub release gets all files and the notes since the last release.
-6. After a final version (not a release candidate), a pull request raises the version that
-   the examples install: in `docker/compose.yaml`, `docker/quadlet/kennwort.container` and
-   `docker/kennwort.env.example`. A test keeps the three equal and never lets them run ahead of the version in
-   `package.json`; the bump workflow does not raise them.
+6. After a final version (not a release candidate), a pull request raises the version that the examples install: in
+    `docker/compose.yaml`, `docker/quadlet/kennwort.container` and `docker/kennwort.env.example`.
+
+    A test keeps the three equal and never lets them run ahead of the version in `package.json`; the bump workflow
+    does not raise them.
 
 Until the real signing keys have been generated, the workflow signs the web app with the
 test key, and the release says so. A human generates and keeps the keys; that is
-a condition for version 1.0 ([Project plan](plan.md#funktionsumfang-10)).
+a condition for version 1.0 ([Project plan, Scope of 1.0](https://github.com/Speicherstadt/kennwort/blob/main/docs/plan.md)).
 
-What this repository's workflows call is pinned: every action and every
-reused workflow is given with its full commit, every image with its digest (the
-base images and BuildKit, which builds the images), and `bun run lint` fails on a tag. Renovate
-proposes newer versions; for the workflows it merges nothing itself. Inside the reused
-workflows (Werkbank, `firsttris/workflows`) the actions are still given by tag.
+What this repository's workflows call is pinned: every action and every reused workflow is given with its full
+commit, every image with its digest (the base images and BuildKit, which builds the images), and `bun run lint`
+fails on a tag. Renovate proposes newer versions; for the workflows it merges nothing itself.
+
+Inside the reused workflows (Werkbank, `firsttris/workflows`) the actions are still given by tag.
 
 ## Verifying a release { #ein-release-pruefen }
 

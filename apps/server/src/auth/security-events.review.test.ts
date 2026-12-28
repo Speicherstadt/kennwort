@@ -1,4 +1,4 @@
-// Review of #196: whom the fail2ban filter of docs/verwaltung.md bans, and parts of the security
+// Review of #196: whom the fail2ban filter of docs/monitoring.md bans, and parts of the security
 // log the pull request's own tests did not reach
 import { describe, expect, it } from "bun:test";
 import { AuditExport, encodeBytes, postTo, signInWithPassphrase } from "@kennwort/core";
@@ -69,7 +69,7 @@ describe("whom the fail2ban filter bans (#196)", () => {
 });
 
 describe("whom the fail2ban filter bans when a stranger's page sends the requests (#196)", () => {
-  /** The jail of docs/verwaltung.md: maxretry = 10 in findtime = 10m */
+  /** The jail of docs/monitoring.md: maxretry = 10 in findtime = 10m */
   const MAXRETRY = 10;
   const ofJonas = (addresses: string[]) => addresses.filter((address) => address === JONAS_AT_HOME);
 

@@ -1,6 +1,6 @@
 # XcodeGen spec of the iOS app, rendered by hand from tauri-cli 3.0.0-alpha.6
 # (templates/mobile/ios/project.yml): `tauri ios init` only runs on macOS. On a Mac,
-# `bun run tauri ios init` renders the same and runs xcodegen for the .xcodeproj (docs/handy.md).
+# `bun run tauri ios init` renders the same and runs xcodegen for the .xcodeproj (docs/handy-development.md).
 name: kennwort_mobile
 options:
   bundleIdPrefix: app.kennwort

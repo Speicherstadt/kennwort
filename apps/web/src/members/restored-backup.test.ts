@@ -1,4 +1,4 @@
-// docs/backup.md: the way back after a member's certificate was made anew after the backup
+// docs/restore.md: the way back after a member's certificate was made anew after the backup
 import { type Certificate, certify, checkMembers, encodeBytes } from "@kennwort/core";
 import { expect, it } from "vitest";
 import { annaRow, jonasCompany, ownerRow, type Row, server } from "./members.test-kit.ts";

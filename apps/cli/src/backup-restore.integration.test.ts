@@ -1,5 +1,5 @@
 /**
- * Backup and restore against real servers (K-703, docs/backup.md): Weber Haustechnik on a running
+ * Backup and restore against real servers (K-703, docs/backup.md, docs/restore.md): Weber Haustechnik on a running
  * server, a backup taken while it runs (`kennwort-server backup`), a restore refused while it runs,
  * then restored into a fresh installation whose new server Jonas opens exactly as the CLI opens
  * his account (account.ts): every vault log and record checked, the entries decrypted. The servers

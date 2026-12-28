@@ -85,7 +85,7 @@ it("sends the names only: what else this device kept stays in its own state", as
   const saved = await laptop.session.updateState(stateApi, (state) => ({ ...state, neverSave }));
   expect(saved.ok).toBe(true);
   await laptop.lock();
-  // A backup from before that is restored (docs/backup.md)
+  // A backup from before that is restored (docs/restore.md)
   Object.assign(await held(), backup);
   expect((await reset()).neverSave).toEqual([]);
   expect(laptop.session.opened()?.state.neverSave).toEqual(neverSave);

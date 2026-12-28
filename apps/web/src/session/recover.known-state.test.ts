@@ -61,7 +61,7 @@ const jonas = async () => {
 };
 
 describe("the passphrase forgotten on a device that knows more than the server serves", () => {
-  // docs/backup.md: the server restored from a backup made before the passphrase was changed; the
+  // docs/restore.md: the server restored from a backup made before the passphrase was changed; the
   // way out it names is "Passphrase vergessen?" with the recovery kit
   const restored = async () => {
     const j = await jonas();

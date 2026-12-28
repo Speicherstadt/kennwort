@@ -2,7 +2,7 @@
  * The Android app's web build (apps/mobile/dist) in a browser, with the Rust commands it needs
  * played here: the app's files in place of the server's, `server_fetch` as a plain request, and a
  * phone whose Keystore seals with AES-256-GCM after a finger (#277). What Kotlin and Android do is
- * not tested by this; docs/handy.md says how a person checks it on a real phone.
+ * not tested by this; docs/handy-development.md says how a person checks it on a real phone.
  */
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { join, normalize } from "node:path";

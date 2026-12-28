@@ -2,7 +2,7 @@
  * Security events (issue #196; docs/sicherheitsdesign.md, P-02): what the operator and the company
  * need to see of an attack on a sign-in. For the operator one log line per failed sign-in, try on
  * a locked account and reached limit, with the client's address unless turned off
- * (KENNWORT_LOG_ADDRESSES), so fail2ban can ban it (docs/verwaltung.md). For owners and admins one
+ * (KENNWORT_LOG_ADDRESSES), so fail2ban can ban it (docs/monitoring.md). For owners and admins one
  * audit event when a series of failures locks an account, at most one per account in the lock's
  * window; the chain cannot be shortened later, so it gets no address.
  *
@@ -53,7 +53,7 @@ export const createSecurityEvents = (deps: {
   logAddresses: boolean;
 }): SecurityEvents => {
   const { db, log } = deps;
-  // The event and the address come first, in this order: the filter in docs/verwaltung.md
+  // The event and the address come first, in this order: the filter in docs/monitoring.md
   // anchors on them, before anything a client can influence
   const line = (
     event: SecurityEvent,

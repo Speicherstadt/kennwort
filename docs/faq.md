@@ -1,8 +1,8 @@
 ---
-title: FAQ
+title: "FAQ: cost, hosting, security, migration"
 description: >-
-  Frequently asked questions about Kennwort: cost, self-hosting, security when the server is hacked,
-  a forgotten passphrase, moving from other password managers and identity providers.
+  Answers about Kennwort: what it costs, self-hosting, what a hacked server can do, a forgotten
+  passphrase and moving from another manager.
 ---
 
 # FAQ { #faq }
@@ -20,12 +20,14 @@ IT service provider does it for you ([Installation](installation.md)).
 ## What happens if the server is hacked? { #was-passiert-wenn-der-server-gehackt-wird }
 
 The server stores entries and vaults only encrypted; it can read the names of the company and its members
-([Privacy](datenschutz.md)). Every membership is
-signed and every piece of encrypted content is bound to its entry; your device checks both. So even
-a hacked server can neither read your entries nor give anyone access, as long as your device runs genuine
+([Privacy](datenschutz.md)). Every membership is signed and every piece of encrypted content is bound to its entry;
+your device checks both.
+
+So even a hacked server can neither read your entries nor give anyone access, as long as your device runs genuine
 code. The web app itself comes from the server, though: a hacked server could deliver a manipulated one. The
-extension and the command line do not load their code from it. All 27 attacks of a catalog based on the
-ETH study of password managers with a malicious server run as tests
+extension and the command line do not load their code from it.
+
+All 27 attacks of a catalog based on the ETH study of password managers with a malicious server run as tests
 ([Security design](sicherheitsdesign.md), [Limits](kryptografie.md#grenzen)).
 
 ## Which encryption does Kennwort use? { #welche-verschlusselung-nutzt-kennwort }
@@ -37,9 +39,9 @@ Ed25519 for signatures and Argon2id with a Secret Key for the passphrase, all fr
 
 ## I forgot my passphrase. { #ich-habe-meine-passphrase-vergessen }
 
-With the recovery kit you set a new one ([Forgotten passphrase](konto.md#passphrase-vergessen)).
+With the recovery kit you set a new one ([Forgotten passphrase](passphrase.md#passphrase-vergessen)).
 If your company has turned on company recovery, an owner can help too
-([Company recovery](konto.md#firmen-recovery)). Otherwise nobody can reset it, not even the
+([Company recovery](emergency-access.md#firmen-recovery)). Otherwise nobody can reset it, not even the
 operator.
 
 ## Can I move from Bitwarden, LastPass or 1Password? { #kann-ich-von-bitwarden-lastpass-oder-1password-umziehen }
