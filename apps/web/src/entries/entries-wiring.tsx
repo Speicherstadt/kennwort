@@ -141,6 +141,8 @@ const importAndLive = (store: ReturnType<typeof createEntryStore>) => ({
   settled: store.settled,
   vaultChanged: gatherChanges(store.pullVault),
   pullVault: store.pullVault,
+  /** What the last pulls refused (P-09): a newer log state makes the app load the log anew */
+  refused: store.refused,
 });
 
 export const createEntries = (serverFor: ServerFor, session: Session, copy?: EntryCopy) => {
@@ -202,8 +204,6 @@ export const createEntries = (serverFor: ServerFor, session: Session, copy?: Ent
     load: store.load,
     entries,
     incomplete: store.incomplete,
-    /** What the last pulls refused (P-09): a newer log state makes the app load the log anew */
-    refused: store.refused,
     /** What is not here or not as new as on the server: an export waits for it or names it (#293) */
     ...store.gaps,
     /** The entry keys, for sharing an entry and revoking a share (P-10) */
