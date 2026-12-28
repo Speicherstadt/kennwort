@@ -93,7 +93,7 @@ Also: [notifications](https://kennwort.app/mitteilungen.html) for everything tha
 new device signs in to your account, live in the app and, if you like, as a push that says only “New notification in
 Kennwort”; [privacy](https://kennwort.app/datenschutz.html): what the server sees, download stored data as JSON,
 delete the account with the passphrase; for operators a
-[security log](https://kennwort.app/verwaltung.html#sicherheits-log) with failed sign-ins and lockouts,
+[security log](https://kennwort.app/monitoring.html#sicherheits-log) with failed sign-ins and lockouts,
 including an example for fail2ban.
 
 ## Screenshots
@@ -250,7 +250,7 @@ More answers in the [FAQ](https://kennwort.app/faq.html).
 ## Documentation
 
 Everything in detail, with search: **https://kennwort.app/**. For background, the
-[load test](https://kennwort.app/lasttest.html) and the [project plan](https://kennwort.app/plan.html).
+[load test](https://kennwort.app/lasttest.html) and the [project plan](https://github.com/Speicherstadt/kennwort/blob/main/docs/plan.md).
 
 ## Development
 

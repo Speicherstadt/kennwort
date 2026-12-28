@@ -44,4 +44,9 @@ describe("doc pages from the plan", () => {
     expect(existsSync(join(root, "docs", file ?? ""))).toBe(true);
     expect(nav).toContain(file);
   });
+
+  // The plan is for contributors: it stays in the repository and is not a page of the website
+  it("keeps the plan itself out of the nav", () => {
+    expect(nav).not.toContain("plan.md");
+  });
 });
