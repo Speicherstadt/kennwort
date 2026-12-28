@@ -26,10 +26,10 @@ bun run e2e                   # in der Sandbox CHROMIUM_PATH=/opt/pw-browsers/ch
 bun run e2e:engines           # Extension in Firefox und WebKit, wenn sich apps/extension ändert
 ```
 
-Wenn sich `docs/` oder `mkdocs.yml` geändert haben (`pip install -r requirements-docs.txt`):
+Wenn sich `docs/` oder `website/` geändert haben, in `website/` (`docs/entwicklung.md`, Documentation website):
 
 ```sh
-zensical build --strict
+bun install --frozen-lockfile && bun run build && bun run typecheck && bun run check:dist
 ```
 
 Nur in der CI, nicht in der Sandbox:

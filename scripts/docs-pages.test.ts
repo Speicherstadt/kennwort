@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 // The plan (docs/plan.md, "Documentation, screenshots and demo") lists the pages the website must
-// have; each name maps to its file, and that file must exist and be in the mkdocs nav.
+// have; each name maps to its file, and that file must exist and be in the website's nav.
 const root = join(import.meta.dirname, "..");
 const read = (path: string) => readFileSync(join(root, path), "utf8");
 
@@ -26,14 +26,13 @@ const planPages = (plan: string): string[] => {
   return match[1].split(",").map((name) => name.replace(/\s+/g, " ").trim());
 };
 
-const navFiles = (mkdocs: string): string[] =>
-  [...mkdocs.slice(mkdocs.indexOf("\nnav:")).matchAll(/:\s*([\w-]+\.md)\s*$/gm)].map(
-    (match) => match[1] ?? "",
-  );
+// Read as text: nav.ts imports types from website/node_modules, which the tests do not install
+const navFiles = (source: string): string[] =>
+  [...source.matchAll(/\["([\w-]+)", "[^"]+"\]/g)].map((match) => `${match[1]}.md`);
 
 describe("doc pages from the plan", () => {
   const pages = planPages(read("docs/plan.md"));
-  const nav = navFiles(read("mkdocs.yml"));
+  const nav = navFiles(read("website/src/nav.ts"));
 
   it("reads the plan's page list", () => {
     expect(pages).toContain("Phone and app");

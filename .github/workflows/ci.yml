@@ -1,6 +1,7 @@
 name: CI
 
-# Text only (Markdown, docs/, the license) changes no code: on main paths-ignore filters it, docs.yml checks docs/.
+# Text and the website of the docs (Markdown, docs/, website/, the license) change no code of the product: on main
+# paths-ignore filters them, docs.yml checks docs/ and website/.
 # A pull request always runs, so a required check never stays "Pending"; there the job changes skips the checks.
 # The layout follows firsttris/haben (.github/workflows/ci.yml): a changes job, parts side by side, one result each.
 # Every run stays under five minutes (the user's rule): the mutation tests take far longer and run nightly in
@@ -8,7 +9,7 @@ name: CI
 on:
   push:
     branches: [main]
-    paths-ignore: ["**.md", "docs/**", "LICENSE"]
+    paths-ignore: ["**.md", "docs/**", "website/**", "LICENSE"]
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_call: # a later release.yml runs the same checks before publishing
@@ -45,9 +46,10 @@ jobs:
           # --no-renames: a moved file counts with its old and its new path
           changed="$(git -c core.quotePath=false diff --no-renames --name-only HEAD^1 HEAD)"
           printf '%s\n' "$changed"
-          # scripts/security-design.test.ts reads docs/plan.md and docs/sicherheitsdesign.md: they count as code
-          tested='^docs/(plan|sicherheitsdesign)\.md$'
-          other="$(grep -Ev '\.md$|^docs/|^LICENSE$' <<< "$changed" || true)$(grep -E "$tested" <<< "$changed" || true)"
+          # scripts/security-design.test.ts reads docs/plan.md and docs/sicherheitsdesign.md, scripts/docs-pages.test.ts
+          # the plan and website/src/nav.ts: they count as code
+          tested='^(docs/(plan|sicherheitsdesign)\.md|website/src/nav\.ts)$'
+          other="$(grep -Ev '\.md$|^docs/|^website/|^LICENSE$' <<< "$changed" || true)$(grep -E "$tested" <<< "$changed" || true)"
           if [ -n "$changed" ] && [ -z "$other" ]; then code=false; else code=true; fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
           # The image (K-703) builds only when its files change, or the server's start and stop (#197: PID 1

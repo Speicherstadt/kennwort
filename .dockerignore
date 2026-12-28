@@ -11,7 +11,7 @@
 .env.*
 **/*.env
 data
-site
+website
 coverage
 test-results
 playwright-report

@@ -1,0 +1,12 @@
+/* What the start page needs beyond the package */
+
+/* The beta box stands right above the picture at the top */
+.sl-markdown-content .showcase-cover {
+  margin-top: 1.25rem;
+}
+
+/* The extension popup is 360 × 600: shown at about its own size, not stretched to the column */
+.sl-markdown-content .showcase-popup img {
+  max-width: 18rem;
+  margin-inline: auto;
+}

@@ -48,12 +48,19 @@ describe("the job changes of ci.yml", () => {
     expect(outputsFor(["README.md", "docs/index.md", "LICENSE"]).code).toBe("false");
   });
 
+  it("skips the checks for the website of the docs only", () => {
+    expect(outputsFor(["website/astro.config.ts", "website/bun.lock"]).code).toBe("false");
+  });
+
   it("runs the checks for code", () => {
     expect(outputsFor(["docs/index.md", "apps/web/src/main.tsx"]).code).toBe("true");
   });
 
-  // scripts/security-design.test.ts reads these two pages: a change to them alone can fail it
-  it.each(["docs/plan.md", "docs/sicherheitsdesign.md"])("runs the checks for %s", (page) => {
-    expect(outputsFor([page]).code).toBe("true");
-  });
+  // scripts/security-design.test.ts and scripts/docs-pages.test.ts read these: a change to one alone can fail them
+  it.each(["docs/plan.md", "docs/sicherheitsdesign.md", "website/src/nav.ts"])(
+    "runs the checks for %s",
+    (page) => {
+      expect(outputsFor([page]).code).toBe("true");
+    },
+  );
 });
