@@ -17,9 +17,8 @@ packages/*/reports/
 # Temporary Claude Code worktrees (e.g. for the TDD review)
 .claude/worktrees/
 
-# Documentation (zensical build)
-site/
-.cache/
+# Website from docs/ (website/)
+website/.astro/
 
 # Tauri (the generated Android and iOS projects under src-tauri/gen are committed: K-802 adds
 # native code to them; their own .gitignore files keep the build output out)

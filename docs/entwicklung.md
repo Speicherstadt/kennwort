@@ -107,6 +107,23 @@ differ a lot from 1.x, and most of what is known about Solid applies to 1.x: do 
   (`vitest.solid-diagnostics.ts`). Fix the cause; the skill `reactivity-diagnostics` maps each code to
   its repair. Never silence a diagnostic with `untrack`, unless the value must never change.
 
+## Documentation website { #doku-website }
+
+`docs/` is published as <https://kennwort.app/>, built with [Astro Starlight](https://starlight.astro.build/) from
+`website/` and the package
+[`@speicherstadt/docs`](https://github.com/Speicherstadt/bausteine/tree/main/packages/docs). `website/` is not a
+workspace: it has its own `package.json` and lockfile. `.github/workflows/docs.yml` checks it on pull requests and
+publishes it from `main`, with the demo under `/demo/`. `docs/solid-2.0/` is not part of it.
+
+```sh
+cd website
+bun install --frozen-lockfile
+bun run dev         # preview while writing
+bun run build && bun run typecheck && bun run check:dist
+```
+
+A new page in `docs/` needs a `description:` in its front matter and its entry in `website/src/nav.ts`.
+
 ## Sources { #quellen }
 
 Details rest on the sources, not on memory. Clone them shallowly (`git clone --depth 1`) into a
