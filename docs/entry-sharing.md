@@ -83,10 +83,11 @@ names the entries: they are then in both vaults, and Kennwort does not catch up 
 The same goes if someone changed an entry there at that very moment: compare the two, then delete the one you no
 longer need.
 
-??? note "When someone else acts at the same moment"
-
+!!! warning "Moving while someone else changes the entry"
     If someone else changes the entry in the old vault while you are moving it, that change is lost with the
     deletion. An entry with files is checked for that once more after its files are uploaded.
+
+??? note "When someone else deletes or moves it at the same moment"
 
     If someone else, or you on another device, deletes the entry there for good or moves it to another vault at
     that moment, the dialog names it. Your copy stays in the new vault, as it could be the only one left: check

@@ -38,7 +38,7 @@ device**. It shows a QR code, below it the same link and a
 The link contains a secret that the server never sees; without it, the server cannot slip the new device a
 false account. A connection is valid for ten minutes.
 
-## Devices { #gerate }
+## Lost a device? Sign it out { #gerate }
 
 **Settings → Signed-in devices** lists all devices on which you are signed in, with
 browser, system and when they were last active; your current one is marked **This device**.

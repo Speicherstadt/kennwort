@@ -11,6 +11,9 @@ Here you create a company, accept an invitation and unlock Kennwort. All keys ar
 
 The server receives entries and vaults only in encrypted form; among the things it can read are the names of the company and its members ([Privacy](datenschutz.md)). Details are in the [Security design](sicherheitsdesign.md#p-01-konto-anlegen).
 
+**Invited?** [Accept the invitation](#einladung-annehmen) · **Locked out?** [If unlocking fails](#wenn-das-entsperren-nicht-klappt) ·
+**Forgot your passphrase?** [Recover](passphrase.md#passphrase-vergessen) · **New company?** [Create it](#firma-anlegen)
+
 Related: [devices and locking](devices.md) · [passphrase and recovery](passphrase.md) · [company recovery and emergency access](emergency-access.md) · [team and roles](team.md)
 
 ## Create a company { #firma-anlegen }
@@ -39,16 +42,16 @@ not open an existing company: the only way into a company is an invitation.
 
 An owner or admin sends you an invitation link. It is valid for seven days and only once.
 
+!!! warning "Only accept an invitation you expect, from a channel you trust"
+    The page shows who invites you and to which company. This is only what the link says: whoever makes a link can write any name into it.
+
+    If the company later turns out to have another name than in the link, the page says so above your kit. Ask whoever invited you before you save anything.
+
 1. Open the link.
 2. Choose a passphrase.
 3. Save your [recovery kit](#das-recovery-kit).
 
 Your name comes from whoever invited you. It is signed once that person confirms you.
-
-!!! warning "Only accept an invitation you expect, from a channel you trust"
-    The page shows who invites you and to which company. This is only what the link says: whoever makes a link can write any name into it.
-
-    If the company later turns out to have another name than in the link, the page says so above your kit. Ask whoever invited you before you save anything.
 
 ??? note "How the link protects you"
     The part of the link after `#` never reaches the server. It contains the fingerprint of the company key, by which your device recognizes the company, and a secret with which your device binds your keys to this invitation.
@@ -88,14 +91,14 @@ The sheet is created on your device; none of it goes to the server. The phone ap
     The account ID and Recovery Key are enough for that, even without your passphrase. Put the sheet in
     a locked place and delete a PDF you saved only for printing.
 
+After an invitation or the first sign-in with the identity provider, the company name is missing as long as
+Kennwort could not check it.
+
 ??? note "Names with special characters in the PDF"
 
     The font in the PDF knows the letters of Western European languages. It prints most other Latin letters without
     their diacritics, so “Şahin Bau” becomes “Sahin Bau”; other scripts such as Cyrillic appear as “?”. On the page
     the name is shown exactly as it was entered.
-
-    After an invitation or the first sign-in with the identity provider, the company name is missing as long as
-    Kennwort could not check it.
 
 Keep the sheet safe and confirm that you have done so. Only then can you continue.
 

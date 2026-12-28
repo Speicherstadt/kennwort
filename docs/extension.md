@@ -1,24 +1,26 @@
 ---
 title: "Browser extension for Chrome, Firefox, Safari"
 description: >-
-  Fill in logins and one-time codes with one click, only on the exact host. Set up the Kennwort
-  extension and see what each browser can do.
+  Logins and one-time codes on the exact host: filled in with a click in Chrome and Edge, copied in
+  Firefox and Safari. Set up the Kennwort extension.
 ---
 
 # Browser extension { #browser-extension }
 
-Find logins for the page, fill them in on a click and copy one-time codes, right in your browser. The interface and texts are the same as in the web app, in German and English.
+Find logins for the page and copy passwords and one-time codes, right in your browser. Chrome and Edge also fill them in on a click; [Firefox and Safari](#was-je-browser-anders-ist) do not yet. The interface and texts are the same as in the web app, in German and English.
 
 The extension also [saves new logins, warns about phishing and holds passkeys](extension-saving.md). What it may access and store is under [permissions and stored data](extension-security.md).
 
 ## Set it up { #einrichten }
 
+The extension is not in the browser stores yet. Whoever runs your server
+[loads it unpacked](extension-development.md#entpackt-laden).
+
 1. Open the popup of the extension.
 2. Enter **Server**, **Account ID** and **Secret Key** from your recovery kit, and your **Passphrase**.
 3. Choose **Connect and unlock**.
-4. On a page with a sign-in, click the username or password field and choose your entry.
-
-For now you [load the extension unpacked](extension-development.md#entpackt-laden).
+4. On a page with a sign-in: in Chrome and Edge, click the username or password field and choose your entry. In
+   Firefox and Safari, open the popup and copy username and password.
 
 ## Browsers { #browser }
 
@@ -188,7 +190,7 @@ key for it ([Entries](entry-contents.md#einmalcodes-totp)), the extension helps 
 
 ### How the code is protected { #schutz-des-einmalcodes }
 
-The code is treated like the password: everything under “What the extension ensures here” applies to it just the
+The code is treated like the password: everything under [What the extension ensures when filling](#was-beim-ausfullen-gilt) applies to it just the
 same.
 
 It leaves the menu only after your click or Enter, goes only to the exact host and never into a third-party frame,

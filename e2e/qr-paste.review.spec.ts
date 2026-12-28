@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { setUpCompany, test } from "./account.ts";
 import { QR, qrPng } from "./qr.ts";
 
-// Review of K-306 part 4b: docs/eintraege.md says a screenshot can be pasted into the scan dialog
+// Review of K-306 part 4b: docs/entry-contents.md says a screenshot can be pasted into the scan dialog
 test.use({ locale: "de-DE", permissions: ["clipboard-read", "clipboard-write"] });
 
 const openScan = async (page: Page) => {

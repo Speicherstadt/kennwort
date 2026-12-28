@@ -62,14 +62,16 @@ At first start the app asks for the address of your Kennwort server, like the
 `https://kennwort.weber-haustechnik.de`. Only HTTPS works; the app remembers only the server itself
 (scheme, host and port), not the path. After that you sign in as in the web app.
 
+For a **different server** you delete the app's data (on Android **Settings → Apps → Kennwort → Storage →
+Clear data**) and set it up anew.
+
 ??? note "How the app talks to the server"
 
     From then on the app talks only to this one server. The interface does not send its requests to the network
     itself but to the core of the app, which sends them only to the configured server, only to its API and without
     following a redirect; Android checks the certificate as for any other app.
 
-    Its content security policy therefore still allows no connection to any host. For a **different server** you
-    delete the app's data (on Android **Settings → Apps → Kennwort → Storage → Clear data**) and set it up anew.
+    Its content security policy therefore still allows no connection to any host.
 
 The recovery kit, invitation links, one-time links and labels made in the app carry the address of
 this server, so they open on any other device.

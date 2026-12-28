@@ -2,7 +2,7 @@
 title: "Import passwords and export a vault"
 description: >-
   Move from Bitwarden, 1Password, LastPass or KeePass to Kennwort on your device, and export vaults
-  encrypted, as KDBX or CSV.
+  as encrypted file, KDBX or CSV (not encrypted).
 ---
 
 # Import and export { #import-und-export }

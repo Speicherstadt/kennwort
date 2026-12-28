@@ -16,7 +16,7 @@ server only stores them and cannot secretly give anyone access.
 This lists all people in the company with their role (Owner, Admin, Employee).
 
 - **Invite and confirm**: owners and admins invite by link and confirm the new
-  person after they have compared their keys. See
+  person; for an invitation link there is no code to compare. See
   [Invite members](#mitglieder-einladen).
 - **Confirm and change names**: owners and admins, see [Confirm a name](#name-bestatigen).
 - **Change role**: owners only. See [Roles](#rollen).

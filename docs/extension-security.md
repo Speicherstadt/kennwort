@@ -16,7 +16,7 @@ Which browser permissions the extension asks for, and what it keeps in memory an
 | `storage` | `chrome.storage.session` for the unlocked keys and `chrome.storage.local` only for the encrypted account state (below); the remembered account in IndexedDB needs no permission |
 | `alarms` | automatic locking, even when the popup is closed |
 | `activeTab` | the address of the tab over which you open the popup – only after you click the icon and only for that tab |
-| `webNavigation` | the frames of a tab and their addresses, so that when filling in, the extension itself checks which frame a password goes into (below) |
+| `webNavigation` | the frames of a tab and their addresses, so that when filling in, the extension itself checks which frame a password goes into ([filling](extension.md#was-beim-ausfullen-gilt)) |
 | Content script on all `http` and `https` pages | the inline menu under login fields, the offer to save after signing in, the phishing warning and the passkeys (for these also a small script in the context of the page itself, before the page's scripts); when you install it, the browser calls this “read and change all your data on all websites” |
 
 Its pages run under a strict Content Security Policy: only code that is in the

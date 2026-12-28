@@ -76,7 +76,7 @@ Everything about the self-hosted, end-to-end encrypted password manager for smal
 
     ---
 
-    The web app and the Android app on your phone, `kennwort` in the terminal.
+    The web app on your phone, the Android app (no release yet), `kennwort` in the terminal.
 
     [Command line](cli.md) · [Secrets for programs](cli-run.md)
 

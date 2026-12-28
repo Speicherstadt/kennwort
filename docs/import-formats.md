@@ -152,6 +152,8 @@ Notes and favorites from Aegis come along, groups become folders and optionally 
     If a QR code of an export is missing, Kennwort says so and imports nothing; the same QR code twice counts once,
     and two exports at once work too.
 
+    **Delete the screenshots afterwards:** whoever has them has your one-time codes.
+
 - **Aegis**: “Settings” → “Import & Export” → “Export”, format “Aegis (.JSON)”,
   “Encrypt the vault” off.
 - **2FAS**: “Settings” → “2FAS Backup” → “Export to file”, without a password.
@@ -167,7 +169,7 @@ outside these limits; the preview says how many there are, so that you can set t
     Kennwort reads the content of Google's QR codes itself, without a further library: it is a
     Protocol Buffers record (`MigrationPayload`, as documented by Aegis) that a small reader
     decodes in one pass without recursion, checking every length. Like the export file,
-    the QR codes and links stay on the device too; delete the screenshots afterwards.
+    the QR codes and links stay on the device too.
 
 ## Matching codes to the right login { #codes-dem-passenden-login-zuordnen }
 

@@ -61,9 +61,11 @@ new recovery kit; nobody can sign in any more with the old Recovery Key and the 
 
 Print the new one again or save it as a PDF and keep it safe.
 
+Keep the old sheet until Kennwort has confirmed the new one.
+
 ### If the connection drops { #wenn-die-verbindung-abbricht }
 
-Keep the old sheet until Kennwort has confirmed the new one. If the connection drops at that moment, the app asks
+If the connection drops at that moment, the app asks
 the server. If the server does not show the new sheet's keys, the change may still be on its way: the app leaves
 the new sheet on the screen and says that it is open which one counts.
 

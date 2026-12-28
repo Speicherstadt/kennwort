@@ -121,6 +121,10 @@ podman exec kennwort /app/kennwort-server backup /data/backups/kennwort-$(date +
 podman cp kennwort:/data/backups/kennwort-$(date +%F).db ./
 ```
 
+!!! warning "Copying the file is not a backup"
+    Simply copying the file while the server is running is not a backup: in WAL mode, part of the data is in
+    `kennwort.db-wal`, and the copy may fall in the middle of a write.
+
 ??? note "How the copy is made"
 
     `backup` uses SQLite's `VACUUM INTO` to read a single moment of the database, even while people are saving
@@ -130,9 +134,6 @@ podman cp kennwort:/data/backups/kennwort-$(date +%F).db ./
     `backup` never overwrites an existing file, and only its owner may read the copy (0600). The command needs only
     `KENNWORT_DATABASE`, not the session secret. It records the time in the database; the [operator
     status](monitoring.md#betreiber-auskunft) gives it as `lastBackupAt`.
-
-    Simply copying the file while the server is running is not a backup: in WAL mode, part
-    of the data is in `kennwort.db-wal`, and the copy may fall in the middle of a write.
 
 ## Checking a backup { #ein-backup-prufen }
 

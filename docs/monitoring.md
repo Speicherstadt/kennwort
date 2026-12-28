@@ -66,7 +66,6 @@ monitoring in the same container network can do the same.
     - **No secrets, no names.** The answer contains only the fields above; the token is
       in no log.
 
-    #
 
 ## Detecting attacks: security log and fail2ban { #sicherheits-log }
 

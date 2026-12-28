@@ -9,6 +9,9 @@ description: >-
 
 The extension offers to save or update a login after you sign in, warns about look-alike pages and holds passkeys for websites.
 
+Saving logins and passkeys work only in Chrome and Edge; the phishing warning works in every browser
+([what differs between browsers](extension.md#was-je-browser-anders-ist)).
+
 ## Saving and updating logins { #logins-speichern-und-aktualisieren }
 
 When you sign in on a page, the extension notices and asks at the top right in a small
