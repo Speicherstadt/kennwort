@@ -12,7 +12,7 @@
 		max_size 2MiB
 	}
 
-	# The operator's status (docs/verwaltung.md) is asked on the server itself, never from outside
+	# The operator's status (docs/monitoring.md) is asked on the server itself, never from outside
 	@operator path /operator /operator/*
 	respond @operator 404
 

@@ -15,7 +15,7 @@ import org.junit.runner.RunWith
 /**
  * #277, emulator (nightly, android-emulator.yml): without an enrolled finger, as the emulator starts,
  * Android makes no key that works without one, and nothing is sealed. With a finger a person checks
- * it on a real phone (docs/handy.md). No activity: the runner closes it after the test, and Tauri then
+ * it on a real phone (docs/handy-development.md). No activity: the runner closes it after the test, and Tauri then
  * ends the process, with it every test that follows.
  */
 @RunWith(AndroidJUnit4::class)

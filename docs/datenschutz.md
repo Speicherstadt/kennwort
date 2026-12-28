@@ -1,15 +1,14 @@
 ---
-title: Privacy
+title: "Privacy: what the server stores"
 description: >-
-  What the Kennwort server stores about an account, what it never sees, how you
-  download your data and delete your account (GDPR, Art. 15, 17 and 20).
+  What a Kennwort server stores about you and what it never sees, how to download your data and delete
+  your account under the GDPR.
 ---
 
 # Privacy { #datenschutz }
 
-Kennwort is end-to-end encrypted: the server stores encrypted entries and vaults, public keys and
-what it needs to answer requests. It cannot read anything that is encrypted. This
-page says exactly what that is, how you download it and how you delete your account. In the app
+Here you see what the server stores about you, download it and delete your account. Kennwort is end-to-end encrypted: the server stores encrypted entries and vaults, public keys and
+what it needs to answer requests. It cannot read anything that is encrypted. In the app
 you find the same under **Settings → Privacy**.
 
 ## What the server stores { #was-der-server-speichert }
@@ -42,7 +41,7 @@ period of their own:
 - **Security events**: failed sign-ins, locks and limits reached, with time,
   the IP address the attempt came from, and the account ID if the account exists. With this
   the operator recognizes an attack and can block the address
-  ([Administration](verwaltung.md#sicherheits-log)).
+  ([Security log](monitoring.md#sicherheits-log)).
 
 If you do not want to store IP addresses in the log, start the server with
 `KENNWORT_LOG_ADDRESSES=false`: the lines stay, the address is missing; nobody can be blocked
@@ -59,9 +58,11 @@ part of “Download data”; ask the operator for it.
 The server can read the name of your company and your own. It cannot change either unnoticed,
 because they are signed.
 
+### What your browser remembers { #was-der-browser-merkt }
+
 The web app and the extension remember your account ID and Secret Key in the browser on your device, the extension also
 the address of your server, so that the passphrase is enough to unlock. In the extension, **Another account** deletes
-them ([Browser extension](extension.md#festplatte)).
+them ([Browser extension](extension-security.md#festplatte)).
 
 How this is secured technically is described in the [Security design](sicherheitsdesign.md#p-15-was-der-server-sieht).
 
@@ -70,24 +71,32 @@ How this is secured technically is described in the [Security design](sicherheit
 The [browser extension](extension.md) sends data only to the Kennwort server whose address you enter.
 The developers of Kennwort receive nothing, there is no analysis, no advertising and no third party.
 
-- **Sent to your server, readable for it:** your account ID and the signature for signing in, a random
-  device ID and a name for the device list, such as “Chrome · Linux · Extension”. In Firefox the name
-  says browser and system only if you allowed technical data when installing or in `about:addons`;
-  otherwise it is just “Extension”. As with every website, the server also sees your IP address and
-  the browser's own `User-Agent` line.
-- **Sent to your server, encrypted:** your entries and your account state, which holds settings and what
-  your devices have checked. A login from a website is sent only when you choose **Save** or **Update**.
-  **Never for this site** saves no login, but sends the website's host in the account state, so that it
-  applies on all your devices.
+### What is sent { #was-gesendet-wird }
+
+- **Sent to your server, readable for it:** your account ID and the signature for signing in, a random device ID
+    and a name for the device list, such as “Chrome · Linux · Extension”.
+
+    In Firefox the name says browser and system only if you allowed technical data when installing or in
+    `about:addons`; otherwise it is just “Extension”. As with every website, the server also sees your IP address
+    and the browser's own `User-Agent` line.
+
+- **Sent to your server, encrypted:** your entries and your account state, which holds settings and what your
+    devices have checked.
+
+    A login from a website is sent only when you choose **Save** or **Update**. **Never for this site** saves no
+    login, but sends the website's host in the account state, so that it applies on all your devices.
+
 - **Stays in the browser:** your passphrase, your Secret Key, unlocked keys, all other pages you visit
   and what you type there. The extension compares them on your device to find matching logins and to warn
   about phishing.
 
-The extension uses this data only to find, fill in, generate and save your logins, to sign you in with
-passkeys and to warn you. Its use of information complies with the
-[Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/policies),
-including the Limited Use requirements: nothing is sold, used for advertising or creditworthiness, passed on
-to others or read by people at Kennwort.
+The extension uses this data only to find, fill in, generate and save your logins, to sign you in with passkeys and
+to warn you.
+
+Its use of information complies with the [Chrome Web Store User Data
+Policy](https://developer.chrome.com/docs/webstore/program-policies/policies), including the Limited Use
+requirements: nothing is sold, used for advertising or creditworthiness, passed on to others or read by people at
+Kennwort.
 
 ## The Android app { #android-app }
 
@@ -96,11 +105,12 @@ scan a QR code, after Android has asked you. The picture is read on the phone; i
 
 ## Download data { #daten-herunterladen }
 
-Under **Settings → Privacy → Download data** you download everything the server stores about your
-account as a JSON file (access and data portability under Art. 15 and 20
-GDPR). Encrypted data is in it just as the server has it; only a device of your
-account can open it. Of files you attached it lists IDs, rounded sizes and times, not the files. Not in it are session tokens and other people's data; other accounts appear only
-with their ID.
+Under **Settings → Privacy → Download data** you download everything the server stores about your account as a JSON
+file (access and data portability under Art. 15 and 20 GDPR). Encrypted data is in it just as the server has it;
+only a device of your account can open it.
+
+Of files you attached it lists IDs, rounded sizes and times, not the files. Not in it are session tokens and other
+people's data; other accounts appear only with their ID.
 
 Your entries themselves are in the app's encrypted [export](import-export.md), which only a device
 can make. Owners and admins of the company may export; as an employee, you ask them.
@@ -111,7 +121,7 @@ Under **Settings → Privacy → Delete account** you delete your account (Art. 
 confirm with your passphrase; a wrong passphrase deletes nothing. After that the device forgets
 the account and shows the welcome screen.
 
-Deleted are:
+### What is deleted { #was-geloscht-wird }
 
 - your sessions, devices (including the list of known ones), passkeys, push addresses and notifications
 - your sign-in key, your encrypted keyring and account state
@@ -120,28 +130,33 @@ Deleted are:
 - every vault in which only you are a member, with all entries and attached files
 - uploads of yours that no entry names yet
 
-A manager's device takes you out of shared vaults and changes the key, just
-as when [leaving the company](konto.md#austritt-aus-der-firma), also in vaults you manage together with
-others. Your entries there stay for the others in their last version. No protocol can
-take back what you had already decrypted when you deleted your account; the entries you could read appear
-under “To change” for the others.
+### Shared vaults { #geteilte-tresore }
+
+A manager's device takes you out of shared vaults and changes the key, just as when [leaving the
+company](team.md#austritt-aus-der-firma), also in vaults you manage together with others. Your entries there stay
+for the others in their last version.
+
+No protocol can take back what you had already decrypted when you deleted your account; the entries you could read
+appear under “To change” for the others.
 
 A file removed from an entry is deleted 30 days later, because earlier versions of the entry still name it. If the entry
 is deleted permanently, its files are deleted at once.
 
-What stays, as long as the company exists:
+### What stays { #was-bleibt }
+
+As long as the company exists:
 
 - your account ID with company, role and the time you left
 - your public keys and certificates, including your signed name: without them the others could no longer check what
   you signed, and every log and every entry of yours would become invalid
 - entries and attached files of yours in shared vaults, until someone there deletes them
-- the company's [audit log](verwaltung.md#protokoll) with your account ID: it is a hash chain and cannot be shortened in
+- the company's [audit log](audit-log.md#protokoll) with your account ID: it is a hash chain and cannot be shortened in
   places without everyone who checks it noticing
 
 So your name stays in the certificates. It is deleted in the label of your invitation
 and in the identity provider's record on the Kennwort server.
 
-**Limits:**
+### Limits { #grenzen-beim-loschen }
 
 - The last owner of a company cannot delete their account as long as someone else is still in the company.
   Make someone else an owner first.

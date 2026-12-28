@@ -1,12 +1,12 @@
-// The fail2ban filter of docs/verwaltung.md (issue #196), applied the way fail2ban applies it
+// The fail2ban filter of docs/monitoring.md (issue #196), applied the way fail2ban applies it
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 /** The docs' failregex; <ADDR> is an address and nothing else (fail2ban, server/failregex.py) */
 export const failregex = () => {
-  const doc = readFileSync(join(import.meta.dirname, "../../../../docs/verwaltung.md"), "utf8");
+  const doc = readFileSync(join(import.meta.dirname, "../../../../docs/monitoring.md"), "utf8");
   const pattern = /^failregex = (.+)$/m.exec(doc)?.[1];
-  if (!pattern) throw new Error("docs/verwaltung.md has no failregex");
+  if (!pattern) throw new Error("docs/monitoring.md has no failregex");
   return new RegExp(pattern.replace("<ADDR>", "(?<addr>[0-9a-fA-F.:]+)"));
 };
 

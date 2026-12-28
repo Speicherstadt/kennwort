@@ -13,7 +13,7 @@ type ManifestV3 = Extract<ManifestV3Export, { manifest_version: number }>;
 
 /**
  * Chrome and Edge; Firefox on the desktop and on Android; Safari on macOS and iOS (K-407). Safari's
- * build is the folder `xcrun safari-web-extension-converter` wraps into an app (docs/extension.md).
+ * build is the folder `xcrun safari-web-extension-converter` wraps into an app (docs/extension-development.md).
  */
 export const BROWSERS = ["chrome", "firefox", "safari"] as const;
 export type Browser = (typeof BROWSERS)[number];

@@ -13,7 +13,7 @@
  *
  * A company can forbid item types (cards, say). Bitwarden then leaves those items out of `data.json`
  * but still exports their files: one folder more than there are items of a name gives that away. If
- * only the item left out has files, nothing in the export does (docs/import-export.md says so).
+ * only the item left out has files, nothing in the export does (docs/import-files.md says so).
  */
 import { readBitwardenJson } from "./bitwarden-json.ts";
 import { type FoundFile, fileField, withFiles } from "./files.ts";

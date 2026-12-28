@@ -45,7 +45,7 @@ describe("weak passwords", () => {
     expect(isWeak("Weber-2026!")).toBe(false);
     expect(isWeak("Heizung-Wasser-Licht-42")).toBe(false);
     expect(isWeak("kessel ventil rohr pumpe")).toBe(false);
-    // As docs/eintraege.md says: no German words, "Sommer2019" weak for its length only
+    // As docs/passwords.md says: no German words, "Sommer2019" weak for its length only
     expect(isCommon("Passwort")).toBe(false);
     expect(isCommon("qwertz")).toBe(false);
     expect(isWeak("Sommer2019")).toBe(true);

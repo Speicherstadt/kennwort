@@ -1,5 +1,5 @@
 /**
- * The files of `kennwort run --env-file` (docs/cli.md, "Env files"): one NAME=value per line and
+ * The files of `kennwort run --env-file` (docs/cli-run.md, "Env files"): one NAME=value per line and
  * nothing else, no variables replaced, no commands run, no escapes, no comment after a value.
  * Whoever may write such a file decides which fields a program gets and can set LD_PRELOAD, so it is
  * refused as ssh refuses its configuration: owned by anyone but the user or root, or writable for

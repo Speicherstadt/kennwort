@@ -272,7 +272,7 @@ describe("attack: forged log lines (#196)", () => {
   });
 });
 
-describe("the fail2ban filter of docs/verwaltung.md (#196)", () => {
+describe("the fail2ban filter of docs/monitoring.md (#196)", () => {
   it("finds the address of each failed sign-in, and of nothing else", async () => {
     const w = await weber({ rateLimit: 30 });
     for (let attempt = 0; attempt <= LOCKOUT.failures; attempt++) await w.guess();

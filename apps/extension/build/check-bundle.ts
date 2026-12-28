@@ -40,7 +40,7 @@ if (builds.length === 0) problems.push("name the builds to check, e.g. chrome fi
 for (const problem of problems) console.error(problem);
 if (problems.length > 0) {
   console.error(
-    "The extension may keep data only in chrome.storage.session (and the sealed account state through src/disk-state.ts, the device's account through src/device-disk.ts), and each manifest must suit its browser (docs/extension.md)",
+    "The extension may keep data only in chrome.storage.session (and the sealed account state through src/disk-state.ts, the device's account through src/device-disk.ts), and each manifest must suit its browser (docs/extension-development.md)",
   );
   process.exit(1);
 }

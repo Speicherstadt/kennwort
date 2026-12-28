@@ -1,14 +1,13 @@
 ---
-title: Single sign-on and deep links
+title: "Single sign-on with OpenID Connect and deep links"
 description: >-
-  Connect Kennwort to an existing identity provider (OpenID Connect): Keycloak, Authentik,
-  Entra ID. Let new people join, why the identity provider never gets a key – and how
-  other apps point to vaults and entries with a deep link.
+  Connect Keycloak, Authentik or Entra ID to Kennwort, let new people join and link vaults and entries
+  from other apps with deep links.
 ---
 
 # Single sign-on and deep links { #anmeldedienst-und-deep-links }
 
-If your company already has an identity provider – Keycloak, Authentik, Entra ID or, in the
+Here you connect Kennwort to your company’s sign-in and link your account. If your company already has an identity provider – Keycloak, Authentik, Entra ID or, in the
 Speicherstadt suite, Kontext –, Kennwort can use it. This is an addition: Kennwort still has
 its own accounts with passphrase, Secret Key and passkey.
 
@@ -19,9 +18,11 @@ Kennwort encrypts end to end. The identity provider changes nothing about that:
 - It only confirms **who** is signing in.
 - It never gets a key and never hands one out. Unlocking always takes your
   passphrase and your Secret Key, which the identity provider never sees.
-- If you sign in through it although you already have an account, it gives you **no session**: you
-  end up at the unlock screen and sign in as always. So even a hijacked identity provider gets
-  neither to your encrypted entries nor to admin rights in Kennwort.
+- If you sign in through it although you already have an account, it gives you **no session**: you end up at the
+    unlock screen and sign in as always.
+
+    So even a hijacked identity provider gets neither to your encrypted entries nor to admin rights in Kennwort.
+
 - Through it, a new person only gets an account **without a vault**. Only once an owner or
   an admin has compared the code of their keys with them are they confirmed.
 
@@ -42,9 +43,10 @@ their passphrase: remove the person from the company under **Team → Members**.
    and saves their recovery kit – as with an invitation.
 3. Kennwort then shows them two codes: **Your code** and **The company's code**. They find both
    later under **Members → Your code**.
-4. In the member list they appear with “Compare code”. The owner or admin opens it,
-   reads out the company's code and compares the person's code, ideally in person or on the
-   phone. If every digit matches, they confirm with **Code matches**.
+4. In the member list they appear with “Compare code”.
+
+    The owner or admin opens it, reads out the company's code and compares the person's code, ideally in person or
+    on the phone. If every digit matches, they confirm with **Code matches**.
 
 Until then the new person has no vault of the company and cannot get one. An account that
 someone else slipped in would have a different code.

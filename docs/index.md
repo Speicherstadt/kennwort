@@ -2,9 +2,8 @@
 title: Kennwort – the password manager for your team
 og_title: "Kennwort: Your team's logins. Readable only by you."
 description: >-
-  Kennwort: the self-hosted, end-to-end encrypted password manager for teams in small
-  businesses. Web app, browser extension, app and command line; the server cannot
-  read your entries. A tour in pictures.
+  Self-hosted, end-to-end encrypted password manager for small teams: web app, browser
+  extension, phone app and command line. A tour in pictures.
 image: assets/screenshots/entry-desktop-light.webp
 hide:
   - navigation
@@ -12,7 +11,7 @@ hide:
 ---
 
 <!-- The page to send to customers: what Kennwort does, in pictures. The details live in
-     ueberblick.md. -->
+     the documentation (ueberblick.md). -->
 
 <div class="showcase-hero" markdown>
 
@@ -24,7 +23,7 @@ hide:
 teams: vaults for the team, a browser extension that fills in only after you click, a web app for the
 phone and a command line. Encryption happens on the device – your server cannot read the entries it stores.</p>
 
-[Try the demo](https://kennwort.app/demo/){ .md-button .md-button--primary } [Take the tour](#rundgang){ .md-button } [All features in detail](ueberblick.md){ .md-button }
+[Try the demo](https://kennwort.app/demo/){ .md-button .md-button--primary } [Documentation](ueberblick.md){ .md-button } [Take the tour](#rundgang){ .md-button }
 
 </div>
 
@@ -186,7 +185,7 @@ something else.
 **Passkey or passphrase**
 
 Unlock with a passkey (WebAuthn PRF) or with passphrase and Secret Key; plus a recovery kit
-and emergency access ([Account](konto.md)).
+and emergency access ([Recovery](passphrase.md)).
 </div>
 <div markdown>
 **Migration on your device**
@@ -213,6 +212,6 @@ AGPL-3.0, reproducible builds, one container on your server ([Installation](inst
 <p class="showcase-claim">QR labels for devices, handover to the customer, several companies in one
 account: <a href="handwerk.html">Trades and IT service providers</a>.</p>
 
-[All features in detail](ueberblick.md){ .md-button .md-button--primary } [Install](installation.md){ .md-button } [Security design](sicherheitsdesign.md){ .md-button }
+[Documentation](ueberblick.md){ .md-button .md-button--primary } [Install](installation.md){ .md-button } [Security design](sicherheitsdesign.md){ .md-button }
 
 </div>
