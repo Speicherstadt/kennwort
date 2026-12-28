@@ -151,7 +151,7 @@ does not exist.
 | E-02 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/invitation.test.ts`, `packages/core/src/membership/members.enrolled.test.ts`, `apps/server/src/adversary/oidc-attacks.test.ts` | MAC does not match; through the identity provider only an account without a certificate until the codes are compared |
 | E-03 | `apps/server/src/adversary/oidc-attacks.test.ts`, `e2e/oidc.spec.ts` | no session, no key: the identity provider is not a key service |
 | E-04 | `packages/core/src/adversary/emergency.test.ts`, `packages/client/src/emergency/emergency.test.ts` | waiting time running, objected to, not one's own request, replayed |
-| E-05 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/root-check.test.ts`, `packages/core/src/adversary/emergency.test.ts`, `apps/server/src/account/emergency.test.ts`, `packages/core/src/adversary/name-swap.test.ts`, `apps/server/src/adversary/name-attacks.test.ts`, `apps/web/src/members/certificate-rollback.test.ts`, `apps/web/src/members/certificate-pin.test.ts`, `apps/web/src/members/certificate-forged-pin.test.ts`, `apps/web/src/members/certificate-renewed-pin.test.ts`, `apps/web/src/members/certificate-old-keys-pin.test.ts`, `apps/web/src/members/enrolled-old-keys-pin.test.ts` | uncertified author, not for me; swapped names: the signed name stays with the key, one that is only claimed is shown as “Name unconfirmed”; an earlier certificate replayed (name, role): invalid |
+| E-05 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/role-at-writing.test.ts`, `packages/core/src/adversary/root-check.test.ts`, `packages/core/src/adversary/emergency.test.ts`, `apps/server/src/account/emergency.test.ts`, `packages/core/src/adversary/name-swap.test.ts`, `apps/server/src/adversary/name-attacks.test.ts`, `apps/web/src/members/certificate-rollback.test.ts`, `apps/web/src/members/certificate-pin.test.ts`, `apps/web/src/members/certificate-forged-pin.test.ts`, `apps/web/src/members/certificate-renewed-pin.test.ts`, `apps/web/src/members/certificate-old-keys-pin.test.ts`, `apps/web/src/members/enrolled-old-keys-pin.test.ts` | uncertified author, not for me; swapped names: the signed name stays with the key, one that is only claimed is shown as “Name unconfirmed”; an earlier certificate replayed (name, role): invalid |
 | E-06 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/account-deletion.test.ts`, `packages/core/src/adversary/handover.test.ts`, `packages/core/src/membership/vault-life.test.ts`, `apps/server/src/adversary/vault-life-attacks.test.ts` | not a manager, wrong signature; also for renaming and deleting a vault |
 | E-07 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/exit.test.ts`, `packages/core/src/adversary/account-deletion.test.ts`, `packages/core/src/adversary/handover.test.ts`, `apps/web/src/session/offline-unlock.test.ts`, `apps/extension/src/account/popup-restart.test.ts`, `apps/server/src/adversary/passphrase-attacks.test.ts`, `apps/server/src/adversary/forgotten-passphrase-attacks.test.ts`, `apps/web/src/session/session-passphrase.test.ts`, `packages/core/src/account/change-passphrase.test.ts`, `packages/core/src/account/renew.test.ts`, `apps/web/src/session/recover.known-state.test.ts`, `apps/extension/src/account/popup-account.test.ts`, `apps/cli/src/account.test.ts`, `apps/server/src/adversary/vault-life-attacks.test.ts`, `apps/web/src/vaults/vault-life.test.ts` | gap, rollback, newer or unknown epoch; replayed name, faked or withdrawn deletion of a vault; a retired wrapped AK after a new passphrase: retired, stays locked |
 | E-08 | `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/epoch-order.test.ts`, `packages/core/src/adversary/handover.test.ts`, `packages/core/src/account/merge-fork.test.ts` | fork, older epoch, not an editor |
@@ -2004,8 +2004,14 @@ signature = F-03(author, "entry", vault ID, entry ID, version, epoch, SHA-512/25
 - **Version counter**: the client remembers the highest version of each entry and rejects lower ones
   (E-13).
 - **The author's signature**: the client checks that, according to the log, the author was allowed to
-  “edit” at the stated epoch; so a read-only member who knows VKₑ cannot slip anything in either.
-  What counts is the role as the log stands now.
+  “edit”; so a read-only member who knows VKₑ cannot slip anything in either.
+  Two roles count: the one as the log stands now, and the one in the log state the author names in
+  `last-seen` (`packages/core/src/membership/edit-rights.ts`). Otherwise a reader could sign a version
+  that a malicious server keeps back until the reader may edit. Nobody can name a log state before it
+  exists, and honest clients always name the newest one they checked. A version that names no state,
+  or one the log does not have, counts only from an author who could edit ever since they joined.
+  Residual risk: whoever could edit before, then only read and may edit again can name a state from
+  the earlier time; that cannot be told from a version really written then.
   The key for this comes only from a certificate that the company root key signed for exactly
   this author and whose fingerprint the log names for them (E-05).
 - **Demoting to “read”**: so that the entries of a member who may no longer edit
@@ -2102,7 +2108,7 @@ closing what it has seen, and does not detect an entry replayed after that.
 **The history of an entry** (`packages/client/src/entries/entry-versions.ts`): the server keeps
 every version, and the web app lists those this device can check. Each passes the checks above that
 do not depend on what the device already holds (vault, entry, epoch, certificate, signature, the
-role as the log stands now, AAD), and as an entry's epoch never goes back, a version under an older
+role now and in the log state its author named, AAD), and as an entry's epoch never goes back, a version under an older
 key than one before it is not listed either. A version that fails is left out; one of an earlier
 epoch whose key the device lacks is only counted. The time shown with a version is the server's
 `storedAt`: nothing signs it, and nothing is decided by it. So the list can miss versions, and
