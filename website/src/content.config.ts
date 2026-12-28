@@ -8,7 +8,10 @@ import { LANGUAGES } from "./site.ts";
 // is docs/plan.md, the project plan (src/pages/plan.html.ts sends its old address to GitHub)
 export const collections = {
   docs: defineCollection({
-    loader: docsLoader({ titles: titles(nav, Object.keys(LANGUAGES)), pattern: ["*.md", "!plan.md"] }),
+    loader: docsLoader({
+      titles: titles(nav, Object.keys(LANGUAGES)),
+      pattern: ["*.md", "!plan.md"],
+    }),
     schema: pageSchema,
   }),
 };
