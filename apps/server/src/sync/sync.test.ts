@@ -11,7 +11,7 @@ const recordBy = (person: typeof jonas, version: number, content = bank, entry =
     entry,
     version,
     content,
-    new Uint8Array(),
+    contextFor(jonas).lastSeen,
   );
 const wire = (record: EntryRecord) => recordToWire(record);
 const records = `/api/vaults/${vaultId}/records`;

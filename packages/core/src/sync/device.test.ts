@@ -59,7 +59,7 @@ describe("sync", () => {
         e2,
         1,
         bank,
-        new Uint8Array(),
+        contextFor(max).lastSeen,
       ),
     );
     const result = await sync(edit(emptyDevice(), e1, bank), server, contextFor(jonas));

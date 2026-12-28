@@ -17,7 +17,7 @@ import {
   RootChangeWire,
   verifyLog,
 } from "@kennwort/core";
-import { asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { supersededOf } from "../account/rekey.ts";
 import type { Db } from "../db/database.ts";
 import { accountKeys, accounts, companies, rootChanges, vaultLog } from "../db/schema.ts";
@@ -183,6 +183,19 @@ export const storedMembers = (db: Db, vaultId: string) =>
 export const currentMembers = (db: Db, vaultId: string, now: number) => {
   return new Map([...storedMembers(db, vaultId)].filter(([, member]) => isCurrent(member, now)));
 };
+
+/**
+ * Whether the stored log has this state, by the hash of its newest entry then. A record names the
+ * state its author knew (P-09); clients write nothing above one that names a state they do not
+ * have, so an invented one would keep the entry from everyone for good
+ */
+export const isLogState = (db: Db, vaultId: string, hash: Uint8Array) =>
+  db
+    .select({ seq: vaultLog.seq })
+    .from(vaultLog)
+    .where(and(eq(vaultLog.vaultId, vaultId), eq(vaultLog.hash, Buffer.from(hash))))
+    .limit(1)
+    .get() !== undefined;
 
 /** The epoch of the stored log's newest entry: records are written in it only (P-11) */
 export const currentEpoch = (db: Db, vaultId: string) =>

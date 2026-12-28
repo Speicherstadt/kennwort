@@ -9,6 +9,7 @@ import type { Target } from "./contract.ts";
 import {
   anna,
   bank,
+  contextFor,
   id,
   jonas,
   logEntries,
@@ -83,7 +84,7 @@ const record = (epoch: number, version = 1) =>
       id(0xe7),
       version,
       bank,
-      new Uint8Array(),
+      contextFor(jonas).lastSeen,
     ),
   );
 

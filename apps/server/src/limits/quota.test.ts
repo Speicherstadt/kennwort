@@ -17,7 +17,7 @@ const sealedBy = (person: typeof jonas, entry: number, version: number) =>
     id(entry),
     version,
     withField(bank, "password", `Neu-${version}`),
-    new Uint8Array(),
+    contextFor(jonas).lastSeen,
   );
 const recordBy = (person: typeof jonas, entry: number, version: number) =>
   recordToWire(sealedBy(person, entry, version));
@@ -181,10 +181,8 @@ describe("storage per company (#181)", () => {
         new Uint8Array(100_000).fill(1),
       ),
     );
-    expect(await put(setup, "t-jonas", bloated)).toEqual([
-      403,
-      { error: "limit", limit: "storage" },
-    ]);
+    // No state of the log is that long: refused before any limit is asked
+    expect(await put(setup, "t-jonas", bloated)).toEqual([400, { error: "invalid" }]);
     // A normal tombstone frees space and lets another entry be stored
     const normal = recordToWire(
       sealTombstone(
@@ -192,11 +190,22 @@ describe("storage per company (#181)", () => {
         contextFor(jonas).ring,
         id(0xe1),
         2,
-        new Uint8Array(),
+        contextFor(jonas).lastSeen,
       ),
     );
     expect(await put(setup, "t-jonas", normal)).toEqual([200, { stored: true }]);
     expect((await put(setup, "t-jonas", recordBy(jonas, 0xe3, 1)))[0]).toBe(200);
+  });
+
+  it("attack: tombstones of entries that never were count as storage", async () => {
+    const setup = syncSetup({ limits: { companyBytes: 50 } });
+    await setup.openBuero();
+    const { author, ring, lastSeen } = contextFor(jonas);
+    const tombstone = recordToWire(sealTombstone(author, ring, id(0xe9), 1, lastSeen));
+    expect(await put(setup, "t-jonas", tombstone)).toEqual([
+      403,
+      { error: "limit", limit: "storage" },
+    ]);
   });
 
   it("usageMeter.add does not double-count or go negative when the cache expires between read and add", () => {

@@ -240,14 +240,14 @@ export const recordOpener = (log: LogState, trust: Trust) => {
     if (certificates.length === 0) return err("uncertified-author");
     if (!certificates.some((certificate) => isSignedBy(certificate, record)))
       return err("bad-signature");
-    const role = log.members.get(idKey(record.author))?.role;
-    if (role !== "edit" && role !== "manage") return err("not-editor");
-    // Nor what its author signed while only reading, kept back until they may edit
     const couldEdit = couldEditAt(log.rights, record.author, record.lastSeen);
-    // Not "not-editor", which a re-save goes above: this may be an honest version under a log entry
-    // this device has not loaded yet, and an older version must not replace it
+    // Before the author's role now: this may be an honest version under a log entry this device has
+    // not loaded yet, even the one that made its author an editor. Not "not-editor", which a re-save
+    // goes above: an older version must not replace it. The server takes no invented state
     if (couldEdit === undefined) return err("newer-log");
-    if (!couldEdit) return err("not-editor");
+    const role = log.members.get(idKey(record.author))?.role;
+    // Nor what its author signed while only reading, kept back until they may edit
+    if (!couldEdit || (role !== "edit" && role !== "manage")) return err("not-editor");
     if (isTombstone(record))
       return ok({ content: NO_CONTENT, entryKey: record.entryKey, gone: true as const });
     const at = { vaultId: record.vaultId, entryId: record.entryId, epoch: record.epoch };

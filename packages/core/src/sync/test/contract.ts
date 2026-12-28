@@ -158,7 +158,14 @@ const devicesSyncWithVersions = async (t: Target) => {
     )
   ).json()) as unknown[];
   expect(versions.map((v) => EntryRecord.parse(v).version)).toEqual([1, 2]);
-  const stale = sealRecord(contextFor(jonas).author, ring, id(0xe1), 2, bank, new Uint8Array());
+  const stale = sealRecord(
+    contextFor(jonas).author,
+    ring,
+    id(0xe1),
+    2,
+    bank,
+    contextFor(jonas).lastSeen,
+  );
   const conflict = await jonasServer.push(stale);
   expect(conflict.ok).toBe(false);
   expect("current" in conflict ? conflict.current?.version : undefined).toBe(2);
@@ -167,15 +174,27 @@ const devicesSyncWithVersions = async (t: Target) => {
 const onlyOwnSignedRecords = async (t: Target) => {
   const jonasC = t.connect("t-jonas");
   await openBuero(t);
-  const byAnna = sealRecord(contextFor(anna).author, ring, id(0xe1), 1, bank, new Uint8Array());
+  const byAnna = sealRecord(
+    contextFor(anna).author,
+    ring,
+    id(0xe1),
+    1,
+    bank,
+    contextFor(jonas).lastSeen,
+  );
   const put = async (body: unknown) =>
     answer(await call(jonasC, "PUT", `/api/vaults/${vault}/records`, body));
   expect(await put(recordToWire(byAnna))).toEqual([403, { error: "forbidden" }]);
   const own = recordToWire(
-    sealRecord(contextFor(jonas).author, ring, id(0xe1), 1, bank, new Uint8Array()),
+    sealRecord(contextFor(jonas).author, ring, id(0xe1), 1, bank, contextFor(jonas).lastSeen),
   );
   const elsewhere = { ...own, vaultId: encodeBytes(id(0xb1)) };
-  for (const body of [elsewhere, "{", { ...own, version: 0 }])
+  // A log state the vault does not have: clients would write nothing above it (P-09)
+  const { author, lastSeen } = contextFor(jonas);
+  const naming = (state: Uint8Array) =>
+    recordToWire(sealRecord(author, ring, id(0xe1), 1, bank, state));
+  const invented = [naming(new Uint8Array()), naming(new Uint8Array(lastSeen.length).fill(7))];
+  for (const body of [elsewhere, "{", { ...own, version: 0 }, ...invented])
     expect(await put(body)).toEqual([400, { error: "invalid" }]);
   expect(await answer(await call(jonasC, "GET", `/api/vaults/${vault}/records`))).toEqual([
     200,
@@ -237,7 +256,7 @@ const membersOnly = async (t: Target) => {
   const max = t.connect("t-max");
   const records = `/api/vaults/${vault}/records`;
   const byMax = recordToWire(
-    sealRecord(contextFor(maxP).author, ring, id(0xe1), 1, bank, new Uint8Array()),
+    sealRecord(contextFor(maxP).author, ring, id(0xe1), 1, bank, contextFor(jonas).lastSeen),
   );
   // Max works at Weber Haustechnik but is no member of Büro yet
   for (const [method, path, body] of [

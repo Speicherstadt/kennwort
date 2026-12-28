@@ -68,7 +68,7 @@ describe("pull checks every record (P-09)", () => {
         entryId,
         1,
         bank,
-        new Uint8Array(),
+        contextFor(max).lastSeen,
       ),
     );
     const { device, refused } = await pull(emptyDevice(), server, contextFor(anna));

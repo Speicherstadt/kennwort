@@ -13,7 +13,7 @@ const sealed = sealRecord(
   id(0xe1),
   1,
   bank,
-  new Uint8Array(),
+  contextFor(jonas).lastSeen,
 );
 const size = (body: string) => new TextEncoder().encode(body).length;
 

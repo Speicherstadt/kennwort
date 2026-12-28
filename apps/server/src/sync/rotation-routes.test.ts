@@ -5,7 +5,9 @@ import { describe, expect, it } from "bun:test";
 import {
   addMember,
   encodeBytes,
+  entryHash,
   idKey,
+  type NewVault,
   openRings,
   type Rotation,
   recordToWire,
@@ -54,14 +56,14 @@ const keysOf = async (w: Weber, vaultId: string, token: string) => {
   if (answer.status !== 200) return answer.status;
   return ((await answer.json()) as { keys: { epoch: number; wrapped: string }[] }).keys;
 };
-const putRecord = (w: Weber, vaultId: Uint8Array, epoch: number, version: number) =>
-  w.o.setup.request(`/api/vaults/${encodeBytes(vaultId)}/records`, {
+const putRecord = (w: Weber, vault: NewVault, epoch: number, version: number) =>
+  w.o.setup.request(`/api/vaults/${encodeBytes(vault.ring.vaultId)}/records`, {
     method: "PUT",
     token: w.o.token,
     body: recordToWire(
       sealRecord(
         { id: w.jonas.signer.accountId, edSecretKey: w.jonas.signer.edSecretKey },
-        { vaultId, epoch, vaultKey: new Uint8Array(32).fill(epoch + 1) },
+        { vaultId: vault.ring.vaultId, epoch, vaultKey: new Uint8Array(32).fill(epoch + 1) },
         new Uint8Array(16).fill(0xe1),
         version,
         {
@@ -72,12 +74,20 @@ const putRecord = (w: Weber, vaultId: Uint8Array, epoch: number, version: number
           favorite: false,
           history: [],
         },
-        new Uint8Array(),
+        entryHash(vault.genesis),
       ),
     ),
   });
 
 describe("key rotation on the server (K-307, P-11)", () => {
+  it("attack: a record names no log state of another vault", async () => {
+    const w = await weber();
+    const [{ vault }, other] = [await createBuero(w), await createBuero(w)];
+    const elsewhere = { ...vault, genesis: other.vault.genesis };
+    expect((await putRecord(w, elsewhere, 0, 1)).status).toBe(400);
+    expect((await putRecord(w, vault, 0, 1)).status).toBe(200);
+  });
+
   it("keeps a rotation's keys for every member; Anna opens hers against the signed log", async () => {
     const w = await weber();
     const { vault, vaultId, entries, state } = await withAnna(w);
@@ -171,17 +181,17 @@ describe("key rotation on the server (K-307, P-11)", () => {
   it("takes records only in the epoch of the log's newest entry", async () => {
     const w = await weber();
     const { vault, vaultId, state } = await withAnna(w);
-    expect((await putRecord(w, vault.ring.vaultId, 0, 1)).status).toBe(200);
+    expect((await putRecord(w, vault, 0, 1)).status).toBe(200);
     const rotation = rotateVaultKey(w.jonas.signer, state, vault.ring.vaultId, trust(w), NOW + 2);
     if (!rotation.ok) throw new Error(rotation.error);
     await post(w, vaultId, {
       entry: toWire(rotation.value.entry),
       wrappedKeys: keysBody(rotation.value),
     });
-    const old = await putRecord(w, vault.ring.vaultId, 0, 2);
+    const old = await putRecord(w, vault, 0, 2);
     expect(old.status).toBe(409);
     expect(((await old.json()) as { error: string }).error).toBe("epoch");
-    expect((await putRecord(w, vault.ring.vaultId, 1, 2)).status).toBe(200);
+    expect((await putRecord(w, vault, 1, 2)).status).toBe(200);
   });
 
   // #181: security before quota. After someone left, every entry is written anew under the new
@@ -195,7 +205,7 @@ describe("key rotation on the server (K-307, P-11)", () => {
         entry: toWire(rotation.value.entry),
         wrappedKeys: keysBody(rotation.value),
       });
-    return { id: vault.ring.vaultId, rotate };
+    return { vault, rotate };
   };
   const answer = async (response: Response | Promise<Response>) => {
     const r = await response;
@@ -204,27 +214,27 @@ describe("key rotation on the server (K-307, P-11)", () => {
 
   it("takes an entry's first version in a new epoch at the version limit, and only that one", async () => {
     const w = await weber({ limits: { entryVersions: 2 } });
-    const { id, rotate } = await rotated(w);
-    expect((await putRecord(w, id, 0, 1)).status).toBe(200);
-    expect((await putRecord(w, id, 0, 2)).status).toBe(200);
+    const { vault, rotate } = await rotated(w);
+    expect((await putRecord(w, vault, 0, 1)).status).toBe(200);
+    expect((await putRecord(w, vault, 0, 2)).status).toBe(200);
     const full = [403, { error: "limit", limit: "versions" }];
-    expect(await answer(putRecord(w, id, 0, 3))).toEqual(full);
+    expect(await answer(putRecord(w, vault, 0, 3))).toEqual(full);
     expect((await rotate()).status).toBe(201);
-    expect(await answer(putRecord(w, id, 1, 3))).toEqual([200, { stored: true }]);
+    expect(await answer(putRecord(w, vault, 1, 3))).toEqual([200, { stored: true }]);
     // Attack: the next version in the same epoch is an ordinary change again
-    expect(await answer(putRecord(w, id, 1, 4))).toEqual(full);
+    expect(await answer(putRecord(w, vault, 1, 4))).toEqual(full);
   });
 
   it("takes it when the company's storage is full, and counts it", async () => {
     // Room for one record of this note, not for two
     const w = await weber({ limits: { companyBytes: 600 } });
-    const { id, rotate } = await rotated(w);
-    expect((await putRecord(w, id, 0, 1)).status).toBe(200);
+    const { vault, rotate } = await rotated(w);
+    expect((await putRecord(w, vault, 0, 1)).status).toBe(200);
     const full = [403, { error: "limit", limit: "storage" }];
-    expect(await answer(putRecord(w, id, 0, 2))).toEqual(full);
+    expect(await answer(putRecord(w, vault, 0, 2))).toEqual(full);
     expect((await rotate()).status).toBe(201);
-    expect(await answer(putRecord(w, id, 1, 2))).toEqual([200, { stored: true }]);
-    expect(await answer(putRecord(w, id, 1, 3))).toEqual(full);
+    expect(await answer(putRecord(w, vault, 1, 2))).toEqual([200, { stored: true }]);
+    expect(await answer(putRecord(w, vault, 1, 3))).toEqual(full);
   });
 
   // Review of #181: a manager changes the key as often as they like, alone in their own vault
@@ -233,7 +243,7 @@ describe("key rotation on the server (K-307, P-11)", () => {
     const w = await weber({ limits: { companyBytes: limit } });
     const { vault, vaultId } = await createBuero(w);
     const id = vault.ring.vaultId;
-    expect((await putRecord(w, id, 0, 1)).status).toBe(200);
+    expect((await putRecord(w, vault, 0, 1)).status).toBe(200);
     const entries = [vault.genesis];
     const rewrites: unknown[] = [];
     let version = 1;
@@ -249,7 +259,7 @@ describe("key rotation on the server (K-307, P-11)", () => {
       });
       expect(rotated.status).toBe(201);
       entries.push(entry);
-      const rewrite = await putRecord(w, id, epoch, version + 1);
+      const rewrite = await putRecord(w, vault, epoch, version + 1);
       if (rewrite.ok) version++;
       rewrites.push(await answer(rewrite));
     }

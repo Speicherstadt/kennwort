@@ -6,6 +6,7 @@ import {
   changeAccess,
   changeRole,
   encodeBytes,
+  entryHash,
   makeShare,
   recordToWire,
   removeMember,
@@ -130,7 +131,14 @@ describe("someone who left the company", () => {
       history: [],
     };
     const { ring } = vault;
-    const record = sealRecord({ id, edSecretKey }, ring, entryId, 1, content, new Uint8Array());
+    const record = sealRecord(
+      { id, edSecretKey },
+      ring,
+      entryId,
+      1,
+      content,
+      entryHash(vault.genesis),
+    );
     const stored = await w.o.setup.request(`/api/vaults/${vaultId}/records`, {
       method: "PUT",
       token: w.o.token,

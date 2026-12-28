@@ -96,7 +96,7 @@ export const removedMemberHearsNothing = async (t: Target) => {
     id(0xe1),
     1,
     bank,
-    new Uint8Array(),
+    contextFor(anna).lastSeen,
   );
   const stored = await call(
     t,

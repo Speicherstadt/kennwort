@@ -2010,13 +2010,20 @@ signature = F-03(author, "entry", vault ID, entry ID, version, epoch, SHA-512/25
   that a malicious server keeps back until the reader may edit. Nobody can name a log state before it
   exists, and honest clients always name the newest one they checked. If the log does not have the
   named state, the client refuses the version as `newer-log`: an honest author may know a log entry
-  this device has not loaded yet. Unlike above a `not-editor`, it writes nothing above such a version
+  this device has not loaded yet, even the one that made them an editor, so this is checked before
+  their role now. Unlike above a `not-editor`, it writes nothing above such a version
   and restores no older one over it; the web app loads the log anew, once for each such version
-  (`apps/web/src/entries/newer-log.ts`), extension and CLI load it with every start. An editor who
-  names an invented state thus blocks the entry for the others, as with unreadable content, until
-  they are demoted or removed.
+  (`apps/web/src/entries/newer-log.ts`), extension and CLI load it with every start. An invented
+  state would thus block the entry for everyone; so the server stores a version only if its log has
+  the named state (`isLogState` in `apps/server/src/sync/vault-chain.ts`). A malicious server can
+  still show such a version, but it can withhold the entry anyway. Residual risk: a version with an
+  invented state that a server stored before it checked this blocks its entry also after its author
+  is demoted; no released client writes one.
   Residual risk: whoever could edit before, then lost that right (demoted or removed) and may edit
   again can name a state from the earlier time; that cannot be told from a version really written then.
+  The other way round: whoever may edit again, but writes from a device that last loaded the log
+  before they lost the right, names a state in which they could edit. A device that knows only the
+  loss takes that version for a refused one and may write the one before it above.
   The key for this comes only from a certificate that the company root key signed for exactly
   this author and whose fingerprint the log names for them (E-05).
 - **Demoting to “read”**: so that the entries of a member who may no longer edit
@@ -3948,7 +3955,7 @@ Over HTTP (all routes need a session and see only vaults of the account's own co
 | `GET /api/vaults/:id/records` | the newest version of every entry |
 | `GET /api/vaults/:id/entries/:entry/versions` | all versions of an entry, for members of the vault only; each with `storedAt`, the server's time of storing it in milliseconds, which is no part of the signed record, so no client decides by it, and an older client ignores it (the history of an entry, [P-09](#p-09-eintrage-speichern-und-lesen)) |
 | `GET /api/vaults/:id/ages` | for every entry, how many seconds ago its newest version came, by the server's clock ([P-09](#p-09-eintrage-speichern-und-lesen)) |
-| `PUT /api/vaults/:id/records` | only as the next version; otherwise 409 with the current state; over a tombstone only a tombstone, otherwise 409 `deleted` |
+| `PUT /api/vaults/:id/records` | only as the next version, naming a state of the vault's log as `last-seen` (otherwise 400); otherwise 409 with the current state; over a tombstone only a tombstone, otherwise 409 `deleted` |
 | `GET /api/vaults/:id/events` | SSE: `ready`, then for each new version `record` with entry and version |
 | `POST /api/vaults/:id/entries/:entry/attachments` | announce a file with ID and padded length ([P-29](#p-29-anhange)); the answer names the chunk that comes `next` |
 | `PUT …/attachments/:file/chunks/:number` | store the next chunk of one's own upload, exactly as long as it must be |

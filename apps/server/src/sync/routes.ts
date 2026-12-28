@@ -3,7 +3,7 @@
  * their versions, and a live stream (SSE) that names each new version. The server checks what it
  * can without keys: the company, that the session is a current member of the vault by its stored
  * log (to read) and an editor or manager (to write), the next version number, that the session
- * signed as itself, that nothing but a tombstone follows a tombstone and that a tombstone, which
+ * signed as itself and names a state of the stored log, that nothing but a tombstone follows a tombstone and that a tombstone, which
  * makes the server delete, carries its author's signature; other signatures, roles and contents
  * are still the client's to check (P-09).
  */
@@ -41,7 +41,7 @@ import { afterBody } from "../tenancy/after-body.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
 import { refuse, reply } from "../web/reply.ts";
 import type { Hub, LiveChange } from "./hub.ts";
-import { currentEpoch, currentMembers } from "./vault-chain.ts";
+import { currentEpoch, currentMembers, isLogState } from "./vault-chain.ts";
 
 export type SyncDeps = {
   db: Db;
@@ -146,6 +146,7 @@ const putRecord = ({ db, hub, accounts, now, limits, usage }: SyncDeps) => {
       // Signed as someone else: the client would refuse it anyway, the server does not store it
       if (encodeBytes(record.author) !== c.var.session.accountId)
         return refuse(c, "forbidden", 403);
+      if (!isLogState(db, vaultId, record.lastSeen)) return refuse(c, "invalid", 400);
       if (isTombstone(record) && named?.length) return refuse(c, "invalid", 400);
       if ((isTombstone(record) || named) && !signedByAuthor(db, record))
         return refuse(c, "forbidden", 403);
