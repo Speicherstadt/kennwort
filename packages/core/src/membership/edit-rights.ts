@@ -33,16 +33,15 @@ export const editRightsOf = (entries: readonly LogEntry[]): EditRights => ({
 });
 
 /**
- * Whether the account could edit in the log state it named when it signed. An account that could
- * edit ever since it joined needs no such state: it never held the vault key without that right.
+ * Whether the account could edit in the log state it named when it signed; undefined if this log
+ * does not have that state: it is a newer one this device has not loaded yet, or an invented one
  */
 export const couldEditAt = (
   { seqOf, changes }: EditRights,
   accountId: Uint8Array,
   lastSeen: Uint8Array,
-): boolean => {
-  const own = changes.get(hex(accountId)) ?? [];
-  if (own.every(({ mayEdit }) => mayEdit)) return own.length > 0;
+): boolean | undefined => {
   const seen = seqOf.get(hex(lastSeen));
-  return seen !== undefined && own.findLast(({ seq }) => seq <= seen)?.mayEdit === true;
+  if (seen === undefined) return undefined;
+  return changes.get(hex(accountId))?.findLast(({ seq }) => seq <= seen)?.mayEdit === true;
 };

@@ -2008,10 +2008,15 @@ signature = F-03(author, "entry", vault ID, entry ID, version, epoch, SHA-512/25
   Two roles count: the one as the log stands now, and the one in the log state the author names in
   `last-seen` (`packages/core/src/membership/edit-rights.ts`). Otherwise a reader could sign a version
   that a malicious server keeps back until the reader may edit. Nobody can name a log state before it
-  exists, and honest clients always name the newest one they checked. A version that names no state,
-  or one the log does not have, counts only from an author who could edit ever since they joined.
-  Residual risk: whoever could edit before, then only read and may edit again can name a state from
-  the earlier time; that cannot be told from a version really written then.
+  exists, and honest clients always name the newest one they checked. If the log does not have the
+  named state, the client refuses the version as `newer-log`: an honest author may know a log entry
+  this device has not loaded yet. Unlike above a `not-editor`, it writes nothing above such a version
+  and restores no older one over it; the web app loads the log anew, once for each such version
+  (`apps/web/src/entries/newer-log.ts`), extension and CLI load it with every start. An editor who
+  names an invented state thus blocks the entry for the others, as with unreadable content, until
+  they are demoted or removed.
+  Residual risk: whoever could edit before, then lost that right (demoted or removed) and may edit
+  again can name a state from the earlier time; that cannot be told from a version really written then.
   The key for this comes only from a certificate that the company root key signed for exactly
   this author and whose fingerprint the log names for them (E-05).
 - **Demoting to “read”**: so that the entries of a member who may no longer edit

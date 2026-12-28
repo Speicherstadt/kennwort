@@ -132,11 +132,11 @@ const writeAll = async (
 ) => {
   const entryId = entryIdOf(device.index);
   const server = httpServer(connect(device.token), ring.vaultId);
-  const { author } = contextFor(device.person);
+  const { author, lastSeen } = contextFor(device.person);
   for (let n = 1; n <= options.writes; n++) {
     await sleep(Math.random() * options.pauseMs);
     const content = withField(bank, "password", `Last-${device.index}-${n}`);
-    const record = sealRecord(author, ring, entryId, n, content, new Uint8Array());
+    const record = sealRecord(author, ring, entryId, n, content, lastSeen);
     sent.set(changeKey(entryId, n), { at: performance.now(), by: device.index });
     try {
       if ((await server.push(record)).ok) continue;

@@ -8,9 +8,10 @@ import { describe, expect, it } from "vitest";
 import { entryHash, type LogEntry } from "../membership/log-entry.ts";
 import { changeAccess, removeMember } from "../membership/vault-ops.ts";
 import { idKey, type LogState, verifyLog } from "../membership/verify-log.ts";
-import { emptyDevice, pull, type SyncContext } from "../sync/device.ts";
+import { edit, emptyDevice, pull, type SyncContext, sync } from "../sync/device.ts";
 import { memoryServer } from "../sync/memory-server.ts";
 import { type EntryRecord, sealRecord } from "../sync/record.ts";
+import { restoreRefused, writtenByReaders } from "../sync/resave.ts";
 import {
   anna,
   bank,
@@ -21,6 +22,7 @@ import {
   logEntries,
   max,
   type Person,
+  sandra,
   trust,
   vaultId,
   withField,
@@ -81,6 +83,7 @@ const pulled = async (record: EntryRecord, entries: LogEntry[]) => {
 };
 const taken = { content: slipped, refused: [] };
 const refused = { content: undefined, refused: ["not-editor"] };
+const unknown = { content: undefined, refused: ["newer-log"] };
 
 describe("a version signed without the right to edit", () => {
   const promoted = withRole(logEntries, max, "edit");
@@ -90,8 +93,8 @@ describe("a version signed without the right to edit", () => {
   });
 
   it("does not count either when it names no log state, or one the log does not have", async () => {
-    expect(await pulled(sealedBy(max, new Uint8Array()), promoted)).toEqual(refused);
-    expect(await pulled(sealedBy(max, new Uint8Array(32).fill(7)), promoted)).toEqual(refused);
+    expect(await pulled(sealedBy(max, new Uint8Array()), promoted)).toEqual(unknown);
+    expect(await pulled(sealedBy(max, new Uint8Array(32).fill(7)), promoted)).toEqual(unknown);
   });
 
   it("does not count from the time as a reader between two times as an editor", async () => {
@@ -120,8 +123,65 @@ describe("a version signed with the right to edit", () => {
     const again = withRole(withRole(logEntries, anna, "read"), anna, "edit");
     expect(await pulled(sealedBy(anna, headOf(logEntries)), again)).toEqual(taken);
   });
+});
 
-  it("counts whatever log state it names while its author could always edit", async () => {
-    expect(await pulled(sealedBy(anna, new Uint8Array()), logEntries)).toEqual(taken);
+describe("a version from someone who held the key without being a member", () => {
+  it("does not count after they were added as an editor: a share gives its recipient the entry key", async () => {
+    const added = [...logEntries, entry(3, logEntries.at(-1), sandra, "edit")];
+    expect(await pulled(sealedBy(sandra, headOf(logEntries)), added)).toEqual(refused);
+    expect(await pulled(sealedBy(sandra, headOf(added)), added)).toEqual(taken);
+  });
+});
+
+describe("an honest version that names a log state this device has not loaded yet", () => {
+  const promoted = withRole(logEntries, max, "edit");
+  const newer = withRole(promoted, anna, "read");
+  const first = sealedBy(max, headOf(promoted));
+  const second = sealRecord(
+    { id: max.id, edSecretKey: max.ed.secretKey },
+    contextFor(max).ring,
+    entryId,
+    2,
+    withField(bank, "password", "Max-neu"),
+    headOf(newer),
+  );
+  const under = (entries: LogEntry[]): SyncContext => ({
+    ...contextFor(jonas),
+    log: checked(entries),
+    lastSeen: headOf(entries),
+  });
+  /** What a device with the whole log reads in the end */
+  const read = async (server: ReturnType<typeof memoryServer>) => {
+    const { device } = await pull(emptyDevice(), server, under(newer));
+    return device.known.get(idKey(entryId))?.content;
+  };
+
+  it("is not taken for a reader's, and counts once the log is there", async () => {
+    expect(await pulled(second, promoted)).toEqual(unknown);
+    expect((await pulled(second, newer)).refused).toEqual([]);
+  });
+
+  it("is not written over by a change made meanwhile: that stays queued", async () => {
+    const server = memoryServer();
+    server.push(first);
+    const { device } = await pull(emptyDevice(), server, under(promoted));
+    server.push(second);
+    const synced = await sync(
+      edit(device, entryId, { ...slipped, favorite: true }),
+      server,
+      under(promoted),
+    );
+    expect(synced.device.queue).toHaveLength(1);
+    expect(await read(server)).toEqual(withField(bank, "password", "Max-neu"));
+  });
+
+  it("is not replaced by an older one when a manager's client catches up", async () => {
+    const server = memoryServer();
+    server.push(first);
+    server.push(second);
+    const { device } = await pull(emptyDevice(), server, under(promoted));
+    expect(writtenByReaders([second], under(promoted))).toEqual([]);
+    await sync(restoreRefused(device, [[first, second]], under(promoted)), server, under(promoted));
+    expect(await read(server)).toEqual(withField(bank, "password", "Max-neu"));
   });
 });
