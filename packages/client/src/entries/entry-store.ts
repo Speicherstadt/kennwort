@@ -11,6 +11,7 @@
  * exports it or counts it; the trash shows what `trashed` gives.
  */
 import {
+  allRefused,
   type Connection,
   type Device,
   type EntryRecord,
@@ -193,6 +194,9 @@ const vaultSync = (deps: {
       update(state.vault.idText, (s) => ({
         ...s,
         device: withPulled(s.device, synced.device),
+        // A version under a log state not loaded yet stopped the change: the app loads the log anew.
+        // What else the sync refused it may have written above, so only a pull tells of that
+        refused: allRefused([s.refused, synced.refused.filter((r) => r.error === "newer-log")]),
         answered: true,
       }));
       return synced;
