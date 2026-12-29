@@ -30,7 +30,8 @@ Open source, with no cost per user, with post-quantum protection and secure even
 🖱️ **[Try the demo](https://kennwort.app/demo/)**: with sample data, in the browser, without installation •
 🖼️ **[Tour in pictures](https://kennwort.app/)**
 
-<sub>Deutsch: App und Extension sprechen Deutsch und Englisch, die Dokumentation ist auf Englisch.</sub>
+<sub>Deutsch: App und Extension sprechen Deutsch und Englisch. Von der Dokumentation gibt es
+<a href="https://kennwort.app/de/">Startseite und Übersicht auf Deutsch</a>, der Rest ist auf Englisch.</sub>
 
 </div>
 

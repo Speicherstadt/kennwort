@@ -1,7 +1,7 @@
 # K-705: takes the screenshots of README.md and docs/ against the e2e servers with the
 # test data of Weber Haustechnik (e2e/screenshots/screenshots.shot.ts): desktop and phone, light and
 # dark, at deviceScaleFactor 2, and the extension's popup at 360 × 600; turns them into WebP under
-# docs/assets/screenshots/. Never in CI. Runs after each successful release, but then only if
+# docs/assets/screenshots/; a second run takes those of docs/de/ in German, into de/. Never in CI. Runs after each successful release, but then only if
 # something that shapes the look changed since the last pictures (job due); by hand (Actions →
 # Update screenshots → Run workflow) it always takes them.
 #
@@ -91,9 +91,10 @@ jobs:
           SCREENSHOT_DIR: ${{ runner.temp }}/screenshots
       - name: Convert to WebP
         run: |
-          mkdir -p docs/assets/screenshots
-          for png in "$RUNNER_TEMP"/screenshots/*.png; do
-            name="$(basename "$png" .png)"
+          mkdir -p docs/assets/screenshots/de
+          for png in "$RUNNER_TEMP"/screenshots/*.png "$RUNNER_TEMP"/screenshots/de/*.png; do
+            name="${png#"$RUNNER_TEMP"/screenshots/}"
+            name="${name%.png}"
             cwebp -quiet -q 82 -m 6 "$png" -o "docs/assets/screenshots/$name.webp"
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
