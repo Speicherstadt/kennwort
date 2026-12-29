@@ -151,5 +151,5 @@ A new attack is easiest to write with the lying server in [`lying-server.ts`](ht
 - **Open:** the attack catalog follows the published summaries of the ETH study, not
   [the paper itself](sicherheitsdesign.md#angriffe-als-tests).
 
-Please report vulnerabilities privately, as described in
+Please report or fix vulnerabilities as described in
 [SECURITY.md](https://github.com/Speicherstadt/kennwort/blob/main/SECURITY.md).

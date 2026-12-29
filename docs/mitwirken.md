@@ -7,7 +7,7 @@ description: >-
 
 # Contributing { #mitwirken }
 
-**You don't have to program.** Reporting bugs, correcting the docs and testing new versions helps just as much. An [issue](#issues-schreiben) is enough. Please report vulnerabilities confidentially as described in [SECURITY.md](https://github.com/Speicherstadt/kennwort/blob/main/SECURITY.md), not as an issue.
+**You don't have to program.** Reporting bugs, correcting the docs and testing new versions helps just as much. An [issue](#issues-schreiben) is enough. Please report or fix vulnerabilities as described in [SECURITY.md](https://github.com/Speicherstadt/kennwort/blob/main/SECURITY.md), not as an issue.
 
 Before every push, run the same checks as in CI; the commands are in the skill [`checks`](https://github.com/Speicherstadt/kennwort/blob/main/.agents/skills/checks/SKILL.md). Whatever was skipped belongs in the description of the pull request.
 
@@ -213,7 +213,7 @@ There is no red test for Markdown: a finding needs a quote and the evidence agai
 | --- | --- |
 | Everything after review with green CI | by squash, by the maintainer or, with their consent, by a collaborator |
 | Delicate in substance (`heikel` in `.github/werkbank.json`) | only after an “OK” from the maintainer to a short summary with its source |
-| Without an issue, fundamental decision, rejection | the maintainer decides first |
+| Without an issue (except a fix for a vulnerability), fundamental decision, rejection | the maintainer decides first |
 | Release | only after an explicit “OK” from the maintainer (skill `release`) |
 | Repair of a red `main` | directly on `main`, by the maintainer or on their instruction: only what makes the check green again, no test weakened |
 | Red CI caused by the pull request, code without a TDD review, Markdown without a docs check (except in the [agent loop](#review)) | not |
