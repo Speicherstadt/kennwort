@@ -1,8 +1,8 @@
 # K-705: takes the screenshots of README.md and docs/ against the e2e servers with the
 # test data of Weber Haustechnik (e2e/screenshots/screenshots.shot.ts): desktop and phone, light and
 # dark, at deviceScaleFactor 2, and the extension's popup at 360 × 600; turns them into WebP under
-# docs/assets/screenshots/; a second run takes those of docs/de/ in German, into de/. Never in CI. Runs after each successful release, but then only if
-# something that shapes the look changed since the last pictures (job due); by hand (Actions →
+# docs/assets/screenshots/; a second run takes those of docs/de/ in German, into de/.
+# Never in CI. Runs after each successful release, but then only if something that shapes the look changed since the last pictures (job due); by hand (Actions →
 # Update screenshots → Run workflow) it always takes them.
 #
 # Like Haben (firsttris/workflows screenshots.yml): the workflow commits the changed pictures straight
