@@ -24,8 +24,11 @@ export default defineConfig(
     footer,
     // CNAME keeps the custom domain on GitHub Pages
     files: ["CNAME", "assets/**"],
-    pictures: "assets/screenshots/*.webp",
-    previewImage: "assets/screenshots/entry-desktop-light.webp",
+    pictures: ["assets/screenshots/*.webp", "assets/screenshots/de/*.webp"],
+    previewImage: {
+      en: "assets/screenshots/entry-desktop-light.webp",
+      de: "assets/screenshots/de/entry-desktop-light.webp",
+    },
     structuredData,
     starlight: {
       logo: { src: "../apps/web/public/icons/icon.svg" },

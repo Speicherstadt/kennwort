@@ -28,7 +28,7 @@ const planPages = (plan: string): string[] => {
 
 // Read as text: nav.ts imports types from website/node_modules, which the tests do not install
 const navFiles = (source: string): string[] =>
-  [...source.matchAll(/\["([\w-]+)", "[^"]+"\]/g)].map((match) => `${match[1]}.md`);
+  [...source.matchAll(/\["([\w-]+)", "[^"]+", "[^"]+"\]/g)].map((match) => `${match[1]}.md`);
 
 describe("doc pages from the plan", () => {
   const pages = planPages(read("docs/plan.md"));

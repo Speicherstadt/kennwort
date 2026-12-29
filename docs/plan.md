@@ -366,8 +366,9 @@ checks runs in CI.
 As with Kontext: docs in English, screenshots by workflow and a demo without a server,
 all on GitHub Pages.
 
-- **Docs**: Markdown in `docs/`, built with Astro Starlight from `website/`, on GitHub Pages under kennwort.app, only
-  English; build and check of the website are among the checks when `docs/` changes. The start page is
+- **Docs**: Markdown in `docs/`, built with Astro Starlight from `website/`, on GitHub Pages under kennwort.app, in
+  English (start page and overview also in German); build and check of the website are among the checks
+  when `docs/` changes. The start page is
   also the product website (hero, tour in screenshots, trust, switching), as with
   kontext.email. Pages: Overview, Installation, Cryptography, Security design, Import and export, Extension,
   Phone and app, Administration, FAQ, Privacy.

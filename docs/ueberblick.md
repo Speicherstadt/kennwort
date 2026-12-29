@@ -10,7 +10,7 @@ description: >-
 Everything about the self-hosted, end-to-end encrypted password manager for small businesses, by task. New here? [Install Kennwort](installation.md) or <a href="/demo/">try the demo</a>.
 
 !!! warning "Beta: for trying out, not yet externally audited"
-    Kennwort still lacks an external audit. The Android app is an alpha without a release and has not been tried on any device yet; the code for iOS is ready, but there is no iOS app yet.
+    Kennwort still lacks an external audit. The Android app is an alpha without a release and has not been tried on any device yet; the iOS app is written but has never been built.
 
     Please do not rely on it for real passwords yet; if you already do, keep a second copy.
 

@@ -22,7 +22,8 @@ Abschnitte lesen, die die Änderung berühren.
 | Aufbau, Sprache, Code-Stil, Solid 2.0, Quellen | `docs/entwicklung.md` |
 | Solid 2.0, vor jeder Arbeit an Solid-Code (zuerst `MIGRATION.md`) | `docs/solid-2.0/` |
 
-Die Doku liegt in `docs/` (<https://kennwort.app/>), nur Englisch. Links in README und Doku zeigen auf die Website,
+Die Doku liegt in `docs/` (<https://kennwort.app/>), auf Englisch; Startseite und Übersicht gibt es zusätzlich auf Deutsch
+(`docs/de/`), immer zusammen geändert. Links in README und Doku zeigen auf die Website,
 nicht auf `docs/*.md`. Ausnahme: `docs/plan.md` steht
 nicht auf der Website, dort verweisen die Links auf GitHub.
 
@@ -86,7 +87,7 @@ Agenten (`tdd-review` für Code, `doku-pruefen` für Markdown), im Agenten-Loop 
 
 ## Arbeitsweise
 
-- Code, Kommentare, Commits, Doku und README auf Englisch; Issues und Pull Requests auf Deutsch;
+- Code, Kommentare, Commits, Doku (außer `docs/de/`) und README auf Englisch; Issues und Pull Requests auf Deutsch;
   die App auf Deutsch und Englisch über Paraglide (`docs/entwicklung.md`, Language).
 - Funktional, keine Klassen; eine Datei über ~400 Zeilen und eine Funktion über ~80 werden geteilt; Technik und
   Code-Stil in `docs/entwicklung.md`, Conventions.

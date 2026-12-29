@@ -25,7 +25,7 @@ Before every push, run the same checks as in CI; the commands are in the skill [
     The expected value comes from a source that is independent of the code, such as an example from the standard or
     a case calculated by hand; a test that calculates it the same way as the code can never fail.
 
-- **The docs in `docs/`** that describe the behavior, in the same pull request, short, for humans and only in English; steps for agents belong in a skill, internals of a script in its comments.
+- **The docs in `docs/`** that describe the behavior, in the same pull request, short, for humans and in English (the start page and the overview also in German, `docs/de/`); steps for agents belong in a skill, internals of a script in its comments.
 - **Changes to the look** with before and after screenshots in the description; the “before” pictures are taken before the first change.
 - **Test levels:** Vitest next to the code, Playwright for what someone does (desktop and `@phone`, the extension in a real browser), test vectors for everything in `packages/crypto`.
 - **The README** (only in English), when a feature that users see is added, changes or is removed.

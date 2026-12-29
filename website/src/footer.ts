@@ -1,13 +1,25 @@
 import type { Footer } from "@speicherstadt/docs";
 
 export const footer: Footer = {
-  claim: "Self-hosted password manager for small businesses.",
+  claim: {
+    en: "Self-hosted password manager for small businesses.",
+    de: "Selbst gehosteter Passwortmanager für kleine Betriebe.",
+  },
   columns: [],
   legal: {
-    text: "License AGPL-3.0 · © Tristan Teufel and contributors",
+    text: {
+      en: "License AGPL-3.0 · © Tristan Teufel and contributors",
+      de: "Lizenz AGPL-3.0 · © Tristan Teufel und Mitwirkende",
+    },
     links: [
-      { label: "Legal notice", href: "https://teufel-it.de/de/impressum/" },
-      { label: "Privacy", href: "https://speicherstadt.org/datenschutz/" },
+      {
+        label: { en: "Legal notice", de: "Impressum" },
+        href: "https://teufel-it.de/de/impressum/",
+      },
+      {
+        label: { en: "Privacy", de: "Datenschutz" },
+        href: "https://speicherstadt.org/datenschutz/",
+      },
     ],
   },
 };

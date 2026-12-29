@@ -10,8 +10,14 @@ import { LANGUAGES, SITE } from "../src/site.ts";
 await runCheck(join(import.meta.dirname, "../dist"), {
   site: SITE,
   languages: Object.keys(LANGUAGES),
+  picturesPerLanguage: true,
   // .github/workflows/docs.yml adds the demo only after the build
   later: ["/demo/"],
   everywhere: ["teufel-it.de/de/impressum/", "speicherstadt.org/datenschutz/"],
-  required: [["index.html", "application/ld+json"]],
+  required: [
+    ["index.html", "application/ld+json"],
+    ["de/index.html", "application/ld+json"],
+    ["de/index.html", `hreflang="en" href="${SITE}/"`],
+    ["de/ueberblick.html", `hreflang="en" href="${SITE}/ueberblick.html"`],
+  ],
 });

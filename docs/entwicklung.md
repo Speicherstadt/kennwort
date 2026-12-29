@@ -29,8 +29,8 @@ Test data: the company “Weber Haustechnik” with Jonas, Anna, Sandra, Max, Ti
 
 ### Language { #sprache }
 
-- Code, comments and commits in English; `README.md` and `docs/` only in English;
-  issues and pull requests in German.
+- Code, comments and commits in English; `README.md` and `docs/` in English (German only in `docs/de/`,
+  [Documentation website](#doku-website)); issues and pull requests in German.
 - The app in German and English through Paraglide (`messages/de.json`, `messages/en.json`), for every text of every
     interface, including the extension and the mobile app, because they all share `packages/ui`.
 
@@ -136,7 +136,12 @@ bun run dev         # preview while writing
 bun run build && bun run typecheck && bun run check:dist
 ```
 
-A new page in `docs/` needs a `description:` in its front matter and its entry in `website/src/nav.ts`.
+A new page in `docs/` needs a `description:` in its front matter and its entry in `website/src/nav.ts`, with its
+English and German name.
+
+The start page and the overview also exist in German (`docs/de/`, published under `/de/`); change them in the same pull
+request as the English page, with the same anchors. Their pictures are the German ones in
+`docs/assets/screenshots/de/`: the workflow _Update screenshots_ takes those that `docs/de/` links.
 
 ## Sources { #quellen }
 
