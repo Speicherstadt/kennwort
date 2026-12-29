@@ -31,7 +31,7 @@ phone and a command line. Encryption happens on the device – your server canno
     The cryptography follows open standards, and the attacks from the ETH study run as tests – but an
     external audit is still missing, and tests do not find every vulnerability. If you already use
     Kennwort, please keep a second copy of your passwords. The Android app is being built but has not
-    been tried on any device yet; the code for iOS is ready. The demo runs entirely in the browser with
+    been tried on any device yet; the iOS app is written but has never been built. The demo runs entirely in the browser with
     test data; the passphrase is `weber-haustechnik`.
 
 <!-- On a phone the phone's own screen, so nothing has to be read at a quarter of its size. -->
@@ -52,7 +52,7 @@ A personal vault for everyone, shared vaults for the office, the site or account
 and time-limited access.
 </div>
 <div class="showcase-shot" markdown>
-![The company's vaults with the number of people in each](assets/screenshots/vaults-desktop-light.webp#only-light){ width="2560" height="1600" loading="lazy" }
+![The company's vaults: the shared vault “Office” with its people, roles and history](assets/screenshots/vaults-desktop-light.webp#only-light){ width="2560" height="1600" loading="lazy" }
 ![The company's vaults, dark theme](assets/screenshots/vaults-desktop-dark.webp#only-dark){ width="2560" height="1600" loading="lazy" }
 </div>
 </div>
@@ -94,7 +94,7 @@ smuggle a stranger into a vault gets noticed.
 ## Weak passwords at a glance { #schwache-passworter-auf-einen-blick }
 
 Weak, reused and leaked passwords from the vaults you can see, in one list – with the
-way to change them.
+way to change them. The check for leaks runs only if you ask for it.
 </div>
 <div class="showcase-shot" markdown>
 ![Security: weak and reused passwords](assets/screenshots/security-desktop-light.webp#only-light){ width="2560" height="1600" loading="lazy" }
@@ -112,7 +112,7 @@ Anna asks for access to a vault, an invitation was accepted, a one-time link was
 opened: Kennwort lets you know when someone is waiting for you.
 </div>
 <div class="showcase-shot" markdown>
-![The company's notifications](assets/screenshots/notifications-desktop-light.webp#only-light){ width="2560" height="1600" loading="lazy" }
+![Notifications: a new device and an accepted invitation](assets/screenshots/notifications-desktop-light.webp#only-light){ width="2560" height="1600" loading="lazy" }
 ![Notifications, dark theme](assets/screenshots/notifications-desktop-dark.webp#only-dark){ width="2560" height="1600" loading="lazy" }
 </div>
 </div>
@@ -138,7 +138,8 @@ get a warning when you type a saved password on a page that does not match it.
 ## On the phone, one screen at a time { #am-handy-ein-bildschirm-nach-dem-anderen }
 
 The web app can be installed, with a tab bar at the bottom. The Android app fills in logins in other
-apps (not yet tried on any device); the code for iOS is ready.
+apps (not yet tried on any device); the iOS app is written but
+has never been built.
 
 <div class="showcase-phones" markdown>
 ![List of entries on the phone](assets/screenshots/entries-phone-light.webp#only-light){ width="824" height="1678" loading="lazy" }
@@ -178,8 +179,8 @@ server, run as tests.
 <div markdown>
 **Signed updates**
 
-The installed web app accepts only versions signed by the project, even if your server delivers
-something else.
+The installed web app accepts only updates signed by the project. A malicious server can still replace
+the service worker that checks them ([Limits](kryptografie.md#grenzen)).
 </div>
 <div markdown>
 **Passkey or passphrase**

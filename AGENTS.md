@@ -23,7 +23,7 @@ Abschnitte lesen, die die Änderung berühren.
 | Solid 2.0, vor jeder Arbeit an Solid-Code (zuerst `MIGRATION.md`) | `docs/solid-2.0/` |
 
 Die Doku liegt in `docs/` (<https://kennwort.app/>), auf Englisch; Startseite und Übersicht gibt es zusätzlich auf Deutsch
-(`docs/de/`), beide im selben Pull Request wie die englische Seite. Links in README und Doku zeigen auf die Website,
+(`docs/de/`), immer zusammen geändert. Links in README und Doku zeigen auf die Website,
 nicht auf `docs/*.md`. Ausnahme: `docs/plan.md` steht
 nicht auf der Website, dort verweisen die Links auf GitHub.
 

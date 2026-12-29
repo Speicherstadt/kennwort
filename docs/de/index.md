@@ -31,7 +31,7 @@ nicht lesen.</p>
     Die Kryptografie folgt offenen Standards, und die Angriffe aus der ETH-Studie laufen als Tests – ein
     externes Audit fehlt aber noch, und Tests finden nicht jede Schwachstelle. Wenn du Kennwort schon nutzt,
     behalte bitte eine zweite Kopie deiner Passwörter. Die App für Android wird gebaut, ist aber noch auf
-    keinem Gerät erprobt; der Code für iOS liegt bereit. Die Demo läuft ganz im Browser mit Testdaten; die
+    keinem Gerät erprobt; die App für iOS ist geschrieben, aber noch nie gebaut worden. Die Demo läuft ganz im Browser mit Testdaten; die
     Passphrase ist `weber-haustechnik`.
 
 Die Anleitungen zu den einzelnen Funktionen gibt es zurzeit nur auf Englisch.
@@ -54,7 +54,7 @@ Ein persönlicher Tresor für jeden, geteilte Tresore für Büro, Baustelle oder
 und Zugriff auf Zeit.
 </div>
 <div class="showcase-shot" markdown>
-![Die Tresore der Firma mit der Zahl ihrer Personen](../assets/screenshots/de/vaults-desktop-light.webp#only-light){ width="2560" height="1600" loading="lazy" }
+![Die Tresore der Firma: der geteilte Tresor „Büro“ mit Personen, Rollen und Verlauf](../assets/screenshots/de/vaults-desktop-light.webp#only-light){ width="2560" height="1600" loading="lazy" }
 ![Die Tresore der Firma, dunkles Design](../assets/screenshots/de/vaults-desktop-dark.webp#only-dark){ width="2560" height="1600" loading="lazy" }
 </div>
 </div>
@@ -95,8 +95,8 @@ einen Fremden in einen Tresor schmuggeln will, fällt auf.
 
 ## Schwache Passwörter auf einen Blick { #schwache-passworter-auf-einen-blick }
 
-Schwache, doppelte und geleakte Passwörter der Tresore, die du siehst, in einer Liste – mit dem
-Weg zum Ändern.
+Schwache und mehrfach verwendete Passwörter und solche aus Datenlecks in einer Liste, für alle Tresore,
+die du siehst – mit dem Weg zum Ändern. Gegen Datenlecks prüft Kennwort nur, wenn du es willst.
 </div>
 <div class="showcase-shot" markdown>
 ![Sicherheit: schwache und mehrfach verwendete Passwörter](../assets/screenshots/de/security-desktop-light.webp#only-light){ width="2560" height="1600" loading="lazy" }
@@ -114,7 +114,7 @@ Anna bittet um Zugriff auf einen Tresor, eine Einladung wurde angenommen, ein Ei
 abgerufen: Kennwort sagt dir Bescheid, wenn jemand auf dich wartet.
 </div>
 <div class="showcase-shot" markdown>
-![Die Mitteilungen der Firma](../assets/screenshots/de/notifications-desktop-light.webp#only-light){ width="2560" height="1600" loading="lazy" }
+![Mitteilungen: ein neues Gerät und eine angenommene Einladung](../assets/screenshots/de/notifications-desktop-light.webp#only-light){ width="2560" height="1600" loading="lazy" }
 ![Mitteilungen, dunkles Design](../assets/screenshots/de/notifications-desktop-dark.webp#only-dark){ width="2560" height="1600" loading="lazy" }
 </div>
 </div>
@@ -140,7 +140,8 @@ eine Warnung, wenn du ein gespeichertes Passwort auf einer Seite eintippst, die 
 ## Am Handy ein Bildschirm nach dem anderen { #am-handy-ein-bildschirm-nach-dem-anderen }
 
 Die Web-App lässt sich installieren, mit Tab-Leiste unten. Die App für Android füllt Logins in anderen
-Apps aus (noch auf keinem Gerät erprobt); der Code für iOS liegt bereit.
+Apps aus (noch auf keinem Gerät erprobt); die App für iOS ist geschrieben,
+aber noch nie gebaut worden.
 
 <div class="showcase-phones" markdown>
 ![Liste der Einträge am Handy](../assets/screenshots/de/entries-phone-light.webp#only-light){ width="824" height="1678" loading="lazy" }
@@ -180,8 +181,8 @@ Server beruht, laufen als Tests.
 <div markdown>
 **Signierte Updates**
 
-Die installierte Web-App nimmt nur vom Projekt signierte Versionen an, auch wenn dein Server etwas
-anderes ausliefert.
+Die installierte Web-App nimmt nur vom Projekt signierte Updates an. Ein bösartiger Server kann trotzdem
+den Service Worker austauschen, der sie prüft ([Grenzen](../kryptografie.md#grenzen)).
 </div>
 <div markdown>
 **Passkey oder Passphrase**

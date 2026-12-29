@@ -12,7 +12,7 @@ Alles über den selbst gehosteten, Ende-zu-Ende-verschlüsselten Passwortmanager
 Die verlinkten Anleitungen gibt es zurzeit nur auf Englisch.
 
 !!! warning "Beta: zum Ausprobieren, noch nicht extern geprüft"
-    Kennwort fehlt noch ein externes Audit. Die Android-App ist eine Alpha ohne Release und auf keinem Gerät erprobt; der Code für iOS liegt bereit, eine iOS-App gibt es aber noch nicht.
+    Kennwort fehlt noch ein externes Audit. Die Android-App ist eine Alpha ohne Release und auf keinem Gerät erprobt; die App für iOS ist geschrieben, aber noch nie gebaut worden.
 
     Bitte verlass dich noch nicht für echte Passwörter darauf; wenn du es schon tust, behalte eine zweite Kopie.
 

@@ -63,7 +63,7 @@ No, only after you click, only on the exact host and never into third-party ifra
 
 You can already install the web app today. The Android app connects to your
 server, syncs live and fills in logins in other apps, but has not been tried on any device
-yet; the code for iOS is ready and is built on a Mac ([Phone and app](handy.md)).
+yet; the iOS app is written but has never been built ([Phone and app](handy.md)).
 
 ## Can I try Kennwort without installing anything? { #kann-ich-kennwort-ausprobieren-ohne-etwas-zu-installieren }
 
