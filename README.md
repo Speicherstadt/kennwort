@@ -42,7 +42,7 @@ Open source, with no cost per user, with post-quantum protection and secure even
 > the crypto building blocks additionally with test vectors and mutation tests
 > ([Cryptography](https://kennwort.app/kryptografie.html), [Security design](https://kennwort.app/sicherheitsdesign.html)).
 > But an external audit is still missing, and tests do not find every vulnerability. If you already use Kennwort, please
-> keep a second copy of your passwords, such as an encrypted export. Please report vulnerabilities confidentially
+> keep a second copy of your passwords, such as an encrypted export. Please never report vulnerabilities as an issue
 > ([SECURITY.md](SECURITY.md)). Without warranty, see [License](LICENSE).
 >
 > **Apps:** The Android app is built in CI but has not been tried on any device yet; the code for iOS is in the repo
@@ -144,7 +144,7 @@ To be honest: there is no external audit yet, `@noble/post-quantum`, unlike the 
 `@noble` libraries, has not been independently audited yet (which is why it is used only together with X25519), and
 signatures are not quantum-safe. Everything in detail, with the comparison to Bitwarden, 1Password and Passbolt and all
 limits: **[Cryptography](https://kennwort.app/kryptografie.html)**; the formats and protocols in the
-[Security design](https://kennwort.app/sicherheitsdesign.html). Please report vulnerabilities privately, see
+[Security design](https://kennwort.app/sicherheitsdesign.html). Please never report vulnerabilities as an issue, see
 [SECURITY.md](SECURITY.md).
 
 ## Kennwort and the alternatives
@@ -237,7 +237,7 @@ It is built and tested to be, but there is no external audit yet; one is planned
   deliberately lies; test vectors, property tests and mutation tests with a threshold of 100% for the cryptography.
 - **Few dependencies:** every runtime package is on a list with a reason, pinned exactly, without
   install scripts.
-- **Open to all:** anyone can read the code and report vulnerabilities, please confidentially as described in
+- **Open to all:** anyone can read the code and report or fix vulnerabilities, as described in
   [SECURITY.md](SECURITY.md).
 </details>
 
@@ -291,7 +291,7 @@ How a contribution comes about is described under [Contributing](https://kennwor
 
 ## Contributing
 
-Bugs and ideas are welcome as issues; please report vulnerabilities confidentially as described in
+Bugs and ideas are welcome as issues; please report or fix vulnerabilities as described in
 [SECURITY.md](SECURITY.md). How a pull request comes about and what has to run beforehand is described under
 [Contributing](https://kennwort.app/mitwirken.html).
 

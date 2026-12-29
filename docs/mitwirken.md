@@ -7,7 +7,7 @@ description: >-
 
 # Contributing { #mitwirken }
 
-**You don't have to program.** Reporting bugs, correcting the docs and testing new versions helps just as much. An [issue](#issues-schreiben) is enough. Please report vulnerabilities confidentially as described in [SECURITY.md](https://github.com/Speicherstadt/kennwort/blob/main/SECURITY.md), not as an issue.
+**You don't have to program.** Reporting bugs, correcting the docs and testing new versions helps just as much. An [issue](#issues-schreiben) is enough. Please report or fix vulnerabilities as described in [SECURITY.md](https://github.com/Speicherstadt/kennwort/blob/main/SECURITY.md), not as an issue.
 
 Before every push, run the same checks as in CI; the commands are in the skill [`checks`](https://github.com/Speicherstadt/kennwort/blob/main/.agents/skills/checks/SKILL.md). Whatever was skipped belongs in the description of the pull request.
 
