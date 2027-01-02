@@ -80,7 +80,7 @@ jobs:
       # dependency as a tarball from api.github.com, which the agents' sandbox cannot reach, so it stays out of
       # package.json and bun.lock (a frozen install there would fail). By commit like the actions
       # (scripts/pins.ts); Renovate raises it when v1 moves.
-      - run: bun add --dev --no-save "github:firsttris/workflows#020f3335e801ed2e1c05d70e7a46ebf723caba3f" # v1
+      - run: bun add --dev --no-save "github:firsttris/workflows#4a91e9f4ee6be857a789f09d6a03562d9d8df134" # v1
       - run: bunx checks
       - if: github.event_name == 'pull_request'
         run: bunx checks pr

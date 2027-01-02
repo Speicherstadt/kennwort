@@ -289,7 +289,7 @@ jobs:
     needs: [prepare, files, merge]
     permissions:
       contents: write
-    uses: firsttris/workflows/.github/workflows/github-release.yml@020f3335e801ed2e1c05d70e7a46ebf723caba3f # v1
+    uses: firsttris/workflows/.github/workflows/github-release.yml@4a91e9f4ee6be857a789f09d6a03562d9d8df134 # v1
     with:
       release-artifact: kennwort-release
       notes: >-
@@ -306,7 +306,7 @@ jobs:
   # release, from the Werkbank (docs/mitwirken.md, “From issue to release”)
   issues-schliessen:
     needs: release
-    uses: Speicherstadt/werkbank/.github/workflows/issues-schliessen.yml@b7aba634ccc592cb0332a5924c0dd3b8ad92a168 # main
+    uses: Speicherstadt/werkbank/.github/workflows/issues-schliessen.yml@45a9c7dfbd92adebbc56ae71f27c7070c10478d6 # main
     permissions:
       contents: read
       issues: write
@@ -314,4 +314,4 @@ jobs:
     with:
       tag: ${{ github.ref_name }}
       # The tools the workflow checks out come from the same commit as the workflow itself
-      werkbank-ref: b7aba634ccc592cb0332a5924c0dd3b8ad92a168 # main
+      werkbank-ref: 45a9c7dfbd92adebbc56ae71f27c7070c10478d6 # main
