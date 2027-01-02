@@ -16,12 +16,12 @@
     "@kennwort/core": "workspace:*",
     "@kennwort/crypto": "workspace:*",
     "@kennwort/ui": "workspace:*",
-    "@solidjs/web": "2.0.4",
-    "solid-js": "2.0.4",
-    "tldts": "7.6.3"
+    "@solidjs/web": "2.0.6",
+    "solid-js": "2.0.6",
+    "tldts": "7.6.10"
   },
   "devDependencies": {
     "@crxjs/vite-plugin": "3.0.0",
-    "addons-linter": "10.16.0"
+    "addons-linter": "10.18.0"
   }
 }

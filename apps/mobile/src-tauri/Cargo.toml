@@ -14,16 +14,16 @@ name = "kennwort_mobile_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
-tauri-build = { version = "=3.0.0-alpha.4", features = [] }
+tauri-build = { version = "=3.0.0-alpha.5", features = [] }
 # Already in the tree through tauri-build; links the Swift plugin of the iOS autofill (build.rs)
-tauri-utils = { version = "=3.0.0-alpha.4", features = ["build-2"] }
+tauri-utils = { version = "=3.0.0-alpha.5", features = ["build-2"] }
 
 [dependencies]
-tauri = { version = "=3.0.0-alpha.6", features = [], optional = true }
-tauri-runtime-wry = { version = "=3.0.0-alpha.6", optional = true }
+tauri = { version = "=3.0.0-alpha.7", features = [], optional = true }
+tauri-runtime-wry = { version = "=3.0.0-alpha.7", optional = true }
 # Already in the tree through tauri; named for the server bridge (server.rs, bridge.rs) and the
 # Android clipboard plugin (K-803)
-serde = { version = "=1.0.229", features = ["derive"] }
+serde = { version = "=1.0.230", features = ["derive"] }
 serde_json = "=1.0.157"
 url = "=2.5.9"
 
