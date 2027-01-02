@@ -11,7 +11,7 @@ For developers: build the Android and iOS app, set up iOS AutoFill and check on 
 
 ## Building it yourself { #selbst-bauen }
 
-The app is a Tauri 3 app (3.0.0-alpha.6) in `apps/mobile`.
+The app is a Tauri 3 app (3.0.0-alpha.7) in `apps/mobile`.
 
 The app builds from the repository:
 

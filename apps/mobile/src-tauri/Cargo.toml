@@ -7,8 +7,8 @@ edition = "2024"
 rust-version = "1.95"
 publish = false
 
-# Tauri 3 is still an alpha (3.0.0-alpha.6, 2026-11-06); pinned exactly like every JS dependency,
-# bumped on purpose. The layout follows tauri-cli 3.0.0-alpha.6, templates/app/src-tauri.
+# Tauri 3 is still an alpha (3.0.0-alpha.7); pinned exactly like every JS dependency,
+# bumped on purpose. The layout follows tauri-cli 3.0.0-alpha.7, templates/app/src-tauri.
 [lib]
 name = "kennwort_mobile_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
@@ -16,7 +16,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 [build-dependencies]
 tauri-build = { version = "=3.0.0-alpha.5", features = [] }
 # Already in the tree through tauri-build; links the Swift plugin of the iOS autofill (build.rs)
-tauri-utils = { version = "=3.0.0-alpha.5", features = ["build-2"] }
+tauri-utils = { version = "=3.0.0-alpha.5", features = ["build"] }
 
 [dependencies]
 tauri = { version = "=3.0.0-alpha.7", features = [], optional = true }

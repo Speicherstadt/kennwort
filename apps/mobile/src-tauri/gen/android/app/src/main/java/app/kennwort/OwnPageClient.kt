@@ -23,7 +23,7 @@ object OwnPage {
  * address is refused, and a page that comes another way (a redirect, a form) stays empty. Web
  * addresses open in the phone's browser instead: src-tauri/src/links.rs.
  *
- * Passes on every callback RustWebViewClient overrides (wry 0.57.4); look again when wry is updated.
+ * Passes on every callback RustWebViewClient overrides (wry 0.58.3); look again when wry is updated.
  */
 class OwnPageClient(private val tauri: WebViewClient) : WebViewClient() {
   override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
