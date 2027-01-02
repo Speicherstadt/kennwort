@@ -58,8 +58,7 @@ export const groupByRole = (members: readonly VaultMember[]): RoleSection[] =>
   })).filter((section) => section.members.length > 0);
 
 export type MemberOrigin =
-  | { kind: "created"; time: number }
-  | { kind: "added"; time: number; by: string };
+  { kind: "created"; time: number } | { kind: "added"; time: number; by: string };
 
 /** When and by whom this person last entered the vault, read from the verified log */
 export const memberOrigin = (

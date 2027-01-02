@@ -16,8 +16,7 @@ import {
 import { dirname } from "node:path";
 
 export type PrivateRead =
-  | { ok: true; value: string | undefined }
-  | { ok: false; error: "insecure" | "damaged" };
+  { ok: true; value: string | undefined } | { ok: false; error: "insecure" | "damaged" };
 
 const isMissing = (error: unknown) => (error as { code?: string }).code === "ENOENT";
 

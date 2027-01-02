@@ -14,15 +14,9 @@ import type { FrameRefusal } from "../fill/frames.ts";
 export type AlertRequest = { type: "alert-salt" } | { type: "alert-check"; tag: string };
 
 export type AlertRefusal =
-  | "not-content"
-  | "locked"
-  | "no-page"
-  | "no-match"
-  | "same-site"
-  | "warned";
+  "not-content" | "locked" | "no-page" | "no-match" | "same-site" | "warned";
 export type AlertAnswer =
-  | { ok: true; salt?: string }
-  | { ok: false; error: AlertRefusal | FrameRefusal };
+  { ok: true; salt?: string } | { ok: false; error: AlertRefusal | FrameRefusal };
 
 /** What the warning names: the page's exact host and address, and the entries whose password it is */
 export type Warning = { host: string; url: string; entries: string[] };

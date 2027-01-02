@@ -14,14 +14,7 @@
 import { DIGEST_LENGTH, digest, encode, sign } from "@kennwort/crypto";
 
 export type Action =
-  | "create"
-  | "add"
-  | "remove"
-  | "role"
-  | "rotate"
-  | "rekey"
-  | "rename"
-  | "delete";
+  "create" | "add" | "remove" | "role" | "rotate" | "rekey" | "rename" | "delete";
 export type VaultRole = "read" | "edit" | "manage";
 
 export type LogFields = {

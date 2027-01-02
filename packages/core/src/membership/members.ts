@@ -76,13 +76,7 @@ export type MemberWire = z.infer<typeof MembersWire>["members"][number];
  * - invalid: a certificate that does not check out, or an invitation shown for two accounts
  */
 export type MemberStatus =
-  | "certified"
-  | "pending"
-  | "waiting"
-  | "renewed"
-  | "enrolled"
-  | "former"
-  | "invalid";
+  "certified" | "pending" | "waiting" | "renewed" | "enrolled" | "former" | "invalid";
 
 /** A root the account replaced, with the time of its change (P-07) */
 export type Retired = { publicKey: Uint8Array; until: number };

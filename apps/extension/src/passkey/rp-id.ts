@@ -14,8 +14,7 @@ import { parse as parseDomain } from "tldts";
  */
 export type RpIdRefusal = "unsupported" | "SecurityError";
 export type RpIdResult =
-  | { ok: true; value: { origin: string; rpId: string } }
-  | { ok: false; error: RpIdRefusal };
+  { ok: true; value: { origin: string; rpId: string } } | { ok: false; error: RpIdRefusal };
 
 /** A host tldts would swallow as a public suffix, but that names one machine */
 const LOCAL_HOSTS = ["localhost"];

@@ -18,8 +18,7 @@ import { type ListFilter, routePath } from "../routes.ts";
 type Done = { ok: true } | { ok: false; error: SaveError; done?: number };
 type Write = (vaultIdText: string, entryIdText: string) => Promise<Done>;
 type Many =
-  | { ok: true; value: { done: string[]; left: string[] } }
-  | { ok: false; error: SaveError };
+  { ok: true; value: { done: string[]; left: string[] } } | { ok: false; error: SaveError };
 
 /** An entry in the trash, as its dialog lists it */
 export type TrashedEntry = { id: string; title: string; vault: string; trashedAt: number };

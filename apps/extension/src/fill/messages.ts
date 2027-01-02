@@ -59,8 +59,7 @@ export type FillRefusal =
 
 /** What the menu hears back; `field` says that it sits under a field for a one-time code */
 export type MenuAnswer =
-  | { ok: true; host?: string; field?: "code" }
-  | { ok: false; error: FillRefusal };
+  { ok: true; host?: string; field?: "code" } | { ok: false; error: FillRefusal };
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;

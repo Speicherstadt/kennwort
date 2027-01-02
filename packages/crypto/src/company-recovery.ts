@@ -95,11 +95,7 @@ export const holdsAccountKey = (
   constantTimeEqual(depositCommitment(accountKey, place.accountId), deposit.commitment);
 
 export type RecoverError =
-  | "not-signed"
-  | "not-authentic"
-  | "not-committed"
-  | "wrong-key-block"
-  | "wrong-root";
+  "not-signed" | "not-authentic" | "not-committed" | "wrong-key-block" | "wrong-root";
 
 /** An account's bundle as the company root certified it */
 export type Certified = { xwingPublicKey: Uint8Array; edPublicKey: Uint8Array };

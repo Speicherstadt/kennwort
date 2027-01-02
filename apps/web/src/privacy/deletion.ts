@@ -35,8 +35,7 @@ export type Home = DeletingAccount & { linked: Parameters<typeof activeLinks>[0]
 export type DeleteError = DeletionError | "linked-unreachable";
 /** What stopped a deletion, and in which further company, if it was one */
 export type DeleteOutcome =
-  | { ok: true }
-  | { ok: false; error: DeleteError; company?: string | undefined; vaults?: string[] };
+  { ok: true } | { ok: false; error: DeleteError; company?: string | undefined; vaults?: string[] };
 
 type Linked = DeletingAccount & { name: string; passphrase: string };
 

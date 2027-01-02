@@ -53,8 +53,7 @@ export const partiesOf = (g: { grantor: Uint8Array; grantee: Uint8Array }): Emer
 
 /** View access: the current key of each chosen vault; full access: the grantor's AK */
 export type GrantKeys =
-  | { scope: "view"; rings: readonly Keyring[] }
-  | { scope: "full"; accountKey: Uint8Array };
+  { scope: "view"; rings: readonly Keyring[] } | { scope: "full"; accountKey: Uint8Array };
 
 type Recipient = { publicKey: Uint8Array; fingerprint: Uint8Array };
 type Parties = { grantorId: Uint8Array; granteeId: Uint8Array };

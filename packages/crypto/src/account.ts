@@ -13,9 +13,7 @@ import { ed25519KeyPair } from "./sign.ts";
 import { xwingKeyPair } from "./wrap.ts";
 
 export type UnlockPath =
-  | { kind: "passkey"; credentialId: Uint8Array }
-  | { kind: "passphrase" }
-  | { kind: "recovery" };
+  { kind: "passkey"; credentialId: Uint8Array } | { kind: "passphrase" } | { kind: "recovery" };
 
 export type KeyBlock = {
   xwing: { publicKey: Uint8Array; secretKey: Uint8Array };

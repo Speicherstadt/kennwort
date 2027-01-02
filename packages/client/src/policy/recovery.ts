@@ -43,13 +43,7 @@ export type RecoveryDeps = PolicyDeps & Pick<MembersApi, "members"> & RecoveryAp
  *   locked: locking overwrote AK while the server answered (P-03), so nothing is deposited
  */
 export type DepositStatus =
-  | "off"
-  | "other-key"
-  | "kept"
-  | "deposited"
-  | "unreachable"
-  | "invalid"
-  | "locked";
+  "off" | "other-key" | "kept" | "deposited" | "unreachable" | "invalid" | "locked";
 
 export const keepDeposit = async (
   api: Pick<RecoveryDeps, "company" | "heldDeposit" | "saveDeposit">,

@@ -52,11 +52,7 @@ import { renewalCalls } from "./renewal-api.ts";
 import { shareCalls } from "./shares-api.ts";
 import { requestCalls, vaultCalls } from "./vaults-api.ts";
 export type ApiError =
-  | "other-address"
-  | "wrong-code"
-  | "invalid-invitation"
-  | "too-many-requests"
-  | "unexpected";
+  "other-address" | "wrong-code" | "invalid-invitation" | "too-many-requests" | "unexpected";
 type Answer<T> = { ok: true; value: T } | { ok: false; error: ApiError };
 
 const errorOf = (status: number, json: unknown): ApiError =>
