@@ -83,6 +83,7 @@ export const ReportCard = (props: {
         <p class="text-[13px] font-medium">{m.security_report_incomplete()}</p>
       </Show>
       <VaultCards label={title()} rows={props.rows} />
+      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: the wide table scrolls, also by keyboard */}
       <div class="hidden overflow-x-auto md:block" tabindex={0}>
         <table class="w-full min-w-[34rem] text-[13px]">
           <thead class="text-xs text-muted-foreground">

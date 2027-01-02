@@ -96,6 +96,7 @@ export const Rail = (props: {
               {...trigger}
               // The label is the accessible name already; the tooltip only shows it
               aria-describedby={undefined}
+              // biome-ignore lint/a11y/noNoninteractiveTabindex: focus shows the tooltip by keyboard too
               tabindex={0}
               class={cn(itemClass, "text-muted-foreground")}
               role="img"

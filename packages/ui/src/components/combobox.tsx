@@ -110,7 +110,6 @@ export const Combobox = (props: ComboboxProps) => {
         >
           <For each={shown()}>
             {(option, index) => (
-              // biome-ignore lint/a11y/useFocusableInteractive: Biome looks for React's tabIndex; Solid writes the attribute tabindex, which is set here
               <div
                 role="option"
                 tabindex={-1}

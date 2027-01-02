@@ -76,6 +76,7 @@ export const Tabs = (props: TabsProps) => {
             role="tabpanel"
             id={`${base}-${tab.id}-panel`}
             aria-labelledby={`${base}-${tab.id}-tab`}
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: a tab panel takes focus after its tab (ARIA APG, Tabs)
             tabindex="0"
             hidden={current() !== tab.id}
           >
