@@ -9,13 +9,13 @@ import { workspaceDirs } from "./workspaces.ts";
 const hasBuild = (dir: string): boolean =>
   Boolean(JSON.parse(readFileSync(join(dir, "package.json"), "utf8")).scripts?.build);
 
-const build = (dir: string): number =>
+const build = (dir: string): boolean =>
   Bun.spawnSync(["bun", "run", "build"], { cwd: dir, stdout: "inherit", stderr: "inherit" })
-    .exitCode;
+    .success;
 
 const failed = workspaceDirs(process.cwd())
   .filter(hasBuild)
-  .filter((dir) => build(dir) !== 0);
+  .filter((dir) => !build(dir));
 if (failed.length > 0) {
   console.error(`Build failed in: ${failed.join(", ")}`);
   process.exit(1);
