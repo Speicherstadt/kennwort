@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   uebernehmen:
-    uses: Speicherstadt/werkbank/.github/workflows/uebernehmen.yml@b7aba634ccc592cb0332a5924c0dd3b8ad92a168 # main
+    uses: Speicherstadt/werkbank/.github/workflows/uebernehmen.yml@45a9c7dfbd92adebbc56ae71f27c7070c10478d6 # main
     permissions:
       contents: read
       issues: write
