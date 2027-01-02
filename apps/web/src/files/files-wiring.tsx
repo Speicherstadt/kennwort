@@ -8,7 +8,7 @@ import type { FileCarrier } from "@kennwort/client/entries/move-files.ts";
 import type { EntryContent } from "@kennwort/core";
 import type { Toasts } from "@kennwort/ui";
 import type { JSX } from "@solidjs/web";
-import { onCleanup, Show } from "solid-js";
+import { onCleanup, onSettled, Show } from "solid-js";
 import type { MoveWatch } from "../entries/entry-move.tsx";
 import { FilesCard, loadCarry } from "../parts/parts.ts";
 import type { Session } from "../session/session.ts";
@@ -90,10 +90,9 @@ export const createFiles = (
       tickOffFile: stores.entries.tickOffFile,
     },
   };
-  onCleanup(() => {
-    host.store?.close();
-    locked.abort();
-  });
+  onCleanup(() => locked.abort());
+  // Closing empties what is on screen: Solid lets the cleanup onSettled returns write
+  onSettled(() => () => host.store?.close());
   const view: FilesView = (entry, toasts) => (
     <Show
       when={mayAttach(entry()) || (entry().files?.length ?? 0) + earlierFiles(entry()).length > 0}

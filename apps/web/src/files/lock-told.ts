@@ -4,7 +4,7 @@
  * what the lock cut short.
  */
 import { encodeBytes } from "@kennwort/core";
-import { onCleanup, untrack } from "solid-js";
+import { onSettled, untrack } from "solid-js";
 import type { Cut } from "../session/cut-short.ts";
 import type { Session } from "../session/session.ts";
 
@@ -45,7 +45,8 @@ export const watchLock = (
 ) => {
   const lock = untrack(told);
   const cut = { short: false };
-  onCleanup(() => {
+  // It writes as the page goes: Solid lets the cleanup onSettled returns write, not one of onCleanup
+  onSettled(() => () => {
     const now = untrack(busy);
     if (!lock?.locked()) return lock?.clear();
     if (!now) return;
