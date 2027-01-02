@@ -18,9 +18,9 @@ concurrency:
 
 jobs:
   board:
-    uses: Speicherstadt/werkbank/.github/workflows/board.yml@b7aba634ccc592cb0332a5924c0dd3b8ad92a168 # main
+    uses: Speicherstadt/werkbank/.github/workflows/board.yml@45a9c7dfbd92adebbc56ae71f27c7070c10478d6 # main
     with:
       # The tools the workflow checks out come from the same commit as the workflow itself
-      werkbank-ref: b7aba634ccc592cb0332a5924c0dd3b8ad92a168 # main
+      werkbank-ref: 45a9c7dfbd92adebbc56ae71f27c7070c10478d6 # main
     secrets:
       PROJECT_TOKEN: ${{ secrets.PROJECT_TOKEN }}
