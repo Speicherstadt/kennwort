@@ -51,8 +51,7 @@ export type GetOptions = {
 
 /** From the page's script to its content script, and on to the worker */
 export type PageRequest =
-  | { type: "passkey-create"; options: CreateOptions }
-  | { type: "passkey-get"; options: GetOptions };
+  { type: "passkey-create"; options: CreateOptions } | { type: "passkey-get"; options: GetOptions };
 
 /** From the content script to the worker when the page aborted (AbortSignal) */
 export type AbortRequest = { type: "passkey-abort" };

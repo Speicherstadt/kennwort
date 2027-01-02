@@ -14,11 +14,11 @@
     "@kennwort/core": "workspace:*",
     "@kennwort/crypto": "workspace:*",
     "@kennwort/ui": "workspace:*",
-    "@solidjs/web": "2.0.4",
-    "@tanstack/solid-query": "6.0.0-rc.6",
+    "@solidjs/web": "2.0.6",
+    "@tanstack/solid-query": "6.0.0-rc.7",
     "@tanstack/solid-router": "2.0.0-rc.12",
     "jsqr": "1.4.0",
-    "solid-js": "2.0.4",
+    "solid-js": "2.0.6",
     "uqr": "0.1.3"
   }
 }

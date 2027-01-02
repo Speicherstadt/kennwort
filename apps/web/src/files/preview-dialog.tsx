@@ -30,7 +30,7 @@ export const PreviewDialog = (props: { shown: Shown; onClose: () => void }) => {
         />
       ) : (
         <pre
-          // Long text scrolls, also by keyboard
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: long text scrolls, also by keyboard
           tabindex={0}
           translate="no"
           class="max-h-[70dvh] overflow-auto rounded-lg border border-border bg-muted p-3 font-mono text-xs wrap-anywhere whitespace-pre-wrap"

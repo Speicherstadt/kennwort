@@ -27,11 +27,7 @@ import { isIntact } from "./backup.ts";
 import { err, ok } from "./result.ts";
 
 export type RestoreError =
-  | "no-backup"
-  | "damaged-backup"
-  | "not-kennwort"
-  | "newer-schema"
-  | "in-use";
+  "no-backup" | "damaged-backup" | "not-kennwort" | "newer-schema" | "in-use";
 
 /** The migrations a database went through; undefined when it is no Kennwort database */
 const appliedHashes = (path: string) => {

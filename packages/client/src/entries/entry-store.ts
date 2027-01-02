@@ -81,13 +81,7 @@ export type VaultState = {
  * moved it meanwhile, so there is nothing to change
  */
 export type SaveError =
-  | "locked"
-  | "read-only"
-  | "unreachable"
-  | "not-saved"
-  | "rotation-due"
-  | "gone"
-  | PushRefusal;
+  "locked" | "read-only" | "unreachable" | "not-saved" | "rotation-due" | "gone" | PushRefusal;
 /** Told of every record a sync sends, before it does */
 export type Sending = (record: EntryRecord) => void;
 

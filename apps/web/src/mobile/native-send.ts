@@ -90,10 +90,7 @@ export const nativeSend =
   };
 
 export type ServerSetupError =
-  | "invalid-server"
-  | "insecure-server"
-  | "storage-failed"
-  | "unexpected";
+  "invalid-server" | "insecure-server" | "storage-failed" | "unexpected";
 
 const setupErrors = new Set<string>(["invalid-server", "insecure-server", "storage-failed"]);
 

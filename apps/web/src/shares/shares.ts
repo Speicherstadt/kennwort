@@ -26,13 +26,7 @@ import type { Session } from "../session/session.ts";
 import { hasExpired } from "../vaults/vault-members.ts";
 
 export type ShareError =
-  | "locked"
-  | "no-key"
-  | "past"
-  | "left"
-  | "unreachable"
-  | "not-current"
-  | "not-renewed";
+  "locked" | "no-key" | "past" | "left" | "unreachable" | "not-current" | "not-renewed";
 type Done = { ok: true } | { ok: false; error: ShareError };
 
 /**

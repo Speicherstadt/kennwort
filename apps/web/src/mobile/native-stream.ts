@@ -25,8 +25,7 @@ export const tauriChannels = (scope: object = globalThis): Channels | undefined 
 
 /** What live.rs sends (StreamMessage) */
 type StreamMessage =
-  | { kind: "event"; event: string; data: string }
-  | { kind: "end"; reason: string };
+  { kind: "event"; event: string; data: string } | { kind: "end"; reason: string };
 
 /** What Tauri's channel delivers: a message or the end, numbered (ipc/channel.rs) */
 type Delivery = { index: number; message?: StreamMessage; end?: true };

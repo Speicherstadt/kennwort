@@ -13,7 +13,8 @@ import type { Call } from "./api.ts";
 
 /** What the app reads of the plan; it finds out about the company from the answer to the deletion */
 const PlanRead = DeletionPlanWire.pick({ vaults: true, refused: true });
-export type ServerDeletionPlan = WireInput<typeof PlanRead>;
+// Picked from the core type: TypeScript 7.1 cannot name `typeof PlanRead`, zod is no dependency here
+export type ServerDeletionPlan = Pick<WireInput<typeof DeletionPlanWire>, "vaults" | "refused">;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;

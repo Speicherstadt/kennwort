@@ -89,6 +89,9 @@ const relyingParty = (origin: string) => {
   const rpID = new URL(origin).hostname.endsWith(RP_ID) ? RP_ID : new URL(origin).hostname;
   const credentials: WebAuthnCredential[] = [];
   let challenge = "";
+  // Only the other company's sign-in expects to be framed, and only by the portal (framedPage);
+  // SimpleWebAuthn refuses every other response that names a top origin (WebAuthn L3, 7.1)
+  const framedBy = origin === FOREIGN ? { expectedTopOrigin: PORTAL } : {};
   const json = (route: Route, body: unknown) =>
     route.fulfill({ contentType: "application/json", body: JSON.stringify(body) });
   return async (route: Route, path: string) => {
@@ -122,6 +125,7 @@ const relyingParty = (origin: string) => {
           expectedChallenge: challenge,
           expectedOrigin: origin,
           expectedRPID: rpID,
+          ...framedBy,
         });
         if (verified.registrationInfo) credentials.push(verified.registrationInfo.credential);
         return json(route, {
@@ -137,6 +141,7 @@ const relyingParty = (origin: string) => {
         expectedOrigin: origin,
         expectedRPID: rpID,
         credential,
+        ...framedBy,
       });
       return json(route, {
         verified: verified.verified,

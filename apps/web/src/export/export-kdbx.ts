@@ -32,8 +32,7 @@ export const kdbxOf = (
   });
 
 type BuiltKdbx =
-  | { ok: true; bytes: Uint8Array; missing: MissingFile[] }
-  | ({ ok: false } & FilesError);
+  { ok: true; bytes: Uint8Array; missing: MissingFile[] } | ({ ok: false } & FilesError);
 
 /** The database with the files of its entries, or why there is none */
 export const buildKdbx = async (

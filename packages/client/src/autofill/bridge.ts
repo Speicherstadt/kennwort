@@ -39,11 +39,7 @@ export type FillResponse =
   | { version: typeof BRIDGE_VERSION; requestId: string; kind: "cancel" };
 
 export type BridgeError =
-  | "not-an-object"
-  | "wrong-version"
-  | "bad-request-id"
-  | "bad-target"
-  | "bad-fields";
+  "not-an-object" | "wrong-version" | "bad-request-id" | "bad-target" | "bad-fields";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);

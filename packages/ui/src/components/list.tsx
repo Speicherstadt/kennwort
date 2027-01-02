@@ -54,7 +54,6 @@ type OptionProps = {
   class: string | undefined;
 };
 const Option = (props: OptionProps) => (
-  // biome-ignore lint/a11y/useFocusableInteractive: Biome looks for React's tabIndex; Solid writes the attribute tabindex, which is set here
   <div
     role="option"
     tabindex={-1}
@@ -139,7 +138,6 @@ export const List = (props: ListProps) => {
     document.getElementById(optionId(base, id))?.scrollIntoView?.({ block: "nearest" });
   };
   return (
-    // biome-ignore lint/a11y/useAriaActivedescendantWithTabindex: Biome looks for React's tabIndex; Solid writes the attribute tabindex, which is set here
     <div
       role="listbox"
       aria-label={props.label}

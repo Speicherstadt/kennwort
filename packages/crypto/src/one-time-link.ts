@@ -33,11 +33,7 @@ const LABEL = "kennwort/link/v1";
 const BOX_MINIMUM = 1 + NONCE_LENGTH + 16;
 
 export type LinkOpenError =
-  | "too-short"
-  | "unknown-version"
-  | "unknown-kind"
-  | "needs-passphrase"
-  | "wrong-secret";
+  "too-short" | "unknown-version" | "unknown-kind" | "needs-passphrase" | "wrong-secret";
 
 /** Version, kind and salt as one link starts; the passphrase decides the kind */
 const header = (salt: Uint8Array | undefined) =>

@@ -34,8 +34,7 @@ export type InlineMenuDeps = {
 
 /** What a fill answers the worker */
 export type FillAnswer =
-  | { ok: true; field?: "code" }
-  | { ok: false; error: "menu-hidden" | "menu-moved" | "no-field" };
+  { ok: true; field?: "code" } | { ok: false; error: "menu-hidden" | "menu-moved" | "no-field" };
 
 type Sender = { id?: string; tab?: unknown };
 

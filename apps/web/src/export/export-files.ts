@@ -101,9 +101,7 @@ type Open<T> = (
   load: (id: Uint8Array, size: number) => Promise<Uint8Array[] | undefined>,
 ) => Promise<{ ok: true; value: T } | { ok: false; error: ResealError }>;
 type Took<T> =
-  | { ok: true; value: T }
-  | { ok: false; why: ResealError }
-  | { ok: false; end: FilesError };
+  { ok: true; value: T } | { ok: false; why: ResealError } | { ok: false; end: FilesError };
 
 export const jobsIn = (vaults: readonly SourceVault[], format: ExportFormat): Job[] =>
   vaults.flatMap((vault, v) =>

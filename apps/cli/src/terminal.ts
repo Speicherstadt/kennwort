@@ -8,8 +8,7 @@ import { readSync, writeSync } from "node:fs";
 
 export type Typing = { text: string; state: "typing" | "done" | "aborted" };
 export type Answer =
-  | { ok: true; value: string }
-  | { ok: false; error: "no-terminal" | "cancelled" };
+  { ok: true; value: string } | { ok: false; error: "no-terminal" | "cancelled" };
 
 const ENTER = new Set(["\r", "\n"]);
 const BACKSPACE = new Set(["\x7f", "\b"]);

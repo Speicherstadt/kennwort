@@ -50,8 +50,7 @@ export type LoadError = "unreachable" | "root-mismatch" | "root-fork" | "root-re
 /** A new company root waits for this person to compare its code with an owner (P-07) */
 export type PendingRoot = { changes: RootChange[]; code: string };
 export type LoadFailure =
-  | { ok: false; error: LoadError }
-  | { ok: false; error: "root-change"; pending: PendingRoot };
+  { ok: false; error: LoadError } | { ok: false; error: "root-change"; pending: PendingRoot };
 
 const same = (a: Uint8Array, b: Uint8Array) => encodeBytes(a) === encodeBytes(b);
 
@@ -286,12 +285,7 @@ export const invite = async (
 };
 
 export type ConfirmError =
-  | "mac-mismatch"
-  | "used"
-  | "not-mine"
-  | "no-root"
-  | "other-keys"
-  | "failed";
+  "mac-mismatch" | "used" | "not-mine" | "no-root" | "other-keys" | "failed";
 
 type Checked = { ok: true; value: Certificate } | { ok: false; error: ConfirmError };
 

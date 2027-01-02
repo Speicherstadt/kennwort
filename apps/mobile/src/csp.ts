@@ -23,7 +23,7 @@ export const parsePolicy = (text: string): Policy =>
       .filter(([name], index, all) => all.findIndex(([other]) => other === name) === index),
   );
 
-/** What only the shell may add, by directive: Tauri's IPC (tauri-utils 3.0.0-alpha.4, config.rs) */
+/** What only the shell may add, by directive: Tauri's IPC (tauri-utils 3.0.0-alpha.5, config.rs) */
 export const SHELL_SOURCES: Readonly<Record<string, readonly string[]>> = {
   "connect-src": ["ipc:", "http://ipc.localhost"],
 };

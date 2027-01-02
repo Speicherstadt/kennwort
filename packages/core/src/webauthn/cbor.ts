@@ -7,10 +7,7 @@
  */
 
 export type CborValue =
-  | number
-  | string
-  | Uint8Array
-  | ReadonlyArray<readonly [CborValue, CborValue]>;
+  number | string | Uint8Array | ReadonlyArray<readonly [CborValue, CborValue]>;
 
 const UNSIGNED = 0;
 const NEGATIVE = 1;
